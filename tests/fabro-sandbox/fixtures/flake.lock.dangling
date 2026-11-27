@@ -1,0 +1,9 @@
+{
+  "nodes": { },
+  "root": {
+    "inputs": {
+      "nix-snapshotter": "nix-snapshotter"
+    }
+  },
+  "version": 7
+}
