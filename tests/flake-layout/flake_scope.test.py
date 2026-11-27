@@ -269,6 +269,16 @@ class FlakeScopeTests(unittest.TestCase):
         self.assertTrue(any("packages" in failure and "nixpkgs" in failure
                             for failure in report["failures"]))
 
+    def test_x86_64_darwin_exception_names_the_missing_lane_without_a_pass(self):
+        report = SCOPE.matrix_rows(self.repo, checks=self.checks, dag=self.dag)
+        self.assertEqual(report["status"], "pass", self.failures(report))
+        self.assertEqual([note["system"] for note in report["exceptions"]], ["x86_64-darwin"])
+        reason = report["exceptions"][0]["reason"]
+        self.assertIn("no x86_64-darwin lane", reason)
+        self.assertIn("not built or reported as passed", reason)
+        self.assertNotIn("root evaluation lane covers", reason)
+        self.assertNotIn("area pass", reason)
+
     def test_manifest_coverage_rule_names_every_uncovered_area(self):
         uncovered = ("version: 2\nupdates:\n  - package-ecosystem: nix\n    directory: /\n"
                      "    cooldown:\n      default-days: 7\n")
