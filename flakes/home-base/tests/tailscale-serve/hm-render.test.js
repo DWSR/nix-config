@@ -4,20 +4,45 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
+  areaRoot,
   nixEvalFailure,
   nixEvalJson,
-  repoRoot,
 } = require('./helpers');
+
+const nixpkgsPath = process.env.NIXPKGS_PATH;
+const homeManagerPath = process.env.HOME_MANAGER_PATH;
+
+function quote(value) {
+  return JSON.stringify(value);
+}
+
+function fixturePrelude() {
+  if (nixpkgsPath && homeManagerPath) {
+    return `
+      pkgs = import ${quote(nixpkgsPath)} { system = builtins.currentSystem; };
+      hmLib = import ${quote(homeManagerPath + '/lib')} {
+        lib = import (${quote(nixpkgsPath + '/lib')});
+      };
+      modulePath = ${quote(areaRoot + '/modules/tailscale-serve.nix')};
+    `;
+  }
+
+  return `
+    flake = builtins.getFlake (toString ${areaRoot});
+    pkgs = import flake.inputs.nixpkgs { system = builtins.currentSystem; };
+    hmLib = flake.inputs.home-manager.lib;
+    modulePath = ${areaRoot}/modules/tailscale-serve.nix;
+  `;
+}
 
 function standaloneTailscaleServeExpr(extraModule) {
   return `
     let
-      flake = builtins.getFlake (toString ${repoRoot});
-      pkgs = import flake.inputs.nixpkgs { system = builtins.currentSystem; };
-      hm = flake.inputs.home-manager.lib.homeManagerConfiguration {
+      ${fixturePrelude()}
+      hm = hmLib.homeManagerConfiguration {
         inherit pkgs;
         modules = [
-          ${repoRoot}/home-manager/common/tailscale-serve.nix
+          modulePath
           ({ ... }: {
             home.username = "tailscale-serve-test";
             home.homeDirectory = "/Users/tailscale-serve-test";
@@ -45,14 +70,13 @@ function standaloneTailscaleServeExpr(extraModule) {
 function standaloneTailscaleServeDefaultsExpr() {
   return `
     let
-      flake = builtins.getFlake (toString ${repoRoot});
-      pkgs = import flake.inputs.nixpkgs { system = builtins.currentSystem; };
+      ${fixturePrelude()}
       evalModule = extraModule:
         let
-          hm = flake.inputs.home-manager.lib.homeManagerConfiguration {
+          hm = hmLib.homeManagerConfiguration {
             inherit pkgs;
             modules = [
-              ${repoRoot}/home-manager/common/tailscale-serve.nix
+              modulePath
               ({ ... }: {
                 home.username = "tailscale-serve-test";
                 home.homeDirectory = "/Users/tailscale-serve-test";
@@ -91,45 +115,6 @@ function standaloneTailscaleServeDefaultsExpr() {
   `;
 }
 
-function personalHostTailscaleServeDormantExpr() {
-  return `
-    let
-      flake = builtins.getFlake (toString ${repoRoot});
-      config = flake.darwinConfigurations."Brandons-MacBook-Pro".config.home-manager.users.brandonmcnama;
-      activationNames = builtins.attrNames config.home.activation;
-      tailscaleActivationNames = builtins.filter
-        (name:
-          (builtins.match ".*tailscale.*" name) != null
-          || (builtins.match ".*Tailscale.*" name) != null)
-        activationNames;
-      tailscaleActivationText = builtins.concatStringsSep "\n" (
-        map (name: config.home.activation.\${name}.data or "") tailscaleActivationNames
-      );
-    in
-    {
-      enable = config.home.tailscaleServe.enable;
-      entries = config.home.tailscaleServe.entries;
-      renderedCommands = config.home.tailscaleServe._renderedCommands;
-      inherit tailscaleActivationNames tailscaleActivationText;
-    }
-  `;
-}
-
-test('helper evaluates repository expressions without host side effects', () => {
-  const rendered = nixEvalJson(`
-    let
-      flake = builtins.getFlake (toString ${repoRoot});
-    in
-    {
-      hasDarwinConfigurations = flake ? darwinConfigurations;
-      hasPersonalHost = flake.darwinConfigurations ? "Brandons-MacBook-Pro";
-    }
-  `);
-
-  assert.equal(rendered.hasDarwinConfigurations, true);
-  assert.equal(rendered.hasPersonalHost, true);
-});
-
 test('standalone Tailscale Serve module exposes dormant option namespace', () => {
   const rendered = nixEvalJson(standaloneTailscaleServeDefaultsExpr());
 
@@ -154,23 +139,6 @@ test('standalone Tailscale Serve module exposes dormant option namespace', () =>
   assert.deepEqual(rendered.enabledEmpty.entries, {});
   assert.deepEqual(rendered.enabledEmpty.renderedCommands, []);
   assert.deepEqual(rendered.enabledEmpty.tailscaleActivationNames, []);
-});
-
-test('personal host receives dormant Tailscale Serve namespace through common imports', () => {
-  const rendered = nixEvalJson(personalHostTailscaleServeDormantExpr());
-
-  assert.equal(rendered.enable, false);
-  assert.deepEqual(rendered.entries, {});
-  assert.deepEqual(rendered.renderedCommands, []);
-  assert.deepEqual(rendered.tailscaleActivationNames, []);
-
-  assert.doesNotMatch(rendered.tailscaleActivationText, /\bserve\b/i);
-  assert.doesNotMatch(rendered.tailscaleActivationText, /--(http|https|tcp|tls-terminated-tcp)=/);
-  assert.doesNotMatch(rendered.tailscaleActivationText, /localhost|127\.0\.0\.1/);
-  assert.doesNotMatch(rendered.tailscaleActivationText, /\b(login|auth|authorize|authorization)\b/i);
-  assert.doesNotMatch(rendered.tailscaleActivationText, /\bacl\b/i);
-  assert.doesNotMatch(rendered.tailscaleActivationText, /\b(cert|certificate)\b/i);
-  assert.doesNotMatch(rendered.tailscaleActivationText, /\bdevice\b/i);
 });
 
 test('standalone Tailscale Serve module normalizes supported local proxy entries', () => {

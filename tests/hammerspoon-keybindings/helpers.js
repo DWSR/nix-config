@@ -4,7 +4,7 @@
  * helpers.js — shared harness for the hammerspoon-keybindings renderer +
  * syntax-gate tests (Task 8.2, _Boundary: Verification_).
  *
- * Mirrors tests/personal-tailscale-service/helpers.js: thin wrappers over
+ * Mirrors flakes/home-base/tests/tailscale-serve/helpers.js: thin wrappers over
  * `nix eval --impure` driving the LOCAL flake via
  * `builtins.getFlake (toString <repoRoot>)`. The renderer is imported pure —
  * `import <repoRoot>/home-manager/common/hammerspoon-keybindings/render.nix

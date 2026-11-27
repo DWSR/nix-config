@@ -228,7 +228,7 @@ in
         # and (2) drain any pending query replies so they never reach the prompt.
         #
         # `command opencode` keeps the foreground process named "opencode" so the
-        # zellij autolock trigger (home-manager/common/zellij.nix) still fires.
+        # zellij autolock trigger (flakes/home-base/modules/zellij.nix) still fires.
         # Guarded on a tty so a non-interactive `opencode run` in a pipe is left
         # untouched. Remove once the upstream teardown bug is fixed and
         # opencode-pinned (overlays/misc.nix) is bumped past it.

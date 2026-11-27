@@ -228,7 +228,7 @@ final: prev: {
   # Requires rustc ≥1.95 (workspace rust-version). Neither stable nixpkgs
   # (1.91.1) nor unstable (1.94.1) satisfies this; we use fenix's toolchainOf
   # to pull exactly 1.95.0 via makeRustPlatform, mirroring the pattern already
-  # used in overlays/zellij-plugins.nix.
+  # used in flakes/home-base/overlays/zellij-plugins.nix.
   #
   # macOS build inputs:
   #   - Security, CoreFoundation: keyring apple-native + security-framework
@@ -371,7 +371,7 @@ final: prev: {
   # (e.g. 0.44.1 → 0.44.2 between channel bumps); pinning gives
   # reproducibility and avoids surprise version changes during routine
   # `nix flake update` runs. Bump deliberately when re-validating against
-  # the zellij-plugins overlay (overlays/zellij-plugins.nix builds plugins
+  # the zellij-plugins overlay (flakes/home-base/overlays/zellij-plugins.nix builds plugins
   # against the zellij-tile 0.44 ABI). To bump:
   #   1. Update `version` below.
   #   2. Set `hash` and `cargoHash` to `final.lib.fakeHash`.

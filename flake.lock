@@ -39,6 +39,34 @@
       },
       "parent": []
     },
+    "area-home-base": {
+      "inputs": {
+        "fenix": [
+          "fenix"
+        ],
+        "home-manager": [
+          "home-manager"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nixpkgs-unstable": [
+          "nixpkgs-unstable"
+        ],
+        "packages": [
+          "area-packages"
+        ]
+      },
+      "locked": {
+        "path": "./flakes/home-base",
+        "type": "path"
+      },
+      "original": {
+        "path": "./flakes/home-base",
+        "type": "path"
+      },
+      "parent": []
+    },
     "area-packages": {
       "inputs": {
         "nixpkgs": [
@@ -1195,6 +1223,7 @@
       "inputs": {
         "agentmemory": "agentmemory",
         "area-fly": "area-fly",
+        "area-home-base": "area-home-base",
         "area-packages": "area-packages",
         "darwin": "darwin",
         "direnv-instant": "direnv-instant",

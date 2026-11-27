@@ -91,7 +91,7 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
   - _Boundary: `flakes/packages/`, shared files in `overlays/`, `flake.nix`, `flake.lock`, compatibility exports_
   - _Requirements: 2.1, 2.2, 3.1, 3.2, 5.2_
 
-- [ ] 14. Register `home-base` with shell and terminal modules
+- [x] 14. Register `home-base` with shell and terminal modules
   - Move reusable shell, SSH, Git/GH/hook primitives, Zellij/plug-ins and Tailscale Serve fixtures; leave profile enablement and real-host checks with root.
   - Done when the local module fixture renders without a personal host and the real profile retains its baseline shell configuration.
   - _Boundary: `flakes/home-base/`, common HM shell modules and overlays, Tailscale Serve tests, root profile, `flake.nix`, `flake.lock`_
@@ -350,3 +350,4 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
 - CI now has `scope-matrix`/`area-checks`/`fly-shell` plus a required `result` aggregate; the platform guard needs `--impure`, and matrix/inventory drift is cross-checked in `tests/ci-workflow/ci.test.py`. `Required result` must be configured externally as the branch-protection check. Native GitHub Actions evidence remains blocked (`native-ci-verification: no push/CI runner`). The three Python Fly harnesses still fetch the isolated fixture; closing that is an accepted shell-lane follow-up, not an isolation claim.
 - Root-only repo checks now live in `checks/repo.nix` and devShells in `flake/dev.nix`; keep their root selectors and the canonical `pre-commit-check.config.configFile` unchanged. The inherited `no-tmp-paths`/`no-hardcoded-users` checks are fail-open and match their own literals in the new files; exit behavior is unchanged, but a future guard cleanup should split/exclude those literals.
 - `flakes/packages` owns the fixed/unstable overlays and the Tailscale pin; root delegates through `inputs.area-packages` and keeps `custom-packages`/the remaining mixed overlays until their consumers move. Package drvPaths and overlay names must match the pre-move baseline; `x86_64-darwin` area checks are evaluate-only (no builder) and must stay a named exception.
+- `flakes/home-base` owns the reusable shell/SSH/Git/GH/hook/Zellij/Tailscale-Serve modules and the zellij plug-in overlay; root keeps profile enablement and real-host checks. The root `personal-tailscale-service` check now runs only the small `personal-host.test.js`; its default sandboxed build remains blocked by the Lix nested-evaluator daemon and must not be reported as an unconditional pass.

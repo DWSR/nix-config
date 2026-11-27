@@ -1,5 +1,5 @@
 {
-  "name": "personal-tailscale-service-tests",
+  "name": "home-base-tailscale-serve-tests",
   "version": "0.0.0",
   "private": true,
   "main": "hm-render.test.js",
