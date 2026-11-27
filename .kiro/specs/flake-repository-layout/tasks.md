@@ -48,7 +48,7 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
   - _Depends: 2, 5_
   - _Requirements: 4.1, 4.4, 5.1_
 
-- [ ] 8. Make guest input prewarm safe for local area nodes
+- [x] 8. Make guest input prewarm safe for local area nodes
   - Prepare the recursive walk to traverse local inputs without collecting the checkout as a cached dependency. Resolve the snapshotter pin by graph edge, not node label.
   - Done when synthetic local/followed/transitive graphs pass, missing snapshotter pins fail, and the existing guest prewarm regression check stays available.
   - _Boundary: `scripts/fabro-{flake-inputs,sandbox-pinned}.nix`, `tests/fabro-sandbox/` pin/prewarm fixtures, their callers in `flake.nix`_
@@ -344,3 +344,4 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
 - `scripts/flake-scope.py` is the lock/area validator and future CI matrix source. It resolves follows/parent edges by external identity, exempts the design's intentional distinct leaves (`nixpkgs-image`, `rsync34`, `nix-stock`), rejects absolute/outside local paths, and requires `--checks`/`--dag` inventories once real areas exist (task 9/11). Area manifests must stay covered by the 7-day Dependabot/cooldown policy.
 - Workflow boundary gates now treat `flakes/<area>/{flake.nix,flake.lock,area.json}` as area-owned: a task claims them only by naming `flakes/<area>/` or `area-<id>`; collateral root and sibling-area edits are reverted. Area validation uses the area's own flake commands; run workflow tests with `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null` to avoid this host's global commit hooks.
 - The Fly deploy stub suite takes its nixpkgs source from `FLY_APP_FIXTURE_NIXPKGS` (asserted equal to the root `nixpkgs` pin by rev+narHash); do not reintroduce a fixture `path:` fetch. The sandboxed `.#checks.aarch64-linux.fly-app-deploy` is the known `recursive-nix-sandbox` blocker, never a pass; the native ARM Linux shell run passes 27/27. The Python publish/reconcile/credential harnesses still fetch the fixture and belong to the separate shell lane (tasks 9/10).
+- The guest prewarm walk takes `rootOutPath` and skips local checkout sources at the path-component boundary while still collecting their external inputs. Snapshotter pins resolve from `flake.lock` `root.inputs.nix-snapshotter` (direct or follows), never a literal node label. The full `fabro-sandbox-tests` derivation is daemon-blocked under the build sandbox; `node --test tests/fabro-sandbox/` is the local run and passes 78/78.

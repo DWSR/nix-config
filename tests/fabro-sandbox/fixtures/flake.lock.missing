@@ -1,25 +1,23 @@
 {
   "nodes": {
-    "nixpkgs": {
+    "nix-snapshotter": {
       "locked": {
-        "lastModified": 0,
-        "narHash": "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "0000000000000000000000000000000000000000",
+        "lastModified": 1771962270,
+        "narHash": "sha256-uPdgkgNV4nOKeGRH2Ucy0XlR0pVgfxvi7w55GfBVo3A=",
+        "owner": "pdtpartners",
+        "repo": "nix-snapshotter",
+        "rev": "8e875fb8eeb28947e2b4c3e7552f511d8d1f405a",
         "type": "github"
       },
       "original": {
-        "owner": "NixOS",
-        "repo": "nixpkgs",
+        "owner": "pdtpartners",
+        "repo": "nix-snapshotter",
         "type": "github"
       }
     }
   },
   "root": {
-    "inputs": {
-      "nixpkgs": "nixpkgs"
-    }
+    "inputs": { }
   },
   "version": 7
 }

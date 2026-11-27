@@ -47,12 +47,15 @@ function source(relativePath) {
 
 // Evaluate the recursive walk against a small input graph: a direct input, a
 // transitive input that does not follow one of the root's inputs, two inputs
-// that resolve to the same source, and `self` (which must be skipped).
+// that resolve to the same source, local area nodes whose sources are the
+// checkout (one rooted at the checkout, one nested under it), an external
+// input whose path merely shares the checkout's name prefix, and `self`
+// (which must be skipped).
 function walk() {
   return nixEvalJson(`
     let
       fixture = {
-        self = { outPath = "/fixture/self"; inputs = { }; };
+        self = { outPath = "/fixture/root"; inputs = { }; };
         nixpkgs = { outPath = "/fixture/nixpkgs"; inputs = { }; };
         fenix = {
           outPath = "/fixture/fenix";
@@ -65,10 +68,25 @@ function walk() {
           outPath = "/fixture/nix-snapshotter";
           inputs = { globset = { outPath = "/fixture/globset"; inputs = { }; }; };
         };
+        root-other = { outPath = "/fixture/root-other"; inputs = { }; };
+        area-fly = {
+          outPath = "/fixture/root/flakes/fly";
+          inputs = {
+            nixpkgs = { outPath = "/fixture/nixpkgs"; inputs = { }; };
+            fly-src = { outPath = "/fixture/fly-src"; inputs = { }; };
+          };
+        };
+        area-checkout = {
+          outPath = "/fixture/root";
+          inputs = { homebrew = { outPath = "/fixture/homebrew"; inputs = { }; }; };
+        };
       };
       walk = import ${walkPath};
     in
-    walk { inputs = builtins.removeAttrs fixture [ "self" ]; }
+    walk {
+      inputs = builtins.removeAttrs fixture [ "self" ];
+      rootOutPath = fixture.self.outPath;
+    }
   `);
 }
 
@@ -96,7 +114,7 @@ function manifest(sources) {
   `);
 }
 
-test('the guest roots the flake-input prewarm in system.extraDependencies', () => {
+test('the guest prewarm regression check stays available (extraDependencies + wiring)', () => {
   // `system.extraDependencies` is part of the system closure, so the system
   // profile GC root keeps the prewarmed sources alive across `nix.gc`; the
   // sandbox containers, which bind-mount the guest store, then resolve the
@@ -113,6 +131,7 @@ test('the flake threads the recursive input walk to the guest', () => {
   const flake = source('flake.nix');
   assert.match(flake, /flakeInputSources = \(import \.\/scripts\/fabro-flake-inputs\.nix\) \{/);
   assert.match(flake, /inputs = builtins\.removeAttrs inputs \[ "self" \];/);
+  assert.match(flake, /rootOutPath = self\.outPath;/);
   assert.match(flake, /inherit flakeInputSources;/);
 });
 
@@ -127,18 +146,52 @@ test('the walk covers transitive inputs that skip the root nixpkgs', () => {
     '/fixture/nix-snapshotter',
     '/fixture/rust-analyzer-src',
     '/fixture/globset',
+    '/fixture/fly-src',
+    '/fixture/homebrew',
+    '/fixture/root-other',
   ]) {
     assert.ok(sources.includes(expected), `walk must include ${expected}: ${JSON.stringify(sources)}`);
   }
 });
 
-test('the walk skips self and de-duplicates shared sources', () => {
+test('the walk traverses local area nodes without collecting the checkout', () => {
   const sources = walk();
-  assert.ok(!sources.includes('/fixture/self'), 'the root self input must not be prewarmed');
+  // Local area inputs are path inputs whose source is the checkout (or a
+  // subtree of it). Their external inputs must still be collected, but the
+  // checkout itself must not become a prewarm source.
+  assert.ok(
+    !sources.includes('/fixture/root'),
+    `the checkout must not be prewarmed: ${JSON.stringify(sources)}`,
+  );
+  assert.ok(
+    !sources.includes('/fixture/root/flakes/fly'),
+    `a local area subtree must not be prewarmed: ${JSON.stringify(sources)}`,
+  );
+  for (const expected of ['/fixture/fly-src', '/fixture/homebrew']) {
+    assert.ok(
+      sources.includes(expected),
+      `external dependency of a local area must be prewarmed: ${expected}: ${JSON.stringify(sources)}`,
+    );
+  }
+  // Prefix matching must require a path-component boundary: `/fixture/root-other`
+  // is an external input, not a subtree of `/fixture/root`.
+  assert.ok(
+    sources.includes('/fixture/root-other'),
+    `an external path sharing the root prefix must be kept: ${JSON.stringify(sources)}`,
+  );
+});
+
+test('the walk skips the root self and de-duplicates shared sources', () => {
+  const sources = walk();
   assert.equal(
     sources.filter((source) => source === '/fixture/nixpkgs').length,
     1,
     `shared sources must appear once: ${JSON.stringify(sources)}`,
+  );
+  assert.equal(
+    sources.filter((source) => source === '/fixture/root').length,
+    0,
+    `the checkout must not appear at all: ${JSON.stringify(sources)}`,
   );
 });
 

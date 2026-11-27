@@ -1,6 +1,6 @@
 {
   "nodes": {
-    "nix-snapshotter": {
+    "nix-snapshotter_2": {
       "locked": {
         "lastModified": 0,
         "path": "/fixture/nix-snapshotter",
@@ -14,7 +14,7 @@
   },
   "root": {
     "inputs": {
-      "nix-snapshotter": "nix-snapshotter"
+      "nix-snapshotter": "nix-snapshotter_2"
     }
   },
   "version": 7
