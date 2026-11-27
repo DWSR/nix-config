@@ -24,6 +24,8 @@ SCRIPT = REPO / "scripts" / "flake-scope.py"
 CI = REPO / ".github" / "workflows" / "ci.yml"
 FIXTURES = REPO / "tests" / "flake-layout" / "fixtures" / "scope"
 FLY_CHECKS = ["fly-app-consumer", "fly-app-image", "fly-app-module"]
+PACKAGES_CHECKS = ["overlay-metadata"]
+PACKAGES_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 
 
 def load_module():
@@ -76,14 +78,20 @@ def workflow_area_inventory(text):
     return json.loads(checks), json.loads(dag)
 
 
-def flake_scope_inventory():
-    """Return the fly ``aarch64-linux`` check names from the root scope check."""
+def flake_scope_inventory(area):
+    """Return the root scope check's ``{system: [check names]}`` for an area."""
     text = (REPO / "flake.nix").read_text()
     block = text.split('pkgs.writeText "flake-layout-checks.json"', 1)[1]
     block = block.split('pkgs.writeText "flake-layout-dag.json"', 1)[0]
-    fly = block.split("fly = {", 1)[1].split("};", 1)[0]
-    linux = fly.split("aarch64-linux = [", 1)[1].split("]", 1)[0]
-    return re.findall(r'"([^"]+)"', linux)
+    match = re.search(r"\n\s+%s = \{(.*?)\n\s+\};" % re.escape(area), block, re.S)
+    if match is None:
+        raise AssertionError("no root flake-layout-scope checks entry for %r" % area)
+    return {
+        system: re.findall(r'"([^"]+)"', names)
+        for system, names in re.findall(
+            r"([a-z0-9_]+(?:-[a-z0-9_]+)*) = \[(.*?)\];", match.group(1), re.S
+        )
+    }
 
 
 class ShellStep:
@@ -224,24 +232,39 @@ class MatrixEntrypointTests(unittest.TestCase):
         self.assertEqual(rows[("packages", "aarch64-linux")]["lane"], "package-substrate")
         self.assertEqual(rows[("home-base", "aarch64-darwin")]["lane"], "area")
 
-    def test_cli_emits_strategy_matrix_for_the_fly_area(self):
+    def test_cli_emits_strategy_matrix_for_registered_areas(self):
         with tempfile.TemporaryDirectory() as workdir:
             checks = pathlib.Path(workdir) / "checks.json"
             dag = pathlib.Path(workdir) / "dag.json"
-            checks.write_text(json.dumps({"fly": {"aarch64-linux": FLY_CHECKS}}))
-            dag.write_text(json.dumps({"fly": []}))
+            checks.write_text(
+                json.dumps(
+                    {
+                        "fly": {"aarch64-linux": FLY_CHECKS},
+                        "packages": {
+                            system: PACKAGES_CHECKS for system in PACKAGES_SYSTEMS
+                        },
+                    }
+                )
+            )
+            dag.write_text(json.dumps({"fly": [], "packages": []}))
             result = subprocess.run(
                 [sys.executable, str(SCRIPT), "matrix", "--root", str(REPO),
                  "--checks", str(checks), "--dag", str(dag)],
                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         matrix = json.loads(result.stdout)
-        self.assertEqual(len(matrix["include"]), 1)
-        row = matrix["include"][0]
-        self.assertEqual(row["area"], "fly")
-        self.assertEqual(row["system"], "aarch64-linux")
-        self.assertEqual(row["runner"], "ubuntu-24.04-arm")
-        self.assertEqual(row["checks"], ["fly-app-consumer", "fly-app-image", "fly-app-module"])
+        rows = {(row["area"], row["system"]): row for row in matrix["include"]}
+        self.assertEqual(
+            set(rows),
+            {("fly", "aarch64-linux"), ("packages", "aarch64-darwin"),
+             ("packages", "aarch64-linux")},
+        )
+        fly = rows[("fly", "aarch64-linux")]
+        self.assertEqual(fly["runner"], "ubuntu-24.04-arm")
+        self.assertEqual(fly["checks"], FLY_CHECKS)
+        self.assertEqual(rows[("packages", "aarch64-darwin")]["runner"], "macos-latest")
+        self.assertEqual(rows[("packages", "aarch64-linux")]["runner"], "ubuntu-24.04-arm")
+        self.assertEqual(rows[("packages", "aarch64-linux")]["checks"], PACKAGES_CHECKS)
 
     def test_cli_invalid_inventory_is_nonzero_and_not_a_green_row(self):
         checks = json.loads(json.dumps(self.checks))
@@ -286,13 +309,20 @@ class MatrixEntrypointTests(unittest.TestCase):
 
 
 class InventoryCrossCheckTests(unittest.TestCase):
-    def test_fly_inventory_matches_workflow_and_root_scope(self):
+    def test_area_inventories_match_workflow_and_root_scope(self):
         checks, dag = workflow_area_inventory(CI.read_text())
         self.assertEqual(checks["fly"]["aarch64-linux"], FLY_CHECKS)
-        self.assertEqual(dag, {"fly": []})
-        self.assertEqual(flake_scope_inventory(), FLY_CHECKS)
-        manifest = load(REPO / "flakes" / "fly" / "area.json")
-        self.assertEqual(manifest["systems"], ["aarch64-linux"])
+        self.assertEqual(checks["packages"], {system: PACKAGES_CHECKS for system in PACKAGES_SYSTEMS})
+        self.assertEqual(dag, {"fly": [], "packages": []})
+        self.assertEqual(flake_scope_inventory("fly"), {"aarch64-linux": FLY_CHECKS})
+        self.assertEqual(
+            flake_scope_inventory("packages"),
+            {system: PACKAGES_CHECKS for system in PACKAGES_SYSTEMS},
+        )
+        fly = load(REPO / "flakes" / "fly" / "area.json")
+        self.assertEqual(fly["systems"], ["aarch64-linux"])
+        packages = load(REPO / "flakes" / "packages" / "area.json")
+        self.assertEqual(packages["systems"], PACKAGES_SYSTEMS)
 
 
 class WorkflowContractTests(unittest.TestCase):
@@ -391,6 +421,7 @@ class WorkflowContractTests(unittest.TestCase):
         matrix = self.text.split("\n  scope-matrix:\n", 1)[1].split("\n  area-checks:\n", 1)[0]
         self.assertIn("python3 scripts/flake-scope.py matrix", matrix)
         self.assertIn('"fly": {', matrix)
+        self.assertIn('"packages": {', matrix)
         area = self.text.split("\n  area-checks:\n", 1)[1].split("\n  fly-shell:\n", 1)[0]
         self.assertIn("matrix: ${{ fromJSON(needs.scope-matrix.outputs.matrix) }}", area)
         self.assertIn("runs-on: ${{ matrix.runner }}", area)

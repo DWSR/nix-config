@@ -32,6 +32,17 @@
       inputs.nix-snapshotter.follows = "nix-snapshotter";
     };
 
+    # Shared packages area (spec flake-repository-layout, task 13): the stable
+    # and unstable constructors, fixed-package overrides, and Tailscale pin
+    # live in `flakes/packages/`. Root re-exports the same overlay functions
+    # through `overlays/default.nix`; both external pins follow the root so
+    # the standalone and composed package contexts stay identical.
+    area-packages = {
+      url = "path:./flakes/packages";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
+    };
+
     # Sandbox image builder for the fabro Lima VM guest
     # (configurations/fabro-vm): the pinned pdtpartners/nix-snapshotter,
     # consumed through its `overlays.default` so the guest's
@@ -4839,7 +4850,7 @@
             repo = builtins.removeAttrs repoChecks [ "fabro-workflows-validate" ];
             # Area scope/lock gate (tasks 5 and 9; Requirements 2.4, 2.5, 5.1,
             # 5.2, 5.4, 6.5). Named origin so nixfmt and duplicate-origin
-            # detection cover it. The first real area supplies its check and
+            # detection cover it. Every registered area supplies its check and
             # sibling-DAG inventories so the validator compares the manifest's
             # supported systems with the actual area checks.
             layout = {
@@ -4854,11 +4865,17 @@
                           "fly-app-module"
                         ];
                       };
+                      packages = {
+                        aarch64-darwin = [ "overlay-metadata" ];
+                        x86_64-darwin = [ "overlay-metadata" ];
+                        aarch64-linux = [ "overlay-metadata" ];
+                      };
                     }
                   );
                   dag = pkgs.writeText "flake-layout-dag.json" (
                     builtins.toJSON {
                       fly = [ ];
+                      packages = [ ];
                     }
                   );
                 in
