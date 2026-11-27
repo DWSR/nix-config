@@ -526,6 +526,10 @@
             fabroOverlay = outputs.overlays.fabro;
           };
 
+          desktopIntegration = import ./checks/integration/desktop.nix {
+            inherit pkgs;
+          };
+
           opencodeTurnTimestampHosts = [
             "Brandons-MacBook-Pro"
           ];
@@ -1098,213 +1102,30 @@
                 reloadOnConfigChange = true;
               };
 
-              # Host-wiring eval assertions (personal host) — Task 8.4; design
-              # "#### Verification" host-wiring bullet + Testing Strategy →
-              # Build/Integration host-wiring list. Pure eval over each darwin
-              # host config plus a trivial runCommand, so no host switch or
-              # Accessibility grant is needed (Req 4.4). The per-host report is
-              # produced only by forcing five assertions, each naming the host
-              # and the failing property:
-              #   1.2     home.packages contains the hammerspoon pkg (per-user install).
-              #   3.4/6.1 xdg.configFile."hammerspoon/init.lua".source is the
-              #           syntax-gate derivation (named "hammerspoon-init.lua" by
-              #           checked-config.nix), not a raw `.text`.
-              #   6.2     the MJConfigFile default equals the XDG init.lua path.
-              #   6.3     no home.file entry under ~/.hammerspoon.
-              #   1.7     the login launchd agent is enabled with RunAtLoad.
-              hammerspoon-host-wiring =
-                let
-                  hosts = [
-                    "Brandons-MacBook-Pro"
-                  ];
-                  checkHost =
-                    hostName:
-                    let
-                      sys = self.darwinConfigurations.${hostName}.config;
-                      hm = sys.home-manager.users.brandonmcnama;
-                      hasPackage = builtins.any (
-                        p:
-                        (p.pname or p.name or "") == "hammerspoon" || builtins.match "hammerspoon.*" (p.name or "") != null
-                      ) hm.home.packages;
-                      initSource = hm.xdg.configFile."hammerspoon/init.lua".source;
-                      sourceName = initSource.name or "";
-                      mjConfigFile = hm.targets.darwin.defaults."org.hammerspoon.Hammerspoon".MJConfigFile;
-                      expectedMjConfigFile = "${hm.xdg.configHome}/hammerspoon/init.lua";
-                      dotHammerspoonFiles = builtins.filter (n: builtins.match "\\.hammerspoon($|/.*)" n != null) (
-                        builtins.attrNames hm.home.file
-                      );
-                      agent = hm.launchd.agents.hammerspoon;
-                      agentRunsAtLoad = agent.enable && agent.config.RunAtLoad;
-                      agentTarget = builtins.head agent.config.ProgramArguments;
-                      # Per-user install: no /Applications/Nix Apps path, so the
-                      # agent must target the package's store-path binary.
-                      agentTargetsStorePackage =
-                        pkgs.lib.hasPrefix "${builtins.storeDir}/" agentTarget
-                        && pkgs.lib.hasSuffix "/Applications/Hammerspoon.app/Contents/MacOS/Hammerspoon" agentTarget;
-                    in
-                    assert pkgs.lib.assertMsg hasPackage
-                      "hammerspoon host-wiring: home.packages on ${hostName} does not contain the hammerspoon package (Req 1.2).";
-                    assert pkgs.lib.assertMsg (sourceName == "hammerspoon-init.lua")
-                      "hammerspoon host-wiring: xdg.configFile.\"hammerspoon/init.lua\".source on ${hostName} is not the syntax-gate output (expected derivation name \"hammerspoon-init.lua\", got \"${sourceName}\") (Req 3.4/6.1).";
-                    assert pkgs.lib.assertMsg (mjConfigFile == expectedMjConfigFile)
-                      "hammerspoon host-wiring: MJConfigFile default on ${hostName} is \"${mjConfigFile}\", expected \"${expectedMjConfigFile}\" (Req 6.2).";
-                    assert pkgs.lib.assertMsg (dotHammerspoonFiles == [ ])
-                      "hammerspoon host-wiring: ${hostName} declares home.file under ~/.hammerspoon: [ ${pkgs.lib.concatStringsSep " " dotHammerspoonFiles} ] (Req 6.3).";
-                    assert pkgs.lib.assertMsg agentRunsAtLoad
-                      "hammerspoon host-wiring: launchd.agents.hammerspoon on ${hostName} must be enabled with RunAtLoad=true (Req 1.7).";
-                    assert pkgs.lib.assertMsg agentTargetsStorePackage
-                      "hammerspoon host-wiring: launchd.agents.hammerspoon on ${hostName} must target the per-user store-path Hammerspoon binary, got \"${agentTarget}\" (Req 1.7).";
-                    "${hostName}: home.packages has hammerspoon=${pkgs.lib.boolToString hasPackage}; init.lua source=${sourceName}; MJConfigFile=${mjConfigFile}; ~/.hammerspoon home.file entries=${toString (builtins.length dotHammerspoonFiles)}; launchd agent enable=${pkgs.lib.boolToString agent.enable} RunAtLoad=${pkgs.lib.boolToString agent.config.RunAtLoad} target=${agentTarget}";
-                in
-                pkgs.runCommand "hammerspoon-host-wiring"
-                  {
-                    hostReport = pkgs.lib.concatMapStringsSep "\n" checkHost hosts;
-                  }
-                  ''
-                    printf '%s\n' "$hostReport" > $out
-                  '';
+              # Hammerspoon base and consumer host assertions live in the root
+              # integration helper; the real personal host declaration is the
+              # explicit subject and the selectors keep their aarch64-darwin
+              # gate.
+              hammerspoon-host-wiring = desktopIntegration.mkHammerspoonHostWiring {
+                hostName = "Brandons-MacBook-Pro";
+                personalHost = self.darwinConfigurations."Brandons-MacBook-Pro".config;
+              };
 
-              # Mic-mute wiring + teardown eval assertions (personal host) — Task
-              # 4.2; design "#### Verification" `hammerspoon-mic-mute-wiring`
-              # bullet. Pure eval over each darwin host config plus a trivial
-              # runCommand, so no host switch or Accessibility grant is needed
-              # (Req 6.3). Forcing the per-host report forces two assertions,
-              # each naming the host and the failing property:
-              #   6.2/5.4 exactly one ⌃⌘⇧F12 keybinding (mod set
-              #           {cmd,ctrl,shift}, key "F12") whose action.lua is
-              #           non-null and calls micMuteToggle.
-              #   5.1/5.4 the "ears" cask is absent from homebrew.casks. A
-              #           successful host-config eval also proves the ears.nix
-              #           import was removed (Req 5.2). The framework checks and
-              #           hammerspoon-mic-mute-semantic are unchanged.
-              hammerspoon-mic-mute-wiring =
-                let
-                  hosts = [
-                    "Brandons-MacBook-Pro"
-                  ];
-                  checkHost =
-                    hostName:
-                    let
-                      sys = self.darwinConfigurations.${hostName}.config;
-                      hm = sys.home-manager.users.brandonmcnama;
-                      # Order-insensitive modifier set: sort both sides so
-                      # [ "ctrl" "cmd" "shift" ] matches {cmd,ctrl,shift}.
-                      expectedModSet = pkgs.lib.sort (x: y: x < y) [
-                        "cmd"
-                        "ctrl"
-                        "shift"
-                      ];
-                      isMicBinding =
-                        b:
-                        pkgs.lib.sort (x: y: x < y) b.mods == expectedModSet
-                        && b.key == "F12"
-                        && b.action.lua != null
-                        && pkgs.lib.hasInfix "micMuteToggle" b.action.lua;
-                      micBindings = builtins.filter isMicBinding hm.home.hammerspoon.keybindings;
-                      micBindingCount = builtins.length micBindings;
-                      micBindingExactlyOne = micBindingCount == 1;
-                      earsPresent = builtins.elem "ears" sys.homebrew.casks;
-                      earsAbsent = !earsPresent;
-                    in
-                    assert pkgs.lib.assertMsg micBindingExactlyOne
-                      "hammerspoon mic-mute wiring: ${hostName} must declare exactly one Cmd+Ctrl+Shift+F12 lua binding calling micMuteToggle, found ${toString micBindingCount} (Req 6.2/5.4).";
-                    assert pkgs.lib.assertMsg earsAbsent
-                      "hammerspoon mic-mute wiring: ${hostName} still lists the \"ears\" cask in homebrew.casks (Req 5.1/5.4).";
-                    "${hostName}: mic-mute Cmd+Ctrl+Shift+F12 lua bindings=${toString micBindingCount}; ears cask present=${pkgs.lib.boolToString earsPresent}";
-                in
-                pkgs.runCommand "hammerspoon-mic-mute-wiring"
-                  {
-                    hostReport = pkgs.lib.concatMapStringsSep "\n" checkHost hosts;
-                  }
-                  ''
-                    printf '%s\n' "$hostReport" > $out
-                  '';
+              hammerspoon-mic-mute-wiring = desktopIntegration.mkHammerspoonMicMuteWiring {
+                hostName = "Brandons-MacBook-Pro";
+                personalHost = self.darwinConfigurations."Brandons-MacBook-Pro".config;
+              };
 
-              # Caffeinate wiring + teardown eval assertions (personal host) — Task
-              # 4.2; design "#### Verification" `hammerspoon-caffeinate-wiring`
-              # bullet. Pure eval over each darwin host config plus a trivial
-              # runCommand, so no host switch or Accessibility grant is needed
-              # (Req 7.4). Forcing the per-host report forces, per host: the
-              # caffeinate sentinel is present in the rendered home.hammerspoon
-              # config (via render.nix) (Req 7.2), and the "domzilla-caffeine"
-              # cask is absent from homebrew.casks (Req 6.1/7.3) — asserting on
-              # The personal host is the retained host behavior. The framework,
-              # mic-mute, and hammerspoon-caffeinate-semantic checks are unchanged.
-              hammerspoon-caffeinate-wiring =
-                let
-                  hosts = [
-                    "Brandons-MacBook-Pro"
-                  ];
-                  sentinel = "-- hammerspoon-caffeinate: menu-bar toggle";
-                  renderHs = import ./home-manager/common/hammerspoon-keybindings/render.nix {
-                    inherit (pkgs) lib;
-                  };
-                  checkHost =
-                    hostName:
-                    let
-                      sys = self.darwinConfigurations.${hostName}.config;
-                      hm = sys.home-manager.users.brandonmcnama;
-                      rendered = renderHs {
-                        inherit (hm.home.hammerspoon) keybindings extraConfig reloadOnConfigChange;
-                      };
-                      sentinelPresent = pkgs.lib.hasInfix sentinel rendered;
-                      caffeineCaskPresent = builtins.elem "domzilla-caffeine" sys.homebrew.casks;
-                    in
-                    assert pkgs.lib.assertMsg sentinelPresent
-                      "hammerspoon caffeinate wiring: ${hostName} rendered home.hammerspoon config is missing the caffeinate sentinel '${sentinel}' (Req 7.2).";
-                    assert pkgs.lib.assertMsg (!caffeineCaskPresent)
-                      "hammerspoon caffeinate wiring: ${hostName} still lists the \"domzilla-caffeine\" cask in homebrew.casks (Req 6.1/7.3).";
-                    "${hostName}: caffeinate sentinel present=${pkgs.lib.boolToString sentinelPresent}; domzilla-caffeine cask present=${pkgs.lib.boolToString caffeineCaskPresent}";
+              hammerspoon-caffeinate-wiring = desktopIntegration.mkHammerspoonCaffeinateWiring {
+                hostName = "Brandons-MacBook-Pro";
+                personalHost = self.darwinConfigurations."Brandons-MacBook-Pro".config;
+              };
 
-                in
-                pkgs.runCommand "hammerspoon-caffeinate-wiring"
-                  {
-                    hostReport = pkgs.lib.concatMapStringsSep "\n" checkHost hosts;
-                  }
-                  ''
-                    printf '%s\n' "$hostReport" > $out
-                  '';
-
-              hammerspoon-timezone-menubar-wiring =
-                let
-                  hosts = [
-                    "Brandons-MacBook-Pro"
-                  ];
-                  sentinel = "-- hammerspoon-timezone-menubar: compact world clocks";
-                  renderHs = import ./home-manager/common/hammerspoon-keybindings/render.nix {
-                    inherit (pkgs) lib;
-                  };
-                  checkHost =
-                    hostName:
-                    let
-                      hm = self.darwinConfigurations.${hostName}.config.home-manager.users.brandonmcnama;
-                      timezoneMenubar = hm.home.hammerspoon.timezoneMenubar;
-                      rendered = renderHs {
-                        inherit (hm.home.hammerspoon) keybindings extraConfig reloadOnConfigChange;
-                      };
-                      configured = timezoneMenubar.enable && timezoneMenubar.timezones == timezoneMenubarTimezones;
-                      sentinelPresent = pkgs.lib.hasInfix sentinel rendered;
-                    in
-                    assert pkgs.lib.assertMsg configured
-                      "hammerspoon timezone menubar wiring: ${hostName} does not enable the expected Toronto, UTC, and Vancouver timezones.";
-                    assert pkgs.lib.assertMsg sentinelPresent
-                      "hammerspoon timezone menubar wiring: ${hostName} rendered config is missing the timezone menubar sentinel.";
-                    "${hostName}: configured=${pkgs.lib.boolToString configured}; sentinel present=${pkgs.lib.boolToString sentinelPresent}";
-                  personalMasApps = self.darwinConfigurations."Brandons-MacBook-Pro".config.homebrew.masApps;
-                  clockerPresent = builtins.hasAttr "Clocker" personalMasApps;
-                in
-                assert pkgs.lib.assertMsg (
-                  !clockerPresent
-                ) "hammerspoon timezone menubar wiring: Brandons-MacBook-Pro still installs Clocker.";
-                pkgs.runCommand "hammerspoon-timezone-menubar-wiring"
-                  {
-                    hostReport = pkgs.lib.concatMapStringsSep "\n" checkHost hosts;
-                    clockerReport = "Brandons-MacBook-Pro: Clocker present=${pkgs.lib.boolToString clockerPresent}";
-                  }
-                  ''
-                    printf '%s\n' "$hostReport" > "$out"
-                    printf '%s\n' "$clockerReport" >> "$out"
-                  '';
+              hammerspoon-timezone-menubar-wiring = desktopIntegration.mkHammerspoonTimezoneMenubarWiring {
+                hostName = "Brandons-MacBook-Pro";
+                personalHost = self.darwinConfigurations."Brandons-MacBook-Pro".config;
+                expectedTimezones = timezoneMenubarTimezones;
+              };
 
               hammerspoon-deskflow-watchdog-wiring =
                 let

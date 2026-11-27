@@ -111,7 +111,7 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
   - _Depends: 13_
   - _Requirements: 2.2, 3.2, 4.1, 4.2, 4.3_
 
-- [ ] 17. Extract Hammerspoon base and consumer host assertions
+- [x] 17. Extract Hammerspoon base and consumer host assertions
   - Move the base, mic-mute, caffeinate and timezone host assertions to root integration functions. Leave watchdog and Deskflow for the next slices.
   - Done when those root selectors force the same real host and assertions on their original gate.
   - _Boundary: `flake.nix` named desktop host checks, `checks/integration/` desktop host helpers_
@@ -353,3 +353,4 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
 - `flakes/home-base` owns the reusable shell/SSH/Git/GH/hook/Zellij/Tailscale-Serve modules and the zellij plug-in overlay; root keeps profile enablement and real-host checks. The root `personal-tailscale-service` check now runs only the small `personal-host.test.js`; its default sandboxed build remains blocked by the Lix nested-evaluator daemon and must not be reported as an unconditional pass.
 - Git isolation now lives in `flakes/home-base` (module, CLI, suite); both old root app/check names alias the area implementation, and the new root-only `git-clone-isolation-host` check retains the production-host wiring assertion. The area HM fixture renders at evaluation time to avoid the nested daemon.
 - `flakes/nixvim` owns the editor modules, tests and `shadowenv-vim` overlay; root keeps the real-host production checks and splits the two OpenCode launcher checks into their own `launchers` origin. The Darwin-only `pngpaste` gate in `img-clip.nix` keeps the Linux fixture evaluable without changing the Darwin host. `home-manager/common/agents/nvim-tailor.md` still names old editor paths (follow-up).
+- Root desktop host assertions for Hammerspoon base/mic-mute/caffeinate/timezone now live in `checks/integration/desktop.nix` as functions taking the real personal-host config; selectors, gates and drvPaths are unchanged. Watchdog/Deskflow remain for tasks 18/19.
