@@ -22,6 +22,7 @@ applies.
 The assertions are offline and run from ``nix flake check``.
 """
 
+import importlib.util
 import os
 import pathlib
 import re
@@ -136,6 +137,15 @@ def duration_days(value):
     return None
 
 
+def load_flake_scope():
+    """Load the shared area manifest-coverage rule from ``scripts/``."""
+    script = ROOT / "scripts" / "flake-scope.py"
+    spec = importlib.util.spec_from_file_location("flake_scope", script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def uv_config_for(directory):
     """Return the uv config file that governs ``directory`` or ``None``."""
     current = directory
@@ -237,6 +247,53 @@ class DependencyCooldownTests(unittest.TestCase):
     def test_nix_flake_inputs_are_dependabot_covered(self):
         self.assertTrue((ROOT / "flake.nix").is_file(), "flake.nix is missing")
         self.assert_covers("nix", ROOT)
+
+    def test_every_registered_area_lock_and_manifest_is_dependabot_covered(self):
+        scope = load_flake_scope()
+        areas = {
+            path.name: path
+            for path in scope.area_directories(ROOT) + scope.lock_directories(ROOT)
+        }
+        for area in [areas[name] for name in sorted(areas)]:
+            with self.subTest(area=posix(area)):
+                self.assertTrue(
+                    (area / "flake.nix").is_file(),
+                    "%s has no flake.nix manifest" % posix(area),
+                )
+                self.assertTrue(
+                    (area / "flake.lock").is_file(),
+                    "%s has no flake.lock; Dependabot nix needs the pair"
+                    % posix(area),
+                )
+                self.assert_covers("nix", area)
+
+    def test_area_manifest_coverage_rule_rejects_uncovered_or_young_pins(self):
+        scope = load_flake_scope()
+        root_only = (
+            "version: 2\n"
+            "updates:\n"
+            "  - package-ecosystem: nix\n"
+            "    directory: /\n"
+            "    cooldown:\n"
+            "      default-days: 7\n"
+        )
+        errors = scope.manifest_coverage_errors(["fly"], root_only)
+        self.assertTrue(any("fly" in error and "Dependabot" in error for error in errors))
+        young = root_only + (
+            "  - package-ecosystem: nix\n"
+            "    directory: /flakes/fly\n"
+            "    cooldown:\n"
+            "      default-days: 3\n"
+        )
+        errors = scope.manifest_coverage_errors(["fly"], young)
+        self.assertTrue(any("cools down for 3 days" in error for error in errors))
+        covered = root_only + (
+            "  - package-ecosystem: nix\n"
+            "    directory: /flakes/fly\n"
+            "    cooldown:\n"
+            "      default-days: 7\n"
+        )
+        self.assertEqual(scope.manifest_coverage_errors(["fly"], covered), [])
 
     def test_github_actions_are_dependabot_covered(self):
         workflows = ROOT / ".github" / "workflows"

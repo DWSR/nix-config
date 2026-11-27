@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""Offline tests for scripts/flake-scope.py.
+
+The fixtures are synthetic area repositories: a root lock registering
+`area-packages` and `area-home-base`, their area locks, manifests, and a
+Dependabot policy. Cases mutate one fact at a time so every failure names the
+owner and dependency it detected.
+"""
+
+import importlib.util
+import json
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = pathlib.Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+SCRIPT = REPO / "scripts" / "flake-scope.py"
+FIXTURES = HERE / "fixtures" / "scope"
+DISTINCT_PINS = ("nixpkgs-image", "rsync34", "nix-stock")
+
+
+def load_module():
+    spec = importlib.util.spec_from_file_location("flake_scope", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+SCOPE = load_module()
+
+
+def load(path):
+    return json.loads(pathlib.Path(path).read_text())
+
+
+def save(path, value):
+    pathlib.Path(path).write_text(json.dumps(value, indent=2) + "\n")
+
+
+class FlakeScopeTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.repo = pathlib.Path(self.tmp.name) / "repo"
+        shutil.copytree(FIXTURES / "repo", self.repo)
+        self.checks = load(FIXTURES / "checks.json")
+        self.dag = load(FIXTURES / "dag.json")
+
+    def validate(self, checks=None, dag=None, dependabot=None):
+        return SCOPE.validate_repo(self.repo, checks=self.checks if checks is None else checks,
+                                   dag=self.dag if dag is None else dag, dependabot=dependabot)
+
+    def root_lock(self):
+        return load(self.repo / "flake.lock")
+
+    def area_lock(self, area):
+        return load(self.repo / "flakes" / area / "flake.lock")
+
+    def save_root_lock(self, lock):
+        save(self.repo / "flake.lock", lock)
+
+    def save_area_lock(self, area, lock):
+        save(self.repo / "flakes" / area / "flake.lock", lock)
+
+    def area_json(self, area):
+        return load(self.repo / "flakes" / area / "area.json")
+
+    def save_area_json(self, area, manifest):
+        save(self.repo / "flakes" / area / "area.json", manifest)
+
+    def failures(self, report):
+        return "\n".join(report["failures"])
+
+    def assert_failure_names(self, report, *needles):
+        text = self.failures(report)
+        for needle in needles:
+            self.assertIn(needle, text)
+        self.assertEqual(report["status"], "fail")
+
+    def test_fixture_repo_passes_and_registers_both_areas(self):
+        report = self.validate()
+        self.assertEqual(report["status"], "pass", self.failures(report))
+        self.assertEqual(report["failures"], [])
+        self.assertEqual([area["id"] for area in report["areas"]], ["home-base", "packages"])
+        self.assertTrue(all(area["registered"] for area in report["areas"]))
+        self.assertEqual(report["checked"]["locks"], 2)
+        self.assertEqual(report["checked"]["manifests"], 2)
+
+    def test_distinct_pins_pass_but_shared_drift_still_fails(self):
+        root, area = self.root_lock(), self.area_lock("packages")
+        for name in DISTINCT_PINS:
+            self.assertNotEqual(SCOPE.resolve_input(area, "root", name)["identity"],
+                                SCOPE.resolve_input(root, "root", name)["identity"], name)
+            self.assertFalse([error for error in SCOPE.shared_pin_errors("packages", area, root)
+                              if "'%s'" % name in error], name)
+        self.assertNotEqual(SCOPE.resolve_input(area, "upstream", "nixpkgs")["identity"],
+                            SCOPE.resolve_input(root, "root", "nixpkgs")["identity"])
+        report = self.validate()
+        self.assertEqual(report["status"], "pass", self.failures(report))
+        self.assertNotEqual(
+            SCOPE.resolve_input(root, "area-packages", "nix-stock")["identity"],
+            SCOPE.resolve_input(root, "root", "nix-stock")["identity"])
+        self.assertFalse([error for error in SCOPE.composed_shared_pin_errors(
+            "packages", root, "area-packages") if "'nix-stock'" in error])
+        area["nodes"]["nixpkgs"]["locked"]["rev"] = "standalone-drift-rev"
+        self.assertTrue(any("'nixpkgs'" in error and "drift" in error
+                            for error in SCOPE.shared_pin_errors("packages", area, root)))
+
+    def test_shared_pin_drift_fails_with_owner_and_dependency(self):
+        lock = self.area_lock("packages")
+        lock["nodes"]["nixpkgs"]["locked"]["rev"] = "standalone-drift-rev"
+        lock["nodes"]["nixpkgs"]["locked"]["narHash"] = "sha256-standalone-drift"
+        self.save_area_lock("packages", lock)
+        self.assert_failure_names(self.validate(), "packages", "'nixpkgs'", "drift")
+
+    def test_composed_shared_pin_drift_fails_with_owner_and_dependency(self):
+        lock = self.root_lock()
+        lock["nodes"]["area-packages"]["inputs"]["nixpkgs"] = "nixpkgs_2"
+        self.save_root_lock(lock)
+        self.assert_failure_names(self.validate(), "packages", "'nixpkgs'", "drift")
+
+    def test_missing_pin_fails_by_name(self):
+        lock = self.area_lock("packages")
+        del lock["nodes"]["nixpkgs"]
+        self.save_area_lock("packages", lock)
+        self.assert_failure_names(self.validate(), "missing pin", "nixpkgs")
+
+    def test_dependency_on_root_fails_with_owner_and_dependency(self):
+        lock = self.area_lock("packages")
+        lock["nodes"]["root-path"] = {"locked": {"type": "path", "path": "../.."},
+                                      "original": {"type": "path", "path": "../.."}, "parent": []}
+        lock["nodes"]["root"]["inputs"]["root"] = "root-path"
+        self.save_area_lock("packages", lock)
+        self.assert_failure_names(self.validate(), "packages", "depends on root", "reversed")
+
+    def test_absolute_local_path_fails_with_owner_input_and_path(self):
+        lock = self.area_lock("packages")
+        absolute = str(self.repo.resolve())
+        lock["nodes"]["checkout"] = {"locked": {"type": "path", "path": absolute},
+                                     "original": {"type": "path", "path": absolute},
+                                     "parent": []}
+        lock["nodes"]["root"]["inputs"]["checkout"] = "checkout"
+        self.save_area_lock("packages", lock)
+        self.assert_failure_names(self.validate(), "packages", "'checkout'", absolute)
+
+    def test_ambiguous_local_edge_fails_by_name(self):
+        lock = self.area_lock("home-base")
+        lock["nodes"]["packages"]["parent"] = ["wrong-parent"]
+        self.save_area_lock("home-base", lock)
+        self.assert_failure_names(self.validate(), "ambiguous local edge", "home-base", "packages")
+
+    def test_reversed_dag_edge_fails_with_owner_and_dependency(self):
+        lock = self.area_lock("packages")
+        lock["nodes"]["home-base"] = {"locked": {"type": "path", "path": "../home-base"},
+                                      "original": {"type": "path", "path": "../home-base"},
+                                      "parent": []}
+        lock["nodes"]["root"]["inputs"]["home-base"] = "home-base"
+        self.save_area_lock("packages", lock)
+        self.assert_failure_names(self.validate(), "packages", "home-base",
+                                  "reverses the declared DAG")
+
+    def test_undeclared_sibling_edge_fails_with_owner_and_dependency(self):
+        lock = self.area_lock("packages")
+        lock["nodes"]["home-base"] = {"locked": {"type": "path", "path": "../home-base"},
+                                      "original": {"type": "path", "path": "../home-base"},
+                                      "parent": []}
+        lock["nodes"]["root"]["inputs"]["home-base"] = "home-base"
+        self.save_area_lock("packages", lock)
+        self.assert_failure_names(self.validate(dag={}), "packages", "home-base", "not a declared")
+
+    def test_unregistered_production_area_fails_by_name(self):
+        shutil.copytree(self.repo / "flakes" / "packages", self.repo / "flakes" / "orphan")
+        self.save_area_json("orphan", {"id": "orphan", "systems": ["aarch64-darwin"]})
+        self.assert_failure_names(self.validate(), "orphan", "unregistered production area")
+
+    def test_registered_area_without_manifest_fails_by_name(self):
+        (self.repo / "flakes" / "home-base" / "area.json").unlink()
+        self.assert_failure_names(self.validate(), "home-base",
+                                  "no flakes/home-base/area.json manifest")
+
+    def test_missing_manifest_registration_fails_by_name(self):
+        dependabot = self.repo / ".github" / "dependabot.yml"
+        dependabot.write_text(dependabot.read_text().replace("      - /flakes/home-base\n", ""))
+        self.assert_failure_names(self.validate(), "home-base", "Dependabot", "not covered")
+
+    def test_cooldown_below_the_age_policy_fails(self):
+        dependabot = self.repo / ".github" / "dependabot.yml"
+        dependabot.write_text(dependabot.read_text().replace("default-days: 7", "default-days: 3"))
+        self.assert_failure_names(self.validate(), "cools down for 3 days", "expected at least 7")
+
+    def test_declared_system_without_checks_fails_by_name(self):
+        checks = json.loads(json.dumps(self.checks))
+        del checks["home-base"]["aarch64-linux"]
+        self.assert_failure_names(self.validate(checks=checks), "home-base", "aarch64-linux",
+                                  "no checks")
+
+    def test_checks_on_an_undeclared_system_fail_by_name(self):
+        checks = json.loads(json.dumps(self.checks))
+        checks["home-base"]["x86_64-darwin"] = ["shell-render"]
+        self.assert_failure_names(self.validate(checks=checks), "home-base", "x86_64-darwin",
+                                  "does not declare")
+
+    def test_unsupported_system_fails_by_name(self):
+        manifest = self.area_json("home-base")
+        manifest["systems"].append("riscv64-linux")
+        self.save_area_json("home-base", manifest)
+        self.assert_failure_names(self.validate(), "home-base", "unsupported system",
+                                  "riscv64-linux")
+
+    def test_empty_system_set_fails_by_name(self):
+        manifest = self.area_json("home-base")
+        manifest["systems"] = []
+        self.save_area_json("home-base", manifest)
+        self.assert_failure_names(self.validate(), "home-base", "nonempty")
+
+    def test_area_id_must_match_directory(self):
+        manifest = self.area_json("packages")
+        manifest["id"] = "wrong"
+        self.save_area_json("packages", manifest)
+        self.assert_failure_names(self.validate(), "packages", "wrong")
+
+    def test_registered_input_path_must_match_directory(self):
+        lock = self.root_lock()
+        lock["nodes"]["area-packages"]["locked"]["path"] = "./flakes/other"
+        lock["nodes"]["area-packages"]["original"]["path"] = "./flakes/other"
+        self.save_root_lock(lock)
+        self.assert_failure_names(self.validate(), "area-packages", "flakes/packages")
+
+    def test_missing_checks_inventory_is_not_a_pass(self):
+        self.assert_failure_names(self.validate(checks={}), "no checks inventory", "packages")
+
+    def test_cli_validate_current_repo_passes_with_no_areas(self):
+        result = subprocess.run([sys.executable, str(SCRIPT), "validate", "--root", str(REPO),
+                                 "--json"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["status"], "pass")
+        self.assertEqual(report["areas"], [])
+        self.assertEqual(report["failures"], [])
+
+    def test_cli_validate_fixture_fails_by_name_with_json_report(self):
+        lock = self.area_lock("packages")
+        lock["nodes"]["nixpkgs"]["locked"]["rev"] = "cli-drift-rev"
+        self.save_area_lock("packages", lock)
+        result = subprocess.run([sys.executable, str(SCRIPT), "validate", "--root", str(self.repo),
+                                 "--checks", str(FIXTURES / "checks.json"),
+                                 "--dag", str(FIXTURES / "dag.json"), "--json"],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["status"], "fail")
+        self.assertTrue(any("packages" in failure and "nixpkgs" in failure
+                            for failure in report["failures"]))
+
+    def test_manifest_coverage_rule_names_every_uncovered_area(self):
+        uncovered = ("version: 2\nupdates:\n  - package-ecosystem: nix\n    directory: /\n"
+                     "    cooldown:\n      default-days: 7\n")
+        errors = SCOPE.manifest_coverage_errors(["fly", "packages"], uncovered)
+        self.assertEqual(len(errors), 2)
+        self.assertTrue(all("Dependabot" in error for error in errors))
+        self.assertTrue(any("fly" in error for error in errors))
+        self.assertTrue(any("packages" in error for error in errors))
+
+
+if __name__ == "__main__":
+    unittest.main()
