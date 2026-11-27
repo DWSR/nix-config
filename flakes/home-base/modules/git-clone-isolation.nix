@@ -7,7 +7,7 @@
 let
   cfg = config.programs.git-clone-isolation;
 
-  basePackage = pkgs.callPackage ../../scripts/git-clone-isolation.nix { };
+  basePackage = pkgs.callPackage ../scripts/git-clone-isolation.nix { };
 
   wrappedPackage = pkgs.writeShellApplication {
     name = "git-cache-clone";

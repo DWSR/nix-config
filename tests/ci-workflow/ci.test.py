@@ -24,7 +24,14 @@ SCRIPT = REPO / "scripts" / "flake-scope.py"
 CI = REPO / ".github" / "workflows" / "ci.yml"
 FIXTURES = REPO / "tests" / "flake-layout" / "fixtures" / "scope"
 FLY_CHECKS = ["fly-app-consumer", "fly-app-image", "fly-app-module"]
-HOME_BASE_CHECKS = ["shell-render", "tailscale-serve-render"]
+HOME_BASE_CHECKS = [
+    "git-cache-clone",
+    "git-cache-clone-package",
+    "git-clone-isolation",
+    "git-clone-isolation-package",
+    "shell-render",
+    "tailscale-serve-render",
+]
 HOME_BASE_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 PACKAGES_CHECKS = ["overlay-metadata"]
 PACKAGES_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
