@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * validation.test.js — failure-case + syntax-gate assertions (Task 8.2).
+ * validation.test.js — failure-case + syntax-gate assertions (macos-desktop).
  *
  * 4.3: each malformed binding set must ABORT `nix eval` of the renderer, and
  *      the stderr must name the offending binding/hotkey (the renderer's

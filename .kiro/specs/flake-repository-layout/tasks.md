@@ -129,7 +129,7 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
   - _Boundary: `flake.nix` watchdog host wiring only, `checks/integration/` watchdog wiring_
   - _Requirements: 4.1, 4.2, 6.4, 6.5_
 
-- [ ] 20. Register desktop rendering and packaging
+- [x] 20. Register desktop rendering and packaging
   - Move the bundle/annotations and keybinding/Deskflow renderers with local syntax and render checks. Reuse the extracted integration callers for the real bindings.
   - Done when host-free rendering and the native package proof pass while root still verifies the application inventory and bindings.
   - _Boundary: `flakes/macos-desktop/`, Hammerspoon packaging and keybindings, Deskflow module/fixtures, `flake.nix`, `flake.lock`_
@@ -356,3 +356,4 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
 - Root desktop host assertions for Hammerspoon base/mic-mute/caffeinate/timezone now live in `checks/integration/desktop.nix` as functions taking the real personal-host config; selectors, gates and drvPaths are unchanged. Watchdog/Deskflow remain for tasks 18/19.
 - Deskflow is split into a host-free renderer proof (`tests/deskflow/`) and a real forced-on host-wiring proof (`checks/integration/deskflow.nix`); both root selectors and drvPaths are unchanged. The modal-suppression list is intentionally duplicated so the host proof does not depend on renderer fixtures. Watchdog wiring is untouched.
 - `hammerspoon-deskflow-watchdog-wiring` now lives in `checks/integration/watchdog.nix` with its host/fixture variants unchanged (drv/out identical). Standalone watchdog C/Lua tests, render and semantic checks remain at root.
+- `flakes/macos-desktop` owns Hammerspoon packaging/annotations/keybindings and the Deskflow renderer/module/fixtures plus host-free render and native package checks; root keeps the real-host wiring/semantic/watchdog checks and aliases the area checks. The root keybindings alias uses the same derivation in the root pin context; only standalone source-path naming differs. The pre-existing `tests/git-mcp/hm-render.test.js` terminal-attrset failure reproduces at HEAD and is unrelated.

@@ -1272,7 +1272,7 @@ test('git-mcp check extraction accepts blank lines after the binding', () => {
   assert.notEqual(fixture, flake, 'fixture adds blank lines after the git-mcp binding');
   const check = assertGitMcpCheckWiring(fixture);
   assert.match(check, /node --test tests\/git-mcp\/upstream-isolation\.test\.js/);
-  assert.doesNotMatch(check, /hammerspoon-keybindings/);
+  assert.doesNotMatch(check, /opencode-pinned/);
 });
 
 test('personal host renders its signing enrollment', () => {
@@ -1526,15 +1526,15 @@ test('enabled signing rejects unpadded partial SSH-SK Base64', () => {
 
 test('git-mcp check extraction ignores unrelated following comments', () => {
   const flake = fs.readFileSync(flakePath, 'utf8');
-  const hammerspoonComment = '\n\n          # Renderer + syntax-gate verification for hammerspoon-keybindings';
+  const followingComment = '\n\n          # The host report resolves `pkgs.opencode-pinned` for the current';
   const rewordedComment = '\n\n          # An unrelated check follows this git-mcp contract';
-  const fixture = flake.replace(hammerspoonComment, rewordedComment);
+  const fixture = flake.replace(followingComment, rewordedComment);
 
-  assert.notEqual(fixture, flake, 'fixture rewords the unrelated Hammerspoon comment');
+  assert.notEqual(fixture, flake, 'fixture rewords the unrelated following comment');
   assert.match(fixture, /git-mcp =\n\s+pkgs\.runCommand "git-mcp"/);
   const check = assertGitMcpCheckWiring(fixture);
   assert.match(check, /node --test tests\/git-mcp\/upstream-isolation\.test\.js/);
-  assert.doesNotMatch(check, /hammerspoon-keybindings/);
+  assert.doesNotMatch(check, /opencode-pinned/);
 });
 
 test('git-mcp check uses Nix Go to run both Go modules before isolated Node suites', () => {

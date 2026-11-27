@@ -242,6 +242,13 @@ class FlakeScopeTests(unittest.TestCase):
             "nixvim-smoke-fixture",
             "nixvim-textobjects-keymaps-fixture",
         ]
+        macos_desktop_darwin = [
+            "deskflow-render",
+            "hammerspoon-annotations",
+            "hammerspoon-keybindings",
+            "hammerspoon-package",
+        ]
+        macos_desktop_linux = ["deskflow-render", "hammerspoon-keybindings"]
         inventories = {
             "checks": {
                 "fly": {"aarch64-linux": ["fly-app-image", "fly-app-module"]},
@@ -255,13 +262,18 @@ class FlakeScopeTests(unittest.TestCase):
                     "aarch64-linux": nixvim,
                     "x86_64-darwin": nixvim,
                 },
+                "macos-desktop": {
+                    "aarch64-darwin": macos_desktop_darwin,
+                    "aarch64-linux": macos_desktop_linux,
+                    "x86_64-darwin": macos_desktop_darwin,
+                },
                 "packages": {
                     "aarch64-darwin": packages,
                     "aarch64-linux": packages,
                     "x86_64-darwin": packages,
                 },
             },
-            "dag": {"fly": [], "home-base": ["packages"], "nixvim": ["packages"], "packages": []},
+            "dag": {"fly": [], "home-base": ["packages"], "macos-desktop": [], "nixvim": ["packages"], "packages": []},
         }
         with tempfile.TemporaryDirectory() as workdir:
             paths = {}
@@ -276,9 +288,9 @@ class FlakeScopeTests(unittest.TestCase):
         report = json.loads(result.stdout)
         self.assertEqual(report["status"], "pass", report["failures"])
         self.assertEqual([area["id"] for area in report["areas"]],
-                         ["fly", "home-base", "nixvim", "packages"])
-        self.assertEqual(report["checked"]["locks"], 4)
-        self.assertEqual(report["checked"]["manifests"], 4)
+                         ["fly", "home-base", "macos-desktop", "nixvim", "packages"])
+        self.assertEqual(report["checked"]["locks"], 5)
+        self.assertEqual(report["checked"]["manifests"], 5)
         self.assertEqual(report["failures"], [])
 
     def test_cli_validate_fixture_fails_by_name_with_json_report(self):

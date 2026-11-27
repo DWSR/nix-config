@@ -78,6 +78,18 @@
       inputs.packages.follows = "area-packages";
     };
 
+    # macOS desktop area (spec flake-repository-layout, task 20): Hammerspoon
+    # packaging/annotations, the `home.hammerspoon` and `home.deskflow`
+    # modules, and their host-free renderers live in
+    # `flakes/macos-desktop/`. Root imports the named HM modules, delegates the
+    # package overlay through `custom-packages`, and keeps the real-host
+    # wiring/semantic selectors. The shared pin follows the root so standalone
+    # and composed package contexts stay identical.
+    area-macos-desktop = {
+      url = "path:./flakes/macos-desktop";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Sandbox image builder for the fabro Lima VM guest
     # (configurations/fabro-vm): the pinned pdtpartners/nix-snapshotter,
     # consumed through its `overlays.default` so the guest's
@@ -528,6 +540,9 @@
 
           desktopIntegration = import ./checks/integration/desktop.nix {
             inherit pkgs;
+            renderHammerspoon = inputs.area-macos-desktop.lib.renderHammerspoon {
+              inherit (pkgs) lib;
+            };
           };
 
           deskflowIntegration = import ./checks/integration/deskflow.nix {
@@ -817,9 +832,12 @@
           # with no host switch or Accessibility grant (Req 4.1, 4.4).
           hammerspoonChecks = pkgs.lib.optionalAttrs (system == "aarch64-darwin") (
             let
-              hsFixtures = import ./tests/hammerspoon-keybindings/fixtures.nix;
-              mkSemanticCheck = import ./home-manager/common/hammerspoon-keybindings/semantic-check.nix {
+              hsFixtures = import inputs.area-macos-desktop.lib.hammerspoonFixtures;
+              mkSemanticCheck = inputs.area-macos-desktop.lib.mkHammerspoonSemanticCheck {
                 inherit pkgs;
+                inherit (pkgs) lib;
+              };
+              renderHammerspoon = inputs.area-macos-desktop.lib.renderHammerspoon {
                 inherit (pkgs) lib;
               };
               deskflowProcessSnapshot =
@@ -872,18 +890,14 @@
               deskflowWatchdogSemantic = mkSemanticCheck deskflowWatchdogSemanticConfig;
               deskflowWatchdogBogusApi = "deskflowWatchdogBogusApi";
               deskflowWatchdogBogusInit = pkgs.writeText "hammerspoon-deskflow-watchdog-bogus.lua" (
-                import ./home-manager/common/hammerspoon-keybindings/render.nix
-                  {
-                    inherit (pkgs) lib;
+                renderHammerspoon (
+                  deskflowWatchdogSemanticConfig
+                  // {
+                    extraConfig = deskflowWatchdogServerContribution + ''
+                      hs.${deskflowWatchdogBogusApi}.start()
+                    '';
                   }
-                  (
-                    deskflowWatchdogSemanticConfig
-                    // {
-                      extraConfig = deskflowWatchdogServerContribution + ''
-                        hs.${deskflowWatchdogBogusApi}.start()
-                      '';
-                    }
-                  )
+                )
               );
               # The negative check re-runs the SAME lua-language-server gate as
               # mkSemanticCheck on the bogus fixture. semantic-check.nix keeps its
@@ -891,11 +905,7 @@
               # as workspace.library, `hs` deliberately NOT a declared global (so
               # member-checking stays on), undefined-field/global forced to Error,
               # checkThirdParty=false to stay offline.
-              bogusInit = pkgs.writeText "hammerspoon-init-bogus.lua" (
-                import ./home-manager/common/hammerspoon-keybindings/render.nix {
-                  inherit (pkgs) lib;
-                } hsFixtures.bogus
-              );
+              bogusInit = pkgs.writeText "hammerspoon-init-bogus.lua" (renderHammerspoon hsFixtures.bogus);
               negativeLuarc = pkgs.writeText "hammerspoon-luarc-negative.json" (
                 builtins.toJSON {
                   runtime.version = "Lua 5.4";
@@ -911,11 +921,7 @@
               );
             in
             {
-              hammerspoon-package = pkgs.runCommand "hammerspoon-package" { } ''
-                test -x ${pkgs.hammerspoon}/Applications/Hammerspoon.app/Contents/MacOS/Hammerspoon
-                test -f ${pkgs.hammerspoon}/Applications/Hammerspoon.app/Contents/Resources/docs.json
-                touch $out
-              '';
+              hammerspoon-package = inputs.area-macos-desktop.checks.${system}.hammerspoon-package;
 
               hammerspoon-deskflow-watchdog-tests =
                 pkgs.runCommand "hammerspoon-deskflow-watchdog-tests"
@@ -1147,15 +1153,13 @@
           # Deskflow checks (deskflow-config spec tasks 4.1/4.2; design
           # "#### flake.nix checks (aarch64-darwin)" and "## Testing
           # Strategy"). `deskflow-render` is host-free: the fixture/render
-          # proof lives under `tests/deskflow/` and never reads a host
+          # proof lives with the `macos-desktop` area and never reads a host
           # configuration. `deskflow-host-wiring` consumes the actual
           # personal host with its enabled path forced on, through the root
           # integration helper. Both selectors keep their aarch64-darwin
           # gate.
           deskflowChecks = pkgs.lib.optionalAttrs (system == "aarch64-darwin") {
-            deskflow-render = import ./tests/deskflow/render.test.nix {
-              inherit pkgs;
-            };
+            deskflow-render = inputs.area-macos-desktop.checks.${system}.deskflow-render;
 
             deskflow-host-wiring = deskflowIntegration.mkDeskflowHostWiring {
               hostName = "Brandons-MacBook-Pro";
@@ -3856,33 +3860,6 @@
                 touch $out
               '';
 
-          # Renderer + syntax-gate verification for hammerspoon-keybindings
-          # (Task 8.2). System-agnostic — pure `nix eval` of render.nix over
-          # fixtures.nix plus `luac -p` (the exact gate checked-config.nix
-          # runs), so it needs no Hammerspoon bundle or host (Req 4.4) and lives
-          # here rather than the aarch64-gated `hammerspoonChecks`. The node
-          # tests assert render content per action type (4.2), eval-abort on
-          # malformed sets (4.3), and luac accept/reject on valid/broken Lua
-          # (5.1/5.3). `pkgs.lua5_4` supplies the `luac` parser binary.
-          hammerspoon-keybindings =
-            pkgs.runCommand "hammerspoon-keybindings"
-              {
-                nativeBuildInputs = [
-                  pkgs.nix
-                  pkgs.nodejs
-                  pkgs.lua5_4
-                ];
-              }
-              ''
-                export HOME=$(mktemp -d)
-                export NIX_CONFIG="experimental-features = nix-command flakes"
-                cp -R ${./.} source
-                chmod -R u+w source
-                cd source
-                node --test tests/hammerspoon-keybindings/
-                touch $out
-              '';
-
           opencode-turn-timestamps-tests =
             pkgs.runCommand "opencode-turn-timestamps-tests"
               {
@@ -4165,12 +4142,31 @@
                           "nixvim-textobjects-keymaps-fixture"
                         ];
                       };
+                      macos-desktop = {
+                        aarch64-darwin = [
+                          "deskflow-render"
+                          "hammerspoon-annotations"
+                          "hammerspoon-keybindings"
+                          "hammerspoon-package"
+                        ];
+                        x86_64-darwin = [
+                          "deskflow-render"
+                          "hammerspoon-annotations"
+                          "hammerspoon-keybindings"
+                          "hammerspoon-package"
+                        ];
+                        aarch64-linux = [
+                          "deskflow-render"
+                          "hammerspoon-keybindings"
+                        ];
+                      };
                     }
                   );
                   dag = pkgs.writeText "flake-layout-dag.json" (
                     builtins.toJSON {
                       fly = [ ];
                       home-base = [ "packages" ];
+                      macos-desktop = [ ];
                       nixvim = [ "packages" ];
                       packages = [ ];
                     }
@@ -4204,6 +4200,14 @@
             ];
             hammerspoon = hammerspoonChecks;
             deskflow = deskflowChecks;
+            # The host-free keybinding renderer/syntax suite moved to the
+            # macos-desktop area; this published name aliases the area check in
+            # the root pin context on every supported system.
+            macos-desktop = compat.reExport {
+              origin = "macos-desktop";
+              names = [ "hammerspoon-keybindings" ];
+              source = inputs.area-macos-desktop.checks.${system};
+            };
             agentmemory = agentMemoryChecks;
             gh-stack = ghStackMcpChecks;
             # Git isolation moved to the home-base area (spec

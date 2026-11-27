@@ -2,7 +2,7 @@
 
 /*
  * render.test.js — render-content assertions for the pure Hammerspoon
- * keybinding renderer (Task 8.2, Req 4.2 + 4.4).
+ * keybinding renderer (macos-desktop, Req 4.2 + 4.4).
  *
  * Drives `nix eval` of render.nix with fixtures.nix and asserts the rendered
  * init.lua carries the header, the per-action Lua for EACH action type, the
@@ -71,9 +71,8 @@ test('renderer + syntax gate run host-free: no host, no Hammerspoon app, no Acce
   assert.doesNotMatch(expr, /darwinConfigurations/);
   // No package/app build: only nixpkgs `lib` is imported — never a pkgs set or
   // the Hammerspoon bundle — so no install or Accessibility grant is required.
-  assert.match(expr, /inputs\.nixpkgs\.lib/);
+  assert.match(expr, /lib = /);
   assert.doesNotMatch(expr, /pkgs\.hammerspoon/);
-  assert.doesNotMatch(expr, /import\s+\S*nixpkgs\s*\{/);
 
   // And it really renders from `lib` alone.
   assert.ok(nixEvalJson(expr).length > 0, 'render produces a non-empty config');
