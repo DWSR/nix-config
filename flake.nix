@@ -469,6 +469,19 @@
           gitCacheClone = pkgs.callPackage ./scripts/git-clone-isolation.nix { };
           fabroTailscaleReconcile = pkgs.callPackage ./scripts/fabro-tailscale-reconcile.nix { };
 
+          # Root-only repository checks. The bodies live in
+          # `checks/repo.nix`; the sources, package set, treefmt eval, and
+          # Fabro flake data are supplied here so every moved check keeps
+          # its original inputs and platform gate.
+          repoChecks = import ./checks/repo.nix {
+            inherit pkgs system self;
+            src = ./.;
+            fabroSrc = ./.fabro;
+            treefmtEval = treefmtEval.${system};
+            gitHooks = inputs.git-hooks;
+            fabroOverlay = outputs.overlays.fabro;
+          };
+
           opencodeTurnTimestampHosts = [
             "Brandons-MacBook-Pro"
           ];
@@ -1996,11 +2009,10 @@
         # composition-time `expected` list.
         compat.composeRoot {
           legacy = rec {
-            # Keep this block byte-identical until task 47 extracts it; only
-            # the origin wiring changes in this slice.
+            # Task 12 moved the root-only repository checks to
+            # `checks/repo.nix`; keep the remaining block byte-identical until
+            # task 47 extracts it.
             /*nixfmt:disable*/
-          formatting = treefmtEval.${system}.config.build.check self;
-
           subagent-context-budget-tests =
             pkgs.runCommand "subagent-context-budget-tests"
               {
@@ -4360,24 +4372,6 @@
                 printf '%s\n' "$guestReport" > "$out"
               '';
 
-          # Regression gate for the aarch64-linux dev shell: `nix develop` on
-          # the fabro VM must expose prek (the canonical hooks) and the pinned
-          # fabro CLI (`fabro validate`), or Kiro/oneshot runs are blocked.
-          aarch64-linux-devshell =
-            let
-              inputNames = map (p: p.name or "") self.devShells.aarch64-linux.default.buildInputs;
-              hasPackage = prefix: pkgs.lib.any (name: pkgs.lib.hasPrefix prefix name) inputNames;
-              missing = builtins.filter (p: !(hasPackage p)) [
-                "prek-"
-                "fabro-"
-              ];
-            in
-            assert pkgs.lib.assertMsg (missing == [ ])
-              "aarch64-linux-devshell: `nix develop` is missing [ ${pkgs.lib.concatStringsSep ", " missing} ]; the fabro guest cannot run prek or fabro validate.";
-            pkgs.runCommand "aarch64-linux-devshell" { } ''
-              touch $out
-            '';
-
           # Pinned-input check for the sandbox image (nix-built-container-for-
           # default-fabro-environmen spec, task 7.1; design "Repository Checks
           # → Implementation Notes"; requirements 2.2, 2.3, 6.1, 6.2). The
@@ -4732,52 +4726,6 @@
               touch $out
             '';
 
-          # Agent workflows inherit the runner's deepseek-v4.1-flash default;
-          # ensure a saturated OpenCode Go cell fails over to the
-          # ChatGPT-backed gpt-6-luna target instead of ending the run. The
-          # same offline check also runs the oneshot workflow unit tests.
-          fabro-workflows-model-fallbacks =
-            pkgs.runCommand "fabro-workflows-model-fallbacks"
-              {
-                nativeBuildInputs = [
-                  pkgs.git
-                  pkgs.python3
-                ];
-              }
-              ''
-                export HOME=$(mktemp -d)
-                cp -R ${./.} source
-                chmod -R u+w source
-                cd source
-                python3 tests/fabro-workflows/model-fallbacks.test.py
-                python3 tests/fabro-workflows/oneshot-salvage.test.py
-                python3 tests/fabro-workflows/oneshot-triage.test.py
-                python3 tests/fabro-workflows/oneshot-typed-result.test.py
-                python3 tests/fabro-workflows/oneshot-rate-limit.test.py
-                python3 tests/fabro-workflows/routing.test.py
-                python3 tests/oneshot-workflow.test.py
-                touch $out
-              '';
-
-          # Dependency-release cooldown policy (issue #241): every package
-          # manager in use here must refuse versions published less than seven
-          # days ago. The test is offline and reads the manifests, the
-          # per-project npm configs, `uv.toml`, and `.github/dependabot.yml`
-          # (the only release-age control Cargo, Go, Nix, and Actions have).
-          dependency-cooldown =
-            pkgs.runCommand "dependency-cooldown"
-              {
-                nativeBuildInputs = [ pkgs.python3 ];
-              }
-              ''
-                export HOME=$(mktemp -d)
-                cp -R ${./.} source
-                chmod -R u+w source
-                cd source
-                python3 tests/dependency-cooldown/cooldown.test.py
-                touch $out
-              '';
-
           # Pre-migration compatibility baseline (spec
           # flake-repository-layout, task 1; Requirements 3.1, 3.2, 3.5, 4.1,
           # 4.4, 6.5). The committed baseline records the pre-split selectors,
@@ -4881,117 +4829,14 @@
                   --output "$out"
               '';
 
-          pre-commit-check = inputs.git-hooks.lib.${system}.run {
-            src = ./.;
-            package = pkgs.prek;
-
-            hooks = {
-              # Formatting
-              nixfmt.enable = true;
-
-              # Linters
-              statix = {
-                enable = true;
-                settings.config = "./.statix.toml";
-              };
-
-              deadnix.enable = true;
-
-              markdownlint = {
-                enable = true;
-                files = "^\\.fabro/.*\\.md$";
-                settings.configuration = {
-                  # Workflow prompts are templates with intentional long lines,
-                  # unspaced heading interpolations, continued list numbering,
-                  # inline HTML in {{ ... }} interpolations, and padded code
-                  # spans. Lint everything else.
-                  MD013 = false;
-                  MD018 = false;
-                  MD029 = false;
-                  MD031 = false;
-                  MD033 = false;
-                  MD038 = false;
-                };
-              };
-
-              shellcheck = {
-                enable = true;
-                files = "^scripts/pin-workflow-versions\\.sh$";
-              };
-
-              shfmt = {
-                enable = true;
-                files = "^scripts/pin-workflow-versions\\.sh$";
-                settings = {
-                  language-dialect = "bash";
-                  indent = 2;
-                };
-              };
-
-              gitleaks = {
-                enable = true;
-                name = "gitleaks";
-                # git-hooks.nix already appends
-                # `git --pre-commit --redact --staged --verbose` as args.
-                entry = "${pkgs.gitleaks}/bin/gitleaks";
-                language = "system";
-                pass_filenames = false;
-              };
-
-              dependency-cooldown = {
-                enable = true;
-                name = "dependency-cooldown";
-                entry = "${pkgs.python3}/bin/python3 tests/dependency-cooldown/cooldown.test.py";
-                language = "system";
-                pass_filenames = false;
-              };
-
-              flake-checker = {
-                enable = true;
-                # flake-checker 0.2.11 (shipped by both nixpkgs 25.11 and
-                # 26.05) carries a baked-in allowlist of "supported" nixpkgs
-                # branches that predates 26.05, so it false-flags the
-                # nixpkgs-26.05-darwin input as unsupported and fails the hook.
-                # Disable ONLY that sub-check via its env toggle, and relax the
-                # built-in 30-day outdated-input threshold to 90 days via CEL
-                # while retaining the owner check. Drop this override once a
-                # flake-checker that recognizes 26.05 lands in nixpkgs.
-                entry = pkgs.lib.mkForce "${pkgs.writeShellScript "flake-checker-skip-supported" ''
-                  export NIX_FLAKE_CHECKER_CHECK_SUPPORTED=false
-                  exec ${pkgs.flake-checker}/bin/flake-checker -f -c 'numDaysOld < 90 && owner == "NixOS"' "$@"
-                ''}";
-              };
-
-              # Custom guards
-              no-tmp-paths = {
-                enable = true;
-                name = "No /tmp/ paths in nix files";
-                entry = "${pkgs.gnugrep}/bin/grep -rn '/tmp/' --include='*.nix'";
-                language = "system";
-                files = "\\.nix$";
-                pass_filenames = false;
-              };
-
-              no-builtins-fetch = {
-                enable = true;
-                name = "No builtins.fetchGit/fetchTarball";
-                entry = "${pkgs.bash}/bin/bash -c '${pkgs.gnugrep}/bin/grep -rn \"builtins\\.fetchGit\\|builtins\\.fetchTarball\\|builtins\\.fetchurl\" --include=\"*.nix\" --exclude=flake.nix && exit 1 || exit 0'";
-                language = "system";
-                pass_filenames = false;
-              };
-
-              no-hardcoded-users = {
-                enable = true;
-                name = "No hardcoded /Users/ in module code";
-                entry = "${pkgs.bash}/bin/bash -c '${pkgs.gnugrep}/bin/grep -rn \"/Users/\" --include=\"*.nix\" --exclude=flake.nix | ${pkgs.gnugrep}/bin/grep -v \"\\$\\{\" && exit 1 || exit 0'";
-                language = "system";
-                pass_filenames = false;
-              };
-            };
-          };
             /*nixfmt:enable*/
           };
           origins = {
+            # Root-only repository checks extracted to `checks/repo.nix`.
+            # `fabro-workflows-validate` keeps its artifact gate in the
+            # `fabro` origin below; the remaining selectors stay available on
+            # every system, as before.
+            repo = builtins.removeAttrs repoChecks [ "fabro-workflows-validate" ];
             # Area scope/lock gate (tasks 5 and 9; Requirements 2.4, 2.5, 5.1,
             # 5.2, 5.4, 6.5). Named origin so nixfmt and duplicate-origin
             # detection cover it. The first real area supplies its check and
@@ -5332,25 +5177,7 @@
             /*nixfmt:enable*/
             };
             fabro = pkgs.lib.optionalAttrs (builtins.elem system fabroSystems) {
-            /*nixfmt:disable*/
-          # Offline parse/validate of every committed workflow package. The
-          # pinned fabro overlay ships artifacts for aarch64-darwin and
-          # aarch64-linux; the x86_64 systems keep the check absent rather
-          # than failing evaluation.
-          fabro-workflows-validate =
-            let
-              inherit ((pkgs.extend outputs.overlays.fabro)) fabro;
-            in
-            pkgs.runCommand "fabro-workflows-validate" { nativeBuildInputs = [ fabro ]; } ''
-              export HOME=$(mktemp -d)
-              cp -R ${./.fabro} .fabro
-              chmod -R u+w .fabro
-              for workflow in .fabro/workflows/*/workflow.fabro; do
-                fabro validate --quiet --no-upgrade-check "$workflow"
-              done
-              touch $out
-            '';
-            /*nixfmt:enable*/
+              inherit (repoChecks) fabro-workflows-validate;
             };
             linux = pkgs.lib.optionalAttrs (system == "aarch64-linux") {
             /*nixfmt:disable*/
@@ -5507,70 +5334,11 @@
 
       devShells = forAllSystems (
         system:
-        let
+        import ./flake/dev.nix {
+          inherit system fabroSystems;
           pkgs = nixpkgs.legacyPackages.${system};
-          preCommitCheck = self.checks.${system}.pre-commit-check;
-          # The generated .pre-commit-config.yaml nix store path
-          preCommitConfig = preCommitCheck.config.configFile;
-          sopsNixSudo = pkgs.writeShellApplication {
-            name = "sops-nix-sudo";
-            text = ''
-              exec /usr/bin/sudo SOPS_AGE_KEY_FILE=/var/lib/sops-nix/key.txt ${pkgs.sops}/bin/sops "$@"
-            '';
-          };
-          # The upstream fabro release ships aarch64-darwin and aarch64-linux
-          # artifacts (overlays/fabro.nix). Provide it on both so the dev
-          # shell can run `fabro validate` on the fabro Lima guest; the
-          # x86_64 systems keep an evaluable shell without the CLI.
-          fabroPackages =
-            if builtins.elem system fabroSystems then
-              [
-                (pkgs.extend self.overlays.fabro).fabro
-              ]
-            else
-              [ ];
-        in
-        {
-          default = pkgs.mkShell {
-            buildInputs =
-              preCommitCheck.enabledPackages
-              ++ fabroPackages
-              ++ [
-                pkgs.graphviz
-                pkgs.jq
-                pkgs.markdownlint-cli
-                pkgs.nodejs
-                # Run the git-hooks-generated config directly in this shell,
-                # e.g. `nix develop -c prek run --all-files`, which is what CI
-                # does. The shellHook above only symlinks the config for the
-                # globally installed hooks.
-                pkgs.prek
-                pkgs.shellcheck
-                pkgs.shfmt
-                # Available in-shell so operators can decrypt/edit secrets/*.yaml
-                # with the root-owned sops-nix age key. The wrapper invokes the
-                # pinned sops binary under sudo with SOPS_AGE_KEY_FILE set; see
-                # secrets/README.md for the operator runbook.
-                sopsNixSudo
-              ];
-
-            # Symlink .pre-commit-config.yaml for the global prek hook to find.
-            # We do NOT run prek install — hooks are installed globally via
-            # home-manager's git-hooks.nix module.
-            shellHook = ''
-              GIT_WC=$(${pkgs.git}/bin/git rev-parse --show-toplevel 2>/dev/null)
-              if [ -n "$GIT_WC" ]; then
-                config="${preCommitConfig}"
-                if [ -e "$config" ]; then
-                  if ! readlink "''${GIT_WC}/.pre-commit-config.yaml" >/dev/null 2>&1 \
-                    || [ "$(readlink "''${GIT_WC}/.pre-commit-config.yaml")" != "$config" ]; then
-                    [ -L "''${GIT_WC}/.pre-commit-config.yaml" ] && unlink "''${GIT_WC}/.pre-commit-config.yaml"
-                    ln -s "$config" "''${GIT_WC}/.pre-commit-config.yaml"
-                  fi
-                fi
-              fi
-            '';
-          };
+          checks = self.checks.${system};
+          fabroOverlay = outputs.overlays.fabro;
         }
       );
 
