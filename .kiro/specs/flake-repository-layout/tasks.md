@@ -104,7 +104,7 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
   - _Boundary: `flakes/home-base/` Git isolation, `tests/git-clone-isolation/`, Git isolation module/script and root selectors in `flake.nix`_
   - _Requirements: 2.2, 3.1, 3.3, 4.1_
 
-- [ ] 16. Register the editor flake and keep real-host checks
+- [x] 16. Register the editor flake and keep real-host checks
   - Export the Nixvim config and local tiers with the pinned package context and Stylix fixture. Keep the production package/keymap checks and segregate the two OpenCode launcher checks.
   - Done when standalone editor checks pass and the real host tiers still select the real editor package.
   - _Boundary: `flakes/nixvim/`, `home-manager/nixvim/`, editor overlay and editor/launcher wiring in `flake.nix`, `flake.lock`_
@@ -352,3 +352,4 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
 - `flakes/packages` owns the fixed/unstable overlays and the Tailscale pin; root delegates through `inputs.area-packages` and keeps `custom-packages`/the remaining mixed overlays until their consumers move. Package drvPaths and overlay names must match the pre-move baseline; `x86_64-darwin` area checks are evaluate-only (no builder) and must stay a named exception.
 - `flakes/home-base` owns the reusable shell/SSH/Git/GH/hook/Zellij/Tailscale-Serve modules and the zellij plug-in overlay; root keeps profile enablement and real-host checks. The root `personal-tailscale-service` check now runs only the small `personal-host.test.js`; its default sandboxed build remains blocked by the Lix nested-evaluator daemon and must not be reported as an unconditional pass.
 - Git isolation now lives in `flakes/home-base` (module, CLI, suite); both old root app/check names alias the area implementation, and the new root-only `git-clone-isolation-host` check retains the production-host wiring assertion. The area HM fixture renders at evaluation time to avoid the nested daemon.
+- `flakes/nixvim` owns the editor modules, tests and `shadowenv-vim` overlay; root keeps the real-host production checks and splits the two OpenCode launcher checks into their own `launchers` origin. The Darwin-only `pngpaste` gate in `img-clip.nix` keeps the Linux fixture evaluable without changing the Darwin host. `home-manager/common/agents/nvim-tailor.md` still names old editor paths (follow-up).

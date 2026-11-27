@@ -60,6 +60,24 @@
       inputs.packages.follows = "area-packages";
     };
 
+    # Nixvim area (spec flake-repository-layout, task 16): the reusable
+    # editor configuration, its Lua tier fixtures, and the shadowenv-vim
+    # editor package live in `flakes/nixvim/`. Root imports the named HM
+    # module with the host package set, delegates the overlay through
+    # `custom-packages`, and keeps the production host checks. The shared
+    # pin follows the root so the standalone and composed package contexts
+    # stay identical.
+    area-nixvim = {
+      url = "path:./flakes/nixvim";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
+      inputs.nixvim.follows = "nixvim";
+      inputs.stylix.follows = "stylix";
+      inputs.home-manager.follows = "home-manager";
+      inputs.nixneovimplugins.follows = "nixneovimplugins";
+      inputs.packages.follows = "area-packages";
+    };
+
     # Sandbox image builder for the fabro Lima VM guest
     # (configurations/fabro-vm): the pinned pdtpartners/nix-snapshotter,
     # consumed through its `overlays.default` so the guest's
@@ -623,13 +641,15 @@
             }
           ) opencodeTurnTimestampHosts;
 
-          # Nixvim tests (only available on aarch64-darwin where darwin configs exist)
+          # Nixvim checks (only available on aarch64-darwin where darwin configs
+          # exist). The two OpenCode launcher checks are defined here with the
+          # same tests and gate but are split out of the Nixvim origin below.
           nixvimTests =
             if system == "aarch64-darwin" then
               let
                 hmConfig = self.darwinConfigurations."Brandons-MacBook-Pro".config.home-manager.users.brandonmcnama;
                 nvimPackage = hmConfig.programs.nixvim.build.package;
-                testDir = ./home-manager/nixvim/tests;
+                testDir = ./flakes/nixvim/tests;
               in
               {
                 # Byte-identical disabled-path equivalence gate (both hosts).
@@ -4892,12 +4912,33 @@
                         x86_64-darwin = [ "overlay-metadata" ];
                         aarch64-linux = [ "overlay-metadata" ];
                       };
+                      nixvim = {
+                        aarch64-darwin = [
+                          "nixvim-config-fixture"
+                          "nixvim-integration-fixture"
+                          "nixvim-smoke-fixture"
+                          "nixvim-textobjects-keymaps-fixture"
+                        ];
+                        x86_64-darwin = [
+                          "nixvim-config-fixture"
+                          "nixvim-integration-fixture"
+                          "nixvim-smoke-fixture"
+                          "nixvim-textobjects-keymaps-fixture"
+                        ];
+                        aarch64-linux = [
+                          "nixvim-config-fixture"
+                          "nixvim-integration-fixture"
+                          "nixvim-smoke-fixture"
+                          "nixvim-textobjects-keymaps-fixture"
+                        ];
+                      };
                     }
                   );
                   dag = pkgs.writeText "flake-layout-dag.json" (
                     builtins.toJSON {
                       fly = [ ];
                       home-base = [ "packages" ];
+                      nixvim = [ "packages" ];
                       packages = [ ];
                     }
                   );
@@ -4916,7 +4957,18 @@
                     python3 scripts/flake-scope.py validate --root . --checks ${checks} --dag ${dag} --output "$out"
                   '';
             };
-            nixvim = nixvimTests;
+            # OpenCode launcher checks moved out of the Nixvim origin without
+            # changing their definitions, names, tests, or aarch64-darwin gate.
+            nixvim = builtins.removeAttrs nixvimTests [
+              "opencode-nono-disabled-equiv"
+              "opencode-nono-launch-equiv"
+            ];
+            launchers = builtins.removeAttrs nixvimTests [
+              "nixvim-config"
+              "nixvim-integration"
+              "nixvim-smoke"
+              "nixvim-textobjects-keymaps"
+            ];
             hammerspoon = hammerspoonChecks;
             deskflow = deskflowChecks;
             agentmemory = agentMemoryChecks;

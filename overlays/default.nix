@@ -2,6 +2,7 @@
 let
   mcpServers = import ./mcp-servers.nix { inherit inputs; };
   zellijPlugins = inputs.area-home-base.overlays.zellij-plugins;
+  editor = inputs.area-nixvim.overlays.editor;
   misc = import ./misc.nix { inherit inputs; };
   litestream = import ./litestream.nix;
   iiiEngine = import ./agentmemory.nix { };
@@ -62,6 +63,7 @@ in
     (mcpServers final prev)
     // (zellijPlugins final prev)
     // (misc final prev)
+    // (editor final prev)
     // (litestream final prev)
     // (iiiEngine final prev)
     // (iii final prev)
