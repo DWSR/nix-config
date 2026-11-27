@@ -435,10 +435,21 @@ jobs:
               "fly-app-image",
               "fly-app-module"
             ]
+          },
+          "packages": {
+            "aarch64-darwin": [
+              "overlay-metadata"
+            ],
+            "x86_64-darwin": [
+              "overlay-metadata"
+            ],
+            "aarch64-linux": [
+              "overlay-metadata"
+            ]
           }
         }
       AREA_DAG: |
-        {"fly": []}
+        {"fly": [], "packages": []}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1

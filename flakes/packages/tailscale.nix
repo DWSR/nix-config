@@ -1,7 +1,7 @@
 # Pin Tailscale ahead of the stable nixpkgs channel. REMOVE once
 # nixpkgs-26.05-darwin packages 1.104.7 (the pinned revision still ships
-# 1.104.5): apply this overlay to every host, then drop it from
-# overlays/default.nix and the mac-builder/linux-builder module lists.
+# 1.104.5): apply this overlay to every host, then drop it from this area
+# flake and the mac-builder/linux-builder module lists.
 final: prev:
 let
   # Tailscale 1.104.7's go.mod requires Go >= 1.27.4 while the stable pin

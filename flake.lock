@@ -39,6 +39,25 @@
       },
       "parent": []
     },
+    "area-packages": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nixpkgs-unstable": [
+          "nixpkgs-unstable"
+        ]
+      },
+      "locked": {
+        "path": "./flakes/packages",
+        "type": "path"
+      },
+      "original": {
+        "path": "./flakes/packages",
+        "type": "path"
+      },
+      "parent": []
+    },
     "base16": {
       "inputs": {
         "fromYaml": "fromYaml"
@@ -1176,6 +1195,7 @@
       "inputs": {
         "agentmemory": "agentmemory",
         "area-fly": "area-fly",
+        "area-packages": "area-packages",
         "darwin": "darwin",
         "direnv-instant": "direnv-instant",
         "fenix": "fenix",

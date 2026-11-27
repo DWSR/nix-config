@@ -233,10 +233,18 @@ class FlakeScopeTests(unittest.TestCase):
     def test_missing_checks_inventory_is_not_a_pass(self):
         self.assert_failure_names(self.validate(checks={}), "no checks inventory", "packages")
 
-    def test_cli_validate_current_repo_passes_with_registered_fly_area(self):
+    def test_cli_validate_current_repo_passes_with_registered_areas(self):
+        packages = ["overlay-metadata"]
         inventories = {
-            "checks": {"fly": {"aarch64-linux": ["fly-app-image", "fly-app-module"]}},
-            "dag": {"fly": []},
+            "checks": {
+                "fly": {"aarch64-linux": ["fly-app-image", "fly-app-module"]},
+                "packages": {
+                    "aarch64-darwin": packages,
+                    "aarch64-linux": packages,
+                    "x86_64-darwin": packages,
+                },
+            },
+            "dag": {"fly": [], "packages": []},
         }
         with tempfile.TemporaryDirectory() as workdir:
             paths = {}
@@ -250,9 +258,9 @@ class FlakeScopeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         report = json.loads(result.stdout)
         self.assertEqual(report["status"], "pass", report["failures"])
-        self.assertEqual([area["id"] for area in report["areas"]], ["fly"])
-        self.assertEqual(report["checked"]["locks"], 1)
-        self.assertEqual(report["checked"]["manifests"], 1)
+        self.assertEqual([area["id"] for area in report["areas"]], ["fly", "packages"])
+        self.assertEqual(report["checked"]["locks"], 2)
+        self.assertEqual(report["checked"]["manifests"], 2)
         self.assertEqual(report["failures"], [])
 
     def test_cli_validate_fixture_fails_by_name_with_json_report(self):
