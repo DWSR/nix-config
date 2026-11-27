@@ -77,7 +77,7 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
   - _Depends: 5, 10_
   - _Requirements: 2.5, 4.4, 6.1_
 
-- [ ] 12. Extract root-only hook, shell and workflow checks
+- [x] 12. Extract root-only hook, shell and workflow checks
   - Move repo formatting, hooks, dependency age, guest devshell, and workflow validation bodies out of the root entrypoint. Keep the repository workflow paths and existing `prek` config output.
   - Done when their root selectors remain unchanged and `nix develop -c prek run --all-files` still uses the canonical hooks.
   - _Boundary: `flake.nix`, `flake/dev.nix`, `checks/repo.nix`, root policy and workflow check callers_
@@ -348,3 +348,4 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
 - Task 9 landed the first stock-Nix parent-relative lock (`area-fly` → `flakes/fly`). The host Lix can no longer read the root flake; use the pinned stock binary (`/nix/store/5rklqichbwfvzjvd389xq3p6gi4wj6s9-nix-2.36.0/bin/nix`, Nix 2.36.0) for all flake operations. The operator engine gate (activation, recovery rehearsal, evaluator matrix) remains pending and MUST complete before this branch's relative lock is merged. The prewarmed-sandbox relative-graph run has no available sandbox target (`sandbox-cli-unavailable`) and is a named blocker, not a pass.
 - The area consumer lives at `flakes/fly/tests/consumer/` and depends only on `path:../..`; address it as `path:.?dir=flakes/fly/tests/consumer` from a full capture. Its lock is covered by Dependabot/cooldown via nested `flakes/**/flake.lock` discovery. Shared generator assertions live in that directory and are reused by `tests/fly-app/fixture`; do not duplicate them.
 - CI now has `scope-matrix`/`area-checks`/`fly-shell` plus a required `result` aggregate; the platform guard needs `--impure`, and matrix/inventory drift is cross-checked in `tests/ci-workflow/ci.test.py`. `Required result` must be configured externally as the branch-protection check. Native GitHub Actions evidence remains blocked (`native-ci-verification: no push/CI runner`). The three Python Fly harnesses still fetch the isolated fixture; closing that is an accepted shell-lane follow-up, not an isolation claim.
+- Root-only repo checks now live in `checks/repo.nix` and devShells in `flake/dev.nix`; keep their root selectors and the canonical `pre-commit-check.config.configFile` unchanged. The inherited `no-tmp-paths`/`no-hardcoded-users` checks are fail-open and match their own literals in the new files; exit behavior is unchanged, but a future guard cleanup should split/exclude those literals.
