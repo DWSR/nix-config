@@ -1,8 +1,10 @@
 # flake-layout checks
 
 `baseline_check.py` compares a live selector inventory with the committed
-`baseline.json`. `evaluator_probe.py` exercises relative flake locks with a
-disposable **stock Nix** evaluator, not the host's Lix.
+`baseline.json`. The inventory also records the personal host's `engine` block:
+stock Nix package name/version, whether it matches the pinned `nix-stock`
+derivation, and the locked source rev. `evaluator_probe.py` exercises relative
+flake locks with a disposable **stock Nix** evaluator, not the host's Lix.
 
 ## Evaluator probe
 

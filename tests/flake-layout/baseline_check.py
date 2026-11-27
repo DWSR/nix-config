@@ -17,6 +17,18 @@ GLOBAL_SELECTORS = ("overlays", "lib")
 HOST_SELECTORS = ("darwinConfigurations", "nixosConfigurations")
 WIRING_SCALARS = ("system", "host", "hostPlatform", "primaryUser", "stateVersion")
 WIRING_LISTS = ("nixPath", "registryAliases", "searchPathAliases")
+ENGINE_SCALARS = (
+    "system",
+    "host",
+    "packageName",
+    "packageVersion",
+    "packageIsLix",
+    "packageMatchesPinnedSource",
+    "pinnedSourceName",
+    "pinnedSourceVersion",
+    "pinnedSourceAttr",
+    "lockedSourceRev",
+)
 
 
 def names(value):
@@ -61,6 +73,22 @@ def compare_host_wiring(baseline, inventory, failures):
             failures.append("hostWiring.nixSettings.%s" % key)
 
 
+def compare_engine(baseline, inventory, failures):
+    expected = baseline.get("engine")
+    if not expected or expected.get("system") != inventory.get("system"):
+        return
+    actual = inventory.get("engine")
+    if not isinstance(actual, dict):
+        failures.append("engine")
+        return
+    for key in ENGINE_SCALARS:
+        if key in expected and actual.get(key) != expected[key]:
+            failures.append("engine.%s" % key)
+    if actual.get("packageIsLix") is not False:
+        if "engine.packageIsLix" not in failures:
+            failures.append("engine.packageIsLix")
+
+
 def compare(baseline, inventory):
     if baseline.get("schemaVersion") != SCHEMA_VERSION:
         raise ValueError("unsupported baseline schema version")
@@ -89,6 +117,9 @@ def compare(baseline, inventory):
 
     compare_hosts(baseline, inventory, failures)
     compare_host_wiring(baseline, inventory, failures)
+    compare_engine(baseline, inventory, failures)
+    if baseline.get("engine", {}).get("system") == system:
+        checked["engine"] = len(ENGINE_SCALARS)
 
     return {
         "schemaVersion": SCHEMA_VERSION,

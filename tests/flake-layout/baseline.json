@@ -32,12 +32,27 @@
     "nixSettings": {
       "builders": "@",
       "buildersUseSubstitutes": true,
+      "buildUsersGroup": "nixbld",
       "experimentalFeatures": [ "flakes", "nix-command" ],
       "extraSubstituters": [ "https://nix-community.cachix.org" ],
       "extraTrustedPublicKeys": [ "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=" ],
       "maxJobs": 0,
+      "sandbox": false,
       "trustedUsers": [ "brandonmcnama", "root" ]
     }
+  },
+  "engine": {
+    "reason": "Intentional task-3 engine change: the personal host moves from Lix 2.95.4 to stock Nix 2.36.0 selected from the package-only nix-stock input. Every selector, host setting, registry/search alias, other pin, and CI fact stays at its task-1 baseline.",
+    "system": "aarch64-darwin",
+    "host": "Brandons-MacBook-Pro",
+    "packageName": "nix-2.36.0",
+    "packageVersion": "2.36.0",
+    "packageIsLix": false,
+    "packageMatchesPinnedSource": true,
+    "pinnedSourceName": "nix-2.36.0",
+    "pinnedSourceVersion": "2.36.0",
+    "pinnedSourceAttr": "nixVersions.nix_2_36",
+    "lockedSourceRev": "630d015caca0160317b7ec234497983429359f04"
   },
   "pins": {
     "flakeInputs": {
@@ -57,6 +72,7 @@
       "homebrew-whatcable": { "type": "github", "owner": "darrylmorley", "repo": "homebrew-whatcable", "rev": "10992d2cfdfba6bfdb036665a47c800c08459347", "narHash": "sha256-uiOf+ogAJ7Nl9sZ5jKFxtv9m/ImW+nGkrtXta5gtYxM=" },
       "nix-index-database": { "type": "github", "owner": "nix-community", "repo": "nix-index-database", "rev": "9bd074026d6db75b59aae8cd6071b5f2fe27a36c", "narHash": "sha256-PCGNIyAydZcdUXCxEXTjrS1+wWS+k9E+ENqBkUK2Mpg=" },
       "nix-snapshotter": { "type": "github", "owner": "pdtpartners", "repo": "nix-snapshotter", "rev": "8e875fb8eeb28947e2b4c3e7552f511d8d1f405a", "narHash": "sha256-uPdgkgNV4nOKeGRH2Ucy0XlR0pVgfxvi7w55GfBVo3A=" },
+      "nix-stock": { "type": "github", "owner": "NixOS", "repo": "nixpkgs", "rev": "630d015caca0160317b7ec234497983429359f04", "narHash": "sha256-j8fr9KxZJtPPPBZ73Xnc6MSoumEP2HD7wrjUajpFcSo=" },
       "nixneovimplugins": { "type": "github", "owner": "NixNeovim", "repo": "NixNeovimPlugins", "rev": "c83ac23f93c4bca8dc70b4f9768b8a7d5ca73870", "narHash": "sha256-v10HtW3OPosTaYjW71WqI4kD3dK0HHT7xQlr4MYOe+w=" },
       "nixos-lima": { "type": "github", "owner": "nixos-lima", "repo": "nixos-lima", "rev": "e0e086f24b6b8b3d062ca3a1dce1655eb681c237", "narHash": "sha256-XJjjleAv5EXffTbbLL9D4KtvTjP7G2fe30G98kbIRK8=" },
       "nixpkgs": { "type": "github", "owner": "NixOS", "repo": "nixpkgs", "rev": "57f1c8965649ce5bcac5118a0d2e41f1fbdc56e5", "narHash": "sha256-bWDN3JZcE9ovYoaD0/6WYbMtXYpUu0vd5onpK0pc/SE=" },
