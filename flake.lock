@@ -67,6 +67,22 @@
       },
       "parent": []
     },
+    "area-macos-desktop": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "path": "./flakes/macos-desktop",
+        "type": "path"
+      },
+      "original": {
+        "path": "./flakes/macos-desktop",
+        "type": "path"
+      },
+      "parent": []
+    },
     "area-nixvim": {
       "inputs": {
         "home-manager": [
@@ -1258,6 +1274,7 @@
         "agentmemory": "agentmemory",
         "area-fly": "area-fly",
         "area-home-base": "area-home-base",
+        "area-macos-desktop": "area-macos-desktop",
         "area-nixvim": "area-nixvim",
         "area-packages": "area-packages",
         "darwin": "darwin",

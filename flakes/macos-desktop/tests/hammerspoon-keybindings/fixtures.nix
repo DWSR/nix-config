@@ -5,7 +5,7 @@
 # Plain data (takes no `lib`), so `import ./fixtures.nix` yields the attrset
 # directly. Each value is a `cfg = { keybindings, extraConfig,
 # reloadOnConfigChange }` accepted by the pure renderer
-# (`home-manager/common/hammerspoon-keybindings/render.nix`).
+# (`modules/hammerspoon-keybindings/render.nix`).
 #
 # - `validMulti` / `empty` drive the render-content asserts (Req 4.2) and the
 #   valid-Lua syntax gate (Req 5.1).

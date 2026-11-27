@@ -27,8 +27,8 @@ let
     };
   };
   testModules = [
-    ../../home-manager/common/hammerspoon-keybindings/default.nix
-    ../../home-manager/common/deskflow/default.nix
+    ../../flakes/macos-desktop/modules/hammerspoon-keybindings/default.nix
+    ../../flakes/macos-desktop/modules/deskflow/default.nix
     modulePath
     testHome
   ];

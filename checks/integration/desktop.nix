@@ -2,12 +2,9 @@
 # assertions. Each function takes the actual deployed personal host
 # configuration explicitly; `flake.nix` keeps the selector names and the
 # aarch64-darwin gate.
-{ pkgs }:
+{ pkgs, renderHammerspoon }:
 let
   inherit (pkgs) lib;
-  renderHammerspoon = import ../../home-manager/common/hammerspoon-keybindings/render.nix {
-    inherit lib;
-  };
 in
 {
   mkHammerspoonHostWiring =
