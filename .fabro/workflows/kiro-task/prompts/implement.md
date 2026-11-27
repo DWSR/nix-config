@@ -44,6 +44,25 @@ runs between you and review and reverts any remaining change to those paths that
 the task entry does not claim; the report you write must match the patch that is
 reviewed.
 
+## Area ownership and scoped verification
+
+An area task owns its own area's entrypoint and lock when its task entry names
+the area: the path `flakes/<area>/`, one of that area's `flake.nix`,
+`flake.lock`, or `area.json`, or the registered input `area-<id>`. The
+boundary gate keeps those files with the task and still reverts collateral edits
+to sibling areas. A task that does not name its area does not claim it, and a
+bare mention of the word "area" or the area's short name is not a claim.
+
+Root shared files keep the explicit claims above. A task that also registers its
+area's root input or output must still name `flake.nix` and `flake.lock`.
+
+Validate an area change with the area's own commands on its declared systems from
+`area.json`, in addition to the existing root/integration gates when the change
+also touches root shared files or their consumers:
+
+- `nix flake check ./flakes/<area>`
+- `nix build './flakes/<area>#checks.<system>.<name>' --no-link`
+
 ## Execution protocol
 
 1. Build a Task Brief before writing any code:
