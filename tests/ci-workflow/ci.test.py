@@ -24,6 +24,8 @@ SCRIPT = REPO / "scripts" / "flake-scope.py"
 CI = REPO / ".github" / "workflows" / "ci.yml"
 FIXTURES = REPO / "tests" / "flake-layout" / "fixtures" / "scope"
 FLY_CHECKS = ["fly-app-consumer", "fly-app-image", "fly-app-module"]
+HOME_BASE_CHECKS = ["shell-render", "tailscale-serve-render"]
+HOME_BASE_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 PACKAGES_CHECKS = ["overlay-metadata"]
 PACKAGES_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 
@@ -240,13 +242,16 @@ class MatrixEntrypointTests(unittest.TestCase):
                 json.dumps(
                     {
                         "fly": {"aarch64-linux": FLY_CHECKS},
+                        "home-base": {
+                            system: HOME_BASE_CHECKS for system in HOME_BASE_SYSTEMS
+                        },
                         "packages": {
                             system: PACKAGES_CHECKS for system in PACKAGES_SYSTEMS
                         },
                     }
                 )
             )
-            dag.write_text(json.dumps({"fly": [], "packages": []}))
+            dag.write_text(json.dumps({"fly": [], "home-base": ["packages"], "packages": []}))
             result = subprocess.run(
                 [sys.executable, str(SCRIPT), "matrix", "--root", str(REPO),
                  "--checks", str(checks), "--dag", str(dag)],
@@ -256,12 +261,15 @@ class MatrixEntrypointTests(unittest.TestCase):
         rows = {(row["area"], row["system"]): row for row in matrix["include"]}
         self.assertEqual(
             set(rows),
-            {("fly", "aarch64-linux"), ("packages", "aarch64-darwin"),
-             ("packages", "aarch64-linux")},
+            {("fly", "aarch64-linux"),
+             ("home-base", "aarch64-darwin"), ("home-base", "aarch64-linux"),
+             ("packages", "aarch64-darwin"), ("packages", "aarch64-linux")},
         )
         fly = rows[("fly", "aarch64-linux")]
         self.assertEqual(fly["runner"], "ubuntu-24.04-arm")
         self.assertEqual(fly["checks"], FLY_CHECKS)
+        self.assertEqual(rows[("home-base", "aarch64-darwin")]["checks"], HOME_BASE_CHECKS)
+        self.assertEqual(rows[("home-base", "aarch64-linux")]["runner"], "ubuntu-24.04-arm")
         self.assertEqual(rows[("packages", "aarch64-darwin")]["runner"], "macos-latest")
         self.assertEqual(rows[("packages", "aarch64-linux")]["runner"], "ubuntu-24.04-arm")
         self.assertEqual(rows[("packages", "aarch64-linux")]["checks"], PACKAGES_CHECKS)
@@ -312,15 +320,24 @@ class InventoryCrossCheckTests(unittest.TestCase):
     def test_area_inventories_match_workflow_and_root_scope(self):
         checks, dag = workflow_area_inventory(CI.read_text())
         self.assertEqual(checks["fly"]["aarch64-linux"], FLY_CHECKS)
+        self.assertEqual(checks["home-base"], {
+            system: HOME_BASE_CHECKS for system in HOME_BASE_SYSTEMS
+        })
         self.assertEqual(checks["packages"], {system: PACKAGES_CHECKS for system in PACKAGES_SYSTEMS})
-        self.assertEqual(dag, {"fly": [], "packages": []})
+        self.assertEqual(dag, {"fly": [], "home-base": ["packages"], "packages": []})
         self.assertEqual(flake_scope_inventory("fly"), {"aarch64-linux": FLY_CHECKS})
+        self.assertEqual(
+            flake_scope_inventory("home-base"),
+            {system: HOME_BASE_CHECKS for system in HOME_BASE_SYSTEMS},
+        )
         self.assertEqual(
             flake_scope_inventory("packages"),
             {system: PACKAGES_CHECKS for system in PACKAGES_SYSTEMS},
         )
         fly = load(REPO / "flakes" / "fly" / "area.json")
         self.assertEqual(fly["systems"], ["aarch64-linux"])
+        home_base = load(REPO / "flakes" / "home-base" / "area.json")
+        self.assertEqual(home_base["systems"], HOME_BASE_SYSTEMS)
         packages = load(REPO / "flakes" / "packages" / "area.json")
         self.assertEqual(packages["systems"], PACKAGES_SYSTEMS)
 

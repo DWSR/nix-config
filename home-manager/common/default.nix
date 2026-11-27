@@ -11,15 +11,15 @@
     inputs.direnv-instant.homeModules.direnv-instant
 
     ./agentmemory.nix
-    ./atuin.nix
+    inputs.area-home-base.homeManagerModules.atuin
     ./cc-sdd.nix
     ./deskflow
     ./fabro.nix
     ./fly-skill.nix
-    ./gh-cli.nix
+    inputs.area-home-base.homeManagerModules.gh-cli
     ./ghostty.nix
-    ./git.nix
-    ./git-hooks.nix
+    inputs.area-home-base.homeManagerModules.git
+    inputs.area-home-base.homeManagerModules.git-hooks
     ./git-clone-isolation.nix
     ./hammerspoon-brightness-ac
     ./hammerspoon-caffeinate
@@ -42,12 +42,12 @@
     ./session-compaction.nix
     ./sqlite-backup.nix
     ./subagent-context-budget.nix
-    ./ssh.nix
-    ./starship.nix
+    inputs.area-home-base.homeManagerModules.ssh
+    inputs.area-home-base.homeManagerModules.starship
     ./stylix.nix
-    ./tailscale-serve.nix
-    ./zellij.nix
-    ./zsh.nix
+    inputs.area-home-base.homeManagerModules.tailscale-serve
+    inputs.area-home-base.homeManagerModules.zellij
+    inputs.area-home-base.homeManagerModules.zsh
 
     ../nixvim
 

@@ -43,6 +43,23 @@
       inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
     };
 
+    # Shared shell/terminal Home Manager area (spec flake-repository-layout,
+    # task 14): reusable zsh, starship, atuin, SSH, Git/GH/hook, Zellij, and
+    # Tailscale Serve modules plus the Zellij plug-in overlay live in
+    # `flakes/home-base/`. The common HM profile imports the named modules
+    # from here and `overlays/default.nix` delegates the plug-in overlay, so
+    # the host keeps its existing enablement and package identities. Shared
+    # external pins follow the root; the plug-in overlay and module fixture
+    # consume the packages area.
+    area-home-base = {
+      url = "path:./flakes/home-base";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
+      inputs.home-manager.follows = "home-manager";
+      inputs.fenix.follows = "fenix";
+      inputs.packages.follows = "area-packages";
+    };
+
     # Sandbox image builder for the fabro Lima VM guest
     # (configurations/fabro-vm): the pinned pdtpartners/nix-snapshotter,
     # consumed through its `overlays.default` so the guest's
@@ -2058,7 +2075,7 @@
                 cp -R ${./.} source
                 chmod -R u+w source
                 cd source
-                node --test tests/personal-tailscale-service/
+                node --test tests/personal-tailscale-service/personal-host.test.js
                 touch $out
               '';
 
@@ -4865,6 +4882,20 @@
                           "fly-app-module"
                         ];
                       };
+                      home-base = {
+                        aarch64-darwin = [
+                          "shell-render"
+                          "tailscale-serve-render"
+                        ];
+                        x86_64-darwin = [
+                          "shell-render"
+                          "tailscale-serve-render"
+                        ];
+                        aarch64-linux = [
+                          "shell-render"
+                          "tailscale-serve-render"
+                        ];
+                      };
                       packages = {
                         aarch64-darwin = [ "overlay-metadata" ];
                         x86_64-darwin = [ "overlay-metadata" ];
@@ -4875,6 +4906,7 @@
                   dag = pkgs.writeText "flake-layout-dag.json" (
                     builtins.toJSON {
                       fly = [ ];
+                      home-base = [ "packages" ];
                       packages = [ ];
                     }
                   );

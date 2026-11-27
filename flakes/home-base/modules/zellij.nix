@@ -122,13 +122,13 @@ in
       # unstable happened to ship at evaluation time and silently advanced
       # 0.44.1 → 0.44.2 between channel bumps. To bump intentionally, edit
       # overlays/misc.nix and re-run the hash discovery cycle there.
-      # The zellij-plugins overlay (overlays/zellij-plugins.nix) builds
+      # The zellij-plugins overlay (flakes/home-base/overlays/zellij-plugins.nix) builds
       # plugins against zellij-tile 0.44 — keep zellij on the 0.44.x line
       # to preserve plugin ABI compatibility.
       package = pkgs.zellij;
       # attachExistingSession would inject `export ZELLIJ_AUTO_ATTACH=true`
       # into the shell init via home-manager's zellij module. We disable
-      # enableZshIntegration (see home-manager/common/zsh.nix's mkInitCache)
+      # enableZshIntegration (see flakes/home-base/modules/zsh.nix's mkInitCache)
       # to skip the ~93ms-per-shell `eval $(zellij setup --generate-auto-start zsh)`
       # subprocess fork, so the home-manager-injected env var would never
       # land. Setting attachExistingSession = true with enableZshIntegration

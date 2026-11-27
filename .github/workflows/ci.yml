@@ -436,6 +436,20 @@ jobs:
               "fly-app-module"
             ]
           },
+          "home-base": {
+            "aarch64-darwin": [
+              "shell-render",
+              "tailscale-serve-render"
+            ],
+            "x86_64-darwin": [
+              "shell-render",
+              "tailscale-serve-render"
+            ],
+            "aarch64-linux": [
+              "shell-render",
+              "tailscale-serve-render"
+            ]
+          },
           "packages": {
             "aarch64-darwin": [
               "overlay-metadata"
@@ -449,7 +463,7 @@ jobs:
           }
         }
       AREA_DAG: |
-        {"fly": [], "packages": []}
+        {"fly": [], "home-base": ["packages"], "packages": []}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
