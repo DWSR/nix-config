@@ -40,11 +40,11 @@ updates:
       - /overlays/storage-mcp
       - /scripts/rpiv-todo
       - /flakes/home-base/tests/tailscale-serve
+      - /flakes/home-base/tests/git-clone-isolation
       - /tests/fabro-darwin-builds
       - /tests/fabro-sandbox
       - /tests/fabro-service
       - /tests/fabro-tailscale
-      - /tests/git-clone-isolation
       - /tests/lima-vm
       - /tests/litellm-routing
       - /tests/litellm-service

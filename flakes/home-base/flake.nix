@@ -1,5 +1,5 @@
 {
-  description = "Reusable shell, SSH, Git/GH/hook, Zellij, and Tailscale Serve Home Manager modules and Zellij plug-ins";
+  description = "Reusable shell, SSH, Git/GH/hook, Zellij, and Tailscale Serve Home Manager modules, the Git isolation CLI, and Zellij plug-ins";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/57f1c8965649ce5bcac5118a0d2e41f1fbdc56e5";
@@ -39,6 +39,7 @@
         atuin = ./modules/atuin.nix;
         gh-cli = ./modules/gh-cli.nix;
         git = ./modules/git.nix;
+        git-clone-isolation = ./modules/git-clone-isolation.nix;
         git-hooks = ./modules/git-hooks.nix;
         ssh = ./modules/ssh.nix;
         starship = ./modules/starship.nix;
@@ -46,6 +47,17 @@
         zellij = ./modules/zellij.nix;
         zsh = ./modules/zsh.nix;
       };
+
+      gitIsolation = forAllSystems (
+        system:
+        import ./checks/git-clone-isolation.nix {
+          inherit
+            system
+            nixpkgs
+            home-manager
+            ;
+        }
+      );
 
       overlays = {
         zellij-plugins = import ./overlays/zellij-plugins.nix {
@@ -56,26 +68,34 @@
     {
       inherit homeManagerModules overlays;
 
-      checks = forAllSystems (system: {
-        shell-render = import ./checks/shell-render.nix {
-          inherit
-            system
-            nixpkgs
-            home-manager
-            packages
-            ;
-          inherit homeManagerModules;
-          zellijPlugins = overlays.zellij-plugins;
-        };
-
-        tailscale-serve-render = import ./checks/tailscale-serve-render.nix {
-          inherit
-            system
-            nixpkgs
-            home-manager
-            ;
-          root = ./.;
-        };
+      packages = forAllSystems (system: {
+        git-cache-clone = gitIsolation.${system}.gitCacheClone;
       });
+
+      checks = forAllSystems (
+        system:
+        gitIsolation.${system}.checks
+        // {
+          shell-render = import ./checks/shell-render.nix {
+            inherit
+              system
+              nixpkgs
+              home-manager
+              packages
+              ;
+            inherit homeManagerModules;
+            zellijPlugins = overlays.zellij-plugins;
+          };
+
+          tailscale-serve-render = import ./checks/tailscale-serve-render.nix {
+            inherit
+              system
+              nixpkgs
+              home-manager
+              ;
+            root = ./.;
+          };
+        }
+      );
     };
 }

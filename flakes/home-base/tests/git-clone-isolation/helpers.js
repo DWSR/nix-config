@@ -5,8 +5,9 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const repoRoot = path.resolve(__dirname, '../..');
+const areaRoot = path.resolve(__dirname, '../..');
 const NIX_COMMAND_TIMEOUT_MS = 600_000;
+const nixpkgsPath = process.env.NIXPKGS_PATH;
 
 let cachedCommandUnderTest;
 
@@ -60,7 +61,7 @@ function nixEvalJson(expr, options = {}) {
     'nix',
     ['eval', '--json', '--impure', '--expr', expr],
     {
-      cwd: options.cwd ?? repoRoot,
+      cwd: options.cwd ?? areaRoot,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
       timeout: options.timeout ?? NIX_COMMAND_TIMEOUT_MS,
@@ -184,19 +185,24 @@ function nixPathLiteral(filePath) {
 }
 
 function buildCommandUnderTest() {
+  const prelude = nixpkgsPath
+    ? `pkgs = import ${nixPathLiteral(nixpkgsPath)} { system = builtins.currentSystem; };`
+    : `
+      flake = builtins.getFlake (toString ${nixPathLiteral(areaRoot)});
+      pkgs = import flake.inputs.nixpkgs { system = builtins.currentSystem; };
+    `;
   const expr = `
     let
-      flake = builtins.getFlake (toString ${nixPathLiteral(repoRoot)});
-      pkgs = import flake.inputs.nixpkgs { system = builtins.currentSystem; };
+      ${prelude}
     in
-      pkgs.callPackage ${nixPathLiteral(path.join(repoRoot, 'scripts/git-clone-isolation.nix'))} { }
+      pkgs.callPackage ${nixPathLiteral(path.join(areaRoot, 'scripts/git-clone-isolation.nix'))} { }
   `;
 
   const outPath = childProcess.execFileSync(
     'nix',
     ['build', '--no-link', '--print-out-paths', '--impure', '--expr', expr],
     {
-      cwd: repoRoot,
+      cwd: areaRoot,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
       timeout: NIX_COMMAND_TIMEOUT_MS,
@@ -217,7 +223,7 @@ function commandUnderTest(options = {}) {
     return cachedCommandUnderTest;
   }
   if (options.build === false) {
-    return path.join(repoRoot, 'result/bin/git-cache-clone');
+    return path.join(areaRoot, 'result/bin/git-cache-clone');
   }
   cachedCommandUnderTest = buildCommandUnderTest();
   return cachedCommandUnderTest;
@@ -228,6 +234,7 @@ function cleanupTempRoots(roots) {
 }
 
 module.exports = {
+  areaRoot,
   buildCommandUnderTest,
   cleanupTempRoots,
   commandUnderTest,
@@ -237,6 +244,5 @@ module.exports = {
   createTempRoots,
   execCommand,
   nixEvalJson,
-  repoRoot,
   runGit,
 };
