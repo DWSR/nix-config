@@ -8,6 +8,8 @@
   ...
 }:
 let
+  compat = import ../../flake/compat.nix;
+
   # Nix machine records carry the remote SSH host key as the base64 of a
   # known_hosts entry (`ssh-ed25519 <blob> [comment]`); Nix has no base64
   # builtin, so encode the pinned public key here. The encoding matches
@@ -185,9 +187,12 @@ in
     nix = {
       nixPath = [ "/etc/nix/path" ];
 
-      registry = (lib.mapAttrs (_: flake: { inherit flake; })) (
-        (lib.filterAttrs (_: lib.isType "flake")) inputs
-      );
+      # Preserve the pre-split registry/search-path names and reserve the
+      # `area-*` namespace before the first relative area input lands: a
+      # registry entry for only an area's store subtree loses the enclosing
+      # source tree. Areas are composed by the root flake, not registered per
+      # host.
+      registry = (lib.mapAttrs (_: flake: { inherit flake; })) (compat.registryInputs inputs);
 
       optimise = {
         automatic = true;

@@ -6,6 +6,33 @@ stock Nix package name/version, whether it matches the pinned `nix-stock`
 derivation, and the locked source rev. `evaluator_probe.py` exercises relative
 flake locks with a disposable **stock Nix** evaluator, not the host's Lix.
 
+## Compatibility merger
+
+`compat.test.py` evaluates `flake/compat.nix` with a disposable local store and
+a temporary copy of the file, so it needs no nixpkgs source, build, or network.
+It proves name discovery does not force values, duplicate selectors name every
+claiming origin, missing expected selectors fail by name, published re-exports
+stay lazy, and `registryInputs` withholds the reserved `area-*` namespace while
+keeping incumbent non-area flake inputs.
+
+The root check composition uses `composeRoot`, which makes the incumbent
+inline block the named `legacy` origin and checks it against every area origin.
+A duplicate between `legacy` and an area fails with the selector and both
+origins; a root-shape fixture in `compat.test.py` exercises that merge, and a
+source assertion proves `flake.nix` passes the rec block as `legacy` through
+the merger instead of a raw `// rec` merge. Root composition does not pass
+`expected`: `flake-layout-baseline` is the missing-published-output gate, so a
+removed root selector still fails by name through the inventory comparison.
+The derivation-identity fixture proves `reExport` and `composeRoot` select the
+same `drvPath` as the source set. The `flake-layout-baseline` check runs this
+suite with the baseline inventory check.
+
+```sh
+python3 tests/flake-layout/compat.test.py
+python3 tests/flake-layout/compat.test.py --nix "$STOCK_NIX" \
+  --compat flake/compat.nix --flake flake.nix
+```
+
 ## Evaluator probe
 
 Build or obtain stock Nix from the nixpkgs revision pinned in `flake.lock`:

@@ -262,6 +262,8 @@
 
       forAllSystems = nixpkgs.lib.genAttrs systems;
 
+      compat = import ./flake/compat.nix;
+
       treefmtEval = forAllSystems (
         system:
         inputs.treefmt-nix.lib.evalModule nixpkgs.legacyPackages.${system} {
@@ -1972,12 +1974,17 @@
                 '';
           };
         in
-        nixvimTests
-        // hammerspoonChecks
-        // deskflowChecks
-        // agentMemoryChecks
-        // ghStackMcpChecks
-        // rec {
+        # Compose the root check set through the checked merger. The legacy
+        # inline block is origin `legacy` until task 47 extracts it, so a
+        # duplicate between it and an area origin fails with the selector and
+        # both origins instead of being silently shadowed. Missing published
+        # selectors are the separate `flake-layout-baseline` gate, not a
+        # composition-time `expected` list.
+        compat.composeRoot {
+          legacy = rec {
+            # Keep this block byte-identical until task 47 extracts it; only
+            # the origin wiring changes in this slice.
+            /*nixfmt:disable*/
           formatting = treefmtEval.${system}.config.build.check self;
 
           subagent-context-budget-tests =
@@ -4765,7 +4772,10 @@
           # and never count as a pass. It runs offline without a switched host.
           # The engine block (task 3; Requirements 1.1, 1.3, 3.2) records the
           # personal host's stock Nix package and proves it is the exact
-          # derivation from the pinned nix-stock source, not Lix.
+          # derivation from the pinned nix-stock source, not Lix. The
+          # compatibility merger fixture (task 4; Requirements 2.3, 3.1, 3.3,
+          # 3.4) runs here too, so no test-only selector is added to the
+          # public inventory.
           flake-layout-baseline =
             let
               inventory = {
@@ -4833,14 +4843,23 @@
             in
             pkgs.runCommand "flake-layout-baseline-${system}"
               {
-                nativeBuildInputs = [ pkgs.python3 ];
+                nativeBuildInputs = [
+                  pkgs.nix
+                  pkgs.python3
+                ];
                 inventory = pkgs.writeText "flake-layout-inventory-${system}.json" (builtins.toJSON inventory);
+                compat = ./flake/compat.nix;
+                flake = ./flake.nix;
               }
               ''
                 cp -R ${./tests/flake-layout} tests
                 chmod -R u+w tests
                 export PYTHONDONTWRITEBYTECODE=1
                 python3 tests/baseline.test.py
+                python3 tests/compat.test.py \
+                  --nix ${pkgs.nix}/bin/nix \
+                  --compat "$compat" \
+                  --flake "$flake"
                 python3 tests/baseline_check.py check \
                   --baseline tests/baseline.json \
                   --inventory "$inventory" \
@@ -4955,8 +4974,19 @@
               };
             };
           };
-        }
-        // pkgs.lib.optionalAttrs (builtins.elem system darwinSystems) {
+            /*nixfmt:enable*/
+          };
+          origins = {
+            nixvim = nixvimTests;
+            hammerspoon = hammerspoonChecks;
+            deskflow = deskflowChecks;
+            agentmemory = agentMemoryChecks;
+            gh-stack = ghStackMcpChecks;
+            # Trailing system-gated check groups are named origins too, so a
+            # name claimed by both a gated group and an area export fails
+            # duplicate detection instead of being silently shadowed.
+            darwin = pkgs.lib.optionalAttrs (builtins.elem system darwinSystems) {
+            /*nixfmt:disable*/
           # Checks that cannot run on aarch64-linux: they need the macOS SDK,
           # assert against the Darwin host's own package set, or exercise a
           # Home Manager module whose implementation is Darwin-only. Their
@@ -5245,8 +5275,10 @@
                 printf 'kiro-spec-wiring: excluded hosts without a Home Manager import=%s\n' "$excludedHosts" >> "$out"
                 printf 'kiro-spec-wiring: %s\n' "$imageReport" >> "$out"
               '';
-        }
-        // pkgs.lib.optionalAttrs (builtins.elem system fabroSystems) {
+            /*nixfmt:enable*/
+            };
+            fabro = pkgs.lib.optionalAttrs (builtins.elem system fabroSystems) {
+            /*nixfmt:disable*/
           # Offline parse/validate of every committed workflow package. The
           # pinned fabro overlay ships artifacts for aarch64-darwin and
           # aarch64-linux; the x86_64 systems keep the check absent rather
@@ -5264,8 +5296,10 @@
               done
               touch $out
             '';
-        }
-        // pkgs.lib.optionalAttrs (system == "aarch64-linux") {
+            /*nixfmt:enable*/
+            };
+            linux = pkgs.lib.optionalAttrs (system == "aarch64-linux") {
+            /*nixfmt:disable*/
           # Fly app checks (spec nix-module-for-fly-io-app, task 5.4;
           # Requirements 3.2, 4.1, 4.2, 4.4). The pinned nix-snapshotter
           # builder and the deployment runtime only exist on Linux, so these
@@ -5397,6 +5431,9 @@
               databaseNames = pkgs.lib.attrNames declaration.databases;
               roleNames = pkgs.lib.attrNames declaration.roles;
             };
+            /*nixfmt:enable*/
+            };
+          };
         }
       );
 
