@@ -530,6 +530,10 @@
             inherit pkgs;
           };
 
+          deskflowIntegration = import ./checks/integration/deskflow.nix {
+            inherit pkgs;
+          };
+
           opencodeTurnTimestampHosts = [
             "Brandons-MacBook-Pro"
           ];
@@ -1517,247 +1521,32 @@
             }
           );
 
-          # Deskflow renderer checks (deskflow-config spec, task 4.1; design
-          # "#### flake.nix checks (aarch64-darwin)" deskflow-render bullet +
-          # "## Testing Strategy"). aarch64-gated optionalAttrs let-binding so
-          # task 4.2 can add deskflow-host-wiring to the same attrset. Imports
-          # the PURE renderer with fully-resolved fixtures and forces the
-          # rendered text via Nix-level assertMsg gating a trivial runCommand
-          # (mirroring the hammerspoon checks), so the asserts fire in CI
-          # without a host switch (design "Error Handling": checks force .text).
-          deskflowChecks = pkgs.lib.optionalAttrs (system == "aarch64-darwin") (
-            let
-              inherit (pkgs) lib;
-              renderDeskflow = import ./home-manager/common/deskflow/render.nix {
-                inherit (pkgs) lib;
-              };
+          # Deskflow checks (deskflow-config spec tasks 4.1/4.2; design
+          # "#### flake.nix checks (aarch64-darwin)" and "## Testing
+          # Strategy"). `deskflow-render` is host-free: the fixture/render
+          # proof lives under `tests/deskflow/` and never reads a host
+          # configuration. `deskflow-host-wiring` consumes the actual
+          # personal host with its enabled path forced on, through the root
+          # integration helper. Both selectors keep their aarch64-darwin
+          # gate.
+          deskflowChecks = pkgs.lib.optionalAttrs (system == "aarch64-darwin") {
+            deskflow-render = import ./tests/deskflow/render.test.nix {
+              inherit pkgs;
+            };
 
-              # Fully-resolved base client snapshot: every field render.nix
-              # reads, so the derived fixtures override only what they exercise.
-              # externalConfigFile is a neutral placeholder path (not a real
-              # host path) to satisfy the no-hardcoded-/Users pre-commit hook.
-              clientFix = {
-                enable = true;
-                role = "client";
-                computerName = null;
-                port = 24800;
-                tls = {
-                  enable = true;
-                  checkFingerprints = true;
-                  certificateFile = null;
-                  keySize = 2048;
-                  trustedFingerprints = [ ];
-                };
-                log = {
-                  level = "INFO";
-                  toFile = false;
-                  file = null;
-                };
-                gui = {
-                  startCoreWithGui = true;
-                  closeToTray = true;
-                  autoHide = false;
-                  enableUpdateCheck = false;
-                  closeReminder = false;
-                  showGenericClientFailureDialog = false;
-                  shownFirstConnectedMessage = true;
-                  shownServerFirstStartMessage = true;
-                };
-                client = {
-                  remoteHost = "myserver";
-                  invertScroll = {
-                    x = false;
-                    y = false;
-                  };
-                  scrollScale = {
-                    x = 1.0;
-                    y = 1.0;
-                  };
-                  languageSync = true;
-                };
-                server = {
-                  externalConfigFile = "/home/x/Library/Deskflow/deskflow-server.conf";
-                  screens = [ ];
-                  aliases = { };
-                  links = [ ];
-                  options = { };
-                };
-              };
-
-              # Server fixture: two ordered screens plus one rightward link, so
-              # the layout exercises ordered `section: screens`/`section: links`.
-              serverFix = clientFix // {
-                role = "server";
-                server = clientFix.server // {
-                  screens = [
-                    { name = "deskhub"; }
-                    { name = "laptop"; }
-                  ];
-                  links = [
+            deskflow-host-wiring = deskflowIntegration.mkDeskflowHostWiring {
+              hostName = "Brandons-MacBook-Pro";
+              personalHost =
+                (self.darwinConfigurations."Brandons-MacBook-Pro".extendModules {
+                  modules = [
                     {
-                      from = "deskhub";
-                      direction = "right";
-                      to = "laptop";
-                      fromRange = null;
-                      toRange = null;
+                      home-manager.users.brandonmcnama.home.deskflow.enable = pkgs.lib.mkForce true;
                     }
                   ];
-                };
-              };
-
-              # Personal-host cert SHA-256 (public hash; 64 lowercase hex).
-              trustedFp = "4a9f1514fc4bf5af3dec2f62b272fa84188e4d6554c53146a98fe761d7cf2701";
-              trustedFpFix = clientFix // {
-                tls = clientFix.tls // {
-                  trustedFingerprints = [ trustedFp ];
-                };
-              };
-              # Malformed fingerprint (not 64-hex/40-hex): render must abort.
-              invalidFpFix = clientFix // {
-                tls = clientFix.tls // {
-                  trustedFingerprints = [ "nothex" ];
-                };
-              };
-
-              clientSettings = (renderDeskflow clientFix).settings;
-              serverLayout = (renderDeskflow serverFix).serverConfig;
-              trustOut = (renderDeskflow trustedFpFix).trustText;
-
-              modalSuppressionLines = [
-                "enableUpdateCheck=false"
-                "closeReminder=false"
-                "showGenericClientFailureDialog=false"
-                "shownFirstConnectedMessage=true"
-                "shownServerFirstStartMessage=true"
-              ];
-              missingModalSuppressionLines = lib.filter (
-                line: !lib.hasInfix line clientSettings
-              ) modalSuppressionLines;
-
-              # Empty-value guard (Req 7.3): a curated key rendered with no value
-              # is a run of non-`=` chars followed by a trailing `=` and nothing
-              # else (`key=`). `coreMode=1`, section headers, and blank lines do
-              # not match; the filtered list must be empty.
-              emptyValueLines = lib.filter (line: builtins.match "[^=]*=" line != null) (
-                lib.splitString "\n" clientSettings
-              );
-
-              # An invalid fingerprint must abort evaluation (Req 7.4, 8.4). The
-              # renderer's assertMsg/throw is caught by tryEval; force trustText
-              # to WHNF with seq so the throw actually fires.
-              invalidEval = builtins.tryEval (builtins.seq (renderDeskflow invalidFpFix).trustText null);
-
-              # Forcing this string forces the assert chain (it is passed to the
-              # derivation env below), so any regression fails the build.
-              report =
-                assert lib.assertMsg (lib.hasInfix "coreMode=1" clientSettings)
-                  "deskflow-render: client settings must contain coreMode=1 (client mode, Req 7.1).";
-                assert lib.assertMsg (lib.hasInfix ''remoteHost="myserver"'' clientSettings)
-                  ''deskflow-render: client settings must contain a quoted remoteHost="myserver" (design deskflow-render bullet).'';
-                assert lib.assertMsg (missingModalSuppressionLines == [ ])
-                  "deskflow-render: client settings must contain all modal-suppression lines; missing [ ${lib.concatStringsSep ", " missingModalSuppressionLines} ].";
-                assert lib.assertMsg (lib.hasInfix "section: screens" serverLayout)
-                  "deskflow-render: server layout must contain 'section: screens' (Req 7.2).";
-                assert lib.assertMsg (lib.hasInfix "deskhub" serverLayout)
-                  "deskflow-render: server layout must name the 'deskhub' screen (Req 7.2).";
-                assert lib.assertMsg (lib.hasInfix "laptop" serverLayout)
-                  "deskflow-render: server layout must name the 'laptop' screen (Req 7.2).";
-                assert lib.assertMsg (lib.hasInfix "section: links" serverLayout)
-                  "deskflow-render: server layout must contain 'section: links' (Req 7.2).";
-                assert lib.assertMsg (lib.hasInfix "right = laptop" serverLayout)
-                  "deskflow-render: server layout must contain the rendered link 'right = laptop' (Req 7.2).";
-                assert lib.assertMsg (emptyValueLines == [ ])
-                  "deskflow-render: client settings contains empty-valued key line(s) [ ${lib.concatStringsSep ", " emptyValueLines} ] (Req 7.3).";
-                assert lib.assertMsg (lib.hasInfix "v2:sha256:${trustedFp}" trustOut)
-                  "deskflow-render: trust text must contain the 'v2:sha256:${trustedFp}' line (Req 7.4, 8.3).";
-                assert lib.assertMsg (
-                  !invalidEval.success
-                ) "deskflow-render: invalid fingerprint fixture should fail evaluation but did not (Req 7.4, 8.4).";
-                ''
-                  deskflow-render fixtures asserted:
-                    client : coreMode=1 + quoted remoteHost
-                    modals : update, close, connection-error, first-connected, and first-server-start dialogs suppressed
-                    server : ordered section: screens (deskhub, laptop) + section: links (right = laptop)
-                    guard  : no empty-valued curated key lines
-                    trust  : v2:sha256:<hex> line present
-                    invalid: malformed fingerprint fixture fails evaluation
-                '';
-            in
-            {
-              deskflow-render = pkgs.runCommand "deskflow-render" { inherit report; } ''
-                printf '%s\n' "$report" > $out
-              '';
-
-              # Host-wiring eval assertions (personal host, forced-on fixture) —
-              # deskflow-config spec task 4.2 plus the personal-host server
-              # adoption. The personal host ships Deskflow disabled
-              # (configurations/personal/home-manager/deskflow.nix), so the
-              # fixture forces home.deskflow.enable to keep the enabled server
-              # wiring covered. Pure eval over the darwin host config plus a
-              # trivial runCommand; shares the aarch64 gate above (it reads
-              # self.darwinConfigurations). Forcing the per-host report forces,
-              # per host, assertions each naming the host and the failing
-              # property:
-              #   Brandons-MacBook-Pro (server): home.deskflow enabled in the
-              #     server role; Deskflow.conf carries coreMode=2 + tlsEnabled=true,
-              #     port=24800, keySize=4096 and a pinned certificate path; the
-              #     rendered deskflow-server.conf defines the remaining screen
-              #     layout (Req 6.1/7.1/8.1/8.2/4.3).
-              deskflow-host-wiring =
-                let
-                  enabledHost =
-                    hostName:
-                    self.darwinConfigurations.${hostName}.extendModules {
-                      modules = [
-                        {
-                          home-manager.users.brandonmcnama.home.deskflow.enable = lib.mkForce true;
-                        }
-                      ];
-                    };
-                  # Expected role for the remaining personal host.
-                  expectedRoles = {
-                    "Brandons-MacBook-Pro" = "server";
-                  };
-                  checkHost =
-                    hostName: expectedRole:
-                    let
-                      hm = (enabledHost hostName).config.home-manager.users.brandonmcnama;
-                      cfg = hm.home.deskflow;
-                      settings = hm.home.file."Library/Deskflow/Deskflow.conf".text;
-                      missingModalSuppressionLines = lib.filter (line: !lib.hasInfix line settings) modalSuppressionLines;
-                    in
-                    assert lib.assertMsg cfg.enable
-                      "deskflow host-wiring: ${hostName} must have home.deskflow.enable=true (Req 6.1).";
-                    assert lib.assertMsg (cfg.role == expectedRole)
-                      "deskflow host-wiring: ${hostName} home.deskflow.role must be \"${expectedRole}\", got \"${toString cfg.role}\" (Req 6.1).";
-                    assert lib.assertMsg (lib.hasInfix "tlsEnabled=true" settings)
-                      "deskflow host-wiring: ${hostName} rendered Deskflow.conf must contain tlsEnabled=true (Req 7.1).";
-                    assert lib.assertMsg (lib.hasInfix "port=24800" settings)
-                      "deskflow host-wiring: ${hostName} rendered Deskflow.conf must contain port=24800 (Req 7.1).";
-                    assert lib.assertMsg (missingModalSuppressionLines == [ ])
-                      "deskflow host-wiring: ${hostName} Deskflow.conf must contain all modal-suppression lines; missing [ ${lib.concatStringsSep ", " missingModalSuppressionLines} ].";
-                    let
-                      layout = hm.home.file."Library/Deskflow/deskflow-server.conf".text;
-                    in
-                    assert lib.assertMsg (lib.hasInfix "coreMode=2" settings)
-                      "deskflow host-wiring: ${hostName} Deskflow.conf must contain coreMode=2 (server mode, Req 7.1).";
-                    assert lib.assertMsg (lib.hasInfix "keySize=4096" settings)
-                      "deskflow host-wiring: ${hostName} Deskflow.conf must contain keySize=4096 (Req 8.2).";
-                    assert lib.assertMsg (lib.hasInfix "certificate=" settings)
-                      "deskflow host-wiring: ${hostName} Deskflow.conf must pin a certificate path (Req 8.1).";
-                    assert lib.assertMsg (lib.hasInfix "Brandons-MacBook-Pro.local" layout)
-                      "deskflow host-wiring: ${hostName} deskflow-server.conf must define the personal screen (Req 4.3).";
-                    "${hostName}: enable=true role=\"server\"; coreMode=2, tlsEnabled=true, port=24800, keySize=4096, cert pinned; personal layout present";
-                in
-                pkgs.runCommand "deskflow-host-wiring"
-                  {
-                    hostReport = lib.concatStringsSep "\n" (lib.mapAttrsToList checkHost expectedRoles);
-                  }
-                  ''
-                    printf '%s\n' "$hostReport" > $out
-                  '';
-            }
-          );
+                }).config;
+              expectedRole = "server";
+            };
+          };
 
           agentMemoryHostMatrix = import ./tests/agentmemory-opencode/host-matrix.nix {
             inherit pkgs self;

@@ -117,7 +117,7 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
   - _Boundary: `flake.nix` named desktop host checks, `checks/integration/` desktop host helpers_
   - _Requirements: 4.1, 4.2, 6.4, 6.5_
 
-- [ ] 18. Isolate Deskflow's fixture and host wiring
+- [x] 18. Isolate Deskflow's fixture and host wiring
   - Separate the Deskflow renderer proof from the real forced-on profile proof, preserving both. Do not move watchdog wiring in this patch.
   - Done when `deskflow-render` and `deskflow-host-wiring` pass independently with baseline asserts and platform gates.
   - _Boundary: `flake.nix` Deskflow check block, Deskflow fixtures, `checks/integration/` Deskflow wiring_
@@ -354,3 +354,4 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
 - Git isolation now lives in `flakes/home-base` (module, CLI, suite); both old root app/check names alias the area implementation, and the new root-only `git-clone-isolation-host` check retains the production-host wiring assertion. The area HM fixture renders at evaluation time to avoid the nested daemon.
 - `flakes/nixvim` owns the editor modules, tests and `shadowenv-vim` overlay; root keeps the real-host production checks and splits the two OpenCode launcher checks into their own `launchers` origin. The Darwin-only `pngpaste` gate in `img-clip.nix` keeps the Linux fixture evaluable without changing the Darwin host. `home-manager/common/agents/nvim-tailor.md` still names old editor paths (follow-up).
 - Root desktop host assertions for Hammerspoon base/mic-mute/caffeinate/timezone now live in `checks/integration/desktop.nix` as functions taking the real personal-host config; selectors, gates and drvPaths are unchanged. Watchdog/Deskflow remain for tasks 18/19.
+- Deskflow is split into a host-free renderer proof (`tests/deskflow/`) and a real forced-on host-wiring proof (`checks/integration/deskflow.nix`); both root selectors and drvPaths are unchanged. The modal-suppression list is intentionally duplicated so the host proof does not depend on renderer fixtures. Watchdog wiring is untouched.
