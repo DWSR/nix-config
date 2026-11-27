@@ -41,7 +41,7 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
   - _Depends: 5_
   - _Requirements: 6.2, 6.3_
 
-- [ ] 7. (P) Decouple Fly stub builds from the consumer fixture fetcher
+- [x] 7. (P) Decouple Fly stub builds from the consumer fixture fetcher
   - Supply the existing fixture's pinned nixpkgs and script inputs explicitly from the root check and test shell. Keep the credential, deployment, publish and reconcile stub cases.
   - Done when the stub suite uses no isolated `path:` fetch of the root consumer fixture and passes in the designated ARM Linux shell.
   - _Boundary: `tests/fly-app/` runtime harnesses, only the Fly deploy-check caller in `flake.nix`_
@@ -343,3 +343,4 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
 - Root check composition goes through `flake/compat.nix` `composeRoot` with origins `legacy`, `nixvim`, `hammerspoon`, `deskflow`, `agentmemory`, `gh-stack`, `darwin`, `fabro`, `linux`, and `layout`; do not reintroduce raw `//` check merges. Missing published selectors are gated by `flake-layout-baseline`, and `registryInputs` withholds `area-*` names. Frozen check bodies under nixfmt disable/enable must stay byte-identical until task 47 extracts them.
 - `scripts/flake-scope.py` is the lock/area validator and future CI matrix source. It resolves follows/parent edges by external identity, exempts the design's intentional distinct leaves (`nixpkgs-image`, `rsync34`, `nix-stock`), rejects absolute/outside local paths, and requires `--checks`/`--dag` inventories once real areas exist (task 9/11). Area manifests must stay covered by the 7-day Dependabot/cooldown policy.
 - Workflow boundary gates now treat `flakes/<area>/{flake.nix,flake.lock,area.json}` as area-owned: a task claims them only by naming `flakes/<area>/` or `area-<id>`; collateral root and sibling-area edits are reverted. Area validation uses the area's own flake commands; run workflow tests with `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null` to avoid this host's global commit hooks.
+- The Fly deploy stub suite takes its nixpkgs source from `FLY_APP_FIXTURE_NIXPKGS` (asserted equal to the root `nixpkgs` pin by rev+narHash); do not reintroduce a fixture `path:` fetch. The sandboxed `.#checks.aarch64-linux.fly-app-deploy` is the known `recursive-nix-sandbox` blocker, never a pass; the native ARM Linux shell run passes 27/27. The Python publish/reconcile/credential harnesses still fetch the fixture and belong to the separate shell lane (tasks 9/10).
