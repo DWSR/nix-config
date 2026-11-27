@@ -1,0 +1,163 @@
+# Scoped repository flakes
+
+`tests/flake-layout/baseline_check.py` checks a live inventory against
+`baseline.json`; runner blockers are reported separately, never as a pass.
+
+## Engine rollout
+
+Status: prepared/evaluated only; live activation, daemon replacement, and store recovery are operator-owned and pending.
+
+### Release evidence
+
+- Official release tag <https://github.com/NixOS/nix/releases/tag/2.36.0>,
+  tagged 2026-11-19 (tag commit `8890719`); newest non-prerelease official Nix
+  release for this slice. Notes: <https://nix.dev/manual/nix/2.36/release-notes/rl-2.36>.
+- The official installer served 2.36.0 during research
+  (<https://nixos.org/nix/install>). On 2026-11-27 the download page still
+  advertised 2.35.6; the page lags the tag and is not the release source.
+- The pinned `nixpkgs` (`nixpkgs-26.05-darwin`) evaluates `nix` 2.34.9+1 and
+  `nixpkgs-unstable` evaluates `nix` 2.34.9; neither exposes
+  `nixVersions.nix_2_36`, and neither whole input is bumped.
+
+### Pin
+
+| Item | Value |
+| --- | --- |
+| Flake input | `nix-stock` (`flake = false`) |
+| Source | `github:NixOS/nixpkgs/630d015caca0160317b7ec234497983429359f04` |
+| Package attr | `nixVersions.nix_2_36` |
+| Package name / version | `nix-2.36.0` / `2.36.0` |
+| Consumer | `configurations/personal/default.nix` (`nix.package`) only |
+
+`flake = false` keeps the source out of the common-darwin registry
+(`lib.isType "flake"` filter) and `/etc/nix/path`; the evaluated registry alias
+list is unchanged. `mac-builder` still evaluates `nix-2.34.9+1` and the Fabro
+guest `nix-2.34.9`.
+
+`tests/fly-app/fixture/flake.lock` carries the new edge under its `repo` input.
+The targeted `nix flake lock --update-input repo` also aligned its stale `repo`
+subtree pins with the root lock: every root input identity now matches the root
+`flake.lock`, while the fixture's own `nixpkgs` edge is unchanged. A stock 2.36
+evaluation of `.#checks.aarch64-linux.fly-app-generator` from the fixture
+directory succeeds without rewriting the lock.
+
+### Candidate build
+
+```sh
+nix build --no-link --print-out-paths \
+  'github:NixOS/nixpkgs/630d015caca0160317b7ec234497983429359f04#nixVersions.nix_2_36'
+```
+
+The pinned derivation substitutes from `cache.nixos.org`; exit 0. Outputs
+`/nix/store/5rklqichbwfvzjvd389xq3p6gi4wj6s9-nix-2.36.0` and `...-man`;
+`.../bin/nix --version` reports `nix (Nix) 2.36.0`.
+
+### Settings and engine comparison
+
+```sh
+nix eval --json --no-write-lock-file 'path:.#darwinConfigurations.Brandons-MacBook-Pro.config.nix.package.name'
+nix eval --raw --no-write-lock-file 'path:.#darwinConfigurations.Brandons-MacBook-Pro.config.nix.package.version'
+nix build --no-link 'path:.#checks.aarch64-darwin.flake-layout-baseline'
+```
+
+The evaluations return `nix-2.36.0` and `2.36.0`. The baseline check records
+the live host package name/version, `packageIsLix = false`,
+`packageMatchesPinnedSource = true` (host `drvPath` equals the pinned
+`nixVersions.nix_2_36` derivation), the pinned source name/version/attr, and
+the lock rev; it re-asserts every captured selector, alias, and Nix setting
+against `tests/flake-layout/baseline.json`.
+
+Observed: `flake-layout baseline aarch64-darwin: PASS`, `engine=10`, no
+failures; `hostWiring`, selectors, CI facts, and all other pins are unchanged.
+A stock 2.36 `nix flake metadata --json --no-update-lock-file
+--no-write-lock-file path:.` returns effective locks identical to the stored
+`flake.lock` and does not rewrite it.
+
+### Evaluator probe
+
+```sh
+python3 tests/flake-layout/evaluator_probe.py --nix /nix/store/5rklqichbwfvzjvd389xq3p6gi4wj6s9-nix-2.36.0/bin/nix --json
+```
+
+All six cases pass (clean root/area capture, stale root/area lock, truncated
+capture, tracked edit). The probe exits 2 with the named blocker
+`native-arm-linux-runner`: native evidence requires the unavailable
+`ubuntu-24.04-arm` shell.
+
+### Operator activation
+
+Live activation is not part of this task; the operator runs the normal
+nix-darwin switch from the reviewed checkout after the gate evidence:
+
+```sh
+sudo darwin-rebuild switch --flake '/Users/brandonmcnama/repos/github.com/DWSR/nix-config#Brandons-MacBook-Pro'
+```
+
+Preserve the current generation, pre-slice source/lock, and a consistent
+store/profile and daemon checkpoint first. Do not run an upstream installer and
+do not delete or recreate the live store.
+
+### Store recovery rehearsal
+
+Not performed in this slice; the operator rehearses on a disposable store:
+
+1. Record `nix --version`, `nix store info --store daemon --json`,
+   `sudo nix-env --list-generations -p /nix/var/nix/profiles/system`, copies of
+   `/etc/nix/nix.conf`, `nix registry list`, and `flake.nix`/`flake.lock`; take
+   a consistent checkpoint of the store database and profile (for example a
+   filesystem snapshot of `/nix`), not a live SQLite database alone.
+2. Restore the checkpoint, not a fresh store: mount the saved `/nix`
+   filesystem snapshot at `$TMP/nix` (or copy the snapshot contents there),
+   leaving the live `/nix` untouched. Do not initialize an empty store
+   database; `--init` creates a new store and `nix copy` only copies paths, so
+   neither restores the saved profile/generation state.
+3. Reopen that restored store with the pre-switch (old-engine) binary, for
+   example `$OLD_NIX --store "local?root=$TMP" path-info
+   /nix/store/<known-good-path>` and `nix-env --list-generations -p
+   "$TMP/nix/var/nix/profiles/system"`. Verify a known profile, generation,
+   and store path; a matching primary schema number alone is not evidence.
+   Keep the live store untouched, and if the old engine cannot reopen the
+   checkpoint, restore it instead of switching or rolling back.
+
+### Daemon and client checks
+
+After operator activation, record:
+
+```sh
+nix --version
+nix store info --store daemon --json
+nix path-info /nix/store/<known-good-path>
+nix build --no-link --impure --expr 'derivation { name = "engine-smoke"; system = builtins.currentSystem; builder = "/bin/sh"; args = [ "-c" "echo ok > $out" ]; }'
+```
+
+Client and daemon must both report 2.36.0; the store read must return the
+existing path; the small trusted build must succeed. Keep trust, substituters,
+build-user, sandbox, and builder settings as captured in the baseline.
+
+### Evaluator matrix
+
+Passes require a run with the target's own client; unavailable targets are
+named blockers.
+
+| Target | Evidence | Status |
+| --- | --- | --- |
+| Personal Mac | Candidate 2.36.0 probe cases pass; host daemon is still Lix and the host is not activated | PENDING operator activation |
+| Installed builder CLI (`mac-builder`) | Not run; no evaluator version captured | BLOCKER `builder-cli-not-captured` |
+| Installed guest CLI (`fabro-vm`) | Not run; no evaluator version captured | BLOCKER `guest-cli-not-captured` |
+| Fabro sandbox CLI | Not run; no sandbox evaluator available | BLOCKER `sandbox-cli-unavailable` |
+| CI image | No CI run for this slice | BLOCKER `ci-image-not-run` |
+| Native ARM Linux runner | Probe exits 2 with `native-arm-linux-runner` | BLOCKER |
+
+### Rollback
+
+Restore the last compatible source and lock first; switch with the old engine:
+
+```sh
+git revert <engine-slice-commit>
+sudo darwin-rebuild switch --flake '/Users/brandonmcnama/repos/github.com/DWSR/nix-config#Brandons-MacBook-Pro'
+```
+
+Use a generation rollback only after proving the old engine can reopen the
+store (or restoring the matching checkpoint), then
+`sudo darwin-rebuild --list-generations` and `sudo darwin-rebuild --rollback`.
+Do not delete or recreate the live store as a migration step.

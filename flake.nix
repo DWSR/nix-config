@@ -8,6 +8,18 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Package-only source for the personal host's stock Nix engine (spec
+    # flake-repository-layout, Requirement 1). The pinned platform sets do
+    # not carry `nixVersions.nix_2_36`, so this immutable nixpkgs revision is
+    # imported only to select that exact package in
+    # configurations/personal/default.nix. `flake = false` keeps it out of
+    # the common-darwin registry (`lib.isType "flake"` filter) and the
+    # generated `/etc/nix/path` aliases.
+    nix-stock = {
+      url = "github:NixOS/nixpkgs/630d015caca0160317b7ec234497983429359f04";
+      flake = false;
+    };
+
     # Sandbox image builder for the fabro Lima VM guest
     # (configurations/fabro-vm): the pinned pdtpartners/nix-snapshotter,
     # consumed through its `overlays.default` so the guest's
@@ -4751,6 +4763,9 @@
           # CI lanes, and known runner blockers. This check fails by name when
           # a recorded selector disappears; blockers are reported separately
           # and never count as a pass. It runs offline without a switched host.
+          # The engine block (task 3; Requirements 1.1, 1.3, 3.2) records the
+          # personal host's stock Nix package and proves it is the exact
+          # derivation from the pinned nix-stock source, not Lix.
           flake-layout-baseline =
             let
               inventory = {
@@ -4773,6 +4788,9 @@
               // pkgs.lib.optionalAttrs (system == "aarch64-darwin") (
                 let
                   host = self.darwinConfigurations."Brandons-MacBook-Pro".config;
+                  stock = import inputs.nix-stock { inherit system; };
+                  stockEngine = stock.nixVersions.nix_2_36;
+                  stockLock = (builtins.fromJSON (builtins.readFile ./flake.lock)).nodes.nix-stock.locked;
                 in
                 {
                   hostWiring = {
@@ -4789,12 +4807,26 @@
                     nixSettings = {
                       builders = builtins.substring 0 1 host.nix.settings.builders;
                       buildersUseSubstitutes = host.nix.settings.builders-use-substitutes;
+                      buildUsersGroup = host.nix.settings.build-users-group;
                       experimentalFeatures = host.nix.settings.experimental-features;
                       extraSubstituters = host.nix.settings.extra-substituters;
                       extraTrustedPublicKeys = host.nix.settings.extra-trusted-public-keys;
                       maxJobs = host.nix.settings.max-jobs;
+                      sandbox = host.nix.settings.sandbox;
                       trustedUsers = host.nix.settings.trusted-users;
                     };
+                  };
+                  engine = {
+                    system = "aarch64-darwin";
+                    host = "Brandons-MacBook-Pro";
+                    packageName = host.nix.package.name;
+                    packageVersion = host.nix.package.version;
+                    packageIsLix = pkgs.lib.hasPrefix "lix-" host.nix.package.name;
+                    packageMatchesPinnedSource = host.nix.package.drvPath == stockEngine.drvPath;
+                    pinnedSourceName = stockEngine.name;
+                    pinnedSourceVersion = stockEngine.version;
+                    pinnedSourceAttr = "nixVersions.nix_2_36";
+                    lockedSourceRev = stockLock.rev;
                   };
                 }
               );
