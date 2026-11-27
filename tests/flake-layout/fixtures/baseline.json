@@ -34,8 +34,23 @@
     "searchPathAliases": ["nix/path/nixpkgs"],
     "nixSettings": {
       "builders": "@",
-      "experimentalFeatures": ["nix-command", "flakes"]
+      "buildUsersGroup": "nixbld",
+      "experimentalFeatures": ["nix-command", "flakes"],
+      "sandbox": false
     }
+  },
+  "engine": {
+    "reason": "fixture engine rollout",
+    "system": "aarch64-darwin",
+    "host": "host",
+    "packageName": "nix-2.36.0",
+    "packageVersion": "2.36.0",
+    "packageIsLix": false,
+    "packageMatchesPinnedSource": true,
+    "pinnedSourceName": "nix-2.36.0",
+    "pinnedSourceVersion": "2.36.0",
+    "pinnedSourceAttr": "nixVersions.nix_2_36",
+    "lockedSourceRev": "630d015caca0160317b7ec234497983429359f04"
   },
   "pins": {},
   "ci": {

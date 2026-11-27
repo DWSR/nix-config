@@ -54,6 +54,31 @@ class BaselineCheckTests(unittest.TestCase):
         report = baseline_check.compare(self.baseline, inventory)
         self.assertIn("selectors.packages.aarch64-linux.expected-package", report["failures"])
 
+    def test_engine_version_or_package_change_fails_by_name(self):
+        inventory = copy.deepcopy(self.inventory)
+        inventory["engine"]["packageName"] = "lix-2.95.4"
+        inventory["engine"]["packageVersion"] = "2.95.4"
+        inventory["engine"]["packageIsLix"] = True
+        report = baseline_check.compare(self.baseline, inventory)
+        self.assertEqual(report["status"], "fail")
+        self.assertIn("engine.packageName", report["failures"])
+        self.assertIn("engine.packageVersion", report["failures"])
+        self.assertIn("engine.packageIsLix", report["failures"])
+
+    def test_engine_source_mismatch_fails_by_name(self):
+        inventory = copy.deepcopy(self.inventory)
+        inventory["engine"]["packageMatchesPinnedSource"] = False
+        inventory["engine"]["lockedSourceRev"] = "0" * 40
+        report = baseline_check.compare(self.baseline, inventory)
+        self.assertIn("engine.packageMatchesPinnedSource", report["failures"])
+        self.assertIn("engine.lockedSourceRev", report["failures"])
+
+    def test_missing_engine_fails_when_baseline_records_it(self):
+        inventory = copy.deepcopy(self.inventory)
+        del inventory["engine"]
+        report = baseline_check.compare(self.baseline, inventory)
+        self.assertIn("engine", report["failures"])
+
     def test_missing_registry_and_search_path_aliases_fail_by_name(self):
         inventory = copy.deepcopy(self.inventory)
         inventory["hostWiring"]["registryAliases"] = []
@@ -66,9 +91,13 @@ class BaselineCheckTests(unittest.TestCase):
         inventory = copy.deepcopy(self.inventory)
         inventory["hostWiring"]["stateVersion"] = 8
         inventory["hostWiring"]["nixSettings"]["experimentalFeatures"] = ["flakes"]
+        inventory["hostWiring"]["nixSettings"]["sandbox"] = True
+        inventory["hostWiring"]["nixSettings"]["buildUsersGroup"] = "nixbld-extra"
         report = baseline_check.compare(self.baseline, inventory)
         self.assertIn("hostWiring.stateVersion", report["failures"])
         self.assertIn("hostWiring.nixSettings.experimentalFeatures", report["failures"])
+        self.assertIn("hostWiring.nixSettings.sandbox", report["failures"])
+        self.assertIn("hostWiring.nixSettings.buildUsersGroup", report["failures"])
 
     def test_extra_selectors_and_aliases_are_allowed(self):
         inventory = copy.deepcopy(self.inventory)
@@ -160,6 +189,19 @@ class CommittedBaselineTests(unittest.TestCase):
         for exclusion in self.baseline["ci"]["exclusions"]:
             self.assertTrue(exclusion["reason"])
         self.assertTrue(self.baseline["ci"]["lanes"])
+
+    def test_baseline_records_engine_rollout(self):
+        engine = self.baseline["engine"]
+        self.assertEqual(engine["packageVersion"], "2.36.0")
+        self.assertEqual(engine["pinnedSourceVersion"], "2.36.0")
+        self.assertFalse(engine["packageIsLix"])
+        self.assertTrue(engine["packageMatchesPinnedSource"])
+        self.assertTrue(engine["reason"])
+        self.assertEqual(engine["pinnedSourceAttr"], "nixVersions.nix_2_36")
+        self.assertEqual(
+            engine["lockedSourceRev"],
+            self.baseline["pins"]["flakeInputs"]["nix-stock"]["rev"],
+        )
 
     def test_named_blockers_reference_recorded_selectors(self):
         checks = self.baseline["selectors"]["checks"]

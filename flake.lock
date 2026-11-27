@@ -720,6 +720,23 @@
         "type": "github"
       }
     },
+    "nix-stock": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795126148,
+        "narHash": "sha256-j8fr9KxZJtPPPBZ73Xnc6MSoumEP2HD7wrjUajpFcSo=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "630d015caca0160317b7ec234497983429359f04",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "630d015caca0160317b7ec234497983429359f04",
+        "type": "github"
+      }
+    },
     "nixlib": {
       "locked": {
         "lastModified": 1736643958,
@@ -1155,6 +1172,7 @@
         "homebrew-whatcable": "homebrew-whatcable",
         "nix-index-database": "nix-index-database",
         "nix-snapshotter": "nix-snapshotter",
+        "nix-stock": "nix-stock",
         "nixneovimplugins": "nixneovimplugins",
         "nixos-lima": "nixos-lima",
         "nixpkgs": "nixpkgs",

@@ -16,7 +16,7 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
   - _Boundary: `tests/flake-layout/` evaluator fixture and command_
   - _Requirements: 1.4, 5.1, 5.3, 6.1_
 
-- [ ] 3. Pin latest stable stock Nix for the personal host
+- [x] 3. Pin latest stable stock Nix for the personal host
   - Verify the current official stable release, pin only its package, remove the Lix override, and update any affected Fly consumer lock edges. Test the candidate with the old layout. Record operator-only activation, store recovery rehearsal, daemon and client checks, and rollback commands.
   - Done when the candidate closure builds and the settings comparison shows no unrelated host changes. Live activation is not part of this task.
   - _Boundary: `configurations/personal/default.nix`, `flake.nix`, `flake.lock`, `tests/fly-app/fixture/`, `tests/flake-layout/`, `docs/flake-layout.md` engine section_
@@ -338,3 +338,5 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
 - New flake files are invisible to Git-backed evaluation until committed; validate a new check as `nix build --no-link 'path:.#checks.<system>.<name>'` before the commit, then confirm the canonical `.#` selector after.
 - `flake-layout-baseline` reads the committed `tests/flake-layout/baseline.json`. Update that snapshot only in the slice that intentionally changes selectors, and keep `pins`/`ci` facts current when their sources move.
 - `tests/flake-layout/evaluator_probe.py` must run under a stock Nix binary; the host Lix rejects parent-relative locks. Pass `--nix <path>` from pinned nixpkgs (2.26.2 and 2.34.9 exercised). It exits 2 with a named blocker when the native ARM Linux runner is unavailable, never a pass.
+- The personal host engine is stock Nix 2.36.0 selected from the package-only `nix-stock` input (`flake = false`, rev `630d015caca0160317b7ec234497983429359f04`, attr `nixVersions.nix_2_36`). `flake-layout-baseline` enforces the exact engine drvPath/version and the captured settings, including `sandbox` and `build-users-group`. Keep whole-package-set inputs unbumped.
+- `tests/fly-app/fixture/flake.lock` repo-subtree nodes must track the root input identities; refresh the `repo` edge only, and confirm the fixture's own `nixpkgs` pin is unchanged. Operator activation and store-recovery rehearsal remain pending; see the engine section of `docs/flake-layout.md`.

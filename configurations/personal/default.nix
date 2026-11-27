@@ -1,4 +1,5 @@
 {
+  inputs,
   lib,
   pkgs,
   username,
@@ -72,33 +73,13 @@ in
     };
   };
 
-  # No recent Lix is cached on cache.nixos.org for aarch64-darwin (both 2.94
-  # and 2.95 narinfos 404), so this host always builds Lix from source and runs
-  # its build-time test suites. Two suites need facilities the macOS Nix build
-  # sandbox lacks, so we trim them:
-  #
-  #   * check (unit): libstore's `FileTransfer.*` tests spin up a local HTTP
-  #     server on the IPv6 loopback (`http://[::1]:PORT`). That does not work in
-  #     the sandbox, and `exceptionAbortsRead` has no timeout, so the read
-  #     blocks until the UBSan trap (`-fsanitize-undefined-trap-on-error`, a
-  #     `brk` on aarch64) kills the build with SIGTRAP after ~19 min. Upstream
-  #     already disables three of these on darwin (the `NOT_ON_DARWIN` macro in
-  #     tests/unit/libstore/filetransfer.cc) but left the rest active; skip the
-  #     whole networked group via gtest's env filter. The remaining unit tests
-  #     (~2s, environment-independent) still run.
-  #
-  #   * installcheck (functional): fetchurl, nar-access,
-  #     mtls-substituter-ssl-client-cert, and functional2 hang to the 300s meson
-  #     timeout (they need a fully networked daemon / local servers). meson has
-  #     no clean per-test deselect for these, so the functional suite is off.
-  #
-  # See lix issues fj#564 (IPv6 loopback) and fj#364.
-  nix.package = pkgs.lixPackageSets.latest.lix.overrideAttrs (old: {
-    preCheck = (old.preCheck or "") + ''
-      export GTEST_FILTER='-FileTransfer.*'
-    '';
-    doInstallCheck = false;
-  });
+  # Stock Nix 2.36.0 from the package-only nix-stock source (spec
+  # flake-repository-layout, Requirement 1). The pinned platform sets do not
+  # expose nixVersions.nix_2_36, so only the engine package is selected from
+  # that immutable nixpkgs revision; every other package still comes from
+  # pkgs.
+  nix.package =
+    (import inputs.nix-stock { system = pkgs.stdenv.hostPlatform.system; }).nixVersions.nix_2_36;
 
   nix.gc.interval = lib.mkForce {
     Hour = 3;
