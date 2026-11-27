@@ -66,6 +66,7 @@ updates:
       - /flakes/fly
       - /flakes/fly/tests/consumer
       - /flakes/home-base
+      - /flakes/macos-desktop
       - /flakes/nixvim
       - /flakes/packages
     schedule:

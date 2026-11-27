@@ -4,14 +4,14 @@
  * helpers.js — shared harness for the hammerspoon-keybindings renderer +
  * syntax-gate tests (Task 8.2, _Boundary: Verification_).
  *
- * Mirrors flakes/home-base/tests/tailscale-serve/helpers.js: thin wrappers over
- * `nix eval --impure` driving the LOCAL flake via
- * `builtins.getFlake (toString <repoRoot>)`. The renderer is imported pure —
- * `import <repoRoot>/home-manager/common/hammerspoon-keybindings/render.nix
- * { lib = flake.inputs.nixpkgs.lib; } <fixture>` — so every assertion runs
- * host-free (no darwinConfigurations, no Hammerspoon app, no Accessibility;
- * Req 4.4). `luacParse` exercises the same `luac -p` mechanism the delivery
- * gate (checked-config.nix) uses (Req 5.1, 5.3).
+ * Thin wrappers over `nix eval --impure` driving the AREA tree. The renderer
+ * is imported pure — `import <areaRoot>/modules/hammerspoon-keybindings/
+ * render.nix { lib = <locked nixpkgs lib>; } <fixture>` — so every assertion
+ * runs host-free (no darwinConfigurations, no Hammerspoon app, no
+ * Accessibility; Req 4.4). The check supplies `NIXPKGS_PATH` from its locked
+ * input; local runs fall back to the area flake's own nixpkgs pin.
+ * `luacParse` exercises the same `luac -p` mechanism the delivery gate
+ * (checked-config.nix) uses (Req 5.1, 5.3).
  */
 
 const childProcess = require('node:child_process');
@@ -19,7 +19,29 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const repoRoot = path.resolve(__dirname, '../..');
+const areaRoot = path.resolve(__dirname, '../..');
+const nixpkgsPath = process.env.NIXPKGS_PATH;
+const nixStore = process.env.MACOS_DESKTOP_NIX_STORE;
+
+function nixEvalArgs(expr, mode = '--json') {
+  return [
+    'eval',
+    mode,
+    '--impure',
+    ...(nixStore ? ['--store', nixStore] : []),
+    ...(nixStore === 'local?read-only=true'
+      ? ['--extra-experimental-features', 'nix-command flakes read-only-local-store']
+      : []),
+    '--expr',
+    expr,
+  ];
+}
+
+function nixpkgsLib() {
+  return nixpkgsPath
+    ? `(import ${nixpkgsPath} { system = builtins.currentSystem; }).lib`
+    : `(builtins.getFlake (toString ${areaRoot})).inputs.nixpkgs.lib`;
+}
 
 const NIX_EVAL_TIMEOUT_MS = 120_000;
 const NIX_EVAL_MAX_BUFFER = 64 * 1024 * 1024;
@@ -27,9 +49,9 @@ const NIX_EVAL_MAX_BUFFER = 64 * 1024 * 1024;
 function nixEvalJson(expr, options = {}) {
   return JSON.parse(childProcess.execFileSync(
     'nix',
-    ['eval', '--json', '--impure', '--expr', expr],
+    nixEvalArgs(expr),
     {
-      cwd: options.cwd ?? repoRoot,
+      cwd: options.cwd ?? areaRoot,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
       timeout: options.timeout ?? NIX_EVAL_TIMEOUT_MS,
@@ -41,9 +63,9 @@ function nixEvalJson(expr, options = {}) {
 function nixEvalRaw(expr, options = {}) {
   return childProcess.execFileSync(
     'nix',
-    ['eval', '--raw', '--impure', '--expr', expr],
+    nixEvalArgs(expr, '--raw'),
     {
-      cwd: options.cwd ?? repoRoot,
+      cwd: options.cwd ?? areaRoot,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
       timeout: options.timeout ?? NIX_EVAL_TIMEOUT_MS,
@@ -56,9 +78,9 @@ function nixEvalFailure(expr, options = {}) {
   try {
     childProcess.execFileSync(
       'nix',
-      ['eval', '--json', '--impure', '--expr', expr],
+      nixEvalArgs(expr),
       {
-        cwd: options.cwd ?? repoRoot,
+        cwd: options.cwd ?? areaRoot,
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],
         timeout: options.timeout ?? NIX_EVAL_TIMEOUT_MS,
@@ -79,10 +101,9 @@ function nixEvalFailure(expr, options = {}) {
 function renderExpr(fixtureName) {
   return `
     let
-      flake = builtins.getFlake (toString ${repoRoot});
-      lib = flake.inputs.nixpkgs.lib;
-      fixtures = import ${repoRoot}/tests/hammerspoon-keybindings/fixtures.nix;
-      render = import ${repoRoot}/home-manager/common/hammerspoon-keybindings/render.nix { inherit lib; };
+      lib = ${nixpkgsLib()};
+      fixtures = import ${areaRoot}/tests/hammerspoon-keybindings/fixtures.nix;
+      render = import ${areaRoot}/modules/hammerspoon-keybindings/render.nix { inherit lib; };
     in
     render fixtures.${fixtureName}
   `;
@@ -116,5 +137,5 @@ module.exports = {
   nixEvalJson,
   nixEvalRaw,
   renderExpr,
-  repoRoot,
+  areaRoot,
 };

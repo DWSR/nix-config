@@ -7,7 +7,7 @@
 let
   inherit (pkgs) lib;
   fixtures = import ./fixtures.nix;
-  renderDeskflow = import ../../home-manager/common/deskflow/render.nix {
+  renderDeskflow = import ../../modules/deskflow/render.nix {
     inherit lib;
   };
 

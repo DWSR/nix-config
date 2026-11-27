@@ -13,7 +13,7 @@
     ./agentmemory.nix
     inputs.area-home-base.homeManagerModules.atuin
     ./cc-sdd.nix
-    ./deskflow
+    inputs.area-macos-desktop.homeManagerModules.deskflow
     ./fabro.nix
     ./fly-skill.nix
     inputs.area-home-base.homeManagerModules.gh-cli
@@ -24,7 +24,7 @@
     ./hammerspoon-brightness-ac
     ./hammerspoon-caffeinate
     ./hammerspoon-deskflow-watchdog
-    ./hammerspoon-keybindings
+    inputs.area-macos-desktop.homeManagerModules.hammerspoon
     ./hammerspoon-mic-mute
     ./hammerspoon-timezone-menubar
     ./kiro-spec.nix

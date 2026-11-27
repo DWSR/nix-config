@@ -12,7 +12,7 @@ let
     };
   };
   modules = [
-    ../../home-manager/common/hammerspoon-keybindings/default.nix
+    ../../flakes/macos-desktop/modules/hammerspoon-keybindings/default.nix
     ../../home-manager/common/hammerspoon-timezone-menubar/default.nix
     testHome
   ];

@@ -42,6 +42,17 @@ NIXVIM_CHECKS = [
     "nixvim-textobjects-keymaps-fixture",
 ]
 NIXVIM_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
+MACOS_DESKTOP_DARWIN_CHECKS = [
+    "deskflow-render",
+    "hammerspoon-annotations",
+    "hammerspoon-keybindings",
+    "hammerspoon-package",
+]
+MACOS_DESKTOP_LINUX_CHECKS = [
+    "deskflow-render",
+    "hammerspoon-keybindings",
+]
+MACOS_DESKTOP_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 
 
 def load_module():
@@ -265,12 +276,18 @@ class MatrixEntrypointTests(unittest.TestCase):
                         "nixvim": {
                             system: NIXVIM_CHECKS for system in NIXVIM_SYSTEMS
                         },
+                        "macos-desktop": {
+                            "aarch64-darwin": MACOS_DESKTOP_DARWIN_CHECKS,
+                            "x86_64-darwin": MACOS_DESKTOP_DARWIN_CHECKS,
+                            "aarch64-linux": MACOS_DESKTOP_LINUX_CHECKS,
+                        },
                     }
                 )
             )
             dag.write_text(json.dumps({
                 "fly": [],
                 "home-base": ["packages"],
+                "macos-desktop": [],
                 "nixvim": ["packages"],
                 "packages": [],
             }))
@@ -285,6 +302,7 @@ class MatrixEntrypointTests(unittest.TestCase):
             set(rows),
             {("fly", "aarch64-linux"),
              ("home-base", "aarch64-darwin"), ("home-base", "aarch64-linux"),
+             ("macos-desktop", "aarch64-darwin"), ("macos-desktop", "aarch64-linux"),
              ("nixvim", "aarch64-darwin"), ("nixvim", "aarch64-linux"),
              ("packages", "aarch64-darwin"), ("packages", "aarch64-linux")},
         )
@@ -298,6 +316,12 @@ class MatrixEntrypointTests(unittest.TestCase):
         self.assertEqual(rows[("packages", "aarch64-linux")]["checks"], PACKAGES_CHECKS)
         self.assertEqual(rows[("nixvim", "aarch64-darwin")]["checks"], NIXVIM_CHECKS)
         self.assertEqual(rows[("nixvim", "aarch64-linux")]["runner"], "ubuntu-24.04-arm")
+        self.assertEqual(
+            rows[("macos-desktop", "aarch64-darwin")]["checks"], MACOS_DESKTOP_DARWIN_CHECKS
+        )
+        self.assertEqual(
+            rows[("macos-desktop", "aarch64-linux")]["checks"], MACOS_DESKTOP_LINUX_CHECKS
+        )
 
     def test_cli_invalid_inventory_is_nonzero_and_not_a_green_row(self):
         checks = json.loads(json.dumps(self.checks))
@@ -350,9 +374,15 @@ class InventoryCrossCheckTests(unittest.TestCase):
         })
         self.assertEqual(checks["packages"], {system: PACKAGES_CHECKS for system in PACKAGES_SYSTEMS})
         self.assertEqual(checks["nixvim"], {system: NIXVIM_CHECKS for system in NIXVIM_SYSTEMS})
+        self.assertEqual(checks["macos-desktop"], {
+            "aarch64-darwin": MACOS_DESKTOP_DARWIN_CHECKS,
+            "x86_64-darwin": MACOS_DESKTOP_DARWIN_CHECKS,
+            "aarch64-linux": MACOS_DESKTOP_LINUX_CHECKS,
+        })
         self.assertEqual(dag, {
             "fly": [],
             "home-base": ["packages"],
+            "macos-desktop": [],
             "nixvim": ["packages"],
             "packages": [],
         })
@@ -369,6 +399,14 @@ class InventoryCrossCheckTests(unittest.TestCase):
             flake_scope_inventory("nixvim"),
             {system: NIXVIM_CHECKS for system in NIXVIM_SYSTEMS},
         )
+        self.assertEqual(
+            flake_scope_inventory("macos-desktop"),
+            {
+                "aarch64-darwin": MACOS_DESKTOP_DARWIN_CHECKS,
+                "x86_64-darwin": MACOS_DESKTOP_DARWIN_CHECKS,
+                "aarch64-linux": MACOS_DESKTOP_LINUX_CHECKS,
+            },
+        )
         fly = load(REPO / "flakes" / "fly" / "area.json")
         self.assertEqual(fly["systems"], ["aarch64-linux"])
         home_base = load(REPO / "flakes" / "home-base" / "area.json")
@@ -377,6 +415,8 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(packages["systems"], PACKAGES_SYSTEMS)
         nixvim = load(REPO / "flakes" / "nixvim" / "area.json")
         self.assertEqual(nixvim["systems"], NIXVIM_SYSTEMS)
+        macos_desktop = load(REPO / "flakes" / "macos-desktop" / "area.json")
+        self.assertEqual(macos_desktop["systems"], MACOS_DESKTOP_SYSTEMS)
 
 
 class WorkflowContractTests(unittest.TestCase):
@@ -477,6 +517,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn('"fly": {', matrix)
         self.assertIn('"packages": {', matrix)
         self.assertIn('"nixvim": {', matrix)
+        self.assertIn('"macos-desktop": {', matrix)
         area = self.text.split("\n  area-checks:\n", 1)[1].split("\n  fly-shell:\n", 1)[0]
         self.assertIn("matrix: ${{ fromJSON(needs.scope-matrix.outputs.matrix) }}", area)
         self.assertIn("runs-on: ${{ matrix.runner }}", area)
