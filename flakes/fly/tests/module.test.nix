@@ -10,8 +10,8 @@
 {
   pkgs,
   lib ? pkgs.lib,
-  modulePath ? ../../modules/fly-app.nix,
-  generatorPath ? ../../lib/fly-apps.nix,
+  modulePath ? ../modules/fly-app.nix,
+  generatorPath ? ../lib/fly-apps.nix,
 }:
 
 let

@@ -20,6 +20,25 @@
         "type": "github"
       }
     },
+    "area-fly": {
+      "inputs": {
+        "nix-snapshotter": [
+          "nix-snapshotter"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "path": "./flakes/fly",
+        "type": "path"
+      },
+      "original": {
+        "path": "./flakes/fly",
+        "type": "path"
+      },
+      "parent": []
+    },
     "base16": {
       "inputs": {
         "fromYaml": "fromYaml"
@@ -1156,6 +1175,7 @@
     "root": {
       "inputs": {
         "agentmemory": "agentmemory",
+        "area-fly": "area-fly",
         "darwin": "darwin",
         "direnv-instant": "direnv-instant",
         "fenix": "fenix",

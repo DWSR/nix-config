@@ -20,7 +20,9 @@ import urllib.parse
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "tests/fly-app/fixture"
-PUBLISH_SCRIPT = Path(os.environ.get("FLY_APP_PUBLISH_NIX", ROOT / "scripts/fly-app-publish.nix"))
+PUBLISH_SCRIPT = Path(
+    os.environ.get("FLY_APP_PUBLISH_NIX", ROOT / "flakes/fly/scripts/fly-app-publish.nix")
+)
 TOKEN = "fixture-fly-token-do-not-store-4c81a2"
 AUTH = "Basic " + base64.b64encode(("x:" + TOKEN).encode()).decode()
 STORE_PATH = re.compile(r"^/nix/store/([0-9abcdfghijklmnpqrsvwxyz]{32})-[^/]+$")
