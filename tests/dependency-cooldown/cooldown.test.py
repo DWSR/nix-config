@@ -248,24 +248,35 @@ class DependencyCooldownTests(unittest.TestCase):
         self.assertTrue((ROOT / "flake.nix").is_file(), "flake.nix is missing")
         self.assert_covers("nix", ROOT)
 
-    def test_every_registered_area_lock_and_manifest_is_dependabot_covered(self):
+    def test_every_area_and_nested_lock_and_manifest_is_dependabot_covered(self):
         scope = load_flake_scope()
-        areas = {
-            path.name: path
-            for path in scope.area_directories(ROOT) + scope.lock_directories(ROOT)
-        }
-        for area in [areas[name] for name in sorted(areas)]:
-            with self.subTest(area=posix(area)):
+        directories = scope.lock_manifest_directories(ROOT)
+        self.assertTrue(directories, "no flake lock+manifest pairs found under flakes/")
+        for directory in directories:
+            with self.subTest(directory=posix(directory)):
                 self.assertTrue(
-                    (area / "flake.nix").is_file(),
-                    "%s has no flake.nix manifest" % posix(area),
+                    (directory / "flake.nix").is_file(),
+                    "%s has no flake.nix manifest" % posix(directory),
                 )
                 self.assertTrue(
-                    (area / "flake.lock").is_file(),
+                    (directory / "flake.lock").is_file(),
                     "%s has no flake.lock; Dependabot nix needs the pair"
-                    % posix(area),
+                    % posix(directory),
                 )
-                self.assert_covers("nix", area)
+                self.assert_covers("nix", directory)
+
+    def test_nested_area_lock_manifest_pairs_are_discovered(self):
+        scope = load_flake_scope()
+        discovered = {posix(path) for path in scope.lock_manifest_directories(ROOT)}
+        self.assertIn(
+            "/flakes/fly/tests/consumer",
+            discovered,
+            "nested area consumer lock+manifest pair is not discovered",
+        )
+        self.assertIsNotNone(
+            self.entry_for("nix", ROOT / "flakes" / "fly" / "tests" / "consumer"),
+            "nested area consumer lock is not covered by a Dependabot nix entry",
+        )
 
     def test_area_manifest_coverage_rule_rejects_uncovered_or_young_pins(self):
         scope = load_flake_scope()

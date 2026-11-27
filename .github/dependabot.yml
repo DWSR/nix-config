@@ -64,6 +64,7 @@ updates:
     directories:
       - /
       - /flakes/fly
+      - /flakes/fly/tests/consumer
     schedule:
       interval: weekly
     cooldown:

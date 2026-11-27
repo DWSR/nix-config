@@ -11,7 +11,9 @@ matrix; those slices must provide the inventories. Zero areas validates
 without either.
 
 An area is a directory under ``flakes/`` with ``area.json``, ``flake.nix``, and
-``flake.lock``, registered in the root lock as input ``area-<id>``. Lock edges
+``flake.lock``, registered in the root lock as input ``area-<id>``. Nested
+lock+manifest pairs under ``flakes/`` (for example an area-owned consumer
+fixture) must also be Dependabot-covered. Lock edges
 resolve through each graph's ``root``, input names, ``follows`` chains, and
 local ``parent`` edges. Identities compare type, repository or URL, rev when
 present, and narHash -- never generated node labels. Missing pins, ambiguous
@@ -421,39 +423,45 @@ def normalize_directory(value):
     return value if value == "/" else value.rstrip("/")
 
 
-def manifest_coverage_errors(area_ids, dependabot_text, cooldown_days=COOLDOWN_DAYS):
+def directory_coverage_errors(wanted, dependabot_text, cooldown_days=COOLDOWN_DAYS):
+    """Require each ``(label, directory)`` pair to be Dependabot nix-covered."""
     entries = [entry for entry in parse_dependabot_entries(dependabot_text)
                if entry["ecosystem"] == "nix"]
     errors = []
-    for area_id in sorted(area_ids):
-        wanted = "/flakes/" + area_id
+    for label, directory in sorted(wanted):
         entry = None
         for candidate in entries:
             directories = list(candidate.get("directories", []))
             if candidate.get("directory"):
                 directories.append(candidate["directory"])
-            if wanted in {normalize_directory(value) for value in directories}:
+            if directory in {normalize_directory(value) for value in directories}:
                 entry = candidate
                 break
         if entry is None:
-            errors.append("area '%s': %s is not covered by a Dependabot nix entry"
-                          % (area_id, wanted))
+            errors.append("%s: %s is not covered by a Dependabot nix entry"
+                          % (label, directory))
             continue
         days = entry["cooldown"].get("default-days")
         if days is None:
-            errors.append("area '%s': Dependabot nix entry for %s has no cooldown; expected at "
-                          "least %d days" % (area_id, wanted, cooldown_days))
+            errors.append("%s: Dependabot nix entry for %s has no cooldown; expected at "
+                          "least %d days" % (label, directory, cooldown_days))
             continue
         try:
             days = int(days)
         except (TypeError, ValueError):
-            errors.append("area '%s': Dependabot nix entry for %s has non-numeric cooldown %r"
-                          % (area_id, wanted, days))
+            errors.append("%s: Dependabot nix entry for %s has non-numeric cooldown %r"
+                          % (label, directory, days))
             continue
         if days < cooldown_days:
-            errors.append("area '%s': Dependabot nix entry for %s cools down for %d days, "
-                          "expected at least %d days" % (area_id, wanted, days, cooldown_days))
+            errors.append("%s: Dependabot nix entry for %s cools down for %d days, "
+                          "expected at least %d days" % (label, directory, days, cooldown_days))
     return errors
+
+
+def manifest_coverage_errors(area_ids, dependabot_text, cooldown_days=COOLDOWN_DAYS):
+    return directory_coverage_errors(
+        [("area '%s'" % area_id, "/flakes/" + area_id) for area_id in area_ids],
+        dependabot_text, cooldown_days)
 
 
 def area_directories(root):
@@ -468,6 +476,17 @@ def lock_directories(root):
     base = pathlib.Path(root) / "flakes"
     return [] if not base.is_dir() else sorted(
         (path.parent for path in base.glob("*/flake.lock")), key=lambda path: path.name)
+
+
+def lock_manifest_directories(root):
+    """Every ``flake.nix`` + ``flake.lock`` pair under ``flakes/``, nested included."""
+    base = pathlib.Path(root) / "flakes"
+    if not base.is_dir():
+        return []
+    return sorted(
+        (path.parent for path in base.rglob("flake.lock")
+         if (path.parent / "flake.nix").is_file()),
+        key=lambda path: path.relative_to(base).as_posix())
 
 
 def finish_report(root, systems, areas, failures, checked):
@@ -549,12 +568,20 @@ def validate_repo(root, checks=None, dag=None, systems=ROOT_SYSTEMS, dependabot=
         failures.append("area dependency declarations are missing; pass --dag once "
                         "areas exist (task 11 supplies the CI matrix inventory)")
     failures.extend(dag_errors(edges, dag))
-    if area_ids:
+    areas_root = root / "flakes"
+    lock_fixtures = [
+        ("lock fixture '%s'" % ("/" + path.relative_to(root).as_posix()),
+         "/" + path.relative_to(root).as_posix())
+        for path in lock_manifest_directories(root) if path.parent != areas_root
+    ]
+    if area_ids or lock_fixtures:
         dependabot_path = (pathlib.Path(dependabot) if dependabot
                            else root / ".github" / "dependabot.yml")
         if not dependabot_path.is_file():
             failures.extend("area '%s': %s is missing; no Dependabot nix coverage"
                             % (area_id, dependabot_path) for area_id in area_ids)
+            failures.extend("%s: %s is missing; no Dependabot nix coverage"
+                            % (label, dependabot_path) for label, _ in lock_fixtures)
         else:
             try:
                 text = dependabot_path.read_text()
@@ -562,6 +589,7 @@ def validate_repo(root, checks=None, dag=None, systems=ROOT_SYSTEMS, dependabot=
                 failures.append("%s is unreadable: %s" % (dependabot_path, error))
             else:
                 failures.extend(manifest_coverage_errors(area_ids, text))
+                failures.extend(directory_coverage_errors(lock_fixtures, text))
     for area_report in areas:
         area_report["dependencies"] = sorted(edges.get(area_report["id"], set()))
     checked = {"areas": len(area_ids), "registered": len(registered),
