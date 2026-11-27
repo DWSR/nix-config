@@ -1,7 +1,7 @@
 { inputs, ... }:
 let
   mcpServers = import ./mcp-servers.nix { inherit inputs; };
-  zellijPlugins = import ./zellij-plugins.nix { inherit inputs; };
+  zellijPlugins = inputs.area-home-base.overlays.zellij-plugins;
   misc = import ./misc.nix { inherit inputs; };
   litestream = import ./litestream.nix;
   iiiEngine = import ./agentmemory.nix { };

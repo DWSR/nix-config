@@ -39,6 +39,7 @@ updates:
       - /overlays/opencode-cost-diagnosis-deps
       - /overlays/storage-mcp
       - /scripts/rpiv-todo
+      - /flakes/home-base/tests/tailscale-serve
       - /tests/fabro-darwin-builds
       - /tests/fabro-sandbox
       - /tests/fabro-service
@@ -53,7 +54,6 @@ updates:
       - /tests/opencode-cost-diagnosis/integration
       - /tests/opencode-nono
       - /tests/opencode-nono-audit
-      - /tests/personal-tailscale-service
       - /tests/subagent-context-budget
     schedule:
       interval: weekly
@@ -65,6 +65,7 @@ updates:
       - /
       - /flakes/fly
       - /flakes/fly/tests/consumer
+      - /flakes/home-base
       - /flakes/packages
     schedule:
       interval: weekly
