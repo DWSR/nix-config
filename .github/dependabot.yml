@@ -61,7 +61,9 @@ updates:
       default-days: 7
 
   - package-ecosystem: nix
-    directory: /
+    directories:
+      - /
+      - /flakes/fly
     schedule:
       interval: weekly
     cooldown:

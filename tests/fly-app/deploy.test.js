@@ -6,9 +6,9 @@
  * Tasks 5.2 and 5.3; Requirements 1.3, 1.4, 2.1-2.4, 3.1, 3.3-3.5, 3.8, 4.3,
  * 4.4, 5.1-5.3, 6.1-6.3).
  *
- * The real `scripts/fly-app-deploy.nix` wrapper, the real
- * `scripts/fly-app-publish.nix` publisher, and the real
- * `scripts/fly-app-reconcile.nix` reconciler run against an in-process fake
+ * The real `flakes/fly/scripts/fly-app-deploy.nix` wrapper, the real
+ * `flakes/fly/scripts/fly-app-publish.nix` publisher, and the real
+ * `flakes/fly/scripts/fly-app-reconcile.nix` reconciler run against an in-process fake
  * Fly registry, a stub `nix2container` image publisher, a stub `flyctl`, and
  * an in-process Machines API. That keeps publication, state, credential
  * handling, CLI deployment, and full Machine reconciliation real while
@@ -78,15 +78,15 @@ checkPinIdentity('FLY_APP_FIXTURE_NIXPKGS_NARHASH', fixtureNixpkgsPin.narHash);
 const nixpkgsSource = inputFromEnvironment('FLY_APP_FIXTURE_NIXPKGS');
 const deployScript = inputFromEnvironment(
   'FLY_APP_DEPLOY_SCRIPT',
-  path.join(repoRoot, 'scripts/fly-app-deploy.nix'),
+  path.join(repoRoot, 'flakes/fly/scripts/fly-app-deploy.nix'),
 );
 const publishScript = inputFromEnvironment(
   'FLY_APP_PUBLISH_SCRIPT',
-  path.join(repoRoot, 'scripts/fly-app-publish.nix'),
+  path.join(repoRoot, 'flakes/fly/scripts/fly-app-publish.nix'),
 );
 const reconcileScript = inputFromEnvironment(
   'FLY_APP_RECONCILE_SCRIPT',
-  path.join(repoRoot, 'scripts/fly-app-reconcile.nix'),
+  path.join(repoRoot, 'flakes/fly/scripts/fly-app-reconcile.nix'),
 );
 
 const TOKEN = 'fly-app-test-token-not-a-real-credential-4c81a2';
