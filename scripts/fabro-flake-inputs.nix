@@ -8,14 +8,64 @@
 # --no-build` inputs offline instead of re-fetching the pinned archives from
 # GitHub.
 #
-# `inputs` is the flake's root `inputs` attrset (minus `self`). Kept as a
-# standalone function so tests/fabro-sandbox/prewarm.test.js can exercise the
-# walk against a fixture graph without evaluating the repository flake (which
-# would fetch every locked source inside the test build).
-{ inputs }:
+# `inputs` is the flake's root `inputs` attrset (minus `self`). `rootOutPath`
+# is the root flake's own source path (`self.outPath`). Local inputs -- the
+# `flakes/<area>` relative path inputs the repository layout adds -- are
+# traversed so their external dependencies are still collected, but their own
+# source paths are not: they are the checkout (or a subtree of it), and
+# rooting the checkout in the guest store would prewarm the working tree
+# instead of a cached external dependency closure.
+#
+# A node is local when its `outPath` equals `rootOutPath` or is nested under
+# `rootOutPath + "/"`. The separator keeps an external input whose store path
+# merely shares the checkout's name prefix (`...-source-other`) in the
+# prewarm. External inputs are fetched source trees and never live under the
+# root's own source path.
+#
+# This is an outPath-prefix detection and therefore assumes stock Nix
+# relative-input semantics: a local input is copied into the store under the
+# root source it belongs to. An engine that copies local inputs to unrelated
+# store paths would not be recognized by the prefix test and could root the
+# checkout in the guest store. If such an engine is adopted, extend `isLocal`
+# with a source-identity fallback (for example, a `sourceInfo` without a
+# `rev`) rather than relying on the prefix alone. Do not add that fallback
+# speculatively: external `path:`/tarball inputs also lack a `rev` and would
+# be misclassified as local.
+#
+# Kept as a standalone function so tests/fabro-sandbox/prewarm.test.js can
+# exercise the walk against a fixture graph without evaluating the repository
+# flake (which would fetch every locked source inside the test build).
+{ inputs, rootOutPath }:
 let
+  inherit (builtins)
+    attrValues
+    concatMap
+    elem
+    foldl'
+    stringLength
+    substring
+    ;
+
+  isLocal =
+    node:
+    let
+      outPath = node.outPath or null;
+    in
+    outPath != null
+    && (
+      outPath == rootOutPath || substring 0 (stringLength rootOutPath + 1) outPath == "${rootOutPath}/"
+    );
+
   walk =
-    flake: [ flake.outPath ] ++ builtins.concatMap walk (builtins.attrValues (flake.inputs or { }));
-  all = builtins.concatMap walk (builtins.attrValues inputs);
+    flake:
+    let
+      outPath = flake.outPath or null;
+      children = attrValues (flake.inputs or { });
+    in
+    (if outPath == null || isLocal flake then [ ] else [ outPath ]) ++ concatMap walk children;
+
+  all = concatMap walk (attrValues inputs);
 in
-builtins.foldl' (seen: path: if builtins.elem path seen then seen else seen ++ [ path ]) [ ] all
+# Only collected external source paths are deduplicated; local nodes never
+# enter the list.
+foldl' (seen: path: if elem path seen then seen else seen ++ [ path ]) [ ] all
