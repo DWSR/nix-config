@@ -4,7 +4,7 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
 
 ## Baseline and prerequisites
 
-- [ ] 1. Capture the pre-migration compatibility baseline
+- [x] 1. Capture the pre-migration compatibility baseline
   - Record per-system selector inventory, legacy registry/search-path aliases, actual CI lanes/exclusions, and representative package pins and host wiring. Add parity fixtures without changing any outputs.
   - Done when the baseline command detects a missing selector and records existing runner blockers separately from failures.
   - _Boundary: `tests/flake-layout/`, baseline checks in `flake.nix`_
@@ -332,3 +332,8 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
   - _Boundary: `tests/flake-layout/`, `scripts/flake-scope.py` layout assertions, `docs/flake-layout.md`, final CI compatibility fixtures_
   - _Depends: 11, 12, 46, 48_
   - _Requirements: 2.1, 2.3, 2.5, 3.1, 4.4, 5.1, 5.2, 5.3, 5.4, 6.1, 6.2, 6.3, 6.4, 6.5_
+
+## Implementation Notes
+
+- New flake files are invisible to Git-backed evaluation until committed; validate a new check as `nix build --no-link 'path:.#checks.<system>.<name>'` before the commit, then confirm the canonical `.#` selector after.
+- `flake-layout-baseline` reads the committed `tests/flake-layout/baseline.json`. Update that snapshot only in the slice that intentionally changes selectors, and keep `pins`/`ci` facts current when their sources move.

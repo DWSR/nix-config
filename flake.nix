@@ -4744,6 +4744,77 @@
                 touch $out
               '';
 
+          # Pre-migration compatibility baseline (spec
+          # flake-repository-layout, task 1; Requirements 3.1, 3.2, 3.5, 4.1,
+          # 4.4, 6.5). The committed baseline records the pre-split selectors,
+          # personal-host registry/search-path aliases, representative pins,
+          # CI lanes, and known runner blockers. This check fails by name when
+          # a recorded selector disappears; blockers are reported separately
+          # and never count as a pass. It runs offline without a switched host.
+          flake-layout-baseline =
+            let
+              inventory = {
+                inherit system;
+                selectors = {
+                  checks = builtins.attrNames self.checks.${system};
+                  apps = builtins.attrNames self.apps.${system};
+                  devShells = builtins.attrNames self.devShells.${system};
+                  packages =
+                    if builtins.hasAttr system self.packages then builtins.attrNames self.packages.${system} else [ ];
+                  formatter = builtins.hasAttr system self.formatter;
+                  overlays = builtins.attrNames outputs.overlays;
+                  lib = builtins.attrNames outputs.lib;
+                };
+                hosts = {
+                  darwinConfigurations = builtins.attrNames self.darwinConfigurations;
+                  nixosConfigurations = builtins.attrNames self.nixosConfigurations;
+                };
+              }
+              // pkgs.lib.optionalAttrs (system == "aarch64-darwin") (
+                let
+                  host = self.darwinConfigurations."Brandons-MacBook-Pro".config;
+                in
+                {
+                  hostWiring = {
+                    system = "aarch64-darwin";
+                    host = "Brandons-MacBook-Pro";
+                    hostPlatform = host.nixpkgs.hostPlatform.system;
+                    primaryUser = host.system.primaryUser;
+                    stateVersion = host.system.stateVersion;
+                    nixPath = host.nix.nixPath;
+                    registryAliases = builtins.attrNames host.nix.registry;
+                    searchPathAliases = builtins.filter (pkgs.lib.hasPrefix "nix/path/") (
+                      builtins.attrNames host.environment.etc
+                    );
+                    nixSettings = {
+                      builders = builtins.substring 0 1 host.nix.settings.builders;
+                      buildersUseSubstitutes = host.nix.settings.builders-use-substitutes;
+                      experimentalFeatures = host.nix.settings.experimental-features;
+                      extraSubstituters = host.nix.settings.extra-substituters;
+                      extraTrustedPublicKeys = host.nix.settings.extra-trusted-public-keys;
+                      maxJobs = host.nix.settings.max-jobs;
+                      trustedUsers = host.nix.settings.trusted-users;
+                    };
+                  };
+                }
+              );
+            in
+            pkgs.runCommand "flake-layout-baseline-${system}"
+              {
+                nativeBuildInputs = [ pkgs.python3 ];
+                inventory = pkgs.writeText "flake-layout-inventory-${system}.json" (builtins.toJSON inventory);
+              }
+              ''
+                cp -R ${./tests/flake-layout} tests
+                chmod -R u+w tests
+                export PYTHONDONTWRITEBYTECODE=1
+                python3 tests/baseline.test.py
+                python3 tests/baseline_check.py check \
+                  --baseline tests/baseline.json \
+                  --inventory "$inventory" \
+                  --output "$out"
+              '';
+
           pre-commit-check = inputs.git-hooks.lib.${system}.run {
             src = ./.;
             package = pkgs.prek;

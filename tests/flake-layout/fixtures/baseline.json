@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "capturedWith": "fixture",
+  "systems": ["aarch64-darwin"],
+  "selectors": {
+    "checks": {
+      "aarch64-darwin": ["blocked-check", "expected-check"]
+    },
+    "apps": {
+      "aarch64-darwin": ["expected-app"]
+    },
+    "devShells": {
+      "aarch64-darwin": ["default"]
+    },
+    "packages": {
+      "aarch64-linux": ["expected-package"]
+    },
+    "formatter": ["aarch64-darwin"],
+    "overlays": ["fixed-packages"],
+    "lib": ["mkFlyApps"]
+  },
+  "hosts": {
+    "darwinConfigurations": ["host"],
+    "nixosConfigurations": []
+  },
+  "hostWiring": {
+    "system": "aarch64-darwin",
+    "host": "host",
+    "hostPlatform": "aarch64-darwin",
+    "primaryUser": "brandonmcnama",
+    "stateVersion": 7,
+    "nixPath": ["/etc/nix/path"],
+    "registryAliases": ["nixpkgs"],
+    "searchPathAliases": ["nix/path/nixpkgs"],
+    "nixSettings": {
+      "builders": "@",
+      "experimentalFeatures": ["nix-command", "flakes"]
+    }
+  },
+  "pins": {},
+  "ci": {
+    "exclusions": [
+      {
+        "checks": ["blocked-check"],
+        "reason": "fixture blocker"
+      }
+    ]
+  },
+  "runnerBlockers": [
+    {
+      "id": "fixture-cold-build",
+  "systems": ["aarch64-darwin", "aarch64-linux"],
+      "scope": "named",
+      "checks": ["blocked-check"],
+      "lane": "flake-check",
+      "command": "nix build .#checks.aarch64-darwin.blocked-check",
+      "reason": "fixture blocker"
+    }
+  ]
+}
