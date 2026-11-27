@@ -1,0 +1,621 @@
+#!/usr/bin/env python3
+"""Validate area manifests, lock identities, and dependency manifest coverage.
+
+The rule is stdlib-only and offline. Importable functions accept synthetic lock
+graphs, manifests, checks inventories, and Dependabot text; the CLI validates a
+checkout with ``python3 scripts/flake-scope.py validate --root .``.
+
+Once areas exist the CLI also needs their inventories: ``--checks`` and
+``--dag``. Task 9 registers the first real area and task 11 supplies the CI
+matrix; those slices must provide the inventories. Zero areas validates
+without either.
+
+An area is a directory under ``flakes/`` with ``area.json``, ``flake.nix``, and
+``flake.lock``, registered in the root lock as input ``area-<id>``. Lock edges
+resolve through each graph's ``root``, input names, ``follows`` chains, and
+local ``parent`` edges. Identities compare type, repository or URL, rev when
+present, and narHash -- never generated node labels. Missing pins, ambiguous
+local edges, dependencies on root, reversed DAG edges, unregistered production
+areas, unsupported systems, and uncovered manifests fail with an actionable
+name. Intentional distinct pins are not normalized.
+"""
+
+import argparse
+import json
+import pathlib
+import sys
+
+SCHEMA_VERSION = 1
+ROOT_SYSTEMS = ("aarch64-darwin", "x86_64-darwin", "aarch64-linux")
+COOLDOWN_DAYS = 7
+AREA_PREFIX = "area-"
+# Design "Lock handling" keeps these leaves distinct by design; only the
+# first three can appear as direct area inputs, the rest stay nested.
+DISTINCT_PINS = frozenset(("nixpkgs-image", "rsync34", "nix-stock"))
+IDENTITY_KEYS = ("type", "owner", "repo", "url", "rev", "narHash")
+
+
+def read_json(path):
+    return json.loads(pathlib.Path(path).read_text())
+
+
+def normalize_path(value):
+    if not isinstance(value, str):
+        return None
+    parts = []
+    for part in pathlib.PurePosixPath(value).parts:
+        if part in ("", "."):
+            continue
+        if part == ".." and parts and parts[-1] != "..":
+            parts.pop()
+        else:
+            parts.append(part)
+    return "/".join(parts) or "."
+
+
+def pin_identity(node):
+    if not isinstance(node, dict):
+        return None
+    locked = node.get("locked")
+    if not isinstance(locked, dict) or locked.get("type") == "path":
+        return None
+    identity = {key: str(locked[key]) for key in IDENTITY_KEYS
+                if key in locked and locked[key] is not None}
+    return identity or None
+
+
+def describe_identity(identity):
+    if not identity:
+        return "no external identity"
+    source = identity.get("url") or "/".join(
+        part for part in (identity.get("owner"), identity.get("repo")) if part
+    ) or identity.get("type") or "unknown"
+    details = [source]
+    if identity.get("rev"):
+        details.append("rev=%s" % identity["rev"])
+    if identity.get("narHash"):
+        details.append("narHash=%s" % identity["narHash"])
+    return " ".join(details)
+
+
+def _resolve_value(lock, value, trail):
+    nodes = lock.get("nodes", {})
+    if isinstance(value, str):
+        return (value, None) if value in nodes else (None, "missing pin node '%s'" % value)
+    if isinstance(value, list):
+        current = lock.get("root", "root")
+        for name in value:
+            if not isinstance(name, str):
+                return None, "invalid follows chain %r" % (value,)
+            node = nodes.get(current)
+            if not isinstance(node, dict):
+                return None, "follows chain %r visits missing node '%s'" % (value, current)
+            inputs = node.get("inputs", {})
+            if name not in inputs:
+                return None, "follows chain %r has no input '%s' on node '%s'" % (value, name, current)
+            key = (current, name)
+            if key in trail:
+                return None, "follows chain cycle at '%s' input '%s'" % (current, name)
+            target, error = _resolve_value(lock, inputs[name], trail + (key,))
+            if error:
+                return None, error
+            current = target
+        return current, None
+    return None, "invalid input edge %r" % (value,)
+
+
+def resolve_input(lock, owner, input_name):
+    node = lock.get("nodes", {}).get(owner)
+    if not isinstance(node, dict):
+        return {"error": "missing node '%s'" % owner}
+    inputs = node.get("inputs", {})
+    if input_name not in inputs:
+        return {"error": "node '%s' has no input '%s'" % (owner, input_name)}
+    target, error = _resolve_value(lock, inputs[input_name], ((owner, input_name),))
+    if error:
+        return {"error": error}
+    if target == lock.get("root", "root"):
+        return {"error": "input '%s' on '%s' depends on root" % (input_name, owner),
+                "dependsOnRoot": True}
+    target_node = lock["nodes"][target]
+    locked = target_node.get("locked", {})
+    if not isinstance(locked, dict):
+        locked = {}
+    return {
+        "node": target,
+        "identity": pin_identity(target_node),
+        "local": locked.get("type") == "path",
+        "path": locked.get("path"),
+        "parent": target_node.get("parent"),
+    }
+
+
+def direct_inputs(lock):
+    node = lock.get("nodes", {}).get(lock.get("root", "root"), {})
+    inputs = node.get("inputs", {}) if isinstance(node, dict) else {}
+    return inputs if isinstance(inputs, dict) else {}
+
+
+def node_consumers(lock):
+    nodes, root, consumers = lock.get("nodes", {}), lock.get("root", "root"), {}
+    stack = [(root, [])]
+    while stack:
+        current, path = stack.pop()
+        node = nodes.get(current)
+        if not isinstance(node, dict):
+            continue
+        for value in node.get("inputs", {}).values():
+            if not isinstance(value, str) or value not in nodes or value == root:
+                continue
+            consumers.setdefault(value, [])
+            if path not in consumers[value]:
+                consumers[value].append(path)
+                stack.append((value, path + [value]))
+    return consumers
+
+
+def graph_errors(lock, label):
+    nodes, root = lock.get("nodes"), lock.get("root")
+    if not isinstance(nodes, dict) or not isinstance(root, str) or root not in nodes:
+        return ["%s: root node is missing" % label]
+    errors, consumers = [], node_consumers(lock)
+    for node_name in sorted(nodes):
+        node = nodes[node_name]
+        if not isinstance(node, dict):
+            errors.append("%s: node '%s' is not an object" % (label, node_name))
+            continue
+        if node_name != root and not isinstance(node.get("locked"), dict):
+            errors.append("%s: missing pin '%s' (node has no locked identity)" % (label, node_name))
+        for input_name in sorted(node.get("inputs", {})):
+            result = resolve_input(lock, node_name, input_name)
+            if result.get("error"):
+                errors.append("%s: %s" % (label, result["error"]))
+        locked = node.get("locked", {})
+        if isinstance(locked, dict) and locked.get("type") == "path":
+            parent, claims = node.get("parent"), consumers.get(node_name, [])
+            if not isinstance(parent, list) or len(claims) != 1 or parent != claims[0]:
+                errors.append(
+                    "%s: ambiguous local edge for '%s': parent %r does not match the unique "
+                    "consumer path %r" % (label, node_name, parent,
+                                          claims[0] if len(claims) == 1 else claims))
+    return errors
+
+
+def registered_area_inputs(root_lock):
+    registered, errors = {}, []
+    nodes, root = root_lock.get("nodes", {}), root_lock.get("root")
+    if not isinstance(nodes.get(root), dict):
+        return registered, ["root flake.lock: root node is missing"]
+    for name in sorted(nodes[root].get("inputs", {})):
+        if not name.startswith(AREA_PREFIX):
+            continue
+        area_id, value = name[len(AREA_PREFIX):], nodes[root]["inputs"][name]
+        if not isinstance(value, str):
+            errors.append("root flake.lock: ambiguous local edge for input '%s' "
+                          "(expected one path node, got follows chain %r)" % (name, value))
+            continue
+        node = nodes.get(value)
+        if not isinstance(node, dict):
+            errors.append("root flake.lock: missing pin '%s' for registered area input '%s'"
+                          % (value, name))
+            continue
+        locked = node.get("locked", {})
+        path = normalize_path(locked.get("path")) if (
+            isinstance(locked, dict) and locked.get("type") == "path") else None
+        expected = "flakes/" + area_id
+        if path != expected:
+            errors.append("root flake.lock: registered input '%s' points to %r, expected '%s'"
+                          % (name, path or locked, expected))
+        if node.get("parent") != []:
+            errors.append("root flake.lock: ambiguous local edge for '%s': parent %r, expected []"
+                          % (name, node.get("parent")))
+        registered[area_id] = {"input": name, "node": value, "path": path}
+    return registered, errors
+
+
+def validate_area_manifest(area_id, manifest, checks, registered, systems):
+    if not isinstance(manifest, dict):
+        return ["area '%s': area.json is not an object" % area_id]
+    errors, declared_id = [], manifest.get("id")
+    if declared_id != area_id:
+        errors.append("area '%s': area.json id %r does not match directory '%s'"
+                      % (area_id, declared_id, area_id))
+    system_list = manifest.get("systems")
+    if not isinstance(system_list, list) or not system_list:
+        errors.append("area '%s': area.json systems must be a nonempty list" % area_id)
+        system_list = []
+    invalid = [value for value in system_list if not isinstance(value, str)]
+    if invalid:
+        errors.append("area '%s': area.json systems contain non-string values %r"
+                      % (area_id, invalid))
+    system_list = [value for value in system_list if isinstance(value, str)]
+    if len(set(system_list)) != len(system_list):
+        errors.append("area '%s': area.json systems must not repeat a system" % area_id)
+    unsupported = [value for value in system_list if value not in systems]
+    if unsupported:
+        errors.append("area '%s': area.json declares unsupported system(s) %s; root supports %s"
+                      % (area_id, ", ".join(unsupported), ", ".join(systems)))
+    if area_id not in registered:
+        errors.append("area '%s' is an unregistered production area; root flake.lock must "
+                      "register input '%s%s'" % (area_id, AREA_PREFIX, area_id))
+    if checks is None:
+        errors.append("area '%s': no checks inventory provided; pass --checks once areas "
+                      "exist (task 9/11 supplies the inventory) to validate area.json systems "
+                      "against checks" % area_id)
+        return errors
+    if not isinstance(checks, dict):
+        errors.append("area '%s': checks inventory is not an object" % area_id)
+        return errors
+    declared = set(system_list)
+    for system in system_list:
+        names = checks.get(system)
+        if not isinstance(names, list) or not names:
+            errors.append("area '%s': area.json declares system '%s' but checks has no checks "
+                          "there" % (area_id, system))
+        elif any(not isinstance(name, str) or not name for name in names):
+            errors.append("area '%s': checks for system '%s' contain an empty or non-string "
+                          "name" % (area_id, system))
+    for system, names in checks.items():
+        if names and system not in declared:
+            errors.append("area '%s': checks exposes system '%s' but area.json does not declare "
+                          "it" % (area_id, system))
+    return errors
+
+
+def shared_pin_errors(area_id, area_lock, root_lock):
+    errors, root_names = [], set(direct_inputs(root_lock))
+    for name in sorted(direct_inputs(area_lock)):
+        if (not isinstance(name, str) or name.startswith(AREA_PREFIX)
+                or name in DISTINCT_PINS or name not in root_names):
+            continue
+        standalone = resolve_input(area_lock, area_lock.get("root", "root"), name)
+        root_pin = resolve_input(root_lock, root_lock.get("root", "root"), name)
+        if standalone.get("error") or root_pin.get("error"):
+            continue
+        if standalone["identity"] is None or root_pin["identity"] is None:
+            continue
+        if standalone["identity"] != root_pin["identity"]:
+            errors.append("area '%s': shared pin '%s' drift between standalone (%s) and root "
+                          "(%s) identity" % (area_id, name, describe_identity(standalone["identity"]),
+                                             describe_identity(root_pin["identity"])))
+    return errors
+
+
+def composed_shared_pin_errors(area_id, root_lock, node_name):
+    errors, root_name = [], root_lock.get("root", "root")
+    root_names = set(direct_inputs(root_lock))
+    node = root_lock.get("nodes", {}).get(node_name, {})
+    for name in sorted(node.get("inputs", {})):
+        if (not isinstance(name, str) or name.startswith(AREA_PREFIX)
+                or name in DISTINCT_PINS or name not in root_names):
+            continue
+        composed = resolve_input(root_lock, node_name, name)
+        root_pin = resolve_input(root_lock, root_name, name)
+        if composed.get("error") or root_pin.get("error"):
+            continue
+        if composed["identity"] is None or root_pin["identity"] is None:
+            continue
+        if composed["identity"] != root_pin["identity"]:
+            errors.append("area '%s': shared pin '%s' drift in root composition (%s) against "
+                          "root (%s) identity" % (area_id, name, describe_identity(composed["identity"]),
+                                                  describe_identity(root_pin["identity"])))
+    return errors
+
+
+def area_lock_edges(area_id, lock, area_ids):
+    deps, errors, known = set(), [], set(area_ids)
+    root = lock.get("root", "root")
+    for input_name in sorted(direct_inputs(lock)):
+        result = resolve_input(lock, root, input_name)
+        if result.get("error") or not result.get("local"):
+            continue
+        raw = result.get("path")
+        path = normalize_path(raw)
+        if path is None:
+            continue
+        if isinstance(raw, str) and pathlib.PurePosixPath(raw).is_absolute():
+            errors.append("area '%s': input '%s' has absolute local path '%s'; local inputs "
+                          "must stay inside the area tree or point at '../<registered-area>'"
+                          % (area_id, input_name, raw))
+            continue
+        if path == "." or not path.startswith(".."):
+            continue
+        if path == ".." or path == "../.." or path.startswith("../../"):
+            errors.append("area '%s': input '%s' depends on root (%s); reversed area->root edge"
+                          % (area_id, input_name, path))
+            continue
+        parts = path.split("/")
+        if len(parts) == 2 and parts[1] in known:
+            deps.add(parts[1])
+        else:
+            errors.append("area '%s': input '%s' points to '%s', which is not a registered area"
+                          % (area_id, input_name, path))
+    return deps, errors
+
+
+def composed_area_edges(area_id, lock, node_name, registered):
+    deps, errors = set(), []
+    node = lock.get("nodes", {}).get(node_name, {})
+    for input_name in sorted(node.get("inputs", {})):
+        if not isinstance(input_name, str) or not input_name.startswith(AREA_PREFIX):
+            continue
+        dep = input_name[len(AREA_PREFIX):]
+        result = resolve_input(lock, node_name, input_name)
+        if result.get("error"):
+            continue
+        if not result.get("local"):
+            errors.append("area '%s': dependency input '%s' is not a local path edge"
+                          % (area_id, input_name))
+            continue
+        path, expected = normalize_path(result.get("path")), "flakes/" + dep
+        if path != expected:
+            errors.append("area '%s': input '%s' points to %r, expected '%s'"
+                          % (area_id, input_name, path, expected))
+        if dep not in registered:
+            errors.append("area '%s': dependency '%s' is not a registered production area"
+                          % (area_id, dep))
+        deps.add(dep)
+    return deps, errors
+
+
+def dag_errors(edges, dag):
+    errors, declared = [], dag if isinstance(dag, dict) else {}
+    for owner in sorted(edges):
+        allowed = declared.get(owner, [])
+        allowed = set(allowed) if isinstance(allowed, list) else set()
+        for dep in sorted(edges[owner]):
+            if dep in allowed:
+                continue
+            reverse = declared.get(dep, [])
+            reverse = set(reverse) if isinstance(reverse, list) else set()
+            if owner in reverse:
+                errors.append("area '%s' depends on '%s', which reverses the declared DAG "
+                              "('%s' -> '%s' is declared)" % (owner, dep, dep, owner))
+            else:
+                errors.append("area '%s' depends on '%s', which is not a declared sibling "
+                              "dependency" % (owner, dep))
+    return errors
+
+
+def unquote(value):
+    value = value.strip()
+    return value[1:-1] if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"" else value
+
+
+def parse_dependabot_entries(text):
+    entries, entry, section = [], None, None
+    for raw in text.splitlines():
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        indent, line = len(raw) - len(raw.lstrip()), raw.strip()
+        if line.startswith("- "):
+            item = line[2:].strip()
+            if indent == 2 and item.startswith("package-ecosystem:"):
+                entry = {"ecosystem": unquote(item.partition(":")[2]), "directories": [],
+                         "directory": None, "cooldown": {}}
+                entries.append(entry)
+                section = None
+            elif indent == 6 and section == "directories" and entry is not None:
+                entry["directories"].append(unquote(item))
+            continue
+        if entry is None:
+            continue
+        key, _, value = line.partition(":")
+        key, value = key.strip(), unquote(value)
+        if indent == 4:
+            if value:
+                entry[key], section = value, None
+            else:
+                section = key
+        elif indent == 6 and section == "cooldown":
+            entry["cooldown"][key] = value
+    return entries
+
+
+def normalize_directory(value):
+    value = (value or "").strip()
+    if not value:
+        return ""
+    if not value.startswith("/"):
+        value = "/" + value
+    return value if value == "/" else value.rstrip("/")
+
+
+def manifest_coverage_errors(area_ids, dependabot_text, cooldown_days=COOLDOWN_DAYS):
+    entries = [entry for entry in parse_dependabot_entries(dependabot_text)
+               if entry["ecosystem"] == "nix"]
+    errors = []
+    for area_id in sorted(area_ids):
+        wanted = "/flakes/" + area_id
+        entry = None
+        for candidate in entries:
+            directories = list(candidate.get("directories", []))
+            if candidate.get("directory"):
+                directories.append(candidate["directory"])
+            if wanted in {normalize_directory(value) for value in directories}:
+                entry = candidate
+                break
+        if entry is None:
+            errors.append("area '%s': %s is not covered by a Dependabot nix entry"
+                          % (area_id, wanted))
+            continue
+        days = entry["cooldown"].get("default-days")
+        if days is None:
+            errors.append("area '%s': Dependabot nix entry for %s has no cooldown; expected at "
+                          "least %d days" % (area_id, wanted, cooldown_days))
+            continue
+        try:
+            days = int(days)
+        except (TypeError, ValueError):
+            errors.append("area '%s': Dependabot nix entry for %s has non-numeric cooldown %r"
+                          % (area_id, wanted, days))
+            continue
+        if days < cooldown_days:
+            errors.append("area '%s': Dependabot nix entry for %s cools down for %d days, "
+                          "expected at least %d days" % (area_id, wanted, days, cooldown_days))
+    return errors
+
+
+def area_directories(root):
+    base = pathlib.Path(root) / "flakes"
+    if not base.is_dir():
+        return []
+    return sorted((path for path in base.iterdir()
+                   if path.is_dir() and (path / "area.json").is_file()), key=lambda path: path.name)
+
+
+def lock_directories(root):
+    base = pathlib.Path(root) / "flakes"
+    return [] if not base.is_dir() else sorted(
+        (path.parent for path in base.glob("*/flake.lock")), key=lambda path: path.name)
+
+
+def finish_report(root, systems, areas, failures, checked):
+    return {"schemaVersion": SCHEMA_VERSION, "status": "pass" if not failures else "fail",
+            "root": str(root), "systems": list(systems), "areas": areas,
+            "checked": checked, "failures": failures}
+
+
+def validate_repo(root, checks=None, dag=None, systems=ROOT_SYSTEMS, dependabot=None):
+    root, systems, failures = pathlib.Path(root), tuple(systems), []
+    empty = {"areas": 0, "registered": 0, "manifests": 0, "locks": 0}
+    root_lock_path = root / "flake.lock"
+    if not root_lock_path.is_file():
+        return finish_report(root, systems, [], ["root flake.lock is missing"], empty)
+    try:
+        root_lock = read_json(root_lock_path)
+    except (OSError, ValueError) as error:
+        return finish_report(root, systems, [], ["root flake.lock is unreadable: %s" % error], empty)
+    failures.extend(graph_errors(root_lock, "root flake.lock"))
+    registered, registration_errors = registered_area_inputs(root_lock)
+    failures.extend(registration_errors)
+    manifests = {path.name: path / "area.json" for path in area_directories(root)}
+    locked = {path.name: path for path in lock_directories(root)}
+    area_ids = sorted(set(registered) | set(manifests) | set(locked))
+    areas, edges, manifest_count, lock_count = [], {}, 0, 0
+    for area_id in area_ids:
+        area_dir = root / "flakes" / area_id
+        area_report = {"id": area_id, "registered": area_id in registered,
+                       "manifest": area_id in manifests, "lock": False,
+                       "systems": [], "dependencies": []}
+        manifest = None
+        if area_id in manifests:
+            manifest_count += 1
+            try:
+                manifest = read_json(manifests[area_id])
+            except (OSError, ValueError) as error:
+                failures.append("area '%s': %s is unreadable: %s"
+                                % (area_id, manifests[area_id].name, error))
+        elif area_id in registered or area_id in locked:
+            failures.append("production area '%s' has no flakes/%s/area.json manifest"
+                            % (area_id, area_id))
+            if area_id not in registered:
+                failures.append("area '%s' is an unregistered production area; root flake.lock "
+                                "must register input '%s%s'" % (area_id, AREA_PREFIX, area_id))
+        if manifest is not None:
+            if isinstance(manifest.get("systems"), list):
+                area_report["systems"] = [value for value in manifest["systems"]
+                                          if isinstance(value, str)]
+            area_checks = checks.get(area_id) if isinstance(checks, dict) else None
+            failures.extend(validate_area_manifest(area_id, manifest, area_checks,
+                                                   registered, systems))
+        flake_nix, flake_lock = area_dir / "flake.nix", area_dir / "flake.lock"
+        if not flake_nix.is_file():
+            failures.append("area '%s': flakes/%s/flake.nix is missing (Dependabot nix manifest)"
+                            % (area_id, area_id))
+        if not flake_lock.is_file():
+            failures.append("area '%s': flakes/%s/flake.lock is missing (locked area manifest)"
+                            % (area_id, area_id))
+        else:
+            lock_count += 1
+            area_report["lock"] = True
+            try:
+                area_lock = read_json(flake_lock)
+            except (OSError, ValueError) as error:
+                failures.append("area '%s': flake.lock is unreadable: %s" % (area_id, error))
+            else:
+                failures.extend(graph_errors(area_lock, "area '%s' flake.lock" % area_id))
+                failures.extend(shared_pin_errors(area_id, area_lock, root_lock))
+                deps, edge_errors = area_lock_edges(area_id, area_lock, area_ids)
+                failures.extend(edge_errors)
+                edges.setdefault(area_id, set()).update(deps)
+        areas.append(area_report)
+    for area_id, info in sorted(registered.items()):
+        deps, edge_errors = composed_area_edges(area_id, root_lock, info["node"], registered)
+        failures.extend(edge_errors)
+        edges.setdefault(area_id, set()).update(deps)
+        failures.extend(composed_shared_pin_errors(area_id, root_lock, info["node"]))
+    if edges and dag is None:
+        failures.append("area dependency declarations are missing; pass --dag once "
+                        "areas exist (task 11 supplies the CI matrix inventory)")
+    failures.extend(dag_errors(edges, dag))
+    if area_ids:
+        dependabot_path = (pathlib.Path(dependabot) if dependabot
+                           else root / ".github" / "dependabot.yml")
+        if not dependabot_path.is_file():
+            failures.extend("area '%s': %s is missing; no Dependabot nix coverage"
+                            % (area_id, dependabot_path) for area_id in area_ids)
+        else:
+            try:
+                text = dependabot_path.read_text()
+            except OSError as error:
+                failures.append("%s is unreadable: %s" % (dependabot_path, error))
+            else:
+                failures.extend(manifest_coverage_errors(area_ids, text))
+    for area_report in areas:
+        area_report["dependencies"] = sorted(edges.get(area_report["id"], set()))
+    checked = {"areas": len(area_ids), "registered": len(registered),
+               "manifests": manifest_count, "locks": lock_count}
+    return finish_report(root, systems, areas, failures, checked)
+
+
+def render(report):
+    lines = ["flake-scope validate: %s" % report["status"].upper(),
+             "  root: %s" % report["root"],
+             "  areas: %d (registered=%d, manifests=%d, locks=%d)"
+             % (report["checked"]["areas"], report["checked"]["registered"],
+                report["checked"]["manifests"], report["checked"]["locks"])]
+    for area in report["areas"]:
+        lines.append("  area %s: systems=%s dependencies=%s"
+                     % (area["id"], ",".join(area["systems"]) or "-",
+                        ",".join(area["dependencies"]) or "-"))
+    lines.extend("  FAIL %s" % failure for failure in report["failures"])
+    return "\n".join(lines)
+
+
+def parse_systems(value):
+    systems = tuple(part.strip() for part in value.split(",") if part.strip())
+    return systems or ROOT_SYSTEMS
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    validate = commands.add_parser("validate", help="validate area manifests, locks, and coverage")
+    validate.add_argument("--root", default=".", help="checkout to validate")
+    validate.add_argument("--checks", help="JSON inventory: {area: {system: [check names]}}; "
+                          "required once areas exist (task 9/11 supplies it)")
+    validate.add_argument("--dag", help="JSON declared sibling DAG: {area: [allowed area IDs]}; "
+                          "required once sibling edges exist (task 11 supplies it)")
+    validate.add_argument("--systems", default=",".join(ROOT_SYSTEMS),
+                          help="comma-separated root system set")
+    validate.add_argument("--dependabot",
+                          help="Dependabot config (default: <root>/.github/dependabot.yml)")
+    validate.add_argument("--json", action="store_true", help="print JSON")
+    validate.add_argument("--output", help="write the JSON report here")
+    args = parser.parse_args(argv)
+    report = validate_repo(
+        args.root,
+        checks=read_json(args.checks) if args.checks else None,
+        dag=read_json(args.dag) if args.dag else None,
+        systems=parse_systems(args.systems),
+        dependabot=args.dependabot,
+    )
+    if args.output:
+        pathlib.Path(args.output).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    print(json.dumps(report, indent=2, sort_keys=True) if args.json else render(report))
+    return 0 if report["status"] == "pass" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

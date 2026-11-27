@@ -4977,6 +4977,25 @@
             /*nixfmt:enable*/
           };
           origins = {
+            # Area scope/lock gate (task 5; Requirements 2.4, 2.5, 5.1, 5.2,
+            # 5.4, 6.5). Named origin so nixfmt and duplicate-origin detection
+            # cover it; zero areas validates without inventories.
+            layout = {
+              flake-layout-scope =
+                pkgs.runCommand "flake-layout-scope-${system}"
+                  {
+                    nativeBuildInputs = [ pkgs.python3 ];
+                  }
+                  ''
+                    export HOME=$(mktemp -d)
+                    export PYTHONDONTWRITEBYTECODE=1
+                    cp -R ${./.} source
+                    chmod -R u+w source
+                    cd source
+                    python3 tests/flake-layout/flake_scope.test.py
+                    python3 scripts/flake-scope.py validate --root . --output "$out"
+                  '';
+            };
             nixvim = nixvimTests;
             hammerspoon = hammerspoonChecks;
             deskflow = deskflowChecks;

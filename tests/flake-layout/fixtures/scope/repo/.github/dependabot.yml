@@ -1,0 +1,11 @@
+version: 2
+updates:
+  - package-ecosystem: nix
+    directories:
+      - /
+      - /flakes/home-base
+      - /flakes/packages
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
