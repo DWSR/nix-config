@@ -64,7 +64,7 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
   - _Depends: 3, 4, 5, 6, 7, 8_
   - _Requirements: 1.4, 1.5, 2.1, 2.2, 2.4, 3.1, 3.2, 3.3, 4.5, 5.1, 5.4_
 
-- [ ] 10. Verify both Fly consumers using their actual locked graphs
+- [x] 10. Verify both Fly consumers using their actual locked graphs
   - Add the small area consumer; run both consumer entrypoints through stock Nix from the captured checkout, and keep the standalone suite separate from the Linux shell runtime suite.
   - Done when the two named apps select their own specs in both contexts, the locked CLI probes pass without updates, and the local-stub deployment suite passes on ARM Linux.
   - _Boundary: `flakes/fly/tests/consumer/`, `tests/fly-app/fixture/`, shared generator assertions, their callers and lock coverage_
@@ -346,3 +346,4 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
 - The Fly deploy stub suite takes its nixpkgs source from `FLY_APP_FIXTURE_NIXPKGS` (asserted equal to the root `nixpkgs` pin by rev+narHash); do not reintroduce a fixture `path:` fetch. The sandboxed `.#checks.aarch64-linux.fly-app-deploy` is the known `recursive-nix-sandbox` blocker, never a pass; the native ARM Linux shell run passes 27/27. The Python publish/reconcile/credential harnesses still fetch the fixture and belong to the separate shell lane (tasks 9/10).
 - The guest prewarm walk takes `rootOutPath` and skips local checkout sources at the path-component boundary while still collecting their external inputs. Snapshotter pins resolve from `flake.lock` `root.inputs.nix-snapshotter` (direct or follows), never a literal node label. The full `fabro-sandbox-tests` derivation is daemon-blocked under the build sandbox; `node --test tests/fabro-sandbox/` is the local run and passes 78/78.
 - Task 9 landed the first stock-Nix parent-relative lock (`area-fly` → `flakes/fly`). The host Lix can no longer read the root flake; use the pinned stock binary (`/nix/store/5rklqichbwfvzjvd389xq3p6gi4wj6s9-nix-2.36.0/bin/nix`, Nix 2.36.0) for all flake operations. The operator engine gate (activation, recovery rehearsal, evaluator matrix) remains pending and MUST complete before this branch's relative lock is merged. The prewarmed-sandbox relative-graph run has no available sandbox target (`sandbox-cli-unavailable`) and is a named blocker, not a pass.
+- The area consumer lives at `flakes/fly/tests/consumer/` and depends only on `path:../..`; address it as `path:.?dir=flakes/fly/tests/consumer` from a full capture. Its lock is covered by Dependabot/cooldown via nested `flakes/**/flake.lock` discovery. Shared generator assertions live in that directory and are reused by `tests/fly-app/fixture`; do not duplicate them.

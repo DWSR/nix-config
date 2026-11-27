@@ -278,6 +278,24 @@ class FlakeScopeTests(unittest.TestCase):
         self.assertTrue(any("fly" in error for error in errors))
         self.assertTrue(any("packages" in error for error in errors))
 
+    def test_nested_lock_manifest_pair_requires_dependabot_coverage(self):
+        consumer = self.repo / "flakes" / "packages" / "tests" / "consumer"
+        consumer.mkdir(parents=True)
+        (consumer / "flake.nix").write_text("{}\n")
+        (consumer / "flake.lock").write_text("{}\n")
+        self.assert_failure_names(
+            self.validate(),
+            "lock fixture '/flakes/packages/tests/consumer'",
+            "not covered",
+        )
+        dependabot = self.repo / ".github" / "dependabot.yml"
+        dependabot.write_text(dependabot.read_text().replace(
+            "      - /flakes/packages\n",
+            "      - /flakes/packages\n      - /flakes/packages/tests/consumer\n",
+        ))
+        report = self.validate()
+        self.assertEqual(report["status"], "pass", self.failures(report))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -5004,6 +5004,7 @@
                     builtins.toJSON {
                       fly = {
                         aarch64-linux = [
+                          "fly-app-consumer"
                           "fly-app-image"
                           "fly-app-module"
                         ];
@@ -5368,7 +5369,9 @@
           #     interface (flakes/fly/tests/image.test.nix);
           #   - generator: the consumer fixture's own check, which invokes each
           #     generated `deploy-<app>` command and proves it selects only its
-          #     declared app (tests/fly-app/fixture/flake.nix);
+          #     declared app (tests/fly-app/fixture/flake.nix) through the
+          #     shared assertion function in
+          #     flakes/fly/tests/consumer/assertions.nix;
           #   - deploy: the deployment runtime suite, which exercises the real
           #     deploy wrapper, publisher, and reconciler against in-process
           #     registry, CLI, and Machines API stubs, including the caller
