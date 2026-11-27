@@ -98,7 +98,7 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
   - _Depends: 13_
   - _Requirements: 2.1, 2.2, 3.2, 4.2, 4.3_
 
-- [ ] 15. Move Git isolation and its aliases into `home-base`
+- [x] 15. Move Git isolation and its aliases into `home-base`
   - Move the CLI, HM module and suite with both old app and check names. Keep the two root names bound to the same implementation.
   - Done when standalone cache/clone behavior and root alias-identity checks pass.
   - _Boundary: `flakes/home-base/` Git isolation, `tests/git-clone-isolation/`, Git isolation module/script and root selectors in `flake.nix`_
@@ -351,3 +351,4 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
 - Root-only repo checks now live in `checks/repo.nix` and devShells in `flake/dev.nix`; keep their root selectors and the canonical `pre-commit-check.config.configFile` unchanged. The inherited `no-tmp-paths`/`no-hardcoded-users` checks are fail-open and match their own literals in the new files; exit behavior is unchanged, but a future guard cleanup should split/exclude those literals.
 - `flakes/packages` owns the fixed/unstable overlays and the Tailscale pin; root delegates through `inputs.area-packages` and keeps `custom-packages`/the remaining mixed overlays until their consumers move. Package drvPaths and overlay names must match the pre-move baseline; `x86_64-darwin` area checks are evaluate-only (no builder) and must stay a named exception.
 - `flakes/home-base` owns the reusable shell/SSH/Git/GH/hook/Zellij/Tailscale-Serve modules and the zellij plug-in overlay; root keeps profile enablement and real-host checks. The root `personal-tailscale-service` check now runs only the small `personal-host.test.js`; its default sandboxed build remains blocked by the Lix nested-evaluator daemon and must not be reported as an unconditional pass.
+- Git isolation now lives in `flakes/home-base` (module, CLI, suite); both old root app/check names alias the area implementation, and the new root-only `git-clone-isolation-host` check retains the production-host wiring assertion. The area HM fixture renders at evaluation time to avoid the nested daemon.

@@ -13,7 +13,7 @@ const {
   createLocalUpstream,
   createTempRoots,
   execCommand,
-  repoRoot,
+  areaRoot,
   runGit,
 } = require('./helpers');
 
@@ -277,14 +277,14 @@ test('clone behavior: non-empty destination is rejected before clone work begins
 });
 
 test('clone behavior: remote and checkout failure labels include failing step and destination path', () => {
-  const source = fs.readFileSync(path.join(repoRoot, 'scripts/git-clone-isolation.nix'), 'utf8');
+  const source = fs.readFileSync(path.join(areaRoot, 'scripts/git-clone-isolation.nix'), 'utf8');
 
   assert.match(source, /fail "remote_rewrite_failed" "step=remote_set_url dest=\$dest origin=\$repo"/);
   assert.match(source, /fail "checkout_failed" "step=checkout dest=\$dest branch=\$branch detail=\$checkout_output"/);
 });
 
 test('clone behavior: source stages clone installation and controls Git LFS hydration', () => {
-  const source = fs.readFileSync(path.join(repoRoot, 'scripts/git-clone-isolation.nix'), 'utf8');
+  const source = fs.readFileSync(path.join(areaRoot, 'scripts/git-clone-isolation.nix'), 'utf8');
 
   assert.match(source, /staging="\$\(mktemp -d "\$dest_parent\/\.git-cache-clone\.XXXXXXXX"\)"/);
   assert.match(source, /GIT_LFS_SKIP_SMUDGE=1 git clone/);
@@ -297,7 +297,7 @@ test('clone behavior: source stages clone installation and controls Git LFS hydr
 });
 
 test('clone behavior: source remains outside Graphite, worktree, zellij, and Graphite metadata ownership', () => {
-  const source = fs.readFileSync(path.join(repoRoot, 'scripts/git-clone-isolation.nix'), 'utf8');
+  const source = fs.readFileSync(path.join(areaRoot, 'scripts/git-clone-isolation.nix'), 'utf8');
   const executableLines = source
     .split('\n')
     .map((line) => line.trim())

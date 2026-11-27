@@ -362,7 +362,6 @@
             config.allowUnfree = true;
             overlays = [ outputs.overlays.custom-packages ];
           };
-          gitCacheClone = pkgs.callPackage ./scripts/git-clone-isolation.nix { };
           gitMcpAdmin = pkgs.callPackage ./scripts/git-mcp-secure-enclave-admin.nix { };
           gitMcpAcceptance = pkgs.callPackage ./scripts/git-mcp-secure-enclave-acceptance.nix {
             adminPackage = gitMcpAdmin;
@@ -371,11 +370,11 @@
         {
           git-cache-clone = {
             type = "app";
-            program = "${gitCacheClone}/bin/git-cache-clone";
+            program = "${inputs.area-home-base.packages.${system}.git-cache-clone}/bin/git-cache-clone";
           };
           git-clone-isolation = {
             type = "app";
-            program = "${gitCacheClone}/bin/git-cache-clone";
+            program = "${inputs.area-home-base.packages.${system}.git-cache-clone}/bin/git-cache-clone";
           };
           mcp-sync-from-1password = {
             type = "app";
@@ -494,7 +493,6 @@
             ];
           };
           agentMemoryPackage = pkgs.agentmemory;
-          gitCacheClone = pkgs.callPackage ./scripts/git-clone-isolation.nix { };
           fabroTailscaleReconcile = pkgs.callPackage ./scripts/fabro-tailscale-reconcile.nix { };
 
           # Root-only repository checks. The bodies live in
@@ -2078,6 +2076,40 @@
                 node --test tests/personal-tailscale-service/personal-host.test.js
                 touch $out
               '';
+
+          # The Git isolation module moved to the home-base area, so its
+          # standalone suite renders an area-local fixture. This root check
+          # keeps the original production-wiring assertion against the actual
+          # personal host declaration (spec flake-repository-layout, task 15;
+          # Requirements 3.1, 4.1, 4.2).
+          git-clone-isolation-host =
+            let
+              hmConfig =
+                self.darwinConfigurations."Brandons-MacBook-Pro".config.home-manager.users.brandonmcnama;
+              gci = hmConfig.programs.git-clone-isolation;
+              packageNames = map (pkg: pkg.name or pkg.pname or "") hmConfig.home.packages;
+              report = ''
+                host=Brandons-MacBook-Pro
+                enabled=${pkgs.lib.boolToString gci.enable}
+                packageInHomePackages=${pkgs.lib.boolToString (builtins.elem "git-cache-clone" packageNames)}
+                cacheRoot=${gci.cacheRoot}
+                cloneRoot=${gci.cloneRoot}
+                defaultBranch=${gci.defaultBranch}
+              '';
+            in
+            assert pkgs.lib.assertMsg gci.enable
+              "git-clone-isolation-host: the personal profile must enable programs.git-clone-isolation";
+            assert pkgs.lib.assertMsg (builtins.elem "git-cache-clone" packageNames)
+              "git-clone-isolation-host: the personal profile must install the git-cache-clone wrapper";
+            assert pkgs.lib.assertMsg (gci.cacheRoot == "${hmConfig.xdg.stateHome}/git-clone-isolation")
+              "git-clone-isolation-host: cacheRoot must derive from xdg.stateHome";
+            assert pkgs.lib.assertMsg (gci.cloneRoot == "${hmConfig.home.homeDirectory}/scratch")
+              "git-clone-isolation-host: cloneRoot must derive from home.homeDirectory";
+            assert pkgs.lib.assertMsg (gci.defaultBranch == "main")
+              "git-clone-isolation-host: default branch must stay main";
+            pkgs.runCommand "git-clone-isolation-host" { inherit report; } ''
+              printf '%s\n' "$report" > $out
+            '';
 
           omlx-service =
             pkgs.runCommand "omlx-service"
@@ -4624,59 +4656,6 @@
             touch $out
           '';
 
-          git-cache-clone-package = pkgs.runCommand "git-cache-clone-package" { } ''
-            export HOME=$(mktemp -d)
-            export XDG_CACHE_HOME="$HOME/.cache"
-            export XDG_CONFIG_HOME="$HOME/.config"
-            export XDG_DATA_HOME="$HOME/.local/share"
-            export XDG_STATE_HOME="$HOME/.local/state"
-
-            ${gitCacheClone}/bin/git-cache-clone --help > help.txt
-            test -s help.txt
-
-            ${gitCacheClone}/bin/git-cache-clone --version > version.txt
-            read -r version < version.txt
-            test "$version" = "git-cache-clone 0.1.0"
-
-            PATH="${gitCacheClone}/bin:$PATH" ${pkgs.git}/bin/git cache-clone --version > git-version.txt
-            read -r git_version < git-version.txt
-            test "$git_version" = "git-cache-clone 0.1.0"
-
-            test ! -e "$XDG_STATE_HOME/git-clone-isolation"
-            touch $out
-          '';
-
-          git-clone-isolation-package = git-cache-clone-package;
-
-          git-cache-clone =
-            pkgs.runCommand "git-cache-clone"
-              {
-                nativeBuildInputs = [
-                  pkgs.git
-                  pkgs.git-lfs
-                  pkgs.nix
-                  pkgs.nodejs
-                ];
-              }
-              ''
-                export HOME=$(mktemp -d)
-                export XDG_CACHE_HOME="$HOME/.cache"
-                export XDG_CONFIG_HOME="$HOME/.config"
-                export XDG_DATA_HOME="$HOME/.local/share"
-                export XDG_STATE_HOME="$HOME/.local/state"
-                export NIX_CONFIG="experimental-features = nix-command flakes"
-                export GIT_CACHE_CLONE_BIN="${gitCacheClone}/bin/git-cache-clone"
-
-                cp -R ${./.} source
-                chmod -R u+w source
-                cd source
-
-                node --test tests/git-clone-isolation/
-                touch $out
-              '';
-
-          git-clone-isolation = git-cache-clone;
-
           # Phase B operator validator builds + `--help` is non-empty
           # (rtk-install spec task 6.1). The script's full end-to-end
           # path requires a switched host (real metadata.json, real
@@ -4884,14 +4863,26 @@
                       };
                       home-base = {
                         aarch64-darwin = [
+                          "git-cache-clone"
+                          "git-cache-clone-package"
+                          "git-clone-isolation"
+                          "git-clone-isolation-package"
                           "shell-render"
                           "tailscale-serve-render"
                         ];
                         x86_64-darwin = [
+                          "git-cache-clone"
+                          "git-cache-clone-package"
+                          "git-clone-isolation"
+                          "git-clone-isolation-package"
                           "shell-render"
                           "tailscale-serve-render"
                         ];
                         aarch64-linux = [
+                          "git-cache-clone"
+                          "git-cache-clone-package"
+                          "git-clone-isolation"
+                          "git-clone-isolation-package"
                           "shell-render"
                           "tailscale-serve-render"
                         ];
@@ -4930,6 +4921,20 @@
             deskflow = deskflowChecks;
             agentmemory = agentMemoryChecks;
             gh-stack = ghStackMcpChecks;
+            # Git isolation moved to the home-base area (spec
+            # flake-repository-layout, task 15; Requirements 2.2, 3.1, 3.3,
+            # 4.1). These published names alias the area checks in the root
+            # pin context; the apps above use the same area package.
+            home-base = compat.reExport {
+              origin = "home-base";
+              names = [
+                "git-cache-clone"
+                "git-cache-clone-package"
+                "git-clone-isolation"
+                "git-clone-isolation-package"
+              ];
+              source = inputs.area-home-base.checks.${system};
+            };
             # Trailing system-gated check groups are named origins too, so a
             # name claimed by both a gated group and an area export fails
             # duplicate detection instead of being silently shadowed.

@@ -438,14 +438,26 @@ jobs:
           },
           "home-base": {
             "aarch64-darwin": [
+              "git-cache-clone",
+              "git-cache-clone-package",
+              "git-clone-isolation",
+              "git-clone-isolation-package",
               "shell-render",
               "tailscale-serve-render"
             ],
             "x86_64-darwin": [
+              "git-cache-clone",
+              "git-cache-clone-package",
+              "git-clone-isolation",
+              "git-clone-isolation-package",
               "shell-render",
               "tailscale-serve-render"
             ],
             "aarch64-linux": [
+              "git-cache-clone",
+              "git-cache-clone-package",
+              "git-clone-isolation",
+              "git-clone-isolation-package",
               "shell-render",
               "tailscale-serve-render"
             ]

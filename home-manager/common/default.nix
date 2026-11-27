@@ -20,7 +20,7 @@
     ./ghostty.nix
     inputs.area-home-base.homeManagerModules.git
     inputs.area-home-base.homeManagerModules.git-hooks
-    ./git-clone-isolation.nix
+    inputs.area-home-base.homeManagerModules.git-clone-isolation
     ./hammerspoon-brightness-ac
     ./hammerspoon-caffeinate
     ./hammerspoon-deskflow-watchdog
