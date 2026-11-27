@@ -5374,7 +5374,9 @@
           # 3.3-3.5, 3.8, 4.3, 4.4, 5.1-5.3, 6.1-6.3). The suite drives the
           # real deploy wrapper, publisher, and reconciler against in-process
           # registry/API stubs and builds its stub deployment packages with a
-          # nested `nix build`. Recursive Nix is unavailable in the flake-check
+          # nested `nix build`. The stub packages import the nixpkgs source
+          # supplied by this check instead of evaluating the consumer fixture's
+          # `path:` reference. Recursive Nix is unavailable in the flake-check
           # sandbox: the nested build falls back to a chroot store whose
           # builders cannot be executed, so a standard sandboxed
           # `nix flake check` is environment-blocked here. An unsandboxed
@@ -5382,12 +5384,32 @@
           # registered so the deployment suite is part of the repository check
           # set rather than host-only evidence.
           fly-app-deploy =
+            let
+              # The fixture's nixpkgs leaf is intentionally the same pin as the
+              # root input; the harness imports the explicit root source path
+              # rather than fetching the fixture directory. Keep the assertion
+              # so a future fixture pin divergence fails by name instead of
+              # silently substituting the root input.
+              fixtureLock = builtins.fromJSON (
+                builtins.readFile ./tests/fly-app/fixture/flake.lock
+              );
+              fixturePin = fixtureLock.nodes.nixpkgs.locked;
+              fixturePinMatches =
+                fixturePin.rev == inputs.nixpkgs.rev
+                && fixturePin.narHash == inputs.nixpkgs.narHash;
+            in
+            assert
+              pkgs.lib.assertMsg fixturePinMatches
+                "fly-app-deploy: tests/fly-app/fixture/flake.lock pins nixpkgs ${fixturePin.rev} (${fixturePin.narHash}) but inputs.nixpkgs is ${inputs.nixpkgs.rev} (${inputs.nixpkgs.narHash})";
             pkgs.runCommand "fly-app-deploy"
               {
                 nativeBuildInputs = [
                   pkgs.nix
                   pkgs.nodejs
                 ];
+                FLY_APP_FIXTURE_NIXPKGS = "${inputs.nixpkgs}";
+                FLY_APP_FIXTURE_NIXPKGS_REV = fixturePin.rev;
+                FLY_APP_FIXTURE_NIXPKGS_NARHASH = fixturePin.narHash;
               }
               ''
                 export HOME=$(mktemp -d)
@@ -5395,7 +5417,10 @@
                 cp -R ${./.} source
                 chmod -R u+w source
                 cd source
-                node --test tests/fly-app/deploy.test.js
+                export FLY_APP_DEPLOY_SCRIPT="$PWD/scripts/fly-app-deploy.nix"
+                export FLY_APP_PUBLISH_SCRIPT="$PWD/scripts/fly-app-publish.nix"
+                export FLY_APP_RECONCILE_SCRIPT="$PWD/scripts/fly-app-reconcile.nix"
+                node --test tests/fly-app/stub-inputs.test.js tests/fly-app/deploy.test.js
                 touch $out
               '';
 

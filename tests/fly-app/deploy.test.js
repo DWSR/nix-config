@@ -27,9 +27,67 @@ const path = require('node:path');
 
 const repoRoot = path.resolve(__dirname, '../..');
 const fixture = path.join(repoRoot, 'tests/fly-app/fixture');
-const deployScript = path.join(repoRoot, 'scripts/fly-app-deploy.nix');
-const publishScript = path.join(repoRoot, 'scripts/fly-app-publish.nix');
-const reconcileScript = path.join(repoRoot, 'scripts/fly-app-reconcile.nix');
+const fixtureLock = JSON.parse(
+  fs.readFileSync(path.join(fixture, 'flake.lock'), 'utf8'),
+);
+const fixtureNixpkgsPin = fixtureLock.nodes.nixpkgs.locked;
+
+/*
+ * The stub deployment packages import the nixpkgs source pinned by the
+ * consumer fixture. It is supplied explicitly rather than fetched through the
+ * fixture's `path:` reference, so the stub builds never evaluate the isolated
+ * fixture directory. The `fly-app-deploy` check exports the root nixpkgs
+ * input (after asserting it matches this pin) and the three script paths.
+ */
+function inputFromEnvironment(name, fallback) {
+  const supplied = process.env[name];
+  const candidate =
+    supplied === undefined || supplied === '' ? fallback : supplied;
+  if (!candidate) {
+    throw new Error(
+      name +
+        ' is required: set it to the nixpkgs source pinned in ' +
+        'tests/fly-app/fixture/flake.lock (rev ' +
+        fixtureNixpkgsPin.rev +
+        ')',
+    );
+  }
+  const resolved = path.resolve(candidate);
+  if (!fs.existsSync(resolved)) {
+    throw new Error(name + ' does not exist: ' + resolved);
+  }
+  return resolved;
+}
+
+function checkPinIdentity(name, expected) {
+  const supplied = process.env[name];
+  if (supplied !== undefined && supplied !== '' && supplied !== expected) {
+    throw new Error(
+      name +
+        ' does not match tests/fly-app/fixture/flake.lock: expected ' +
+        expected +
+        ', got ' +
+        supplied,
+    );
+  }
+}
+
+checkPinIdentity('FLY_APP_FIXTURE_NIXPKGS_REV', fixtureNixpkgsPin.rev);
+checkPinIdentity('FLY_APP_FIXTURE_NIXPKGS_NARHASH', fixtureNixpkgsPin.narHash);
+
+const nixpkgsSource = inputFromEnvironment('FLY_APP_FIXTURE_NIXPKGS');
+const deployScript = inputFromEnvironment(
+  'FLY_APP_DEPLOY_SCRIPT',
+  path.join(repoRoot, 'scripts/fly-app-deploy.nix'),
+);
+const publishScript = inputFromEnvironment(
+  'FLY_APP_PUBLISH_SCRIPT',
+  path.join(repoRoot, 'scripts/fly-app-publish.nix'),
+);
+const reconcileScript = inputFromEnvironment(
+  'FLY_APP_RECONCILE_SCRIPT',
+  path.join(repoRoot, 'scripts/fly-app-reconcile.nix'),
+);
 
 const TOKEN = 'fly-app-test-token-not-a-real-credential-4c81a2';
 const AUTH = 'Basic ' + Buffer.from('x:' + TOKEN).toString('base64');
@@ -366,8 +424,7 @@ function runNixBuild(expression) {
 function deployPackageExpression(registryHost, reconcilerBindings) {
   return `
     let
-      flake = builtins.getFlake ${nixLiteral('path:' + fixture)};
-      pkgs = import flake.inputs.nixpkgs { system = builtins.currentSystem; };
+      pkgs = import ${nixLiteral(nixpkgsSource)} { system = builtins.currentSystem; };
       nix2containerProgram = pkgs.writeText "stub-nix2container.js" ${nixLiteral(STUB_PUBLISHER)};
       nix2container = pkgs.writeShellScriptBin "nix2container" ''
         exec \${pkgs.nodejs}/bin/node \${nix2containerProgram} "$@"
