@@ -11,6 +11,7 @@
 
   outputs =
     {
+      self,
       nixpkgs,
       nix-snapshotter,
       ...
@@ -42,6 +43,11 @@
           pkgs = imagePkgs;
           nixSnapshotter = imagePkgs.nix-snapshotter;
         };
+        # Small area-local consumer with its own locked graph. Root also
+        # evaluates its public consumer fixture; both share the assertion
+        # function under tests/consumer rather than each other's lock.
+        fly-app-consumer =
+          ((import ./tests/consumer/flake.nix).outputs { fly = self; }).checks.${system}.fly-app-consumer;
       };
     };
 }
