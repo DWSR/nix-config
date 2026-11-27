@@ -1,0 +1,30 @@
+{
+  "system": "aarch64-darwin",
+  "selectors": {
+    "checks": ["blocked-check", "expected-check", "unrecorded-check"],
+    "apps": ["expected-app"],
+    "devShells": ["default"],
+    "packages": [],
+    "formatter": true,
+    "overlays": ["fixed-packages"],
+    "lib": ["mkFlyApps"]
+  },
+  "hosts": {
+    "darwinConfigurations": ["host"],
+    "nixosConfigurations": []
+  },
+  "hostWiring": {
+    "system": "aarch64-darwin",
+    "host": "host",
+    "hostPlatform": "aarch64-darwin",
+    "primaryUser": "brandonmcnama",
+    "stateVersion": 7,
+    "nixPath": ["/etc/nix/path"],
+    "registryAliases": ["nixpkgs"],
+    "searchPathAliases": ["nix/path/nixpkgs"],
+    "nixSettings": {
+      "builders": "@",
+      "experimentalFeatures": ["nix-command", "flakes"]
+    }
+  }
+}

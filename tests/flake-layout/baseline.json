@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "capturedWith": "Lix 2.95.4",
+  "systems": [ "aarch64-darwin", "x86_64-darwin", "aarch64-linux" ],
+  "selectors": {
+    "checks": {
+      "aarch64-darwin": [ "aarch64-linux-devshell", "agentmemory-opencode-matrix", "ast-grep-mcp", "dependency-cooldown", "deskflow-host-wiring", "deskflow-render", "fabro-darwin-builds", "fabro-sandbox-pinned", "fabro-sandbox-tests", "fabro-service", "fabro-tailscale-reconcile", "fabro-vm-guest-eval", "fabro-workflows-model-fallbacks", "fabro-workflows-validate", "formatting", "gh-stack-mcp", "git-cache-clone", "git-cache-clone-package", "git-clone-isolation", "git-clone-isolation-package", "git-mcp", "github-mcp-server", "grep-app-mcp", "hammerspoon-brightness-ac-semantic", "hammerspoon-caffeinate-semantic", "hammerspoon-caffeinate-wiring", "hammerspoon-config-semantic", "hammerspoon-config-semantic-rejects-bogus", "hammerspoon-deskflow-watchdog-render", "hammerspoon-deskflow-watchdog-semantic", "hammerspoon-deskflow-watchdog-tests", "hammerspoon-deskflow-watchdog-wiring", "hammerspoon-host-wiring", "hammerspoon-keybindings", "hammerspoon-mic-mute-semantic", "hammerspoon-mic-mute-wiring", "hammerspoon-package", "hammerspoon-timezone-menubar-semantic", "hammerspoon-timezone-menubar-tests", "hammerspoon-timezone-menubar-wiring", "iii-agentmemory-isolation", "iii-packages", "kiro-spec", "kiro-spec-corpus", "kiro-spec-wiring", "lima-vm-config-validate", "lima-vm-service", "linux-nix-remote-builder", "litellm-affinity-bridge", "litellm-routing", "litellm-service", "mac-nix-remote-builder", "nixvim-config", "nixvim-integration", "nixvim-smoke", "nixvim-textobjects-keymaps", "omlx-service", "opencode-nono-audit-tests", "opencode-nono-audit-validate-check", "opencode-nono-disabled-equiv", "opencode-nono-launch-equiv", "opencode-nono-tests", "opencode-nono-validate-check", "opencode-turn-timestamps-hosts", "opencode-turn-timestamps-package", "opencode-turn-timestamps-tests", "personal-tailscale-service", "pre-commit-check", "rtk-opencode-tests", "rtk-opencode-validate-check", "sqlite-backup-tests", "subagent-context-budget-tests" ],
+      "x86_64-darwin": [ "aarch64-linux-devshell", "ast-grep-mcp", "dependency-cooldown", "fabro-darwin-builds", "fabro-sandbox-pinned", "fabro-sandbox-tests", "fabro-service", "fabro-tailscale-reconcile", "fabro-vm-guest-eval", "fabro-workflows-model-fallbacks", "formatting", "git-cache-clone", "git-cache-clone-package", "git-clone-isolation", "git-clone-isolation-package", "git-mcp", "github-mcp-server", "grep-app-mcp", "hammerspoon-keybindings", "iii-agentmemory-isolation", "iii-packages", "kiro-spec", "kiro-spec-corpus", "kiro-spec-wiring", "lima-vm-config-validate", "lima-vm-service", "linux-nix-remote-builder", "litellm-affinity-bridge", "litellm-routing", "litellm-service", "mac-nix-remote-builder", "omlx-service", "opencode-nono-audit-tests", "opencode-nono-audit-validate-check", "opencode-nono-tests", "opencode-nono-validate-check", "opencode-turn-timestamps-hosts", "opencode-turn-timestamps-package", "opencode-turn-timestamps-tests", "personal-tailscale-service", "pre-commit-check", "rtk-opencode-tests", "rtk-opencode-validate-check", "sqlite-backup-tests", "subagent-context-budget-tests" ],
+      "aarch64-linux": [ "aarch64-linux-devshell", "ast-grep-mcp", "dependency-cooldown", "fabro-darwin-builds", "fabro-sandbox-pinned", "fabro-sandbox-tests", "fabro-service", "fabro-tailscale-reconcile", "fabro-vm-guest-eval", "fabro-workflows-model-fallbacks", "fabro-workflows-validate", "fly-app-deploy", "fly-app-generator", "fly-app-image", "fly-app-module", "formatting", "git-cache-clone", "git-cache-clone-package", "git-clone-isolation", "git-clone-isolation-package", "github-mcp-server", "grep-app-mcp", "hammerspoon-keybindings", "iii-agentmemory-isolation", "iii-packages", "lima-vm-service", "linux-nix-remote-builder", "litellm-affinity-bridge", "litellm-db-init", "litellm-routing", "litellm-service", "mac-nix-remote-builder", "omlx-service", "opencode-nono-audit-tests", "opencode-nono-audit-validate-check", "opencode-nono-validate-check", "opencode-turn-timestamps-package", "opencode-turn-timestamps-tests", "personal-tailscale-service", "postgres-scratch", "pre-commit-check", "rtk-opencode-tests", "rtk-opencode-validate-check", "subagent-context-budget-tests" ]
+    },
+    "apps": {
+      "aarch64-darwin": [ "fabro-darwin-live-failure-validate", "fabro-darwin-live-validate", "fabro-sync-from-1password", "git-cache-clone", "git-clone-isolation", "git-mcp-secure-enclave-acceptance", "mac-builder-deploy", "mac-builder-readiness", "mac-builder-sync-from-1password", "mcp-sync-from-1password", "mcp-verify-secrets", "opencode-nono-audit", "opencode-nono-validate", "rtk-opencode-validate" ],
+      "x86_64-darwin": [ "fabro-darwin-live-failure-validate", "fabro-darwin-live-validate", "fabro-sync-from-1password", "git-cache-clone", "git-clone-isolation", "git-mcp-secure-enclave-acceptance", "mac-builder-deploy", "mac-builder-readiness", "mac-builder-sync-from-1password", "mcp-sync-from-1password", "mcp-verify-secrets", "opencode-nono-audit", "opencode-nono-validate", "rtk-opencode-validate" ],
+      "aarch64-linux": [ "deploy-moodist", "fabro-darwin-live-failure-validate", "fabro-darwin-live-validate", "fabro-sync-from-1password", "git-cache-clone", "git-clone-isolation", "git-mcp-secure-enclave-acceptance", "mac-builder-deploy", "mac-builder-readiness", "mac-builder-sync-from-1password", "mcp-sync-from-1password", "mcp-verify-secrets", "opencode-nono-audit", "opencode-nono-validate", "rtk-opencode-validate" ]
+    },
+    "devShells": { "aarch64-darwin": [ "default" ], "x86_64-darwin": [ "default" ], "aarch64-linux": [ "default" ] },
+    "packages": { "aarch64-linux": [ "fabro-sandbox-image", "fabro-sandbox-image-digest", "fabro-sandbox-smoke", "fabro-sandbox-verify", "fabro-vm-image", "fly-app-deploy", "kiro-spec" ] },
+    "formatter": [ "aarch64-darwin", "aarch64-linux", "x86_64-darwin" ],
+    "overlays": [ "custom-packages", "fabro", "fixed-packages", "omlx", "tailscale", "unstable-packages" ],
+    "lib": [ "flyAppModule", "mkFlyAppImage", "mkFlyApps" ]
+  },
+  "hosts": { "darwinConfigurations": [ "Brandons-MacBook-Pro", "mac-builder" ], "nixosConfigurations": [ "fabro-vm", "linux-builder" ] },
+  "hostWiring": {
+    "system": "aarch64-darwin",
+    "host": "Brandons-MacBook-Pro",
+    "hostPlatform": "aarch64-darwin",
+    "primaryUser": "brandonmcnama",
+    "stateVersion": 7,
+    "nixPath": [ "/etc/nix/path" ],
+    "registryAliases": [ "agentmemory", "darwin", "fenix", "git-hooks", "home-manager", "homebrew", "nix-index-database", "nix-snapshotter", "nixneovimplugins", "nixos-lima", "nixpkgs", "nixpkgs-image", "nixpkgs-unstable", "nixvim", "op-shell-plugins", "opencode", "pared", "pi", "pyproject-build-systems", "pyproject-nix", "self", "sops-nix", "stylix", "treefmt-nix", "uv2nix" ],
+    "searchPathAliases": [ "nix/path/agentmemory", "nix/path/darwin", "nix/path/fenix", "nix/path/git-hooks", "nix/path/home-manager", "nix/path/homebrew", "nix/path/nix-index-database", "nix/path/nix-snapshotter", "nix/path/nixneovimplugins", "nix/path/nixos-lima", "nix/path/nixpkgs", "nix/path/nixpkgs-image", "nix/path/nixpkgs-unstable", "nix/path/nixvim", "nix/path/op-shell-plugins", "nix/path/opencode", "nix/path/pared", "nix/path/pi", "nix/path/pyproject-build-systems", "nix/path/pyproject-nix", "nix/path/self", "nix/path/sops-nix", "nix/path/stylix", "nix/path/treefmt-nix", "nix/path/uv2nix" ],
+    "nixSettings": {
+      "builders": "@",
+      "buildersUseSubstitutes": true,
+      "experimentalFeatures": [ "flakes", "nix-command" ],
+      "extraSubstituters": [ "https://nix-community.cachix.org" ],
+      "extraTrustedPublicKeys": [ "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=" ],
+      "maxJobs": 0,
+      "trustedUsers": [ "brandonmcnama", "root" ]
+    }
+  },
+  "pins": {
+    "flakeInputs": {
+      "agentmemory": { "type": "github", "owner": "DWSR", "repo": "agentmemory", "rev": "03b171b1424fd48940265308e89dcfd1d005ea3f", "narHash": "sha256-6qcsBjMrSgBWC11Ye6ybhBFBUqhW5g84UERV/R6azk0=" },
+      "darwin": { "type": "github", "owner": "LnL7", "repo": "nix-darwin", "rev": "d31953cf55f9027a56e9be938daf5db8c5655663", "narHash": "sha256-53jIZEWNh96irEXhsMZFoNhLJgGSU3nYl1i4wFQHAsU=" },
+      "fenix": { "type": "github", "owner": "nix-community", "repo": "fenix", "rev": "0b88bfd10f819d000d35d296debe283db89b623b", "narHash": "sha256-CFXf8rcU+NekWtu5fkI8x7QF9uoeJyaiNo/bvKK/lyY=" },
+      "git-hooks": { "type": "github", "owner": "cachix", "repo": "git-hooks.nix", "rev": "204b6977e00caac19e2313015a598543ca7be150", "narHash": "sha256-Zb/0L3soxrkfcrywpfp0J++0WFLB3tzh0Xtx9up+VNc=" },
+      "git-issue-tracker": { "type": "github", "owner": "nnunley", "repo": "git-issue-tracker", "rev": "abdf8b497f76134abb5ea9a531907c2f7a7c57e4", "narHash": "sha256-OOgWo9CgcsHYJyvrGeq7bEnEbdkJLb7EKinhAmnAs38=" },
+      "home-manager": { "type": "github", "owner": "nix-community", "repo": "home-manager", "rev": "6eb2d33d1d0c95a37ef6443c88e6c1686012ee8b", "narHash": "sha256-R2sZBXiOJo3HAnvTiVkbbHDJy//JMlAwUKEiPbfqPXk=" },
+      "homebrew": { "type": "github", "owner": "zhaofengli", "repo": "nix-homebrew", "rev": "52bc87da3f30c2261a6d1cfef3c892097b53daeb", "narHash": "sha256-oDYLVD8KGT/M57c8HziYSSj0le4wCyA+jZ7+/qUS91M=" },
+      "homebrew-bundle": { "type": "github", "owner": "homebrew", "repo": "homebrew-bundle", "rev": "a3265c84b232e13048ecbf6fc18a2eedfadbeb08", "narHash": "sha256-TIKR2UgtyUmHLNZp255/vLs+1I10hXe+sciMEbAGFwE=" },
+      "homebrew-cask": { "type": "github", "owner": "homebrew", "repo": "homebrew-cask", "rev": "966a8df5db433b629565c474542a68d415933f99", "narHash": "sha256-dpQbXdItX0UByIrJQxHeeSfUncCquB4vUCDn806i9yw=" },
+      "homebrew-core": { "type": "github", "owner": "homebrew", "repo": "homebrew-core", "rev": "768bbe745c75b6f339d3571da690ee0ae5c28cba", "narHash": "sha256-XZ8lWRF1+6Ro7tjvNmK1CzDgNUC5OjuRBLu32pN43Mk=" },
+      "homebrew-deskflow": { "type": "github", "owner": "deskflow", "repo": "homebrew-tap", "rev": "00e742bac7753f51b51ba203dedbcbaaf3b7ec89", "narHash": "sha256-6uJrrIh/PMzVdtJUZRJrU7hJ0LpIslQeevduQkcDIVc=" },
+      "homebrew-tinycast": { "type": "github", "owner": "abue-ammar", "repo": "homebrew-tinycast", "rev": "6cea28da011a2baafdb6fee2cd2083a742cac4aa", "narHash": "sha256-HNCTo4pX78BPAVkpy/Q9o0xW/QkOgDqxTLHyVcB3Xe0=" },
+      "homebrew-unf": { "type": "github", "owner": "cyrusradfar", "repo": "homebrew-unf", "rev": "b422ace94bc5542225c0a7d67ba09e6abdb359c0", "narHash": "sha256-lzIFV8Z1rYA0ysjMWtX0Qfbz493ITQin+1i/BB95hsA=" },
+      "homebrew-whatcable": { "type": "github", "owner": "darrylmorley", "repo": "homebrew-whatcable", "rev": "10992d2cfdfba6bfdb036665a47c800c08459347", "narHash": "sha256-uiOf+ogAJ7Nl9sZ5jKFxtv9m/ImW+nGkrtXta5gtYxM=" },
+      "nix-index-database": { "type": "github", "owner": "nix-community", "repo": "nix-index-database", "rev": "9bd074026d6db75b59aae8cd6071b5f2fe27a36c", "narHash": "sha256-PCGNIyAydZcdUXCxEXTjrS1+wWS+k9E+ENqBkUK2Mpg=" },
+      "nix-snapshotter": { "type": "github", "owner": "pdtpartners", "repo": "nix-snapshotter", "rev": "8e875fb8eeb28947e2b4c3e7552f511d8d1f405a", "narHash": "sha256-uPdgkgNV4nOKeGRH2Ucy0XlR0pVgfxvi7w55GfBVo3A=" },
+      "nixneovimplugins": { "type": "github", "owner": "NixNeovim", "repo": "NixNeovimPlugins", "rev": "c83ac23f93c4bca8dc70b4f9768b8a7d5ca73870", "narHash": "sha256-v10HtW3OPosTaYjW71WqI4kD3dK0HHT7xQlr4MYOe+w=" },
+      "nixos-lima": { "type": "github", "owner": "nixos-lima", "repo": "nixos-lima", "rev": "e0e086f24b6b8b3d062ca3a1dce1655eb681c237", "narHash": "sha256-XJjjleAv5EXffTbbLL9D4KtvTjP7G2fe30G98kbIRK8=" },
+      "nixpkgs": { "type": "github", "owner": "NixOS", "repo": "nixpkgs", "rev": "57f1c8965649ce5bcac5118a0d2e41f1fbdc56e5", "narHash": "sha256-bWDN3JZcE9ovYoaD0/6WYbMtXYpUu0vd5onpK0pc/SE=" },
+      "nixpkgs-image": { "type": "github", "owner": "NixOS", "repo": "nixpkgs", "rev": "7c8764b7c7b09b34f632464276218ef9090eaa11", "narHash": "sha256-MWhktfFtFE8Jl7bf9Pkp7TR5MSdYCjCswSo0Gkb4ywc=" },
+      "nixpkgs-unstable": { "type": "github", "owner": "nixos", "repo": "nixpkgs", "rev": "4fe25e12eb9f4c744966dd3de5a05246cf098601", "narHash": "sha256-WrSODdZFVIs/Hh2NzC0bY+ROByi0bATg8WfePX8dPj8=" },
+      "nixvim": { "type": "github", "owner": "nix-community", "repo": "nixvim", "rev": "1523bd93bd60b4a667510664e7863d8fe56eb128", "narHash": "sha256-UHEzSMFI/2M3e+tvFT+D3kHp0aAeAjb9AjVL1CEaZ3I=" },
+      "omlx": { "type": "github", "owner": "jundot", "repo": "omlx", "rev": "cc1fdc9a24053224521a8dc6e1350d64e8ec16f4", "narHash": "sha256-nCmvX0FSpwktvEZYUptRUfhn93qSFmU+jNMLmEv0ckM=" },
+      "op-shell-plugins": { "type": "github", "owner": "1Password", "repo": "shell-plugins", "rev": "cd1c333c368901d4c4f5364bbab5ffc3e2bf7cd5", "narHash": "sha256-7iQTeMhiItMVSxrAYxwjwI3fR/v/kqHec52A6b7J1xk=" },
+      "opencode": { "type": "github", "owner": "anomalyco", "repo": "opencode", "rev": "733b2c627e5aec39cb33cc22373bdce33053ef2c", "narHash": "sha256-XL76Qpm4GEFEn7Pt7g84sx+djEKnlpTTZXRgXJF3NRs=" },
+      "pared": { "type": "github", "owner": "4evy", "repo": "pared", "rev": "d135233e5855fe850546e038cb67ad6439458a61", "narHash": "sha256-0wBzJXs0gNb1NKujAWFZMwdsHu/fr6bv6ZG6YoLqv8Q=" },
+      "pi": { "type": "github", "owner": "lukasl-dev", "repo": "pi.nix", "rev": "66ff1253be6cd025012f9cf0c2b53af9bf77383a", "narHash": "sha256-5Hyqkp4g2LCKfEiDF8NTxa0WZh83NkUwbFogk1FHpDk=" },
+      "pyproject-build-systems": { "type": "github", "owner": "pyproject-nix", "repo": "build-system-pkgs", "rev": "bdbc5f8dd2ad6136bb2ccecb14f6ec343965b194", "narHash": "sha256-zBKFTg7tEGApNt+CEKI5+WNNomD5MZqYNBr+r6/Bmdg=" },
+      "pyproject-nix": { "type": "github", "owner": "pyproject-nix", "repo": "pyproject.nix", "rev": "d43f0e74444c1f266c640fc49ce6ce6fb69d33c3", "narHash": "sha256-NUMabnvaL/0Ah9WM9pBMXEp+dQjMSYjezZ/fNjXouLQ=" },
+      "rsync34": { "type": "github", "owner": "NixOS", "repo": "nixpkgs", "rev": "b349185bb79c7cf7ad8ea8c097931730bf473c71", "narHash": "sha256-IfuPcOpwC+bYvBdtUhA9hHhY7xV7k9T5LeOTZFiJB4o=" },
+      "sops-nix": { "type": "github", "owner": "Mic92", "repo": "sops-nix", "rev": "11e5885d241743ff0193465d533b20e754bc3ce0", "narHash": "sha256-3q/hxp/flW1PnV3Dx+H3p8kHGEHJ7251BqVMNsAAB9E=" },
+      "stylix": { "type": "github", "owner": "nix-community", "repo": "stylix", "rev": "dfb8f93ee16d817811363b26c64d9e59bec03c5b", "narHash": "sha256-/odhJRZ0iueFk7Ik25/KTZJlgjtNPdzZPdG7KO2FWhM=" },
+      "treefmt-nix": { "type": "github", "owner": "numtide", "repo": "treefmt-nix", "rev": "a0c62241aeda51fb2d57f575b5ae4e9d81e9580a", "narHash": "sha256-4Ml+sg6VyqMQMHb1X/wtwRbo/ORd+qJRnyF0yOThQB4=" },
+      "uv2nix": { "type": "github", "owner": "pyproject-nix", "repo": "uv2nix", "rev": "c361746c7d630d98b972378290547c8d35542a7a", "narHash": "sha256-3CE1CEwprYlHRlRVkXDkhqec0jjF9Cti7tdk8vVDsCM=" }
+    },
+    "packages": {
+      "fabro": {
+        "version": "0.414.0-nightly.0",
+        "hashes": { "aarch64-darwin": "sha256-SSaSpNPSPwKrbGxHyTMmVfppL4Aa8bkBk50PONe698E=", "aarch64-linux": "sha256-w4++1ivyJFx5R6OQYDDmIue/l0dwXnVtFpX6IGCk970=", "x86_64-linux": "sha256-PzOlSLMMd3B2nEI50+YEDL9zMw/NZfa/qpjJT6VlNY8=" }
+      },
+      "tailscale": { "version": "1.104.7", "hash": "sha256-6bCZpWZY4IYF5Vz/a65naqAa83IIPvmk2yuqet317n8=", "vendorHash": "sha256-IJ0m56UP0RyMBE5eQeQ082EMJZfvrgE37lfPHE2ujCA=", "go": "1.27.4" }
+    }
+  },
+  "ci": {
+    "workflow": ".github/workflows/ci.yml",
+    "events": [ "pull_request", "pull_request_target", "push:main", "schedule:weekly" ],
+    "gates": [ "A pull request must contain at most one commit", "A pull request must change at most 1000 lines unless the Override: PR Size Check label is present", "Changes limited to .kiro/ skip codeql, gitleaks, flake-check, and lima-config on pull requests", "Stack position > 2 and not the last stack entry skips flake-check and lima-config", "flake-check builds the filtered aarch64-darwin set; main pushes force every check drvPath then run nix flake check --no-build", "prek runs nix develop --command prek run --all-files", "The weekly schedule runs CodeQL only" ],
+    "lanes": [
+      { "id": "dispatch", "runner": "ubuntu-latest", "outputs": [ "commit-count", "size", "codeql", "auto-merge", "prek", "gitleaks", "flake-check", "lima-config" ] },
+      { "id": "commit-count", "runner": "ubuntu-latest", "limit": 1 },
+      { "id": "size", "runner": "ubuntu-latest", "limit": 1000, "overrideLabel": "Override: PR Size Check" },
+      { "id": "analyze", "runner": "ubuntu-latest", "languages": [ "actions", "go", "javascript-typescript", "python", "rust" ] },
+      { "id": "auto-merge", "runner": "ubuntu-latest", "condition": "dependabot[bot] non-major pull_request_target" },
+      { "id": "prek", "runner": "macos-latest", "command": "nix develop --command prek run --all-files" },
+      { "id": "gitleaks", "runner": "ubuntu-latest" },
+      { "id": "flake-check", "runner": "macos-latest", "system": "aarch64-darwin", "excludePattern": "^(opencode|agentmemory-opencode|lima-vm-config-validate|fabro-workflows-validate|formatting|pre-commit-check).*", "mainOnly": "force every check drvPath, then nix flake check --no-build" },
+      { "id": "lima-config", "runner": "macos-latest", "check": "lima-vm-config-validate", "requires": "non-root" }
+    ],
+    "exclusions": [
+      {
+        "checks": [ "agentmemory-opencode-matrix", "opencode-nono-audit-tests", "opencode-nono-audit-validate-check", "opencode-nono-disabled-equiv", "opencode-nono-launch-equiv", "opencode-nono-tests", "opencode-nono-validate-check", "opencode-turn-timestamps-hosts", "opencode-turn-timestamps-package", "opencode-turn-timestamps-tests" ],
+        "reason": "Cold OpenCode builds exceed the two-hour flake-check runner budget; the filtered build skips them, so they are neither built nor reported as passed there."
+      },
+      { "checks": [ "fabro-workflows-validate" ], "reason": "fabro validate races build-directory cleanup in the filtered build; it is evaluated on main but not built there." },
+      { "checks": [ "lima-vm-config-validate" ], "reason": "limactl refuses to run as root; the dedicated non-root lima-config lane covers this check." },
+      { "checks": [ "formatting", "pre-commit-check" ], "reason": "The prek lane runs the canonical formatting and pre-commit hooks; the flake-check job must not duplicate them." },
+      { "pattern": "^(opencode|agentmemory-opencode|lima-vm-config-validate|fabro-workflows-validate|formatting|pre-commit-check).*", "reason": "Current CI applies this single filter expression to exclude the union of the named checks above." }
+    ]
+  },
+  "runnerBlockers": [
+    {
+      "id": "opencode-cold-build-budget",
+      "systems": [ "aarch64-darwin" ],
+      "scope": "named",
+      "checks": [ "agentmemory-opencode-matrix", "opencode-nono-audit-tests", "opencode-nono-audit-validate-check", "opencode-nono-disabled-equiv", "opencode-nono-launch-equiv", "opencode-nono-tests", "opencode-nono-validate-check", "opencode-turn-timestamps-hosts", "opencode-turn-timestamps-package", "opencode-turn-timestamps-tests" ],
+      "lane": "flake-check",
+      "command": "nix build .#checks.aarch64-darwin.<name>",
+      "reason": "Cold OpenCode builds exceed the two-hour flake-check runner budget; the filtered build skips them and does not report a pass."
+    },
+    {
+      "id": "fabro-workflows-validate-build-dir-race",
+      "systems": [ "aarch64-darwin" ],
+      "scope": "named",
+      "checks": [ "fabro-workflows-validate" ],
+      "lane": "flake-check",
+      "command": "nix build .#checks.aarch64-darwin.fabro-workflows-validate",
+      "reason": "fabro validate races build-directory cleanup in the filtered build; it is evaluated on main but not built there."
+    },
+    {
+      "id": "lima-vm-config-non-root",
+      "systems": [ "aarch64-darwin" ],
+      "scope": "named",
+      "checks": [ "lima-vm-config-validate" ],
+      "lane": "flake-check",
+      "command": "nix build .#checks.aarch64-darwin.lima-vm-config-validate",
+      "coveredBy": "lima-config",
+      "reason": "limactl refuses to run as root, and flake-check reconfigures the runner daemon to build as root."
+    },
+    { "id": "ifd-main-only", "systems": [ "aarch64-darwin" ], "scope": "all", "checks": [], "lane": "flake-check", "command": "nix flake check --no-build", "reason": "nix flake check --no-build cannot realise import-from-derivation paths; main pushes force every drvPath before the no-build check." },
+    { "id": "x86_64-darwin-native-runner", "systems": [ "x86_64-darwin" ], "scope": "all", "checks": [], "lane": null, "command": "nix build .#checks.x86_64-darwin.<name>", "reason": "Current CI has no x86_64-darwin runner; the declared checks are evaluable but not built or reported as passed." },
+    { "id": "aarch64-linux-native-runner", "systems": [ "aarch64-linux" ], "scope": "all", "checks": [], "lane": null, "command": "nix build .#checks.aarch64-linux.<name>", "reason": "Current CI has no native ARM Linux lane; Linux-only checks need an ARM Linux runner or the configured Linux builder." },
+    {
+      "id": "recursive-nix-sandbox",
+      "systems": [ "aarch64-linux" ],
+      "scope": "named",
+      "checks": [ "fly-app-deploy" ],
+      "lane": "flake-check",
+      "command": "nix build .#checks.aarch64-linux.fly-app-deploy",
+      "reason": "The deployment suite performs a nested nix build that cannot execute in the flake-check sandbox; it needs an unsandboxed builder or the ARM Linux shell lane."
+    }
+  ]
+}
