@@ -63,6 +63,32 @@ class OneshotCheckSelectionTests(unittest.TestCase):
                 prompt.index("Run full `nix flake check`"),
             )
 
+    def test_area_paths_select_the_area_flake_check(self):
+        for filename in ("implement.md", "review.md"):
+            with self.subTest(filename=filename):
+                prompt = " ".join((PROMPT_DIR / filename).read_text().split())
+                self.assertIn("`flakes/<area>/**`", prompt)
+                self.assertIn("`flake.nix`, `flake.lock`, and `area.json`", prompt)
+                self.assertIn("nix flake check ./flakes/<area>", prompt)
+                self.assertIn(
+                    "nix build './flakes/<area>#checks.<system>.<name>' --no-link",
+                    prompt,
+                )
+                self.assertIn("root-only `nix flake check`", prompt)
+                self.assertIn("to certify an area change", prompt)
+
+    def test_area_rule_precedes_the_full_root_check_rule(self):
+        implement = (PROMPT_DIR / "implement.md").read_text()
+        self.assertLess(
+            implement.index("`flakes/<area>/**`"),
+            implement.index("Also run full `nix flake check`"),
+        )
+        review = (PROMPT_DIR / "review.md").read_text()
+        self.assertLess(
+            review.index("`flakes/<area>/**`"),
+            review.index("Full `nix flake check` is required"),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
