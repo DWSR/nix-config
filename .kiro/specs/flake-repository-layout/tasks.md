@@ -10,7 +10,7 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
   - _Boundary: `tests/flake-layout/`, baseline checks in `flake.nix`_
   - _Requirements: 3.1, 3.2, 3.5, 4.1, 4.4, 6.5_
 
-- [ ] 2. Add a disposable stock-Nix evaluator probe
+- [x] 2. Add a disposable stock-Nix evaluator probe
   - Probe a captured tree with a root-relative and sibling-relative lock, strict effective-lock equality, and a tracked source-only edit. Identify the stock ARM Linux shell/runner used for the pilot before the permanent matrix exists.
   - Done when the probe distinguishes a supported clean capture from a stale lock or truncated capture and reports native runner availability.
   - _Boundary: `tests/flake-layout/` evaluator fixture and command_
@@ -337,3 +337,4 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
 
 - New flake files are invisible to Git-backed evaluation until committed; validate a new check as `nix build --no-link 'path:.#checks.<system>.<name>'` before the commit, then confirm the canonical `.#` selector after.
 - `flake-layout-baseline` reads the committed `tests/flake-layout/baseline.json`. Update that snapshot only in the slice that intentionally changes selectors, and keep `pins`/`ci` facts current when their sources move.
+- `tests/flake-layout/evaluator_probe.py` must run under a stock Nix binary; the host Lix rejects parent-relative locks. Pass `--nix <path>` from pinned nixpkgs (2.26.2 and 2.34.9 exercised). It exits 2 with a named blocker when the native ARM Linux runner is unavailable, never a pass.
