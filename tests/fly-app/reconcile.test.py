@@ -19,7 +19,9 @@ import urllib.parse
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "tests/fly-app/fixture"
 RECONCILE_SCRIPT = Path(
-    os.environ.get("FLY_APP_RECONCILE_NIX", ROOT / "scripts/fly-app-reconcile.nix")
+    os.environ.get(
+        "FLY_APP_RECONCILE_NIX", ROOT / "flakes/fly/scripts/fly-app-reconcile.nix"
+    )
 )
 TOKEN = "fixture-fly-token-do-not-store-6a2b0"
 APP = "fly-alpha"

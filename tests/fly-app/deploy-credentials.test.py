@@ -12,7 +12,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "tests/fly-app/fixture"
-DEPLOY_SCRIPT = Path(os.environ.get("FLY_APP_DEPLOY_NIX", ROOT / "scripts/fly-app-deploy.nix"))
+DEPLOY_SCRIPT = Path(
+    os.environ.get("FLY_APP_DEPLOY_NIX", ROOT / "flakes/fly/scripts/fly-app-deploy.nix")
+)
 TOKEN = "fixture-" + secrets.token_hex(16)
 SPEC = '{"name":"fixture-app"}'
 

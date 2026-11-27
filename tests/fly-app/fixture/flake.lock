@@ -21,6 +21,29 @@
         "type": "github"
       }
     },
+    "area-fly": {
+      "inputs": {
+        "nix-snapshotter": [
+          "repo",
+          "nix-snapshotter"
+        ],
+        "nixpkgs": [
+          "repo",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "path": "./flakes/fly",
+        "type": "path"
+      },
+      "original": {
+        "path": "./flakes/fly",
+        "type": "path"
+      },
+      "parent": [
+        "repo"
+      ]
+    },
     "base16": {
       "inputs": {
         "fromYaml": "fromYaml"
@@ -1145,6 +1168,7 @@
     "repo": {
       "inputs": {
         "agentmemory": "agentmemory",
+        "area-fly": "area-fly",
         "darwin": "darwin",
         "fenix": "fenix",
         "git-hooks": "git-hooks",

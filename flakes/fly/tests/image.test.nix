@@ -11,7 +11,7 @@ let
   runtimeClosure = pkgs.closureInfo {
     rootPaths = [ runtime ];
   };
-  outputs = import ../../lib/fly-app-image.nix {
+  outputs = import ../lib/fly-app-image.nix {
     inherit pkgs nixSnapshotter;
     name = "fly-app-image-fixture";
     contents = [ runtime ];

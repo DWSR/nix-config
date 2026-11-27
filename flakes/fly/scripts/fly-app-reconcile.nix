@@ -1,7 +1,7 @@
 # Applies a Fly app's declared settings through the Fly CLI without a remote
 # build. The reconciler consumes the secret-free specification emitted by
-# modules/fly-app.nix and the resolved image payload emitted by
-# scripts/fly-app-publish.nix.
+# flakes/fly/modules/fly-app.nix and the resolved image payload emitted by
+# flakes/fly/scripts/fly-app-publish.nix.
 #
 # The selected primary image is the image of every Machine's declared
 # `deployContainer`, or the only image when no deployContainer is declared.

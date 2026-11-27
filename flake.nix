@@ -20,6 +20,18 @@
       flake = false;
     };
 
+    # Fly area (spec flake-repository-layout, task 9): the reusable app
+    # module, image helpers, Linux deployment runtime, and module/image
+    # checks live in `flakes/fly/`. Root re-exports the public selectors and
+    # composes the area's checks; `flake/compat.nix` withholds `area-*`
+    # inputs from the host registry because a registry entry for only the
+    # area's store subtree loses its enclosing source tree.
+    area-fly = {
+      url = "path:./flakes/fly";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nix-snapshotter.follows = "nix-snapshotter";
+    };
+
     # Sandbox image builder for the fabro Lima VM guest
     # (configurations/fabro-vm): the pinned pdtpartners/nix-snapshotter,
     # consumed through its `overlays.default` so the guest's
@@ -292,14 +304,13 @@
 
       # Public, reusable Fly app surface for consumer flakes (spec
       # nix-module-for-fly-io-app): the declaration module, the named-app
-      # generator, and the derivation-image helper. The Linux deployment
-      # runtime is exported separately as `packages.<system>.fly-app-deploy`,
-      # so a consumer passes the module's token-free app specifications to one
-      # `deploy-<app>` command per app without importing repository sources.
+      # generator, and the derivation-image helper, re-exported from the Fly
+      # area. The Linux deployment runtime is exported separately as
+      # `packages.<system>.fly-app-deploy`, so a consumer passes the module's
+      # token-free app specifications to one `deploy-<app>` command per app
+      # without importing repository sources.
       lib = {
-        flyAppModule = ./modules/fly-app.nix;
-        mkFlyAppImage = import ./lib/fly-app-image.nix;
-        mkFlyApps = import ./lib/fly-apps.nix;
+        inherit (inputs.area-fly.lib) flyAppModule mkFlyAppImage mkFlyApps;
       };
 
       apps = forAllSystems (
@@ -4981,11 +4992,30 @@
             /*nixfmt:enable*/
           };
           origins = {
-            # Area scope/lock gate (task 5; Requirements 2.4, 2.5, 5.1, 5.2,
-            # 5.4, 6.5). Named origin so nixfmt and duplicate-origin detection
-            # cover it; zero areas validates without inventories.
+            # Area scope/lock gate (tasks 5 and 9; Requirements 2.4, 2.5, 5.1,
+            # 5.2, 5.4, 6.5). Named origin so nixfmt and duplicate-origin
+            # detection cover it. The first real area supplies its check and
+            # sibling-DAG inventories so the validator compares the manifest's
+            # supported systems with the actual area checks.
             layout = {
               flake-layout-scope =
+                let
+                  checks = pkgs.writeText "flake-layout-checks.json" (
+                    builtins.toJSON {
+                      fly = {
+                        aarch64-linux = [
+                          "fly-app-image"
+                          "fly-app-module"
+                        ];
+                      };
+                    }
+                  );
+                  dag = pkgs.writeText "flake-layout-dag.json" (
+                    builtins.toJSON {
+                      fly = [ ];
+                    }
+                  );
+                in
                 pkgs.runCommand "flake-layout-scope-${system}"
                   {
                     nativeBuildInputs = [ pkgs.python3 ];
@@ -4997,7 +5027,7 @@
                     chmod -R u+w source
                     cd source
                     python3 tests/flake-layout/flake_scope.test.py
-                    python3 scripts/flake-scope.py validate --root . --output "$out"
+                    python3 scripts/flake-scope.py validate --root . --checks ${checks} --dag ${dag} --output "$out"
                   '';
             };
             nixvim = nixvimTests;
@@ -5327,13 +5357,15 @@
           # Requirements 3.2, 4.1, 4.2, 4.4). The pinned nix-snapshotter
           # builder and the deployment runtime only exist on Linux, so these
           # checks stay absent on the Darwin systems instead of claiming a
-          # native Darwin publisher. The module and image entries reuse the
-          # task fixture derivations; the generator entry builds the consumer
-          # fixture and the deploy entry runs the deployment suite:
+          # native Darwin publisher. The module and image entries alias the
+          # Fly area checks under the root pin context; the generator entry
+          # builds the consumer fixture and the deploy entry runs the
+          # deployment suite:
           #   - module: declaration evaluation, option errors, serialization,
-          #     and token-free output isolation (tests/fly-app/module.test.nix);
+          #     and token-free output isolation
+          #     (flakes/fly/tests/module.test.nix);
           #   - image: self-contained OCI closure and the pinned publisher
-          #     interface (tests/fly-app/image.test.nix);
+          #     interface (flakes/fly/tests/image.test.nix);
           #   - generator: the consumer fixture's own check, which invokes each
           #     generated `deploy-<app>` command and proves it selects only its
           #     declared app (tests/fly-app/fixture/flake.nix);
@@ -5342,24 +5374,9 @@
           #     registry, CLI, and Machines API stubs, including the caller
           #     script that observes a Fly rejection as a nonzero status
           #     (tests/fly-app/deploy.test.js).
-          fly-app-module = import ./tests/fly-app/module.test.nix {
-            inherit pkgs;
-          };
+          fly-app-module = inputs.area-fly.checks.${system}.fly-app-module;
 
-          fly-app-image =
-            let
-              # Match the deployment package's package set: the pinned
-              # nix-snapshotter overlay supplies `buildImage` and the
-              # `copyToRegistry` publisher interface this check inspects.
-              flyPkgs = import nixpkgs {
-                inherit system;
-                overlays = [ inputs.nix-snapshotter.overlays.default ];
-              };
-            in
-            import ./tests/fly-app/image.test.nix {
-              pkgs = flyPkgs;
-              nixSnapshotter = flyPkgs.nix-snapshotter;
-            };
+          fly-app-image = inputs.area-fly.checks.${system}.fly-app-image;
 
           # The consumer fixture consumes the repository's public `lib` and
           # `packages.<system>.fly-app-deploy` outputs, exactly as an external
@@ -5421,9 +5438,9 @@
                 cp -R ${./.} source
                 chmod -R u+w source
                 cd source
-                export FLY_APP_DEPLOY_SCRIPT="$PWD/scripts/fly-app-deploy.nix"
-                export FLY_APP_PUBLISH_SCRIPT="$PWD/scripts/fly-app-publish.nix"
-                export FLY_APP_RECONCILE_SCRIPT="$PWD/scripts/fly-app-reconcile.nix"
+                export FLY_APP_DEPLOY_SCRIPT="$PWD/flakes/fly/scripts/fly-app-deploy.nix"
+                export FLY_APP_PUBLISH_SCRIPT="$PWD/flakes/fly/scripts/fly-app-publish.nix"
+                export FLY_APP_RECONCILE_SCRIPT="$PWD/flakes/fly/scripts/fly-app-reconcile.nix"
                 node --test tests/fly-app/stub-inputs.test.js tests/fly-app/deploy.test.js
                 touch $out
               '';
@@ -5702,20 +5719,11 @@
       # `lib.mkFlyApps` wraps this package as one `deploy-<app>` flake app per
       # declared app; the wrapper fixes the selected app specification while
       # this package reads the runtime `FLY_API_TOKEN` and orchestrates the
-      # publisher and reconciler. The pinned nix-snapshotter overlay supplies
-      # the publisher's `nix2container`; no token is part of the derivation.
-      packages.aarch64-linux.fly-app-deploy =
-        let
-          flyPkgs = import nixpkgs {
-            system = "aarch64-linux";
-            overlays = [ inputs.nix-snapshotter.overlays.default ];
-          };
-          publisher = flyPkgs.callPackage ./scripts/fly-app-publish.nix { };
-          reconciler = flyPkgs.callPackage ./scripts/fly-app-reconcile.nix { };
-        in
-        flyPkgs.callPackage ./scripts/fly-app-deploy.nix {
-          inherit publisher reconciler;
-        };
+      # publisher and reconciler. The Fly area owns the runtime; root re-exports
+      # the package so the app generator and downstream consumers keep their
+      # existing selector. The pinned nix-snapshotter overlay supplies the
+      # publisher's `nix2container`; no token is part of the derivation.
+      packages.aarch64-linux.fly-app-deploy = inputs.area-fly.packages.aarch64-linux.fly-app-deploy;
 
       darwinConfigurations = {
         "Brandons-MacBook-Pro" = inputs.darwin.lib.darwinSystem {

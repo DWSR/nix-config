@@ -1,8 +1,8 @@
 # Publishes derivation-backed Fly images through the pinned nix-snapshotter
 # push interface and confirms their manifest digests in the Fly registry.
 # A spec's `derivation` image source is the OCI archive produced by
-# lib/fly-app-image.nix (`image`/`archive`), and `nixSnapshotter` is the
-# package whose `nix2container` the flake overlay pins.
+# flakes/fly/lib/fly-app-image.nix (`image`/`archive`), and `nixSnapshotter`
+# is the package whose `nix2container` the flake overlay pins.
 #
 # Publication state is a non-secret per-app JSON record of each realized
 # image identity, its registry reference, and its confirmed manifest digest.
