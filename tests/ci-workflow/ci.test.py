@@ -35,6 +35,13 @@ HOME_BASE_CHECKS = [
 HOME_BASE_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 PACKAGES_CHECKS = ["overlay-metadata"]
 PACKAGES_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
+NIXVIM_CHECKS = [
+    "nixvim-config-fixture",
+    "nixvim-integration-fixture",
+    "nixvim-smoke-fixture",
+    "nixvim-textobjects-keymaps-fixture",
+]
+NIXVIM_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 
 
 def load_module():
@@ -255,10 +262,18 @@ class MatrixEntrypointTests(unittest.TestCase):
                         "packages": {
                             system: PACKAGES_CHECKS for system in PACKAGES_SYSTEMS
                         },
+                        "nixvim": {
+                            system: NIXVIM_CHECKS for system in NIXVIM_SYSTEMS
+                        },
                     }
                 )
             )
-            dag.write_text(json.dumps({"fly": [], "home-base": ["packages"], "packages": []}))
+            dag.write_text(json.dumps({
+                "fly": [],
+                "home-base": ["packages"],
+                "nixvim": ["packages"],
+                "packages": [],
+            }))
             result = subprocess.run(
                 [sys.executable, str(SCRIPT), "matrix", "--root", str(REPO),
                  "--checks", str(checks), "--dag", str(dag)],
@@ -270,6 +285,7 @@ class MatrixEntrypointTests(unittest.TestCase):
             set(rows),
             {("fly", "aarch64-linux"),
              ("home-base", "aarch64-darwin"), ("home-base", "aarch64-linux"),
+             ("nixvim", "aarch64-darwin"), ("nixvim", "aarch64-linux"),
              ("packages", "aarch64-darwin"), ("packages", "aarch64-linux")},
         )
         fly = rows[("fly", "aarch64-linux")]
@@ -280,6 +296,8 @@ class MatrixEntrypointTests(unittest.TestCase):
         self.assertEqual(rows[("packages", "aarch64-darwin")]["runner"], "macos-latest")
         self.assertEqual(rows[("packages", "aarch64-linux")]["runner"], "ubuntu-24.04-arm")
         self.assertEqual(rows[("packages", "aarch64-linux")]["checks"], PACKAGES_CHECKS)
+        self.assertEqual(rows[("nixvim", "aarch64-darwin")]["checks"], NIXVIM_CHECKS)
+        self.assertEqual(rows[("nixvim", "aarch64-linux")]["runner"], "ubuntu-24.04-arm")
 
     def test_cli_invalid_inventory_is_nonzero_and_not_a_green_row(self):
         checks = json.loads(json.dumps(self.checks))
@@ -331,7 +349,13 @@ class InventoryCrossCheckTests(unittest.TestCase):
             system: HOME_BASE_CHECKS for system in HOME_BASE_SYSTEMS
         })
         self.assertEqual(checks["packages"], {system: PACKAGES_CHECKS for system in PACKAGES_SYSTEMS})
-        self.assertEqual(dag, {"fly": [], "home-base": ["packages"], "packages": []})
+        self.assertEqual(checks["nixvim"], {system: NIXVIM_CHECKS for system in NIXVIM_SYSTEMS})
+        self.assertEqual(dag, {
+            "fly": [],
+            "home-base": ["packages"],
+            "nixvim": ["packages"],
+            "packages": [],
+        })
         self.assertEqual(flake_scope_inventory("fly"), {"aarch64-linux": FLY_CHECKS})
         self.assertEqual(
             flake_scope_inventory("home-base"),
@@ -341,12 +365,18 @@ class InventoryCrossCheckTests(unittest.TestCase):
             flake_scope_inventory("packages"),
             {system: PACKAGES_CHECKS for system in PACKAGES_SYSTEMS},
         )
+        self.assertEqual(
+            flake_scope_inventory("nixvim"),
+            {system: NIXVIM_CHECKS for system in NIXVIM_SYSTEMS},
+        )
         fly = load(REPO / "flakes" / "fly" / "area.json")
         self.assertEqual(fly["systems"], ["aarch64-linux"])
         home_base = load(REPO / "flakes" / "home-base" / "area.json")
         self.assertEqual(home_base["systems"], HOME_BASE_SYSTEMS)
         packages = load(REPO / "flakes" / "packages" / "area.json")
         self.assertEqual(packages["systems"], PACKAGES_SYSTEMS)
+        nixvim = load(REPO / "flakes" / "nixvim" / "area.json")
+        self.assertEqual(nixvim["systems"], NIXVIM_SYSTEMS)
 
 
 class WorkflowContractTests(unittest.TestCase):
@@ -446,6 +476,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("python3 scripts/flake-scope.py matrix", matrix)
         self.assertIn('"fly": {', matrix)
         self.assertIn('"packages": {', matrix)
+        self.assertIn('"nixvim": {', matrix)
         area = self.text.split("\n  area-checks:\n", 1)[1].split("\n  fly-shell:\n", 1)[0]
         self.assertIn("matrix: ${{ fromJSON(needs.scope-matrix.outputs.matrix) }}", area)
         self.assertIn("runs-on: ${{ matrix.runner }}", area)

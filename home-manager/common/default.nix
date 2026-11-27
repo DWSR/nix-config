@@ -49,7 +49,7 @@
     inputs.area-home-base.homeManagerModules.zellij
     inputs.area-home-base.homeManagerModules.zsh
 
-    ../nixvim
+    inputs.area-nixvim.homeManagerModules.nixvim
 
     # Minimal mode only loads shell modules by default.
     # Explicitly import every program module we use, plus their transitive deps.
