@@ -1,0 +1,1 @@
+{"packages":{"aarch64-darwin":["overlay-metadata"],"x86_64-darwin":["overlay-metadata"],"aarch64-linux":["overlay-metadata"]},"home-base":{"aarch64-darwin":["shell-render"],"aarch64-linux":["shell-render"]}}
