@@ -1,5 +1,5 @@
 {
-  inputs,
+  nixvim,
   config,
   pkgs,
   ...
@@ -9,7 +9,7 @@ let
 in
 {
   imports = [
-    inputs.nixvim.homeModules.nixvim
+    nixvim.homeModules.nixvim
 
     ./keymappings.nix
     ./commands.nix

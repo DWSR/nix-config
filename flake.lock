@@ -67,6 +67,40 @@
       },
       "parent": []
     },
+    "area-nixvim": {
+      "inputs": {
+        "home-manager": [
+          "home-manager"
+        ],
+        "nixneovimplugins": [
+          "nixneovimplugins"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nixpkgs-unstable": [
+          "nixpkgs-unstable"
+        ],
+        "nixvim": [
+          "nixvim"
+        ],
+        "packages": [
+          "area-packages"
+        ],
+        "stylix": [
+          "stylix"
+        ]
+      },
+      "locked": {
+        "path": "./flakes/nixvim",
+        "type": "path"
+      },
+      "original": {
+        "path": "./flakes/nixvim",
+        "type": "path"
+      },
+      "parent": []
+    },
     "area-packages": {
       "inputs": {
         "nixpkgs": [
@@ -1224,6 +1258,7 @@
         "agentmemory": "agentmemory",
         "area-fly": "area-fly",
         "area-home-base": "area-home-base",
+        "area-nixvim": "area-nixvim",
         "area-packages": "area-packages",
         "darwin": "darwin",
         "direnv-instant": "direnv-instant",

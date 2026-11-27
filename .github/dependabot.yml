@@ -66,6 +66,7 @@ updates:
       - /flakes/fly
       - /flakes/fly/tests/consumer
       - /flakes/home-base
+      - /flakes/nixvim
       - /flakes/packages
     schedule:
       interval: weekly
