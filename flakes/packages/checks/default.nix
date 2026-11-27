@@ -1,0 +1,94 @@
+# Lightweight shared-package fixture. Evaluates the stable set with the
+# package overlays and asserts the overrides' metadata and provenance without
+# building a host or any package.
+{
+  lib,
+  nixpkgs,
+  nixpkgs-unstable,
+  overlays,
+  system,
+}:
+let
+  stable = import nixpkgs {
+    inherit system;
+    config.allowUnfree = true;
+  };
+
+  pkgs = import nixpkgs {
+    inherit system;
+    config.allowUnfree = true;
+    overlays = [
+      overlays.fixed-packages
+      overlays.unstable-packages
+      overlays.tailscale
+    ];
+  };
+
+  unstableBase = import nixpkgs-unstable {
+    inherit system;
+    config.allowUnfree = true;
+  };
+
+  expectedTailscaleSource = pkgs.fetchFromGitHub {
+    owner = "tailscale";
+    repo = "tailscale";
+    tag = "v1.104.7";
+    hash = "sha256-6bCZpWZY4IYF5Vz/a65naqAa83IIPvmk2yuqet317n8=";
+  };
+
+  # nixpkgs-unstable dropped x86_64-darwin, so only the stable package
+  # surface is exercised there. `mas` only exists on aarch64-darwin.
+  supportsUnstable = system != "x86_64-darwin";
+  supportsMas = system == "aarch64-darwin";
+in
+assert lib.assertMsg (
+  builtins.attrNames overlays == [
+    "fixed-packages"
+    "tailscale"
+    "unstable-packages"
+  ]
+) "packages: overlay surface must stay exactly fixed-packages, unstable-packages, and tailscale";
+assert lib.assertMsg (
+  pkgs.tailscale.version == "1.104.7"
+) "packages: tailscale must stay pinned to 1.104.7, got ${pkgs.tailscale.version}";
+assert lib.assertMsg (
+  pkgs.tailscale.src.drvPath == expectedTailscaleSource.drvPath
+) "packages: tailscale must keep the v1.104.7 source hash";
+assert lib.assertMsg (
+  pkgs.direnv.doCheck == false
+) "packages: fixed-packages must disable the direnv check (nixpkgs#507531)";
+assert lib.assertMsg (
+  stable.direnv.doCheck == true
+) "packages: the direnv override must not leak into the unoverlaid stable set";
+assert lib.assertMsg
+  (builtins.elem "test_stdio_client_bad_path" pkgs.python3Packages.mcp.disabledTests)
+  "packages: fixed-packages must keep the mcp stdio flake disabled";
+assert lib.assertMsg
+  (builtins.elem "test_notification_triggering" pkgs.python3Packages.a2a-sdk.disabledTests)
+  "packages: fixed-packages must keep the a2a-sdk notification tests disabled";
+assert lib.assertMsg (builtins.hasAttr "unstable" pkgs)
+  "packages: unstable-packages must expose pkgs.unstable";
+assert lib.assertMsg (
+  !supportsUnstable || pkgs.unstable.gh-stack.version == "0.1.1"
+) "packages: unstable-packages must keep the gh-stack 0.1.1 pin";
+assert lib.assertMsg (
+  !supportsUnstable || pkgs.unstable.graphite-cli.dontFixup == true
+) "packages: unstable-packages must keep the graphite-cli Darwin fixup override";
+assert lib.assertMsg (
+  !supportsMas || pkgs.mas.drvPath == unstableBase.mas.drvPath
+) "packages: fixed-packages must re-export mas from the same nixpkgs-unstable pin";
+pkgs.runCommand "packages-overlay-metadata-${system}"
+  {
+    tailscaleVersion = pkgs.tailscale.version;
+    tailscaleSource = pkgs.tailscale.src.drvPath;
+    direnvCheckDisabled = lib.boolToString (pkgs.direnv.doCheck == false);
+    unstableGhStack = lib.optionalString supportsUnstable pkgs.unstable.gh-stack.version;
+    masVersion = lib.optionalString supportsMas pkgs.mas.version;
+    passedSystems = system;
+  }
+  ''
+    test "$tailscaleVersion" = "1.104.7"
+    test "$direnvCheckDisabled" = "true"
+    test -n "$passedSystems"
+    touch $out
+  ''

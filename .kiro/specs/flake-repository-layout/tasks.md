@@ -85,7 +85,7 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
 
 ## Shared packages and local areas
 
-- [ ] 13. Register the shared `packages` substrate
+- [x] 13. Register the shared `packages` substrate
   - Extract shared package constructors, fixed/unstable overlays and Tailscale pin. Keep the legacy merge order and per-consumer package sets.
   - Done when the package fixture builds and root overlay attributes and native package provenance still match the baseline.
   - _Boundary: `flakes/packages/`, shared files in `overlays/`, `flake.nix`, `flake.lock`, compatibility exports_
@@ -349,3 +349,4 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
 - The area consumer lives at `flakes/fly/tests/consumer/` and depends only on `path:../..`; address it as `path:.?dir=flakes/fly/tests/consumer` from a full capture. Its lock is covered by Dependabot/cooldown via nested `flakes/**/flake.lock` discovery. Shared generator assertions live in that directory and are reused by `tests/fly-app/fixture`; do not duplicate them.
 - CI now has `scope-matrix`/`area-checks`/`fly-shell` plus a required `result` aggregate; the platform guard needs `--impure`, and matrix/inventory drift is cross-checked in `tests/ci-workflow/ci.test.py`. `Required result` must be configured externally as the branch-protection check. Native GitHub Actions evidence remains blocked (`native-ci-verification: no push/CI runner`). The three Python Fly harnesses still fetch the isolated fixture; closing that is an accepted shell-lane follow-up, not an isolation claim.
 - Root-only repo checks now live in `checks/repo.nix` and devShells in `flake/dev.nix`; keep their root selectors and the canonical `pre-commit-check.config.configFile` unchanged. The inherited `no-tmp-paths`/`no-hardcoded-users` checks are fail-open and match their own literals in the new files; exit behavior is unchanged, but a future guard cleanup should split/exclude those literals.
+- `flakes/packages` owns the fixed/unstable overlays and the Tailscale pin; root delegates through `inputs.area-packages` and keeps `custom-packages`/the remaining mixed overlays until their consumers move. Package drvPaths and overlay names must match the pre-move baseline; `x86_64-darwin` area checks are evaluate-only (no builder) and must stay a named exception.
