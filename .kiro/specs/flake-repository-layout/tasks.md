@@ -34,7 +34,7 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
   - _Boundary: `scripts/flake-scope.py`, `tests/flake-layout/`, `tests/dependency-cooldown/`, root hook config in `flake.nix`_
   - _Requirements: 2.4, 2.5, 5.1, 5.2, 5.4, 6.5_
 
-- [ ] 6. (P) Teach agent workflows the area ownership rules
+- [x] 6. (P) Teach agent workflows the area ownership rules
   - Let an area task claim its own entrypoint/lock; retain explicit claims for shared root files. Update scoped verification guidance and the boundary/command-selection fixtures.
   - Done when an area-owned edit survives the boundary gate and a collateral root/sibling edit does not.
   - _Boundary: `.fabro/workflows/{kiro-task,oneshot}/`, their workflow-selection and boundary tests_
@@ -342,3 +342,4 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
 - `tests/fly-app/fixture/flake.lock` repo-subtree nodes must track the root input identities; refresh the `repo` edge only, and confirm the fixture's own `nixpkgs` pin is unchanged. Operator activation and store-recovery rehearsal remain pending; see the engine section of `docs/flake-layout.md`.
 - Root check composition goes through `flake/compat.nix` `composeRoot` with origins `legacy`, `nixvim`, `hammerspoon`, `deskflow`, `agentmemory`, `gh-stack`, `darwin`, `fabro`, `linux`, and `layout`; do not reintroduce raw `//` check merges. Missing published selectors are gated by `flake-layout-baseline`, and `registryInputs` withholds `area-*` names. Frozen check bodies under nixfmt disable/enable must stay byte-identical until task 47 extracts them.
 - `scripts/flake-scope.py` is the lock/area validator and future CI matrix source. It resolves follows/parent edges by external identity, exempts the design's intentional distinct leaves (`nixpkgs-image`, `rsync34`, `nix-stock`), rejects absolute/outside local paths, and requires `--checks`/`--dag` inventories once real areas exist (task 9/11). Area manifests must stay covered by the 7-day Dependabot/cooldown policy.
+- Workflow boundary gates now treat `flakes/<area>/{flake.nix,flake.lock,area.json}` as area-owned: a task claims them only by naming `flakes/<area>/` or `area-<id>`; collateral root and sibling-area edits are reverted. Area validation uses the area's own flake commands; run workflow tests with `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null` to avoid this host's global commit hooks.

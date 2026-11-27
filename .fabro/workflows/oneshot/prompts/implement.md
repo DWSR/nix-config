@@ -70,6 +70,11 @@ default investigation guidance:
      `nix flake check --no-build`.
    - For `tests/**` or `scripts/**`, run the suites covering the touched files and
      `nix develop --command prek run --all-files`.
+   - For changed paths under `flakes/<area>/**` (including that area's `flake.nix`,
+     `flake.lock`, and `area.json`), run that area's `nix flake check ./flakes/<area>`
+     and its relevant suites, or a targeted
+     `nix build './flakes/<area>#checks.<system>.<name>' --no-link`. Do not use a
+     root-only `nix flake check` to certify an area change.
    - Also run full `nix flake check` for any changed Nix module, package definition, or
      `.fabro/workflows/**/workflow.fabro` workflow graph. Apply every matching path rule;
      a broader rule does not cancel another required check.

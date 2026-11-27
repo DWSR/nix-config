@@ -36,8 +36,8 @@ can decide.
    if the diff introduces or worsens it. If a check fails and no baseline result exists,
    compare the same check at `baseline_sha` in a temporary detached checkout. If
    `baseline_results` is missing or malformed, use that comparison fallback for every
-   failing canonical check that could reflect a code defect. Apply every matching path
-    rule:
+   failing canonical check that could reflect a code defect.
+   You select checks from the changed paths. Apply every matching path rule:
 
    - For `flake.lock` or `flake.nix`, validate `flake.lock` as JSON with
      `python3 -m json.tool flake.lock >/dev/null` and run `nix flake check --no-build`.
@@ -51,6 +51,11 @@ can decide.
      `nix flake check --no-build`.
    - For `tests/**` or `scripts/**`, run the suites covering the touched files and
      `nix develop --command prek run --all-files`.
+   - For changed paths under `flakes/<area>/**` (including that area's `flake.nix`,
+     `flake.lock`, and `area.json`), run that area's `nix flake check ./flakes/<area>`
+     and its relevant suites, or a targeted
+     `nix build './flakes/<area>#checks.<system>.<name>' --no-link`. Do not use a
+     root-only `nix flake check` to certify an area change.
    - For a diff that touches `.fabro/workflows/**` or any `workflow.toml`, run
      `fabro preflight` on the touched task config (for this repository,
      `fabro preflight .fabro/workflows/oneshot/workflow.toml`). Skip preflight

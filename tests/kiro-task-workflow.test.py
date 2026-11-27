@@ -136,6 +136,39 @@ class KiroTaskEnvironmentGateTests(unittest.TestCase):
         self.assertIn("report BLOCKED with the cause", text)
 
 
+class KiroTaskAreaOwnershipPromptTests(unittest.TestCase):
+    def flatten(self, path):
+        return " ".join(path.read_text().split())
+
+    def test_implement_prompt_documents_area_ownership_and_scoped_verification(self):
+        text = self.flatten(IMPLEMENT)
+        for needle in (
+            "## Area ownership and scoped verification",
+            "`flakes/<area>/`",
+            "entrypoint and lock",
+            "sibling areas",
+            "root shared files",
+            "nix flake check ./flakes/<area>",
+            "nix build './flakes/<area>#checks.<system>.<name>' --no-link",
+            "declared systems",
+        ):
+            self.assertIn(needle, text)
+
+    def test_review_prompt_documents_area_ownership_and_scoped_verification(self):
+        text = self.flatten(REVIEW)
+        for needle in (
+            "## Area ownership and scoped verification",
+            "`flakes/<area>/`",
+            "entrypoint and lock",
+            "sibling areas",
+            "root shared files",
+            "nix flake check ./flakes/<area>",
+            "nix build './flakes/<area>#checks.<system>.<name>' --no-link",
+            "declared systems",
+        ):
+            self.assertIn(needle, text)
+
+
 class KiroTaskBoundaryGateTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -150,6 +183,16 @@ class KiroTaskBoundaryGateTests(unittest.TestCase):
         self.write("flake.lock", "original lock\n")
         self.write("configurations/personal/default.nix", "original personal\n")
         self.write("app.txt", "original app\n")
+        self.write("flakes/fly/flake.nix", "original fly flake\n")
+        self.write("flakes/fly/flake.lock", "original fly lock\n")
+        self.write(
+            "flakes/fly/area.json", '{"id": "fly", "systems": ["aarch64-linux"]}\n'
+        )
+        self.write("flakes/other/flake.nix", "original other flake\n")
+        self.write("flakes/other/flake.lock", "original other lock\n")
+        self.write(
+            "flakes/other/area.json", '{"id": "other", "systems": ["aarch64-linux"]}\n'
+        )
         self.write(
             ".kiro/specs/example/tasks.md",
             "- [ ] 1. Add a widget\n"
@@ -171,7 +214,22 @@ class KiroTaskBoundaryGateTests(unittest.TestCase):
             "- [ ] 9. Assert host and image wiring in a flake check\n"
             "  - Add `checks.<system>.widget-wiring` asserting every host carries it.\n"
             "- [ ] 10. Guard the widget against a silent downgrade\n"
-            "  - Completed when a dropped widget fails `nix flake check` with a named message.\n",
+            "  - Completed when a dropped widget fails `nix flake check` with a named message.\n"
+            "- [ ] 11. Own the Fly area entrypoint and lock\n"
+            "  - _Boundary: flakes/fly/_\n"
+            "  - Done when `nix flake check ./flakes/fly` passes.\n"
+            "- [ ] 12. Run the root flake check for the widget\n"
+            "  - Done when `nix flake check` passes.\n"
+            "- [ ] 13. Register the Fly area root input\n"
+            "  - Add the `area-fly` input to `flake.nix` and refresh `flake.lock`.\n"
+            "  - _Boundary: flakes/fly/_, flake.nix, flake.lock_\n"
+            "- [ ] 14. Create the `newarea` flake\n"
+            "  - _Boundary: flakes/newarea/_\n"
+            "- [ ] 15. Register the other area input\n"
+            "  - Add the `area-other` flake input to the root registry.\n"
+            "- [ ] 16. Document the fly area rollout\n"
+            "  - Describe the fly area rollout in the runbook.\n"
+            "  - _Boundary: docs/flake-layout.md_\n",
         )
         self.write(
             ".kiro/specs/personal-host/tasks.md",
@@ -261,6 +319,146 @@ class KiroTaskBoundaryGateTests(unittest.TestCase):
         self.assertEqual(self.read("flake.nix"), "original flake\n")
         self.assertEqual(self.read("flake.lock"), "original lock\n")
 
+    def test_keeps_the_area_entrypoint_and_lock_the_task_owns(self):
+        contents = {
+            "flakes/fly/flake.nix": "task fly flake\n",
+            "flakes/fly/flake.lock": "task fly lock\n",
+            "flakes/fly/area.json": (
+                '{"id": "fly", "systems": ["aarch64-linux", "aarch64-darwin"]}\n'
+            ),
+        }
+        for relative, content in contents.items():
+            self.write(relative, content)
+
+        updates = self.boundary(task="11")
+
+        self.assertEqual(updates["boundary_status"], "claimed")
+        self.assertEqual(updates["boundary_reverted"], "")
+        self.assertEqual(
+            updates["boundary_protected"].split(","),
+            ["flakes/fly/area.json", "flakes/fly/flake.lock", "flakes/fly/flake.nix"],
+        )
+        for relative, content in contents.items():
+            self.assertEqual(self.read(relative), content, relative)
+
+    def test_reverts_a_sibling_area_entrypoint_a_fly_task_does_not_own(self):
+        self.write("flakes/fly/flake.nix", "task fly flake\n")
+        self.write("flakes/other/flake.nix", "collateral other flake\n")
+        self.write("flakes/other/flake.lock", "collateral other lock\n")
+
+        updates = self.boundary(task="11")
+
+        self.assertEqual(updates["boundary_status"], "reverted")
+        self.assertEqual(updates["boundary_protected"], "flakes/fly/flake.nix")
+        self.assertEqual(
+            updates["boundary_reverted"].split(","),
+            ["flakes/other/flake.lock", "flakes/other/flake.nix"],
+        )
+        self.assertEqual(
+            self.read("flakes/other/flake.nix"), "original other flake\n"
+        )
+        self.assertEqual(
+            self.read("flakes/other/flake.lock"), "original other lock\n"
+        )
+
+    def test_reverts_collateral_root_flake_edits_for_an_area_task(self):
+        self.write("flakes/fly/flake.nix", "task fly flake\n")
+        self.write("flake.nix", "collateral root flake\n")
+        self.write("flake.lock", "collateral root lock\n")
+
+        updates = self.boundary(task="11")
+
+        self.assertEqual(updates["boundary_status"], "reverted")
+        self.assertEqual(updates["boundary_protected"], "flakes/fly/flake.nix")
+        self.assertEqual(
+            updates["boundary_reverted"].split(","), ["flake.lock", "flake.nix"]
+        )
+        self.assertEqual(self.read("flake.nix"), "original flake\n")
+        self.assertEqual(self.read("flake.lock"), "original lock\n")
+
+    def test_a_root_check_only_task_does_not_claim_the_area(self):
+        self.write("flakes/fly/flake.nix", "stale fly flake\n")
+        self.write("flakes/fly/flake.lock", "stale fly lock\n")
+
+        updates = self.boundary(task="12")
+
+        self.assertEqual(updates["boundary_status"], "reverted")
+        self.assertEqual(updates["boundary_protected"], "")
+        self.assertEqual(
+            updates["boundary_reverted"].split(","),
+            ["flakes/fly/flake.lock", "flakes/fly/flake.nix"],
+        )
+        self.assertEqual(self.read("flakes/fly/flake.nix"), "original fly flake\n")
+        self.assertEqual(self.read("flakes/fly/flake.lock"), "original fly lock\n")
+
+    def test_keeps_the_area_and_root_claims_when_the_task_names_both(self):
+        self.write("flakes/fly/flake.nix", "task fly flake\n")
+        self.write("flake.nix", "task root flake\n")
+        self.write("flake.lock", "task root lock\n")
+
+        updates = self.boundary(task="13")
+
+        self.assertEqual(updates["boundary_status"], "claimed")
+        self.assertEqual(updates["boundary_reverted"], "")
+        self.assertEqual(
+            updates["boundary_protected"].split(","),
+            ["flake.lock", "flake.nix", "flakes/fly/flake.nix"],
+        )
+        self.assertEqual(self.read("flakes/fly/flake.nix"), "task fly flake\n")
+        self.assertEqual(self.read("flake.nix"), "task root flake\n")
+        self.assertEqual(self.read("flake.lock"), "task root lock\n")
+
+    def test_keeps_a_new_area_the_task_registers(self):
+        self.write("flakes/newarea/flake.nix", "new flake\n")
+        self.write(
+            "flakes/newarea/area.json",
+            '{"id": "newarea", "systems": ["aarch64-linux"]}\n',
+        )
+
+        updates = self.boundary(task="14")
+
+        self.assertEqual(updates["boundary_status"], "claimed")
+        self.assertEqual(updates["boundary_reverted"], "")
+        self.assertEqual(
+            updates["boundary_protected"].split(","),
+            ["flakes/newarea/area.json", "flakes/newarea/flake.nix"],
+        )
+        self.assertEqual(self.read("flakes/newarea/flake.nix"), "new flake\n")
+
+    def test_reverts_a_new_area_the_task_does_not_own(self):
+        self.write("flakes/newarea/flake.nix", "new flake\n")
+        self.write("flakes/newarea/flake.lock", "new lock\n")
+
+        updates = self.boundary(task="11")
+
+        self.assertEqual(updates["boundary_status"], "reverted")
+        self.assertEqual(updates["boundary_protected"], "")
+        self.assertEqual(
+            updates["boundary_reverted"].split(","),
+            ["flakes/newarea/flake.lock", "flakes/newarea/flake.nix"],
+        )
+        self.assertFalse((self.root / "flakes/newarea/flake.nix").exists())
+        self.assertFalse((self.root / "flakes/newarea/flake.lock").exists())
+
+    def test_keeps_an_area_claimed_by_its_registered_input_name(self):
+        self.write("flakes/other/flake.nix", "task other flake\n")
+
+        updates = self.boundary(task="15")
+
+        self.assertEqual(updates["boundary_status"], "claimed")
+        self.assertEqual(updates["boundary_protected"], "flakes/other/flake.nix")
+        self.assertEqual(self.read("flakes/other/flake.nix"), "task other flake\n")
+
+    def test_does_not_claim_an_area_from_bare_area_words(self):
+        self.write("flakes/fly/flake.lock", "stale fly lock\n")
+
+        updates = self.boundary(task="16")
+
+        self.assertEqual(updates["boundary_status"], "reverted")
+        self.assertEqual(updates["boundary_protected"], "")
+        self.assertEqual(updates["boundary_reverted"], "flakes/fly/flake.lock")
+        self.assertEqual(self.read("flakes/fly/flake.lock"), "original fly lock\n")
+
     def test_keeps_personal_host_edits_the_task_claims(self):
         self.write("configurations/personal/default.nix", "task personal host\n")
         self.write("flake.nix", "stale flake\n")
@@ -330,6 +528,7 @@ class KiroTaskBoundaryGateTests(unittest.TestCase):
 
     def test_reset_reverts_shared_paths_before_the_task_starts(self):
         self.write("flake.nix", "stale flake\n")
+        self.write("flakes/fly/flake.nix", "stale fly flake\n")
         self.write("app.txt", "unrelated\n")
 
         previous = os.getcwd()
@@ -342,8 +541,9 @@ class KiroTaskBoundaryGateTests(unittest.TestCase):
         finally:
             os.chdir(previous)
 
-        self.assertEqual(reverted, ["flake.nix"])
+        self.assertEqual(reverted, ["flake.nix", "flakes/fly/flake.nix"])
         self.assertEqual(self.read("flake.nix"), "original flake\n")
+        self.assertEqual(self.read("flakes/fly/flake.nix"), "original fly flake\n")
         self.assertEqual(self.read("app.txt"), "unrelated\n")
 
     def test_rejects_a_baseline_that_is_not_a_commit(self):

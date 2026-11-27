@@ -48,6 +48,12 @@ PROTECTED = (
     },
 )
 
+FLAKES_DIR = "flakes"
+AREA_ENTRYPOINTS = ("flake.nix", "flake.lock", "area.json")
+AREA_ID_RE = re.compile(r"[a-z0-9][a-z0-9._-]*$")
+AREA_PATH_RE = re.compile(
+    r"%s/([^/]+)/(?:%s)$" % (FLAKES_DIR, "|".join(re.escape(name) for name in AREA_ENTRYPOINTS))
+)
 TASK_RE = re.compile(r"^- \[([ x])\]\*? (\d+(?:\.\d+)?)\.? (.*)$")
 
 
@@ -97,8 +103,45 @@ def changed_paths(baseline):
     return paths
 
 
-def protected_group(path):
-    for group in PROTECTED:
+def discover_areas(paths=()):
+    # Areas are owned by their own task, so discover them from the checkout as
+    # well as from changed paths: a task may create its area entrypoint/lock.
+    areas = set()
+    if os.path.isdir(FLAKES_DIR):
+        for entry in os.scandir(FLAKES_DIR):
+            if not entry.is_dir():
+                continue
+            if any(
+                os.path.isfile(os.path.join(entry.path, name))
+                for name in ("flake.nix", "area.json")
+            ):
+                areas.add(entry.name)
+    for path in paths:
+        match = AREA_PATH_RE.match(path)
+        if match:
+            areas.add(match.group(1))
+    return sorted(area for area in areas if AREA_ID_RE.match(area))
+
+
+def area_group(area):
+    prefix = "%s/%s/" % (FLAKES_DIR, area)
+    return {
+        "name": "area-%s" % area,
+        "area": area,
+        "paths": tuple(prefix + name for name in AREA_ENTRYPOINTS),
+        "claims": (prefix,),
+        # The registered input name claims the area; a bare area word or the
+        # area's short name does not.
+        "claim_patterns": (r"(?<![\w-])area-%s(?![\w-])" % re.escape(area),),
+    }
+
+
+def protected_groups(paths=()):
+    return tuple(PROTECTED) + tuple(area_group(area) for area in discover_areas(paths))
+
+
+def protected_group(path, groups=PROTECTED):
+    for group in groups:
         for candidate in group["paths"]:
             if candidate.endswith("/"):
                 if path.startswith(candidate):
@@ -108,18 +151,23 @@ def protected_group(path):
     return None
 
 
-def claimed_groups(spec, task_block):
+def claimed_groups(spec, task_block, groups=PROTECTED):
     # A task claims a group when the spec or the task entry names the concern as
     # its deliverable; a validation-only mention (for example running
     # `nix flake check`) does not claim the files that hold the concern.
     text = (spec + "\n" + task_block).lower()
+    # Naming an area entrypoint must not claim the root files of the same name.
+    root_text = re.sub(r"%s/[^/\s]+/\S*" % FLAKES_DIR, " ", text)
     claimed = set()
-    for group in PROTECTED:
-        if any(claim in text for claim in group["claims"]):
+    for group in groups:
+        haystack = text if group.get("area") else root_text
+        if any(claim in haystack for claim in group["claims"]):
             claimed.add(group["name"])
-        elif any(re.search(pattern, text) for pattern in group.get("claim_patterns", ())):
+        elif any(
+            re.search(pattern, haystack) for pattern in group.get("claim_patterns", ())
+        ):
             claimed.add(group["name"])
-        elif any(path.rstrip("/") in text for path in group["paths"]):
+        elif any(path.rstrip("/") in haystack for path in group["paths"]):
             claimed.add(group["name"])
     return claimed
 
@@ -146,10 +194,12 @@ def boundary(spec, task, baseline):
         sys.exit("kiro-task boundary: baseline_sha %r is not a commit id; the guard stage must run first" % baseline)
     run(["git", "rev-parse", "--verify", "%s^{commit}" % baseline])
 
-    claimed = claimed_groups(spec, task_text(spec, task, baseline))
+    changed = sorted(changed_paths(baseline))
+    groups = protected_groups(changed)
+    claimed = claimed_groups(spec, task_text(spec, task, baseline), groups)
     reverted, kept = [], []
-    for path in sorted(changed_paths(baseline)):
-        group = protected_group(path)
+    for path in changed:
+        group = protected_group(path, groups)
         if group is None:
             continue
         if group["name"] in claimed:
@@ -159,8 +209,8 @@ def boundary(spec, task, baseline):
         reverted.append(path)
 
     remaining = []
-    for path in sorted(changed_paths(baseline)):
-        group = protected_group(path)
+    for path in changed:
+        group = protected_group(path, groups)
         if group is not None and group["name"] not in claimed and path not in reverted:
             remaining.append(path)
     if remaining:
@@ -187,8 +237,10 @@ def boundary(spec, task, baseline):
 
 def reset():
     reverted = []
-    for path in sorted(changed_paths("HEAD")):
-        if protected_group(path) is not None:
+    changed = sorted(changed_paths("HEAD"))
+    groups = protected_groups(changed)
+    for path in changed:
+        if protected_group(path, groups) is not None:
             revert("HEAD", path)
             reverted.append(path)
     print("kiro-task boundary: reset %d shared-infrastructure path(s) at run start" % len(reverted),
