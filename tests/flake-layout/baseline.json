@@ -103,9 +103,9 @@
   "ci": {
     "workflow": ".github/workflows/ci.yml",
     "events": [ "pull_request", "pull_request_target", "push:main", "schedule:weekly" ],
-    "gates": [ "A pull request must contain at most one commit", "A pull request must change at most 1000 lines unless the Override: PR Size Check label is present", "Changes limited to .kiro/ skip codeql, gitleaks, flake-check, and lima-config on pull requests", "Stack position > 2 and not the last stack entry skips flake-check and lima-config", "flake-check builds the filtered aarch64-darwin set; main pushes force every check drvPath then run nix flake check --no-build", "prek runs nix develop --command prek run --all-files", "The weekly schedule runs CodeQL only" ],
+    "gates": [ "A pull request must contain at most one commit", "A pull request must change at most 1000 lines unless the Override: PR Size Check label is present", "Changes limited to .kiro/ skip codeql, gitleaks, flake-check, lima-config, and the area lanes on pull requests", "Stack position > 2 and not the last stack entry skips flake-check, lima-config, and the area lanes", "Area lanes (scope-matrix, area-checks, fly-shell) run only for non-Kiro pull_request/push events when the stack position allows; a planned shard that fails, is cancelled, or is skipped fails Required result", "area-checks maps each registered area/system from its manifest and reviewed selector inventory, verifies the runner platform with nix eval --raw --impure --expr builtins.currentSystem, then builds path:.?dir=flakes/<area>#checks.<system>.<check>", "fly-shell runs the native aarch64-linux Fly runtime suites on ubuntu-24.04-arm and is gated on scope-matrix", "flake-check builds the filtered aarch64-darwin set; main pushes force every check drvPath then run nix flake check --no-build", "prek runs nix develop --command prek run --all-files", "Required result is the single aggregate required check; it must be configured as the branch-protection required check (external operator step)", "The weekly schedule runs CodeQL only" ],
     "lanes": [
-      { "id": "dispatch", "runner": "ubuntu-latest", "outputs": [ "commit-count", "size", "codeql", "auto-merge", "prek", "gitleaks", "flake-check", "lima-config" ] },
+      { "id": "dispatch", "runner": "ubuntu-latest", "outputs": [ "commit-count", "size", "codeql", "auto-merge", "prek", "gitleaks", "flake-check", "lima-config", "area" ] },
       { "id": "commit-count", "runner": "ubuntu-latest", "limit": 1 },
       { "id": "size", "runner": "ubuntu-latest", "limit": 1000, "overrideLabel": "Override: PR Size Check" },
       { "id": "analyze", "runner": "ubuntu-latest", "languages": [ "actions", "go", "javascript-typescript", "python", "rust" ] },
@@ -113,9 +113,14 @@
       { "id": "prek", "runner": "macos-latest", "command": "nix develop --command prek run --all-files" },
       { "id": "gitleaks", "runner": "ubuntu-latest" },
       { "id": "flake-check", "runner": "macos-latest", "system": "aarch64-darwin", "excludePattern": "^(opencode|agentmemory-opencode|lima-vm-config-validate|fabro-workflows-validate|formatting|pre-commit-check).*", "mainOnly": "force every check drvPath, then nix flake check --no-build" },
-      { "id": "lima-config", "runner": "macos-latest", "check": "lima-vm-config-validate", "requires": "non-root" }
+      { "id": "lima-config", "runner": "macos-latest", "check": "lima-vm-config-validate", "requires": "non-root" },
+      { "id": "scope-matrix", "runner": "ubuntu-latest", "needs": "dispatch", "condition": "area output is true", "command": "python3 scripts/flake-scope.py matrix --root . --checks <inventory> --dag <inventory>", "outputs": [ "matrix" ] },
+      { "id": "area-checks", "runner": "${{ matrix.runner }}", "needs": [ "dispatch", "scope-matrix" ], "condition": "area output is true", "lane": "area", "runnerMapping": { "aarch64-darwin": "macos-latest", "aarch64-linux": "ubuntu-24.04-arm" }, "platformGuard": "nix eval --raw --impure --expr builtins.currentSystem", "checks": "reviewed selector inventory (fly: fly-app-consumer, fly-app-image, fly-app-module)" },
+      { "id": "fly-shell", "runner": "ubuntu-24.04-arm", "system": "aarch64-linux", "needs": [ "dispatch", "scope-matrix" ], "condition": "area output is true", "command": "node --test tests/fly-app/stub-inputs.test.js tests/fly-app/deploy.test.js && python3 tests/fly-app/{publish,reconcile,deploy-credentials}.test.py" },
+      { "id": "result", "runner": "ubuntu-latest", "name": "Required result", "needs": [ "dispatch", "commit-count", "size", "analyze", "prek", "gitleaks", "flake-check", "lima-config", "scope-matrix", "area-checks", "fly-shell" ], "requiredCheck": true }
     ],
     "exclusions": [
+      { "systems": [ "x86_64-darwin" ], "reason": "Current CI has no x86_64-darwin lane; the matrix records a named builder exception and does not build or report those checks as passed." },
       {
         "checks": [ "agentmemory-opencode-matrix", "opencode-nono-audit-tests", "opencode-nono-audit-validate-check", "opencode-nono-disabled-equiv", "opencode-nono-launch-equiv", "opencode-nono-tests", "opencode-nono-validate-check", "opencode-turn-timestamps-hosts", "opencode-turn-timestamps-package", "opencode-turn-timestamps-tests" ],
         "reason": "Cold OpenCode builds exceed the two-hour flake-check runner budget; the filtered build skips them, so they are neither built nor reported as passed there."
@@ -156,8 +161,8 @@
       "reason": "limactl refuses to run as root, and flake-check reconfigures the runner daemon to build as root."
     },
     { "id": "ifd-main-only", "systems": [ "aarch64-darwin" ], "scope": "all", "checks": [], "lane": "flake-check", "command": "nix flake check --no-build", "reason": "nix flake check --no-build cannot realise import-from-derivation paths; main pushes force every drvPath before the no-build check." },
-    { "id": "x86_64-darwin-native-runner", "systems": [ "x86_64-darwin" ], "scope": "all", "checks": [], "lane": null, "command": "nix build .#checks.x86_64-darwin.<name>", "reason": "Current CI has no x86_64-darwin runner; the declared checks are evaluable but not built or reported as passed." },
-    { "id": "aarch64-linux-native-runner", "systems": [ "aarch64-linux" ], "scope": "all", "checks": [], "lane": null, "command": "nix build .#checks.aarch64-linux.<name>", "reason": "Current CI has no native ARM Linux lane; Linux-only checks need an ARM Linux runner or the configured Linux builder." },
+    { "id": "x86_64-darwin-native-runner", "systems": [ "x86_64-darwin" ], "scope": "all", "checks": [], "lane": null, "command": "nix build .#checks.x86_64-darwin.<name>", "reason": "Current CI has no x86_64-darwin lane; the declared checks are evaluable but not built or reported as passed." },
+    { "id": "aarch64-linux-native-runner", "systems": [ "aarch64-linux" ], "scope": "all", "checks": [], "lane": "area-checks/fly-shell", "command": "nix build .#checks.aarch64-linux.<name>", "reason": "The area matrix and Fly runtime shell use the native aarch64-linux runner ubuntu-24.04-arm; root selector checks still have no separate native ARM Linux build lane." },
     {
       "id": "recursive-nix-sandbox",
       "systems": [ "aarch64-linux" ],

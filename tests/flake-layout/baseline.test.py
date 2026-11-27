@@ -190,6 +190,21 @@ class CommittedBaselineTests(unittest.TestCase):
             self.assertTrue(exclusion["reason"])
         self.assertTrue(self.baseline["ci"]["lanes"])
 
+    def test_baseline_records_the_area_ci_lanes_and_native_blockers(self):
+        ci = self.baseline["ci"]
+        dispatch = next(lane for lane in ci["lanes"] if lane["id"] == "dispatch")
+        self.assertIn("area", dispatch["outputs"])
+        lanes = {lane["id"]: lane for lane in ci["lanes"]}
+        self.assertTrue({"scope-matrix", "area-checks", "fly-shell", "result"} <= set(lanes))
+        self.assertEqual(lanes["area-checks"]["runner"], "${{ matrix.runner }}")
+        self.assertIn("--impure", lanes["area-checks"]["platformGuard"])
+        self.assertEqual(lanes["fly-shell"]["runner"], "ubuntu-24.04-arm")
+        blockers = {blocker["id"]: blocker for blocker in self.baseline["runnerBlockers"]}
+        self.assertIn("x86_64-darwin-native-runner", blockers)
+        self.assertIn("aarch64-linux-native-runner", blockers)
+        self.assertIn("no x86_64-darwin lane", blockers["x86_64-darwin-native-runner"]["reason"])
+        self.assertIn("ubuntu-24.04-arm", blockers["aarch64-linux-native-runner"]["reason"])
+
     def test_baseline_records_engine_rollout(self):
         engine = self.baseline["engine"]
         self.assertEqual(engine["packageVersion"], "2.36.0")

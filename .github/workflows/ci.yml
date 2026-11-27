@@ -33,6 +33,7 @@ jobs:
       gitleaks: ${{ steps.plan.outputs.gitleaks }}
       flake-check: ${{ steps.plan.outputs.flake-check }}
       lima-config: ${{ steps.plan.outputs.lima-config }}
+      area: ${{ steps.plan.outputs.area }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
@@ -64,6 +65,7 @@ jobs:
           gitleaks=false
           flake_check=false
           lima_config=false
+          area=false
 
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
             case "$ACTION" in
@@ -106,6 +108,7 @@ jobs:
               if [[ "$stack_ok" == "true" ]]; then
                 flake_check=true
                 lima_config=true
+                area=true
               fi
             fi
           fi
@@ -125,6 +128,7 @@ jobs:
             echo "gitleaks=$gitleaks"
             echo "flake-check=$flake_check"
             echo "lima-config=$lima_config"
+            echo "area=$area"
           } >> "$GITHUB_OUTPUT"
 
   commit-count:
@@ -140,11 +144,13 @@ jobs:
           fetch-depth: 0
 
       - name: Fail if the PR contains more than one commit
+        env:
+          PR_COMMITS: ${{ github.event.pull_request.commits }}
         run: |
           set -euo pipefail
           commits=$(git rev-list --count ${{ github.event.pull_request.head.sha }} ^${{ github.event.pull_request.base.sha }})
-          echo "PR contains ${commits} commit(s) (github.event.pull_request.commits=${{ github.event.pull_request.commits }})."
-          if [ "${commits}" -gt 1 ] || [ "${{ github.event.pull_request.commits }}" -gt 1 ]; then
+          echo "PR contains ${commits} commit(s) (github.event.pull_request.commits=${PR_COMMITS})."
+          if [ "${commits}" -gt 1 ] || [ "${PR_COMMITS:-0}" -gt 1 ]; then
             echo "::error::A pull request must contain at most one commit (found ${commits})."
             exit 1
           fi
@@ -406,3 +412,262 @@ jobs:
 
       - name: Validate Lima config
         run: nix build --no-link '.#checks.aarch64-darwin.lima-vm-config-validate'
+
+  # The area manifest supplies the supported systems; this reviewed inventory
+  # is the selector-to-lane mapping for migrated scopes. Add a check here in
+  # the same slice that adds it to the area. The matrix fails by name when a
+  # registered area loses its manifest or a declared system has no shards, so
+  # a missing row can never look green.
+  scope-matrix:
+    name: Plan area matrix
+    needs: dispatch
+    if: needs.dispatch.outputs.area == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    env:
+      AREA_CHECKS: |
+        {
+          "fly": {
+            "aarch64-linux": [
+              "fly-app-consumer",
+              "fly-app-image",
+              "fly-app-module"
+            ]
+          }
+        }
+      AREA_DAG: |
+        {"fly": []}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Run CI dispatch and matrix tests
+        run: python3 tests/ci-workflow/ci.test.py
+
+      - name: Derive area matrix
+        id: matrix
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$AREA_CHECKS" > "$RUNNER_TEMP/area-checks.json"
+          printf '%s\n' "$AREA_DAG" > "$RUNNER_TEMP/area-dag.json"
+          matrix="$(python3 scripts/flake-scope.py matrix --root . \
+            --checks "$RUNNER_TEMP/area-checks.json" \
+            --dag "$RUNNER_TEMP/area-dag.json")"
+          echo "matrix=${matrix}" >> "$GITHUB_OUTPUT"
+
+  # Independent of the legacy root flake-check: each area builds its own checks
+  # from its own lock on its declared native runner. The platform guard fails
+  # rather than letting an unsupported runner pass.
+  area-checks:
+    # The `lane` and `flake` matrix fields are informational for this job
+    # today; the build command is derived from `area` and `system`, and they
+    # are retained for per-lane dispatch when a second lane is added.
+    name: area ${{ matrix.area }} (${{ matrix.system }})
+    needs: [dispatch, scope-matrix]
+    if: needs.dispatch.outputs.area == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: write
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.scope-matrix.outputs.matrix) }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31.11.5
+        with:
+          extra_nix_config: |
+            extra-substituters = https://nix-community.cachix.org
+            extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+
+      # Key the cache by the area/system and every effective lock, not just the
+      # root lock, so a standalone area build cannot reuse the wrong closure.
+      - name: Restore and save Nix store
+        uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: nix-${{ runner.os }}-${{ matrix.area }}-${{ matrix.system }}-${{ hashFiles('flake.lock', 'flakes/**/flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-${{ matrix.area }}-${{ matrix.system }}-
+          save: ${{ github.event_name == 'push' }}
+          purge: ${{ github.event_name == 'push' }}
+          purge-prefixes: nix-${{ runner.os }}-${{ matrix.area }}-${{ matrix.system }}-
+          purge-last-accessed: P7D
+          purge-primary-key: never
+
+      - name: Cache Nix evaluation data
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/nix
+          key: nix-eval-${{ runner.os }}-${{ matrix.area }}-${{ hashFiles('flake.lock', 'flakes/**/flake.lock') }}-${{ github.sha }}
+          restore-keys: |
+            nix-eval-${{ runner.os }}-${{ matrix.area }}-${{ hashFiles('flake.lock', 'flakes/**/flake.lock') }}-
+            nix-eval-${{ runner.os }}-${{ matrix.area }}-
+
+      - name: Verify the mapped platform
+        env:
+          AREA: ${{ matrix.area }}
+          SYSTEM: ${{ matrix.system }}
+        run: |
+          set -euo pipefail
+          actual="$(nix eval --raw --impure --expr builtins.currentSystem)"
+          if [[ "$actual" != "$SYSTEM" ]]; then
+            echo "::error::area ${AREA} requires ${SYSTEM}, but this runner evaluates ${actual}"
+            exit 1
+          fi
+
+      - name: Build area checks
+        env:
+          AREA: ${{ matrix.area }}
+          SYSTEM: ${{ matrix.system }}
+          CHECKS: ${{ join(matrix.checks, ' ') }}
+        run: |
+          set -euo pipefail
+          for check in $CHECKS; do
+            echo "::group::${AREA} ${SYSTEM} ${check}"
+            nix build --no-link "path:.?dir=flakes/${AREA}#checks.${SYSTEM}.${check}"
+            echo "::endgroup::"
+          done
+
+  # The Fly deployment runtime drives nested builds and loopback Fly stubs, so
+  # it runs in a native ARM Linux shell instead of the default area derivations.
+  # A wrong or unavailable platform fails the job; it never becomes a pass.
+  # Gate it on the matrix job so a failed plan cannot leave it independently
+  # green.
+  fly-shell:
+    # fly-python-harness-fixture-fetch: tests/fly-app/{publish,reconcile,
+    # deploy-credentials}.test.py still fetch the isolated fixture; pass pinned
+    # artifacts in a later shell-lane slice. Do not claim design.md:125
+    # isolation for those harnesses.
+    name: Fly runtime shell (aarch64-linux)
+    needs: [dispatch, scope-matrix]
+    if: needs.dispatch.outputs.area == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31.11.5
+        with:
+          extra_nix_config: |
+            extra-substituters = https://nix-community.cachix.org
+            extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+
+      - name: Restore and save Nix store
+        uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: nix-${{ runner.os }}-fly-shell-${{ hashFiles('flake.lock', 'flakes/**/flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-fly-shell-
+          save: ${{ github.event_name == 'push' }}
+          purge: ${{ github.event_name == 'push' }}
+          purge-prefixes: nix-${{ runner.os }}-fly-shell-
+          purge-last-accessed: P7D
+          purge-primary-key: never
+
+      - name: Run the Fly runtime suites
+        run: |
+          set -euo pipefail
+          if [[ "$(uname -s)" != "Linux" || "$(uname -m)" != "aarch64" ]]; then
+            echo "::error::the Fly runtime lane requires native aarch64-linux (found $(uname -s)/$(uname -m))"
+            exit 1
+          fi
+          export FLY_APP_FIXTURE_NIXPKGS
+          FLY_APP_FIXTURE_NIXPKGS="$(nix eval --raw --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs.outPath')"
+          export FLY_APP_DEPLOY_SCRIPT="$PWD/flakes/fly/scripts/fly-app-deploy.nix"
+          export FLY_APP_PUBLISH_SCRIPT="$PWD/flakes/fly/scripts/fly-app-publish.nix"
+          export FLY_APP_RECONCILE_SCRIPT="$PWD/flakes/fly/scripts/fly-app-reconcile.nix"
+          export FLY_APP_DEPLOY_NIX="$FLY_APP_DEPLOY_SCRIPT"
+          export FLY_APP_PUBLISH_NIX="$FLY_APP_PUBLISH_SCRIPT"
+          export FLY_APP_RECONCILE_NIX="$FLY_APP_RECONCILE_SCRIPT"
+          nix build --no-link 'path:.?dir=flakes/fly#packages.aarch64-linux.fly-app-deploy'
+          nix shell --impure --expr '
+            let
+              flake = builtins.getFlake (toString ./.);
+              pkgs = import flake.inputs.nixpkgs { system = builtins.currentSystem; };
+            in
+            [ pkgs.nodejs pkgs.python3 ]
+          ' --command bash -euo pipefail -c '
+            node --test tests/fly-app/stub-inputs.test.js tests/fly-app/deploy.test.js
+            python3 tests/fly-app/publish.test.py
+            python3 tests/fly-app/reconcile.test.py
+            python3 tests/fly-app/deploy-credentials.test.py
+          '
+
+  # Single required status. A planned job that failed, was cancelled, or was
+  # skipped fails here, so an unavailable shard cannot leave a green run.
+  result:
+    # Configure `Required result` as the branch-protection required check; that
+    # repository setting is an external operator step this workflow cannot assert.
+    name: Required result
+    needs:
+      - dispatch
+      - commit-count
+      - size
+      - analyze
+      - prek
+      - gitleaks
+      - flake-check
+      - lima-config
+      - scope-matrix
+      - area-checks
+      - fly-shell
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Evaluate required results
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+
+          needs = json.loads(os.environ["NEEDS"])
+          dispatch = needs.get("dispatch") or {}
+          if dispatch.get("result") != "success":
+              print("::error::required result: dispatch ended %s" % dispatch.get("result"))
+              sys.exit(1)
+          outputs = dispatch.get("outputs") or {}
+          required = {
+              "commit-count": "commit-count",
+              "size": "size",
+              "analyze": "codeql",
+              "prek": "prek",
+              "gitleaks": "gitleaks",
+              "flake-check": "flake-check",
+              "lima-config": "lima-config",
+              "scope-matrix": "area",
+              "area-checks": "area",
+              "fly-shell": "area",
+          }
+          failures = []
+          for job, output in required.items():
+              planned = str(outputs.get(output, "false")).strip().lower() == "true"
+              entry = needs.get(job)
+              if not isinstance(entry, dict):
+                  failures.append("required job %r is missing from the result graph" % job)
+                  continue
+              result = entry.get("result")
+              if result in ("failure", "cancelled"):
+                  failures.append("required job %r ended %s" % (job, result))
+              elif planned and result != "success":
+                  failures.append("required job %r was planned but ended %s" % (job, result))
+              elif not planned and result not in ("skipped", "success"):
+                  failures.append("job %r ended %s without being planned" % (job, result))
+          if failures:
+              for failure in failures:
+                  print("::error::required result: %s" % failure)
+              sys.exit(1)
+          print("required result: all planned checks succeeded")
+          PY

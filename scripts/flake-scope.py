@@ -20,6 +20,14 @@ present, and narHash -- never generated node labels. Missing pins, ambiguous
 local edges, dependencies on root, reversed DAG edges, unregistered production
 areas, unsupported systems, and uncovered manifests fail with an actionable
 name. Intentional distinct pins are not normalized.
+
+The ``matrix`` command derives GitHub Actions ``include`` rows for the
+registered areas. It uses the same validation as ``validate`` plus the
+explicit checks/DAG inventories, maps each declared system to a native runner,
+and fails by name when an area manifest is missing, a declared system has no
+eligible shards, or a system has no runner mapping. A system with a documented
+builder exception (``x86_64-darwin`` here) produces no row and is recorded as
+an exception, never a pass. Zero eligible rows is an error.
 """
 
 import argparse
@@ -31,6 +39,18 @@ SCHEMA_VERSION = 1
 ROOT_SYSTEMS = ("aarch64-darwin", "x86_64-darwin", "aarch64-linux")
 COOLDOWN_DAYS = 7
 AREA_PREFIX = "area-"
+# Native hosted runners for the supported CI systems. x86_64-darwin has no CI
+# lane in this matrix; the design records that as a named builder exception
+# instead of claiming an ARM job proves it.
+DEFAULT_RUNNERS = {
+    "aarch64-darwin": "macos-latest",
+    "aarch64-linux": "ubuntu-24.04-arm",
+}
+DEFAULT_RUNNER_EXCEPTIONS = {
+    "x86_64-darwin": "named builder exception: current CI has no "
+    "x86_64-darwin lane and its checks are not built or reported as passed",
+}
+MATRIX_LANE = "area"
 # Design "Lock handling" keeps these leaves distinct by design; only the
 # first three can appear as direct area inputs, the rest stay nested.
 DISTINCT_PINS = frozenset(("nixpkgs-image", "rsync34", "nix-stock"))
@@ -39,6 +59,15 @@ IDENTITY_KEYS = ("type", "owner", "repo", "url", "rev", "narHash")
 
 def read_json(path):
     return json.loads(pathlib.Path(path).read_text())
+
+
+def read_inventory(path, flag):
+    try:
+        return read_json(path)
+    except OSError as error:
+        raise ValueError("%s %s is unreadable: %s" % (flag, path, error))
+    except ValueError as error:
+        raise ValueError("%s %s is invalid JSON: %s" % (flag, path, error))
 
 
 def normalize_path(value):
@@ -489,6 +518,71 @@ def lock_manifest_directories(root):
         key=lambda path: path.relative_to(base).as_posix())
 
 
+def matrix_rows(root, checks, dag=None, systems=ROOT_SYSTEMS, runners=None,
+                lanes=None, exceptions=None):
+    """Derive GitHub Actions ``include`` rows for the registered areas.
+
+    ``checks`` is the explicit ``{area: {system: [check names]}}`` inventory;
+    ``dag`` is the declared sibling dependency map. ``runners`` maps a system
+    to its native runner label, ``lanes`` maps an area to its selector lane,
+    and ``exceptions`` maps a system to a documented reason it intentionally
+    has no row. A missing runner without an exception is a named failure.
+    """
+    validation = validate_repo(root, checks=checks, dag=dag, systems=systems)
+    failures = list(validation["failures"])
+    runner_map = dict(DEFAULT_RUNNERS if runners is None else runners)
+    exceptions = dict(DEFAULT_RUNNER_EXCEPTIONS if exceptions is None else exceptions)
+    lane_map = lanes or {}
+    rows, exceptions_out = [], []
+    areas = {area["id"]: area for area in validation["areas"]}
+    if not areas:
+        failures.append("no registered areas have a CI matrix row; refusing an empty matrix")
+    if isinstance(checks, dict):
+        for unknown in sorted(set(checks) - set(areas)):
+            failures.append("checks inventory names unknown area '%s'" % unknown)
+    for area_id in sorted(areas):
+        area_checks = checks.get(area_id, {}) if isinstance(checks, dict) else {}
+        if not isinstance(area_checks, dict):
+            failures.append("area '%s': checks inventory is not an object" % area_id)
+            continue
+        for system in [value for value in systems if value in areas[area_id]["systems"]]:
+            names = area_checks.get(system)
+            if not isinstance(names, list) or not names:
+                failures.append("area '%s': system '%s' has no eligible shards in the checks "
+                                "inventory" % (area_id, system))
+                continue
+            if any(not isinstance(name, str) or not name for name in names):
+                failures.append("area '%s': system '%s' has an empty or non-string check name"
+                                % (area_id, system))
+                continue
+            runner = runner_map.get(system)
+            if not runner and system in exceptions:
+                exceptions_out.append({"area": area_id, "system": system,
+                                       "reason": exceptions[system]})
+                continue
+            if not runner:
+                failures.append("area '%s': system '%s' has no runner mapping; add a native "
+                                "runner or a named builder exception" % (area_id, system))
+                continue
+            rows.append({"area": area_id, "system": system, "runner": runner,
+                         "lane": lane_map.get(area_id, MATRIX_LANE),
+                         "flake": "./flakes/" + area_id, "checks": sorted(names)})
+    if not rows and not failures:
+        failures.append("no eligible CI area shards; refusing an empty matrix")
+    checked = {"areas": len(areas), "rows": len(rows),
+               "shards": sum(len(row["checks"]) for row in rows)}
+    report = {"schemaVersion": SCHEMA_VERSION,
+              "status": "pass" if not failures else "fail",
+              "include": rows if not failures else [],
+              "exceptions": exceptions_out, "failures": failures, "checked": checked}
+    return report
+
+
+def matrix_output(report):
+    """Return the exact object consumed by ``strategy.matrix``."""
+    return {"include": report["include"]}
+
+
 def finish_report(root, systems, areas, failures, checked):
     return {"schemaVersion": SCHEMA_VERSION, "status": "pass" if not failures else "fail",
             "root": str(root), "systems": list(systems), "areas": areas,
@@ -631,18 +725,67 @@ def main(argv=None):
                           help="Dependabot config (default: <root>/.github/dependabot.yml)")
     validate.add_argument("--json", action="store_true", help="print JSON")
     validate.add_argument("--output", help="write the JSON report here")
+    matrix = commands.add_parser(
+        "matrix", help="derive GitHub Actions area/system rows for strategy.matrix")
+    matrix.add_argument("--root", default=".", help="checkout to derive the matrix from")
+    matrix.add_argument("--checks", required=True,
+                        help="JSON inventory: {area: {system: [check names]}}")
+    matrix.add_argument("--dag", required=True,
+                        help="JSON declared sibling DAG: {area: [allowed area IDs]}")
+    matrix.add_argument("--systems", default=",".join(ROOT_SYSTEMS),
+                        help="comma-separated root system set")
+    matrix.add_argument("--runners", help="JSON native runner mapping {system: runner}; "
+                        "defaults to aarch64-darwin=macos-latest and "
+                        "aarch64-linux=ubuntu-24.04-arm")
+    matrix.add_argument("--lanes", help="JSON selector lane mapping {area: lane}")
+    matrix.add_argument("--exceptions", help="JSON documented no-row systems {system: reason}")
+    matrix.add_argument("--json", action="store_true",
+                        help="print the full report instead of the strategy.matrix object")
+    matrix.add_argument("--output", help="write the full JSON report here")
     args = parser.parse_args(argv)
-    report = validate_repo(
+    if args.command == "validate":
+        report = validate_repo(
+            args.root,
+            checks=read_json(args.checks) if args.checks else None,
+            dag=read_json(args.dag) if args.dag else None,
+            systems=parse_systems(args.systems),
+            dependabot=args.dependabot,
+        )
+        if args.output:
+            pathlib.Path(args.output).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+        print(json.dumps(report, indent=2, sort_keys=True) if args.json else render(report))
+        return 0 if report["status"] == "pass" else 1
+    try:
+        checks = read_inventory(args.checks, "--checks")
+        dag = read_inventory(args.dag, "--dag")
+    except ValueError as error:
+        print("flake-scope matrix: cannot load inventory: %s" % error, file=sys.stderr)
+        print(json.dumps({"include": []}, sort_keys=True))
+        return 1
+    report = matrix_rows(
         args.root,
-        checks=read_json(args.checks) if args.checks else None,
-        dag=read_json(args.dag) if args.dag else None,
+        checks=checks,
+        dag=dag,
         systems=parse_systems(args.systems),
-        dependabot=args.dependabot,
+        runners=read_json(args.runners) if args.runners else None,
+        lanes=read_json(args.lanes) if args.lanes else None,
+        exceptions=read_json(args.exceptions) if args.exceptions else None,
     )
     if args.output:
         pathlib.Path(args.output).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
-    print(json.dumps(report, indent=2, sort_keys=True) if args.json else render(report))
-    return 0 if report["status"] == "pass" else 1
+    if report["status"] != "pass":
+        for failure in report["failures"]:
+            print("flake-scope matrix: %s" % failure, file=sys.stderr)
+        print(json.dumps(matrix_output(report), sort_keys=True))
+        return 1
+    for note in report["exceptions"]:
+        print("flake-scope matrix: exception %s/%s: %s"
+              % (note["area"], note["system"], note["reason"]), file=sys.stderr)
+    if args.json:
+        print(json.dumps(report, indent=2, sort_keys=True))
+    else:
+        print(json.dumps(matrix_output(report), sort_keys=True))
+    return 0
 
 
 if __name__ == "__main__":
