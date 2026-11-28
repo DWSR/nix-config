@@ -44,8 +44,8 @@ updates:
       - /flakes/omlx/tests/omlx-service
       - /tests/fabro-darwin-builds
       - /tests/fabro-sandbox
-      - /tests/fabro-service
-      - /tests/fabro-tailscale
+      - /flakes/fabro/tests/fabro-service
+      - /flakes/fabro/tests/fabro-tailscale
       - /tests/lima-vm
       - /tests/litellm-routing
       - /tests/litellm-service
@@ -65,6 +65,7 @@ updates:
       - /
       - /flakes/agentmemory
       - /flakes/builders
+      - /flakes/fabro
       - /flakes/fly
       - /flakes/fly/tests/consumer
       - /flakes/home-base

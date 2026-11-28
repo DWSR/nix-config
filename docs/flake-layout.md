@@ -14,6 +14,7 @@ direct `path:./flakes/<area>` copies only the subdirectory and breaks its
 | --- | --- | --- | --- |
 | `agentmemory` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder) | `agentmemory-importer-fixture`, `agentmemory-module-fixture`, `agentmemory-package-fixture` | `nix build --no-link 'path:.?dir=flakes/agentmemory#checks.<system>.<check>'` |
 | `builders` | `aarch64-darwin`; `aarch64-linux` | `builder-roles-fixture`, `lima-vm-fixture` | `nix build --no-link 'path:.?dir=flakes/builders#checks.<system>.<check>'` |
+| `fabro` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `fabro-service`, `fabro-tailscale-reconcile` | `nix build --no-link 'path:.?dir=flakes/fabro#checks.<system>.<check>'` |
 | `pi` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `pi-module-fixture`, `pi-packages-fixture` | `nix build --no-link 'path:.?dir=flakes/pi#checks.<system>.<check>'` |
 | `litellm` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `litellm-affinity-bridge-fixture`, `litellm-catalog-fixture`, `litellm-gateway-fixture`; `litellm-home-manager-fixture` is omitted on x86_64-darwin and `litellm-package-provenance` is Linux-only | `nix build --no-link 'path:.?dir=flakes/litellm#checks.<system>.<check>'` |
 

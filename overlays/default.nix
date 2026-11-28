@@ -11,7 +11,7 @@ let
   agentmemory = inputs.area-agentmemory.overlays.agentmemory;
   iii = import ./iii.nix { };
   omlx = inputs.area-omlx.overlays.omlx;
-  fabro = import ./fabro.nix;
+  fabro = inputs.area-fabro.overlays.fabro;
   litellmDb = inputs.area-litellm.overlays.litellm-db;
   # The guest's proxy moved to nixpkgs-unstable's LiteLLM (1.108) for the
   # Decisions API. The area reuses the same offline Prisma wiring against

@@ -26,6 +26,8 @@ FIXTURES = REPO / "tests" / "flake-layout" / "fixtures" / "scope"
 FLY_CHECKS = ["fly-app-consumer", "fly-app-image", "fly-app-module"]
 BUILDERS_CHECKS = ["builder-roles-fixture", "lima-vm-fixture"]
 BUILDERS_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
+FABRO_CHECKS = ["fabro-service", "fabro-tailscale-reconcile"]
+FABRO_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 AGENTMEMORY_CHECKS = [
     "agentmemory-importer-fixture",
     "agentmemory-module-fixture",
@@ -355,6 +357,9 @@ class MatrixEntrypointTests(unittest.TestCase):
                         "builders": {
                             system: BUILDERS_CHECKS for system in BUILDERS_SYSTEMS
                         },
+                        "fabro": {
+                            system: FABRO_CHECKS for system in FABRO_SYSTEMS
+                        },
                         "agentmemory": {
                             system: AGENTMEMORY_CHECKS for system in AGENTMEMORY_SYSTEMS
                         },
@@ -392,6 +397,7 @@ class MatrixEntrypointTests(unittest.TestCase):
             dag.write_text(json.dumps({
                 "agentmemory": ["packages"],
                 "builders": ["packages"],
+                "fabro": ["packages"],
                 "fly": [],
                 "home-base": ["packages"],
                 "litellm": ["packages"],
@@ -415,6 +421,7 @@ class MatrixEntrypointTests(unittest.TestCase):
             set(rows),
             {("agentmemory", "aarch64-darwin"),
              ("builders", "aarch64-darwin"), ("builders", "aarch64-linux"),
+             ("fabro", "aarch64-darwin"), ("fabro", "aarch64-linux"),
              ("fly", "aarch64-linux"),
              ("home-base", "aarch64-darwin"), ("home-base", "aarch64-linux"),
              ("litellm", "aarch64-darwin"), ("litellm", "aarch64-linux"),
@@ -435,6 +442,12 @@ class MatrixEntrypointTests(unittest.TestCase):
         )
         self.assertEqual(
             rows[("builders", "aarch64-linux")]["checks"], BUILDERS_CHECKS
+        )
+        self.assertEqual(
+            rows[("fabro", "aarch64-darwin")]["checks"], FABRO_CHECKS
+        )
+        self.assertEqual(
+            rows[("fabro", "aarch64-linux")]["checks"], FABRO_CHECKS
         )
         self.assertEqual(rows[("builders", "aarch64-linux")]["runner"], "ubuntu-24.04-arm")
         self.assertEqual(
@@ -527,6 +540,9 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(checks["builders"], {
             system: BUILDERS_CHECKS for system in BUILDERS_SYSTEMS
         })
+        self.assertEqual(checks["fabro"], {
+            system: FABRO_CHECKS for system in FABRO_SYSTEMS
+        })
         self.assertEqual(checks["agentmemory"], {
             system: AGENTMEMORY_CHECKS for system in AGENTMEMORY_SYSTEMS
         })
@@ -557,6 +573,7 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(dag, {
             "agentmemory": ["packages"],
             "builders": ["packages"],
+            "fabro": ["packages"],
             "fly": [],
             "home-base": ["packages"],
             "litellm": ["packages"],
@@ -573,6 +590,10 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(
             flake_scope_inventory("builders"),
             {system: BUILDERS_CHECKS for system in BUILDERS_SYSTEMS},
+        )
+        self.assertEqual(
+            flake_scope_inventory("fabro"),
+            {system: FABRO_CHECKS for system in FABRO_SYSTEMS},
         )
         self.assertEqual(
             flake_scope_inventory("agentmemory"),
@@ -626,6 +647,8 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(fly["systems"], ["aarch64-linux"])
         builders = load(REPO / "flakes" / "builders" / "area.json")
         self.assertEqual(builders["systems"], BUILDERS_SYSTEMS)
+        fabro = load(REPO / "flakes" / "fabro" / "area.json")
+        self.assertEqual(fabro["systems"], FABRO_SYSTEMS)
         agentmemory = load(REPO / "flakes" / "agentmemory" / "area.json")
         self.assertEqual(agentmemory["systems"], AGENTMEMORY_SYSTEMS)
         home_base = load(REPO / "flakes" / "home-base" / "area.json")
@@ -747,6 +770,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("python3 scripts/flake-scope.py matrix", matrix)
         self.assertIn('"fly": {', matrix)
         self.assertIn('"builders": {', matrix)
+        self.assertIn('"fabro": {', matrix)
         self.assertIn('"agentmemory": {', matrix)
         self.assertIn('"packages": {', matrix)
         self.assertIn('"nixvim": {', matrix)

@@ -9,7 +9,7 @@ const { nixEvalJson, repoRoot } = require('./helpers');
 // the assertions read the NixOS-evaluated image (OCI config, contents, archive,
 // and digest derivation) rather than the module source. The guest is
 // `aarch64-linux`, but the option tree is evaluable on any host — the same
-// `nixEvalJson` pattern tests/fabro-service uses.
+// `nixEvalJson` pattern flakes/fabro/tests/fabro-service uses.
 function sandboxImage() {
   return nixEvalJson(`
     let
