@@ -5,86 +5,13 @@ const childProcess = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { fixturePath } = require('./nix-prelude');
 const test = require('node:test');
 
 const repoRoot = path.resolve(__dirname, '../..');
-const fixturePath = path.join(repoRoot, 'tests/git-mcp/fixtures/signing-tools.nix');
-const adminPath = path.join(repoRoot, 'scripts/git-mcp-secure-enclave-admin.nix');
-const nixTimeoutMs = 600_000;
-
-function nixBuild(expression) {
-  return childProcess.execFileSync(
-    'nix',
-    [
-      'build',
-      '--no-link',
-      '--print-out-paths',
-      '--impure',
-      '--expr',
-      expression,
-    ],
-    {
-      cwd: repoRoot,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: nixTimeoutMs,
-      maxBuffer: 64 * 1024 * 1024,
-      env: {
-        ...process.env,
-        NIX_CONFIG: 'experimental-features = nix-command flakes',
-      },
-    },
-  ).trim();
-}
 
 function fixtureSummary() {
-  return JSON.parse(childProcess.execFileSync(
-    'nix',
-    ['eval', '--json', '--impure', '--expr', `
-      let
-        flake = builtins.getFlake ${JSON.stringify(repoRoot)};
-        pkgs = flake.darwinConfigurations.Brandons-MacBook-Pro.pkgs;
-        fixture = import ${JSON.stringify(fixturePath)} { inherit pkgs; };
-      in {
-        nativeToolPaths = fixture.nativeToolPaths;
-        scenarios = fixture.scenarios;
-      }
-    `],
-    {
-      cwd: repoRoot,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: nixTimeoutMs,
-      maxBuffer: 64 * 1024 * 1024,
-      env: {
-        ...process.env,
-        NIX_CONFIG: 'experimental-features = nix-command flakes',
-      },
-    },
-  ));
-}
-
-function buildAdmin(nativeOverrides = {}, packageOverrides = {}) {
-  const overrideEntries = Object.entries(nativeOverrides)
-    .map(([name, value]) => `${name} = ${JSON.stringify(value)};`)
-    .join('\n         ');
-  const packageOverrideEntries = Object.entries(packageOverrides)
-    .map(([name, expression]) => `${name} = ${expression};`)
-    .join('\n         ');
-  const nativeArgs = overrideEntries
-    ? `fixture.nativeToolArgs // {\n         ${overrideEntries}\n       }`
-    : 'fixture.nativeToolArgs';
-  const packageArgs = packageOverrideEntries
-    ? `${nativeArgs} // {\n         ${packageOverrideEntries}\n       }`
-    : nativeArgs;
-  return nixBuild(`
-    let
-      flake = builtins.getFlake ${JSON.stringify(repoRoot)};
-      pkgs = flake.darwinConfigurations.Brandons-MacBook-Pro.pkgs;
-      fixture = import ${JSON.stringify(fixturePath)} { inherit pkgs; };
-      admin = pkgs.callPackage (import ${JSON.stringify(adminPath)}) (${packageArgs});
-    in admin
-  `);
+  return JSON.parse(fs.readFileSync(fixturePath('fixtureSummary'), 'utf8'));
 }
 
 function createScenarioRoot(scenario) {
@@ -785,62 +712,26 @@ let acceptanceFailureAdminCommand;
 
 test.before(() => {
   summary = fixtureSummary();
-  adminCommand = path.join(buildAdmin(), 'bin/git-mcp-secure-enclave-admin');
+  adminCommand = path.join(fixturePath('admin'), 'bin/git-mcp-secure-enclave-admin');
   renameFailureAdminCommand = path.join(
-    buildAdmin({}, {
-      coreutils: `pkgs.runCommand "git-mcp-admin-failing-mv-coreutils" {} ''
-        mkdir -p $out/bin
-        cp -R \${pkgs.coreutils}/bin/. $out/bin/
-        rm -f $out/bin/mv
-        cat > $out/bin/mv <<'EOF'
-        #!/bin/sh
-        counter="$GIT_MCP_SIGNING_FIXTURE_ROOT/mv-count"
-        fail_at="''\${GIT_MCP_SIGNING_FAIL_MV_AT:-2}"
-        fail_once="''\${GIT_MCP_SIGNING_FAIL_MV_ONCE:-0}"
-        count=0
-        if [ -r "$counter" ]; then
-          count="$(cat "$counter")"
-        fi
-        count=$((count + 1))
-        printf '%s\\n' "$count" > "$counter"
-        if [ "$count" -eq "$fail_at" ] || { [ "$fail_once" != 1 ] && [ "$count" -gt "$fail_at" ]; }; then
-          printf '%s\\n' 'fixture forced mv failure' >&2
-          exit 75
-        fi
-        exec \${pkgs.coreutils}/bin/mv "$@"
-        EOF
-        chmod +x $out/bin/mv
-      ''`,
-    }),
+    fixturePath('adminRenameFailure'),
     'bin/git-mcp-secure-enclave-admin',
   );
   acceptanceFailureAdminCommand = path.join(
-    buildAdmin({}, {
-      coreutils: `pkgs.runCommand "git-mcp-admin-acceptance-failing-mv-coreutils" {} ''
-        mkdir -p $out/bin
-        cp -R \${pkgs.coreutils}/bin/. $out/bin/
-        rm -f $out/bin/mv
-        cat > $out/bin/mv <<'EOF'
-        #!/bin/sh
-        printf '%s\\n' 'fixture forced acceptance mv failure' >&2
-        exit 75
-        EOF
-        chmod +x $out/bin/mv
-      ''`,
-    }),
+    fixturePath('adminAcceptanceFailure'),
     'bin/git-mcp-secure-enclave-admin',
   );
   missingAdminCommands = {
     provider: path.join(
-      buildAdmin({ providerPath: '/nonexistent/git-mcp-admin-provider' }),
+      fixturePath('adminMissingProvider'),
       'bin/git-mcp-secure-enclave-admin',
     ),
     scAuth: path.join(
-      buildAdmin({ scAuthPath: '/nonexistent/git-mcp-admin-sc-auth' }),
+      fixturePath('adminMissingScAuth'),
       'bin/git-mcp-secure-enclave-admin',
     ),
     sshKeygen: path.join(
-      buildAdmin({ sshKeygenPath: '/nonexistent/git-mcp-admin-ssh-keygen' }),
+      fixturePath('adminMissingSshKeygen'),
       'bin/git-mcp-secure-enclave-admin',
     ),
   };

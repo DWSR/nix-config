@@ -10,7 +10,7 @@
 # tree.
 #
 # Carry-forward (non-1Password-backed system entries): the sops bridge
-# (configurations/common-darwin/mcp-sops-bridge.nix) can declare entries
+# (flakes/mcp/modules/mcp-sops-bridge.nix) can declare entries
 # in the per-host yaml whose values are NOT managed via
 # `home.mcp.keychainSecrets` and therefore have no URI this script can
 # `op read`. Because this script REWRITES the yaml from scratch, such

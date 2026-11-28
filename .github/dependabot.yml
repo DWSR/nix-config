@@ -20,8 +20,8 @@ updates:
   - package-ecosystem: gomod
     directories:
       - /flakes/mcp/pkgs/gh-stack-mcp
-      - /scripts/git-mcp-secure-enclave-signer
-      - /scripts/mcpproxy-purge-tool-calls
+      - /flakes/mcp/scripts/git-mcp-secure-enclave-signer
+      - /flakes/mcp/scripts/mcpproxy-purge-tool-calls
     schedule:
       interval: weekly
     cooldown:

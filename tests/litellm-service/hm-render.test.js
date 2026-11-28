@@ -57,7 +57,7 @@ function standaloneLitellmExpr(extraModules = []) {
   `;
 }
 
-// Minimal stand-in for the home-manager/mcp module so standalone evals can
+// Minimal stand-in for the flakes/mcp module so standalone evals can
 // exercise the keychainSecrets cross-references the same way hosts do.
 const fakeMcpModule = `
   { lib, ... }: {

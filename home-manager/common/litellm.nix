@@ -95,7 +95,7 @@ let
   }) tiktokenEncodings;
 
   # Secrets the wrapper resolves from the mcpproxy-routed Keychain layout
-  # (see scripts/mcp-secrets-activate.nix): the master key and any provider
+  # (see flakes/mcp/scripts/mcp-secrets-activate.nix): the master key and any provider
   # credentials declared via providerKeys.
   wrapperKeychainSecrets =
     lib.optionals (cfg.masterKeyReference != null) [

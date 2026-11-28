@@ -24,7 +24,7 @@ function renderIntegration() {
       ${JSON.stringify(path.join(repoRoot, 'home-manager/common/agentmemory.nix'))}
       ${JSON.stringify(path.join(repoRoot, 'home-manager/common/opencode.nix'))}
       ${JSON.stringify(path.join(repoRoot, 'home-manager/common/opencode-nono.nix'))}
-      ${JSON.stringify(path.join(repoRoot, 'home-manager/mcp'))}
+      ${JSON.stringify(path.join(repoRoot, 'flakes/mcp/modules/mcp.nix'))}
       "\${flake.inputs.home-manager}/modules/programs/opencode.nix"
       {
         home.username = "brandonmcnama";

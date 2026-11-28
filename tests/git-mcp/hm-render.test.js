@@ -4,7 +4,7 @@
  * hm-render.test.js — render assertions for git-mcp as a base MCP server.
  *
  * git-mcp (cyanheads/git-mcp-server, security-reviewed) is registered in
- * `baseServers` (home-manager/mcp/default.nix), NOT in any host's
+ * `baseServers` (flakes/mcp/modules/mcp.nix), NOT in any host's
  * `extraServers`. This test renders the personal nix-darwin host's mcp_config.json
  * and asserts that git-mcp is present exactly once with the
  * hardened posture: stdio transport, stateless session mode, in-memory
@@ -25,9 +25,9 @@ const path = require('node:path');
 
 const repoRoot = path.resolve(__dirname, '../..');
 const flakePath = path.join(repoRoot, 'flake.nix');
-const signerPackagePath = path.join(repoRoot, 'scripts/git-mcp-secure-enclave-signer.nix');
-const adminPackagePath = path.join(repoRoot, 'scripts/git-mcp-secure-enclave-admin.nix');
-const signingFixturePath = path.join(repoRoot, 'tests/git-mcp/fixtures/signing-tools.nix');
+const signerPackagePath = path.join(repoRoot, 'flakes/mcp/scripts/git-mcp-secure-enclave-signer.nix');
+const adminPackagePath = path.join(repoRoot, 'flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix');
+const signingFixturePath = path.join(repoRoot, 'flakes/mcp/tests/git-mcp/fixtures/signing-tools.nix');
 const NIX_COMMAND_TIMEOUT_MS = 600_000;
 const HOSTS = Object.freeze({
   personal: 'Brandons-MacBook-Pro',
@@ -859,13 +859,13 @@ function completeGitMcpCheckDecoy(marker) {
                 cp -R \${./.} source
                 chmod -R u+w source
                 cd source
-                go -C scripts/git-mcp-secure-enclave-signer test ./...
-                go -C tests/git-mcp/fixtures test ./...
-                node --test tests/git-mcp/fixtures/signing-tools.test.js
-                node --test tests/git-mcp/signer-adapter.test.js
+                go -C flakes/mcp/scripts/git-mcp-secure-enclave-signer test ./...
+                go -C flakes/mcp/tests/git-mcp/fixtures test ./...
+                node --test flakes/mcp/tests/git-mcp/fixtures/signing-tools.test.js
+                node --test flakes/mcp/tests/git-mcp/signer-adapter.test.js
                 node --test tests/git-mcp/hm-render.test.js
-                node --test tests/git-mcp/admin-contract.test.js
-                node --test tests/git-mcp/upstream-isolation.test.js
+                node --test flakes/mcp/tests/git-mcp/admin-contract.test.js
+                node --test flakes/mcp/tests/git-mcp/upstream-isolation.test.js
                 printf '%s\\n' '${marker}'
               '';`;
 }
@@ -893,7 +893,7 @@ test('git-mcp check extraction accepts a parenthesized terminal result attrset',
 
   assert.match(
     assertGitMcpCheckWiring(fixture),
-    /node --test tests\/git-mcp\/upstream-isolation\.test\.js/,
+    /node --test flakes\/mcp\/tests\/git-mcp\/upstream-isolation\.test\.js/,
   );
 });
 
@@ -926,7 +926,7 @@ ${withoutCommand.slice(attrsetEnd)}`;
 test('git-mcp check extraction rejects commands in heredoc data', () => {
   const flake = fs.readFileSync(flakePath, 'utf8');
   const binding = '          git-mcp =\n            pkgs.runCommand "git-mcp"';
-  const command = 'go -C scripts/git-mcp-secure-enclave-signer test ./...';
+  const command = 'go -C flakes/mcp/scripts/git-mcp-secure-enclave-signer test ./...';
   const checkStart = flake.indexOf(binding);
   const commandText = `\n                ${command}\n`;
   const commandStart = flake.indexOf(commandText, checkStart);
@@ -943,7 +943,7 @@ test('git-mcp check extraction rejects commands in heredoc data', () => {
 test('git-mcp check extraction rejects commands after a space-indented heredoc delimiter', () => {
   const flake = fs.readFileSync(flakePath, 'utf8');
   const binding = '          git-mcp =\n            pkgs.runCommand "git-mcp"';
-  const command = 'go -C scripts/git-mcp-secure-enclave-signer test ./...';
+  const command = 'go -C flakes/mcp/scripts/git-mcp-secure-enclave-signer test ./...';
   const checkStart = flake.indexOf(binding);
   const commandText = `\n                ${command}\n`;
   const commandStart = flake.indexOf(commandText, checkStart);
@@ -977,8 +977,8 @@ test('git-mcp check extraction rejects continued no-op commands', () => {
 
   assert.notEqual(checkStart, -1, 'fixture finds the git-mcp check');
   for (const command of [
-    'go -C scripts/git-mcp-secure-enclave-signer test ./...',
-    'go -C tests/git-mcp/fixtures test ./...',
+    'go -C flakes/mcp/scripts/git-mcp-secure-enclave-signer test ./...',
+    'go -C flakes/mcp/tests/git-mcp/fixtures test ./...',
   ]) {
     const commandText = `\n                ${command}\n`;
     const commandStart = flake.indexOf(commandText, checkStart);
@@ -996,7 +996,7 @@ test('git-mcp check extraction rejects continued no-op commands', () => {
 test('git-mcp check extraction rejects carriage-return suffixed commands', () => {
   const flake = fs.readFileSync(flakePath, 'utf8');
   const binding = '          git-mcp =\n            pkgs.runCommand "git-mcp"';
-  const command = 'go -C scripts/git-mcp-secure-enclave-signer test ./...';
+  const command = 'go -C flakes/mcp/scripts/git-mcp-secure-enclave-signer test ./...';
   const checkStart = flake.indexOf(binding);
   const commandText = `\n                ${command}\n`;
   const commandStart = flake.indexOf(commandText, checkStart);
@@ -1234,12 +1234,12 @@ function assertCheckCommandSequence(shellBody, commands) {
 function assertGitMcpCheckWiring(source) {
   const { nativeBuildInputs, shellBody } = gitMcpCheck(source);
   const nodeSuites = [
-    'node --test tests/git-mcp/fixtures/signing-tools.test.js',
-    'node --test tests/git-mcp/signer-adapter.test.js',
+    'node --test flakes/mcp/tests/git-mcp/fixtures/signing-tools.test.js',
+    'node --test flakes/mcp/tests/git-mcp/signer-adapter.test.js',
     'node --test tests/git-mcp/hm-render.test.js',
-    'node --test tests/git-mcp/admin-contract.test.js',
-    'node --test tests/git-mcp/upstream-isolation.test.js',
-    'node --test tests/git-mcp/acceptance-client.test.js',
+    'node --test flakes/mcp/tests/git-mcp/admin-contract.test.js',
+    'node --test flakes/mcp/tests/git-mcp/upstream-isolation.test.js',
+    'node --test flakes/mcp/tests/git-mcp/acceptance-client.test.js',
   ];
 
   assert.ok(
@@ -1253,8 +1253,8 @@ function assertGitMcpCheckWiring(source) {
     'cp -R ${./.} source',
     'chmod -R u+w source',
     'cd source',
-    'go -C scripts/git-mcp-secure-enclave-signer test ./...',
-    'go -C tests/git-mcp/fixtures test ./...',
+    'go -C flakes/mcp/scripts/git-mcp-secure-enclave-signer test ./...',
+    'go -C flakes/mcp/tests/git-mcp/fixtures test ./...',
     ...nodeSuites,
     'touch $out',
   ]);
@@ -1271,7 +1271,7 @@ test('git-mcp check extraction accepts blank lines after the binding', () => {
 
   assert.notEqual(fixture, flake, 'fixture adds blank lines after the git-mcp binding');
   const check = assertGitMcpCheckWiring(fixture);
-  assert.match(check, /node --test tests\/git-mcp\/upstream-isolation\.test\.js/);
+  assert.match(check, /node --test flakes\/mcp\/tests\/git-mcp\/upstream-isolation\.test\.js/);
   assert.doesNotMatch(check, /opencode-pinned/);
 });
 
@@ -1533,7 +1533,7 @@ test('git-mcp check extraction ignores unrelated following comments', () => {
   assert.notEqual(fixture, flake, 'fixture rewords the unrelated following comment');
   assert.match(fixture, /git-mcp =\n\s+pkgs\.runCommand "git-mcp"/);
   const check = assertGitMcpCheckWiring(fixture);
-  assert.match(check, /node --test tests\/git-mcp\/upstream-isolation\.test\.js/);
+  assert.match(check, /node --test flakes\/mcp\/tests\/git-mcp\/upstream-isolation\.test\.js/);
   assert.doesNotMatch(check, /opencode-pinned/);
 });
 

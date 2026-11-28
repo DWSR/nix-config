@@ -65,8 +65,8 @@ tags = ["key", "1password"]
 [allowlist]
 description = "Known fixtures, public material, and placeholder values"
 paths = [
-  '''tests/git-mcp/fixtures/signing-tools\.nix''',
-  '''tests/git-mcp/admin-contract\.test\.js''',
+  '''flakes/mcp/tests/git-mcp/fixtures/signing-tools\.nix''',
+  '''flakes/mcp/tests/git-mcp/admin-contract\.test\.js''',
   '''tests/opencode-nono/integration/hm-render\.test\.js''',
   '''tests/opencode-nono-audit/.*''',
   '''tests/pi-agent/.*''',

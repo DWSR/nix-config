@@ -381,9 +381,9 @@ let
     value: builtins.match "SHA256:[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]" value != null
   );
 
-  signerPackage = pkgs.callPackage ../../scripts/git-mcp-secure-enclave-signer.nix { };
-  adminPackage = pkgs.callPackage ../../scripts/git-mcp-secure-enclave-admin.nix { };
-  acceptancePackage = pkgs.callPackage ../../scripts/git-mcp-secure-enclave-acceptance.nix {
+  signerPackage = pkgs.callPackage ../scripts/git-mcp-secure-enclave-signer.nix { };
+  adminPackage = pkgs.callPackage ../scripts/git-mcp-secure-enclave-admin.nix { };
+  acceptancePackage = pkgs.callPackage ../scripts/git-mcp-secure-enclave-acceptance.nix {
     inherit adminPackage;
   };
 
@@ -436,8 +436,8 @@ let
   # regardless of how mcpproxy is packaged.
   #
   # See `mcpproxyWrapper` below, `home.mcp.fileSourcedEnv`, and the
-  # SOPS bridge in `configurations/common-darwin/mcp-sops-bridge.nix` +
-  # `scripts/mcp-secrets-activate.nix` for the secret-flow contract.
+  # SOPS bridge in `flakes/mcp/modules/mcp-sops-bridge.nix` +
+  # `flakes/mcp/scripts/mcp-secrets-activate.nix` for the secret-flow contract.
   readKeychainSecret = name: "\${env:" + toEnvVarName name + "}";
 
   # Map a source extraServers attrset entry (or one of the base
@@ -582,11 +582,11 @@ let
   # `mcpproxy-api-key` — the daemon's own bearer — used to be special
   # here as a bridge-owned literal ahead of the keychainSecrets set; it
   # is now an ordinary `keychainSecrets` entry (see the history note in
-  # configurations/common-darwin/mcp-sops-bridge.nix), so the wrapper
+  # flakes/mcp/modules/mcp-sops-bridge.nix), so the wrapper
   # simply iterates the set.
   #
   # The `sqlite-backup-*` filter matches the routing in
-  # `scripts/mcp-secrets-activate.nix`'s `route_service` helper: those
+  # `flakes/mcp/scripts/mcp-secrets-activate.nix`'s `route_service` helper: those
   # secrets are written under `-s nix-config-secrets` (for the
   # sqlite-backup CLI / verify pipeline), not under `-s mcpproxy`, so
   # the wrapper must not try to read them under the mcpproxy service.

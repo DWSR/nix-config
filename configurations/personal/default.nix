@@ -18,7 +18,7 @@ in
 {
   imports = [
     ../common-darwin
-    ../common-darwin/mcp-sops-bridge.nix
+    inputs.area-mcp.darwinModules.mcp-sops-bridge
   ];
 
   nix-config.repoPath = "/Users/${username}/repos/github.com/DWSR/nix-config";

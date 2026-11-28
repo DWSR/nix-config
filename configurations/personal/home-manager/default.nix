@@ -16,7 +16,7 @@ in
     ./op-shell-plugins.nix
 
     ../../../home-manager/common
-    ../../../home-manager/mcp
+    inputs.area-mcp.homeManagerModules.mcp
     ./deskflow.nix
     ./fabro-cli.nix
     ./git.nix

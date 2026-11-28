@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const childProcess = require('node:child_process');
+const fs = require('node:fs');
 const path = require('node:path');
 
 const repoRoot = path.resolve(__dirname, '../..');
@@ -207,4 +208,20 @@ test('personal host renders one packaged gh-stack-mcp stdio upstream through mcp
   const rendered = nixEvalJson(hostRenderExpr());
 
   assertGhStackHost(rendered.personal, 'personal');
+});
+
+test('root gh-stack-mcp check keeps the original area wiring', () => {
+  const flakeNix = fs.readFileSync(path.join(repoRoot, 'flake.nix'), 'utf8');
+  const blockStart = flakeNix.indexOf('ghStackMcpChecks =');
+  assert.notEqual(blockStart, -1, 'root flake declares ghStackMcpChecks');
+  const blockEnd = flakeNix.indexOf('\n        in\n', blockStart);
+  assert.notEqual(blockEnd, -1, 'ghStackMcpChecks block terminates before the composed check set');
+  const block = flakeNix.slice(blockStart, blockEnd);
+
+  assert.match(block, /system == "aarch64-darwin"/);
+  assert.match(block, /pkgs\.gh-stack-mcp\.goModules/);
+  assert.match(block, /pkgs\.go_1_26/);
+  assert.match(block, /go test -mod=vendor \.\/\.\.\./);
+  assert.match(block, /pkgs\.gh-stack-mcp\b/);
+  assert.match(block, /flakes\/mcp\/tests\/gh-stack-mcp\/proxy-contract\.test\.js/);
 });
