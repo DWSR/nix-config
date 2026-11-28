@@ -4,7 +4,7 @@ The fabro-vm guest runs one LiteLLM 1.108.0 gateway on
 `http://127.0.0.1:4000` (nixpkgs-unstable, for the Decisions API). Behaviour
 notes below that name 1.86.0 explicitly record the pre-Decisions proxy and
 may differ on the current build. It serves the provider-free logical model ids
-generated from `configurations/fabro-vm/litellm-catalog.nix`. Each response
+generated from `flakes/litellm/catalog.nix`. Each response
 carries `x-litellm-model-id: <logical>@<provider>`, naming the deployment
 that served the request; that header is the primary observation point. A
 response also carries `x-litellm-call-id`, which correlates with
@@ -58,7 +58,7 @@ upstream call for that request.
 ## Editing the catalog
 
 All model composition lives in
-`configurations/fabro-vm/litellm-catalog.nix`. The catalog is pure data:
+`flakes/litellm/catalog.nix`. The catalog is pure data:
 no host paths, derivations, or secret values. Credentials appear only as
 environment-variable names. The gateway, OpenCode, and Fabro read
 projections of this file, so do not edit their model lists by hand.
@@ -200,7 +200,7 @@ aliases exist.
 
 ## Routing settings
 
-The routing knobs live in `configurations/fabro-vm/litellm.nix` under
+The routing knobs live in `flakes/litellm/litellm.nix` under
 `services.litellm.settings.router_settings`. Deployment weights do not
 live here; they are per-deployment catalog fields.
 
@@ -264,7 +264,7 @@ comes from one of three places:
   `^[a-zA-Z0-9_-]{8,}$`.
 - Fabro emits a per-conversation `prompt_cache_key` because its catalog
   records advertise `caching` and `cache_routing`. The in-process bridge
-  in `configurations/fabro-vm/litellm_affinity_bridge.py` turns the key
+  in `flakes/litellm/litellm_affinity_bridge.py` turns the key
   into `bridge:v1:<producer>:<sha256 of the stripped key>` and removes
   the body key. The producer is the `User-Agent` product token before
   the first `/`, lowercased, restricted to `[a-z0-9._-]` and 32
@@ -401,7 +401,7 @@ every OpenCode Go deployment while the stray `apiBase` is set, so keep
 the window short.
 
 First, change the `opencode-go` provider's `apiBase` in
-`configurations/fabro-vm/litellm-catalog.nix` to
+`flakes/litellm/catalog.nix` to
 `http://127.0.0.1:9/v1`. Rebuild the guest and restart the gateway.
 Restart `fabro.service` if it is down.
 

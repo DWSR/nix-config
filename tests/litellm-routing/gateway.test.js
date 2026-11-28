@@ -17,7 +17,7 @@ const gatewayExpr = `
     lib = flake.inputs.nixpkgs.lib;
     vm = flake.nixosConfigurations.fabro-vm.config;
     settings = vm.services.litellm.settings;
-    catalog = (import ${repoRoot}/configurations/fabro-vm/litellm-catalog.nix { inherit lib; }).catalog;
+    catalog = (import ${repoRoot}/flakes/litellm/catalog.nix { inherit lib; }).catalog;
   in
   {
     inherit settings catalog;

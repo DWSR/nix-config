@@ -6,7 +6,8 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 WORKFLOW_DIR = ROOT / ".fabro" / "workflows"
 FABRO_NIX = ROOT / "configurations" / "fabro-vm" / "fabro.nix"
-CATALOG_NIX = ROOT / "configurations" / "fabro-vm" / "litellm-catalog.nix"
+CATALOG_NIX = ROOT / "flakes" / "litellm" / "catalog.nix"
+OPENCODE_NIX = ROOT / "configurations" / "fabro-vm" / "opencode.nix"
 ONESHOT_GRAPH = WORKFLOW_DIR / "oneshot" / "workflow.fabro"
 ONESHOT_REVIEW = WORKFLOW_DIR / "oneshot" / "prompts" / "review.md"
 
@@ -32,13 +33,13 @@ def load_workflow(name):
 class ModelFallbackTests(unittest.TestCase):
     def test_fabro_default_model_is_deepseek_v4_1_flash(self):
         text = FABRO_NIX.read_text()
-        self.assertIn("default_model = catalog.fabro.defaultModel;", text)
+        self.assertIn("default_model = litellmFabroCatalog.defaultModel;", text)
 
         cli = text.split("cli = {", 1)[1].split("target =", 1)[0]
-        self.assertIn("name = catalog.fabro.defaultModel;", cli)
+        self.assertIn("name = litellmFabroCatalog.defaultModel;", cli)
 
         run = text.split("run = {", 1)[1].split("run_branch = {", 1)[0]
-        self.assertIn("model.name = catalog.fabro.defaultModel;", run)
+        self.assertIn("model.name = litellmFabroCatalog.defaultModel;", run)
 
         catalog = CATALOG_NIX.read_text()
         self.assertIn('defaultModel = "deepseek-v4.1-flash";', catalog)
@@ -54,7 +55,26 @@ class ModelFallbackTests(unittest.TestCase):
         self.assertIn('upstreamModel = "deepseek-v4.1-flash";', block)
 
         fabro = FABRO_NIX.read_text()
-        self.assertIn("models = catalog.fabro.models;", fabro)
+        self.assertIn("inherit (litellmFabroCatalog) models;", fabro)
+
+    def test_guest_catalog_consumers_use_the_area_projection(self):
+        fabro = FABRO_NIX.read_text()
+        opencode = OPENCODE_NIX.read_text()
+
+        self.assertTrue(CATALOG_NIX.is_file(), "the area catalog is missing")
+        for name, source, projection in (
+            ("fabro", fabro, "litellmFabroCatalog"),
+            ("opencode", opencode, "litellmOpenCodeCatalog"),
+        ):
+            with self.subTest(consumer=name):
+                self.assertNotIn("catalog.nix", source)
+                self.assertIn(projection, source)
+
+    def test_workflow_fallback_models_are_catalog_logical_ids(self):
+        catalog = CATALOG_NIX.read_text()
+        for logical_id in ("deepseek-v4.1-flash", "gpt-6-luna"):
+            with self.subTest(logical_id=logical_id):
+                self.assertRegex(catalog, r'(?m)^    "?%s"? = \{' % re.escape(logical_id))
 
     def test_workflow_nodes_inherit_the_deepseek_default(self):
         for path in sorted(WORKFLOW_DIR.glob("*/workflow.fabro")):

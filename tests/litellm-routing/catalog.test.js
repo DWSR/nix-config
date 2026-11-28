@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 
 const { nixEvalFailure, nixEvalJson, repoRoot } = require('./helpers');
 
-const catalogPath = `${repoRoot}/configurations/fabro-vm/litellm-catalog.nix`;
+const catalogPath = `${repoRoot}/flakes/litellm/catalog.nix`;
 
 // Fixture tables are deliberately small: providers `p` and `q` disagree only on
 // the field under test, and `chatgpt` exists to exercise provider-token ids.

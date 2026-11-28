@@ -32,7 +32,7 @@
     inputs.area-builders.homeManagerModules.lima-mac-guest
     inputs.area-builders.homeManagerModules.lima-vm
     inputs.area-builders.homeManagerModules.lima-linux-builder
-    ./litellm.nix
+    inputs.area-litellm.homeManagerModules.litellm
     ./opencode-cost-diagnosis.nix
     ./opencode-nono.nix
     ./opencode-nono-audit.nix
