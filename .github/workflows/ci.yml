@@ -437,8 +437,8 @@ jobs:
             ]
           },
           "builders": {
-            "aarch64-darwin": ["lima-vm-fixture"],
-            "aarch64-linux": ["lima-vm-fixture"]
+            "aarch64-darwin": ["builder-roles-fixture", "lima-vm-fixture"],
+            "aarch64-linux": ["builder-roles-fixture", "lima-vm-fixture"]
           },
           "agentmemory": {
             "aarch64-darwin": [

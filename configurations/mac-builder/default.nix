@@ -1,6 +1,5 @@
 {
   pkgs,
-  lib,
   inputs,
   ...
 }:
@@ -8,58 +7,36 @@
 {
   imports = [
     inputs.sops-nix.darwinModules.default
-    ./tailscale.nix
-    ./substituters.nix
+    inputs.area-builders.darwinModules.mac-builder
+    inputs.area-builders.darwinModules.mac-builder-substituters
+    inputs.area-builders.darwinModules.mac-builder-tailscale
   ];
 
   nixpkgs.hostPlatform = "aarch64-darwin";
   nixpkgs.config.allowUnfree = true;
 
-  nix.enable = true;
-  nix.settings.trusted-users = [ "nix-builder" ];
-  nix.settings.experimental-features = [
-    "nix-command"
-    "flakes"
-  ];
+  macBuilder = {
+    authorizedKeysSecret = "builder-authorized-keys";
 
-  security.pam.services.sudo_local.enable = false;
+    substituters = [
+      "https://cache.nixos.org/"
+      "https://nix-community.cachix.org"
+    ];
+    trustedPublicKeys = [
+      "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
+      "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
+    ];
+    cachePolicySystem = "aarch64-darwin";
 
-  nix.gc.automatic = true;
-  nix.gc.interval = {
-    Weekday = 0;
-    Hour = 3;
-    Minute = 15;
+    tailscale = {
+      enable = true;
+      hostname = "mac-builder";
+      tag = "tag:nix-remote-builder";
+      credentialPath = "/run/secrets/builder-tailscale-oauth-secret";
+    };
   };
-  nix.gc.options = "--delete-older-than 7d";
 
-  nix.optimise.automatic = true;
-
-  services.openssh.enable = true;
-  services.openssh.extraConfig = ''
-    PasswordAuthentication no
-    KbdInteractiveAuthentication no
-    PermitRootLogin no
-  '';
-
-  environment.systemPackages = with pkgs; [
-    git
-    curl
-    cacert
-    coreutils
-    bash
-    gzip
-    xz
-    zstd
-  ];
-
-  users.users.nix-builder = {
-    uid = 502;
-    gid = 20;
-    isHidden = true;
-    home = "/Users/nix-builder";
-    createHome = true;
-    shell = "/bin/zsh";
-  };
+  services.tailscale.package = pkgs.tailscale;
 
   sops.age.keyFile = "/var/lib/sops-nix/key.txt";
   sops.age.sshKeyPaths = [ ];
@@ -72,20 +49,12 @@
     group = "wheel";
   };
 
-  system.activationScripts.postActivation.text = lib.mkOrder 9999 ''
-    set -euo pipefail
-    secret_file="/run/secrets/builder-authorized-keys"
-    ssh_dir="/Users/nix-builder/.ssh"
-    authorized_keys="$ssh_dir/authorized_keys"
-
-    if [ ! -s "$secret_file" ]; then
-      echo "mac-builder: required sops secret builder-authorized-keys is missing or empty at $secret_file" >&2
-      exit 1
-    fi
-
-    install -d -m 0700 -o nix-builder -g staff "$ssh_dir"
-    install -m 0600 -o nix-builder -g staff "$secret_file" "$authorized_keys"
-  '';
+  sops.secrets."builder-tailscale-oauth-secret" = {
+    path = "/run/secrets/builder-tailscale-oauth-secret";
+    mode = "0400";
+    owner = "root";
+    group = "wheel";
+  };
 
   system.stateVersion = 7;
 }

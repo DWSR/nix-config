@@ -24,7 +24,7 @@ SCRIPT = REPO / "scripts" / "flake-scope.py"
 CI = REPO / ".github" / "workflows" / "ci.yml"
 FIXTURES = REPO / "tests" / "flake-layout" / "fixtures" / "scope"
 FLY_CHECKS = ["fly-app-consumer", "fly-app-image", "fly-app-module"]
-BUILDERS_CHECKS = ["lima-vm-fixture"]
+BUILDERS_CHECKS = ["builder-roles-fixture", "lima-vm-fixture"]
 BUILDERS_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
 AGENTMEMORY_CHECKS = [
     "agentmemory-importer-fixture",

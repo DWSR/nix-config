@@ -286,7 +286,7 @@ class FlakeScopeTests(unittest.TestCase):
         ]
         sdd_checks = ["kiro-spec-cli", "sdd-packages"]
         pi_checks = ["pi-module-fixture", "pi-packages-fixture"]
-        builders_checks = ["lima-vm-fixture"]
+        builders_checks = ["builder-roles-fixture", "lima-vm-fixture"]
         agentmemory_checks = [
             "agentmemory-importer-fixture",
             "agentmemory-module-fixture",

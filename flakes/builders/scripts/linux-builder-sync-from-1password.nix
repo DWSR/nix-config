@@ -4,7 +4,7 @@
 #
 # This command is the builder-side counterpart of
 # scripts/fabro-sync-from-1password.nix and
-# scripts/mac-builder-sync-from-1password.nix. It writes two independent
+# flakes/builders/scripts/mac-builder-sync-from-1password.nix. It writes two independent
 # stores and never mints, generates, or rotates a secret value:
 #
 #   * secrets/remote-builder.linux-builder.yaml — the builder host's store,

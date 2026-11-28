@@ -18,7 +18,7 @@ function authFixture(backendState, options = {}) {
   if (options.credential !== false) fs.writeFileSync(credential, options.empty ? '' : dummyCredential);
   fs.writeFileSync(tailscale, `#!/bin/sh\nif [ "$1" = status ]; then\n  ${options.unresponsive ? 'exit 1' : `printf '%s\\n' '${JSON.stringify({ BackendState: backendState })}'`}\nelse\n  printf '%s\\n' "$@" > "$CALLS"\nfi\n`);
   fs.chmodSync(tailscale, 0o755);
-  const expression = `let flake = builtins.getFlake (toString ${JSON.stringify(repoRoot)}); pkgs = import flake.inputs.nixpkgs { system = builtins.currentSystem; }; in pkgs.callPackage ${JSON.stringify(path.join(repoRoot, 'scripts/mac-builder-tailscale-auth.nix'))} {}`;
+  const expression = `let flake = builtins.getFlake (toString ${JSON.stringify(repoRoot)}); pkgs = import flake.inputs.nixpkgs { system = builtins.currentSystem; }; in pkgs.callPackage ${JSON.stringify(path.join(repoRoot, 'flakes/builders/scripts/mac-builder-tailscale-auth.nix'))} {}`;
   const executable = childProcess.execFileSync('nix', ['build', '--impure', '--no-link', '--print-out-paths', '--expr', expression], { cwd: repoRoot, encoding: 'utf8', timeout: 120_000, env: { ...process.env, NIX_CONFIG: 'experimental-features = nix-command flakes' } }).trim() + '/bin/mac-builder-tailscale-auth';
   const args = ['--auth-key-file', credential, '--hostname', 'mac-builder', '--tag', 'tag:nix-remote-builder', '--tailscale', tailscale, '--once'];
   const run = () => childProcess.spawnSync(executable, args, { encoding: 'utf8', env: { ...process.env, CALLS: calls } });

@@ -81,7 +81,7 @@ function buildSyncScript() {
           config.allowUnfree = true;
         };
       in
-      pkgs.callPackage ./scripts/linux-builder-sync-from-1password.nix { }`,
+      pkgs.callPackage ./flakes/builders/scripts/linux-builder-sync-from-1password.nix { }`,
     ],
     {
       cwd: repoRoot,
@@ -653,7 +653,7 @@ test('builder sync rejects a .sops.yaml recipient that does not match the operat
 });
 
 test('builder sync never generates secret material', () => {
-  const sync = sourceText('scripts/linux-builder-sync-from-1password.nix');
+  const sync = sourceText('flakes/builders/scripts/linux-builder-sync-from-1password.nix');
 
   assert.match(
     sync,
