@@ -202,6 +202,22 @@
       inputs.packages.follows = "area-packages";
     };
 
+    # Fabro area (spec flake-repository-layout, task 33): the pinned upstream
+    # CLI overlay, `programs.fabro` Home Manager module, sync/reconcile
+    # operator tools, and the vendored workflow skill live in
+    # `flakes/fabro/`. Root delegates the overlay and module, points both
+    # OpenCode clients at the exported skill path, uses the area package for
+    # the sync app, and keeps its own `.fabro/` workflow validation. Every
+    # external pin follows the root so standalone and composed package
+    # contexts stay identical.
+    area-fabro = {
+      url = "path:./flakes/fabro";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
+      inputs.home-manager.follows = "home-manager";
+      inputs.packages.follows = "area-packages";
+    };
+
     # Sandbox image builder for the fabro Lima VM guest
     # (configurations/fabro-vm): the pinned pdtpartners/nix-snapshotter,
     # consumed through its `overlays.default` so the guest's
@@ -430,7 +446,7 @@
       ];
 
       # Systems with a pinned upstream fabro release artifact
-      # (overlays/fabro.nix): the dev shell CLI and `fabro validate` check.
+      # (flakes/fabro/overlays/fabro.nix): the dev shell CLI and `fabro validate` check.
       fabroSystems = [
         "aarch64-darwin"
         "aarch64-linux"
@@ -519,11 +535,12 @@
             program = "${mcpPackages.mcp-verify-secrets}/bin/mcp-verify-secrets";
           };
           # fabro store sync (secrets/fabro.fabro.yaml); see
-          # scripts/fabro-sync-from-1password.nix and secrets/README.md.
+          # flakes/fabro/scripts/fabro-sync-from-1password.nix and
+          # secrets/README.md. Root consumes the area package.
           fabro-sync-from-1password = {
             type = "app";
             program = "${
-              import ./scripts/fabro-sync-from-1password.nix { inherit pkgs; }
+              inputs.area-fabro.packages.${system}.fabro-sync-from-1password
             }/bin/fabro-sync-from-1password";
           };
           mac-builder-sync-from-1password = {
@@ -627,7 +644,6 @@
             ];
           };
           agentMemoryPackage = pkgs.agentmemory;
-          fabroTailscaleReconcile = pkgs.callPackage ./scripts/fabro-tailscale-reconcile.nix { };
 
           # Root-only repository checks. The bodies live in
           # `checks/repo.nix`; the sources, package set, treefmt eval, and
@@ -1260,40 +1276,6 @@
             pkgs.runCommand "git-clone-isolation-host" { inherit report; } ''
               printf '%s\n' "$report" > $out
             '';
-
-          fabro-service =
-            pkgs.runCommand "fabro-service"
-              {
-                nativeBuildInputs = [
-                  pkgs.nix
-                  pkgs.nodejs
-                ];
-              }
-              ''
-                export HOME=$(mktemp -d)
-                export NIX_CONFIG="experimental-features = nix-command flakes"
-                cp -R ${./.} source
-                chmod -R u+w source
-                cd source
-                node --test tests/fabro-service/
-                touch $out
-              '';
-
-          fabro-tailscale-reconcile =
-            pkgs.runCommand "fabro-tailscale-reconcile"
-              {
-                nativeBuildInputs = [ pkgs.nodejs ];
-                RECONCILE_EXECUTABLE = "${fabroTailscaleReconcile}/bin/fabro-tailscale-reconcile";
-              }
-              ''
-                set -eu
-                export HOME=$(mktemp -d)
-                cp -R ${./.} source
-                chmod -R u+w source
-                cd source
-                node --test tests/fabro-tailscale/
-                touch $out
-              '';
 
           # Personal-host Lima wiring and mount-tag assertions (task 29).
           lima-vm-service =
@@ -3856,6 +3838,20 @@
                           "lima-vm-fixture"
                         ];
                       };
+                      fabro = {
+                        aarch64-darwin = [
+                          "fabro-service"
+                          "fabro-tailscale-reconcile"
+                        ];
+                        x86_64-darwin = [
+                          "fabro-service"
+                          "fabro-tailscale-reconcile"
+                        ];
+                        aarch64-linux = [
+                          "fabro-service"
+                          "fabro-tailscale-reconcile"
+                        ];
+                      };
                     }
                   );
                   dag = pkgs.writeText "flake-layout-dag.json" (
@@ -3863,6 +3859,7 @@
                       builders = [ "packages" ];
                       fly = [ ];
                       agentmemory = [ "packages" ];
+                      fabro = [ "packages" ];
                       home-base = [ "packages" ];
                       litellm = [ "packages" ];
                       macos-desktop = [ ];
@@ -4242,8 +4239,22 @@
               '';
             /*nixfmt:enable*/
             };
+            # Root keeps validating its own `.fabro/` workflows on the
+            # systems with a pinned release artifact.
             fabro = pkgs.lib.optionalAttrs (builtins.elem system fabroSystems) {
               inherit (repoChecks) fabro-workflows-validate;
+            };
+            # Fabro's CLI/HM/skill checks moved to the fabro area (spec
+            # flake-repository-layout, task 33; Requirements 2.2, 3.2, 4.1,
+            # 4.2). The published selectors keep their original three-system
+            # gate and alias the area checks in the root pin context.
+            fabro-area = compat.reExport {
+              origin = "fabro";
+              names = [
+                "fabro-service"
+                "fabro-tailscale-reconcile"
+              ];
+              source = inputs.area-fabro.checks.${system};
             };
             linux = pkgs.lib.optionalAttrs (system == "aarch64-linux") {
             /*nixfmt:disable*/
@@ -4452,6 +4463,9 @@
           inherit (inputs) rsync34;
           # Builders area exports for the guest dispatch renderer/smoke tools.
           areaBuilders = inputs.area-builders;
+          # Fabro area exports for the guest's Tailscale reconciler package
+          # and the shared Fabro workflow skill copied into OpenCode.
+          areaFabro = inputs.area-fabro;
           # LiteLLM area modules (gateway and database workload) plus the
           # catalog projections the guest Fabro and OpenCode modules consume.
           areaLitellm = inputs.area-litellm;

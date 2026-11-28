@@ -407,7 +407,7 @@ test('Fabro sync manifest includes the distinct Linux client key', () => {
     owner: 'root',
   });
 
-  const sync = sourceText('scripts/fabro-sync-from-1password.nix');
+  const sync = sourceText('flakes/fabro/scripts/fabro-sync-from-1password.nix');
   assert.match(sync, /ssh-format=openssh/);
   assert.match(sync, /linux-builder-client-key/);
   assert.match(sync, /ssh-keygen -y -f/);

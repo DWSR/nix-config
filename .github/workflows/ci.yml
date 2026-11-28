@@ -440,6 +440,20 @@ jobs:
             "aarch64-darwin": ["builder-roles-fixture", "lima-vm-fixture"],
             "aarch64-linux": ["builder-roles-fixture", "lima-vm-fixture"]
           },
+          "fabro": {
+            "aarch64-darwin": [
+              "fabro-service",
+              "fabro-tailscale-reconcile"
+            ],
+            "x86_64-darwin": [
+              "fabro-service",
+              "fabro-tailscale-reconcile"
+            ],
+            "aarch64-linux": [
+              "fabro-service",
+              "fabro-tailscale-reconcile"
+            ]
+          },
           "agentmemory": {
             "aarch64-darwin": [
               "agentmemory-importer-fixture",
@@ -636,7 +650,7 @@ jobs:
           }
         }
       AREA_DAG: |
-        {"agentmemory": ["packages"], "builders": ["packages"], "fly": [], "home-base": ["packages"], "litellm": ["packages"], "macos-desktop": [], "mcp": ["packages"], "nixvim": ["packages"], "omlx": ["packages"], "packages": [], "pi": ["packages", "sdd"], "sdd": ["packages"], "sqlite-backup": ["packages"]}
+        {"agentmemory": ["packages"], "builders": ["packages"], "fabro": ["packages"], "fly": [], "home-base": ["packages"], "litellm": ["packages"], "macos-desktop": [], "mcp": ["packages"], "nixvim": ["packages"], "omlx": ["packages"], "packages": [], "pi": ["packages", "sdd"], "sdd": ["packages"], "sqlite-backup": ["packages"]}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1

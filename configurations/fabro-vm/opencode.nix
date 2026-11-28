@@ -34,6 +34,7 @@
 # mirroring home-manager's `programs.gh.extensions` layout
 # (modules/programs/gh.nix).
 {
+  areaFabro,
   areaSdd,
   config,
   lib,
@@ -179,7 +180,7 @@ let
     ${lib.concatStringsSep "\n" (
       lib.mapAttrsToList (name: src: "cp ${src} $out/opencode/agents/${name}.md") opencodeAgents
     )}
-    cp -r ${../../home-manager/common/skills/fabro-workflow} $out/opencode/skills/fabro-workflow
+    cp -r ${areaFabro.lib.paths.fabroWorkflowSkill} $out/opencode/skills/fabro-workflow
     cp -r ${processFlowDiagramSkill}/process-flow-diagram $out/opencode/skills/process-flow-diagram
     cp -r ${architectureDiagramSkill}/architecture-diagram $out/opencode/skills/architecture-diagram
     cp -r ${pkgs.cc-sdd-skills}/skills/* $out/opencode/skills/

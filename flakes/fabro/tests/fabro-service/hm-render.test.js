@@ -1,28 +1,64 @@
 'use strict';
 
+const fs = require('node:fs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { nixEvalJson, nixEvalFailure, repoRoot } = require('./helpers');
+const { nixEvalFailure, areaRoot } = require('./helpers');
 
-const fabroModulePath = `${repoRoot}/home-manager/common/fabro.nix`;
+const nixpkgsPath = process.env.NIXPKGS_PATH;
+const homeManagerPath = process.env.HOME_MANAGER_PATH;
+const renderPath = process.env.FABRO_SERVICE_RENDER;
+
+function quote(value) {
+  return JSON.stringify(value);
+}
+
+function render() {
+  if (!renderPath) {
+    throw new Error('FABRO_SERVICE_RENDER must point at the rendered fixture JSON');
+  }
+  return JSON.parse(fs.readFileSync(renderPath, 'utf8'));
+}
+
+function fixturePrelude() {
+  if (nixpkgsPath && homeManagerPath) {
+    return `
+      pkgs = import ${quote(nixpkgsPath)} {
+        system = builtins.currentSystem;
+        overlays = [ (import ${quote(areaRoot + '/overlays/fabro.nix')}) ];
+      };
+      hmLib = import ${quote(homeManagerPath + '/lib')} {
+        lib = import ${quote(nixpkgsPath + '/lib')};
+      };
+      modulePath = ${quote(areaRoot + '/modules/fabro.nix')};
+    `;
+  }
+
+  return `
+    flake = builtins.getFlake (toString ${quote(areaRoot)});
+    pkgs = import flake.inputs.nixpkgs {
+      system = builtins.currentSystem;
+      overlays = [ flake.overlays.fabro ];
+    };
+    hmLib = flake.inputs.home-manager.lib;
+    modulePath = flake.homeManagerModules.fabro;
+  `;
+}
 
 function standaloneFabroExpr(extraModule) {
   return `
     let
-      flake = builtins.getFlake (toString ${repoRoot});
-      pkgs = import flake.inputs.nixpkgs {
-        system = builtins.currentSystem;
-        overlays = [ flake.overlays.fabro ];
-      };
-      hm = flake.inputs.home-manager.lib.homeManagerConfiguration {
+      ${fixturePrelude()}
+      hm = hmLib.homeManagerConfiguration {
         inherit pkgs;
         modules = [
-          ${fabroModulePath}
+          modulePath
           ({ ... }: {
             home.username = "fabro-test";
             home.homeDirectory = "/Users/fabro-test";
             home.stateVersion = "26.05";
+            manual.manpages.enable = false;
           })
           (${extraModule})
         ];
@@ -30,45 +66,12 @@ function standaloneFabroExpr(extraModule) {
     in
     {
       hasAgent = hm.config.launchd.agents ? fabro;
-      agent =
-        if hm.config.launchd.agents ? fabro then
-          hm.config.launchd.agents.fabro
-        else
-          null;
-      activation =
-        if hm.config.home.activation ? fabroState then
-          hm.config.home.activation.fabroState
-        else
-          null;
-      sessionVariables = hm.config.home.sessionVariables or { };
-      wrapperText =
-        if hm.config.programs.fabro._wrapper != null then
-          builtins.readFile (
-            hm.config.programs.fabro._wrapper + "/bin/fabro-launchd-wrapper"
-          )
-        else
-          null;
     }
   `;
 }
 
-test('helper evaluates repository expressions without host side effects', () => {
-  const rendered = nixEvalJson(`
-    let
-      flake = builtins.getFlake (toString ${repoRoot});
-    in
-    {
-      hasDarwinConfigurations = flake ? darwinConfigurations;
-      hasPersonalHost = flake.darwinConfigurations ? "Brandons-MacBook-Pro";
-    }
-  `);
-
-  assert.equal(rendered.hasDarwinConfigurations, true);
-  assert.equal(rendered.hasPersonalHost, true);
-});
-
 test('default configuration registers the launchd agent on fabro defaults', () => {
-  const rendered = nixEvalJson(standaloneFabroExpr(`{ ... }: { programs.fabro.enable = true; }`));
+  const rendered = render().default;
 
   assert.equal(rendered.hasAgent, true);
   assert.equal(rendered.agent.enable, true);
@@ -113,7 +116,7 @@ test('default configuration registers the launchd agent on fabro defaults', () =
 });
 
 test('service PATH finds nix git and the user home packages', () => {
-  const rendered = nixEvalJson(standaloneFabroExpr(`{ ... }: { programs.fabro.enable = true; }`));
+  const rendered = render().default;
 
   const { config } = rendered.agent;
   const components = config.EnvironmentVariables.PATH.split(':');
@@ -129,7 +132,7 @@ test('service PATH finds nix git and the user home packages', () => {
 });
 
 test('home-manager switch places the package on the user PATH', () => {
-  const rendered = nixEvalJson(standaloneFabroExpr(`{ ... }: { programs.fabro.enable = true; }`));
+  const rendered = render().default;
 
   assert.ok(
     rendered.sessionVariables.FABRO_HOME === '/Users/fabro-test/.local/state/fabro',
@@ -142,12 +145,7 @@ test('home-manager switch places the package on the user PATH', () => {
 });
 
 test('custom configuration reflects bind and extra arguments', () => {
-  const rendered = nixEvalJson(standaloneFabroExpr(`{ ... }: {
-    programs.fabro.enable = true;
-    programs.fabro.bind = "127.0.0.1:32276";
-    programs.fabro.extraArgs = [ "--max-concurrent-runs" "2" ];
-    programs.fabro.storageDir = "/Users/fabro-test/.local/share/fabro-alt";
-  }`));
+  const rendered = render().custom;
 
   assert.equal(rendered.hasAgent, true);
 
@@ -173,10 +171,7 @@ test('custom configuration reflects bind and extra arguments', () => {
 });
 
 test('disabling web appends --no-web for a headless service', () => {
-  const rendered = nixEvalJson(standaloneFabroExpr(`{ ... }: {
-    programs.fabro.enable = true;
-    programs.fabro.web = false;
-  }`));
+  const rendered = render().webDisabled;
 
   assert.equal(rendered.hasAgent, true);
   assert.deepEqual(
@@ -186,10 +181,7 @@ test('disabling web appends --no-web for a headless service', () => {
 });
 
 test('enabled web passes neither --web nor --no-web', () => {
-  const rendered = nixEvalJson(standaloneFabroExpr(`{ ... }: {
-    programs.fabro.enable = true;
-    programs.fabro.bind = "127.0.0.1:32276";
-  }`));
+  const rendered = render().webEnabled;
 
   const args = rendered.agent.config.ProgramArguments;
   assert.equal(args.includes('--web'), false);
@@ -204,13 +196,7 @@ test('enabled web passes neither --web nor --no-web', () => {
 });
 
 test('declared settings are installed into FABRO_HOME at activation', () => {
-  const rendered = nixEvalJson(standaloneFabroExpr(`{ ... }: {
-    programs.fabro.enable = true;
-    programs.fabro.settings = {
-      _version = 1;
-      server.web.url = "http://127.0.0.1:32276";
-    };
-  }`));
+  const rendered = render().settingsDeclared;
 
   assert.ok(rendered.activation, 'expected home.activation.fabroState to be present');
   assert.deepEqual(rendered.activation.after, ['writeBoundary']);
@@ -229,78 +215,38 @@ test('declared settings are installed into FABRO_HOME at activation', () => {
 });
 
 test('undeclared settings leave the wizard-owned settings.toml alone', () => {
-  const rendered = nixEvalJson(standaloneFabroExpr(`{ ... }: { programs.fabro.enable = true; }`));
+  const rendered = render().default;
 
   assert.ok(rendered.activation, 'expected home.activation.fabroState to be present');
   assert.equal(rendered.activation.data.includes('settings.toml'), false);
 });
 
 test('settings render as TOML at the pinned target path', () => {
-  const rendered = nixEvalJson(`
-    let
-      flake = builtins.getFlake (toString ${repoRoot});
-      pkgs = import flake.inputs.nixpkgs {
-        system = builtins.currentSystem;
-        overlays = [ flake.overlays.fabro ];
-      };
-      hm = flake.inputs.home-manager.lib.homeManagerConfiguration {
-        inherit pkgs;
-        modules = [
-          ${fabroModulePath}
-          ({ ... }: {
-            home.username = "fabro-test";
-            home.homeDirectory = "/Users/fabro-test";
-            home.stateVersion = "26.05";
-            programs.fabro.enable = true;
-            programs.fabro.settings = {
-              _version = 1;
-              server.scheduler.max_concurrent_runs = 2;
-            };
-          })
-        ];
-      };
-      settingsFile = hm.config.programs.fabro._settingsFile;
-    in
-    {
-      isNull = settingsFile == null;
-      text =
-        if settingsFile == null then
-          null
-        else
-          builtins.readFile settingsFile;
-    }
-  `);
+  const rendered = render().tomlSettings;
 
-  assert.equal(rendered.isNull, false);
-  assert.match(rendered.text, /max_concurrent_runs = 2/);
+  assert.notEqual(rendered.settingsPath, null);
+  assert.match(fs.readFileSync(rendered.settingsPath, 'utf8'), /max_concurrent_runs = 2/);
 });
 
 test('prompt-free wrapper passes through when no keychain secrets are declared', () => {
-  const rendered = nixEvalJson(standaloneFabroExpr(`{ ... }: {
-    programs.fabro.enable = true;
-    programs.fabro.bind = "127.0.0.1:32276";
-  }`));
+  const rendered = render().webEnabled;
 
-  assert.equal(rendered.wrapperText, null);
+  assert.equal(rendered.wrapper, null);
   assert.match(rendered.agent.config.ProgramArguments[0], /\/bin\/fabro$/);
 });
 
 test('keychainSecrets route the agent through a keychain-resolving wrapper', () => {
-  const rendered = nixEvalJson(standaloneFabroExpr(`{ ... }: {
-    programs.fabro.enable = true;
-    programs.fabro.bind = "127.0.0.1:32276";
-    programs.fabro.keychainSecrets = {
-      SESSION_SECRET = "fabro-session-secret";
-      FABRO_DEV_TOKEN = "fabro-dev-token";
-    };
-  }`));
+  const rendered = render().keychainSecrets;
 
   const { config } = rendered.agent;
   assert.equal(config.ProgramArguments.length, 1);
   assert.match(config.ProgramArguments[0], /\/bin\/fabro-launchd-wrapper$/);
 
-  const wrapper = rendered.wrapperText;
-  assert.ok(wrapper, 'expected programs.fabro._wrapper to render');
+  assert.notEqual(rendered.wrapper, null, 'expected programs.fabro._wrapper to render');
+  const wrapper = fs.readFileSync(
+    `${rendered.wrapper}/bin/fabro-launchd-wrapper`,
+    'utf8',
+  );
 
   assert.match(wrapper, /-s mcpproxy -a fabro-session-secret/);
   assert.match(wrapper, /-s mcpproxy -a fabro-dev-token/);
@@ -318,12 +264,7 @@ test('keychainSecrets route the agent through a keychain-resolving wrapper', () 
 });
 
 test('declared keychain secrets never land in the launchd plist', () => {
-  const rendered = nixEvalJson(standaloneFabroExpr(`{ ... }: {
-    programs.fabro.enable = true;
-    programs.fabro.keychainSecrets = {
-      SESSION_SECRET = "fabro-session-secret";
-    };
-  }`));
+  const rendered = render().keychainSecretSingle;
 
   const env = rendered.agent.config.EnvironmentVariables;
   assert.equal(env.SESSION_SECRET, undefined);
@@ -355,12 +296,7 @@ test('undeclared keychain secret references fail the eval loudly', () => {
 });
 
 test('undeclared-home contexts skip the keychainSecrets cross-assertion', () => {
-  const rendered = nixEvalJson(standaloneFabroExpr(`{ ... }: {
-    programs.fabro.enable = true;
-    programs.fabro.keychainSecrets = {
-      SESSION_SECRET = "fabro-session-secret";
-    };
-  }`));
+  const rendered = render().keychainSecretSingle;
 
   assert.equal(rendered.hasAgent, true);
   assert.match(
@@ -370,7 +306,7 @@ test('undeclared-home contexts skip the keychainSecrets cross-assertion', () => 
 });
 
 test('disabled configuration registers no launchd agent', () => {
-  const rendered = nixEvalJson(standaloneFabroExpr(`{ ... }: { }`));
+  const rendered = render().disabled;
 
   assert.equal(rendered.hasAgent, false);
   assert.equal(rendered.agent, null);

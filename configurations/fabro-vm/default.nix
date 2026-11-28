@@ -93,7 +93,7 @@ in
   # the 1Password item field it is mirrored from. Nothing on the guest
   # reads this option at runtime — sops-nix deploys the decrypted store —
   # it is evaluated by `nix run '.#fabro-sync-from-1password'` (see
-  # scripts/fabro-sync-from-1password.nix), which `op read`s every URI
+  # flakes/fabro/scripts/fabro-sync-from-1password.nix), which `op read`s every URI
   # and rewrites the encrypted store. Keys declared in `sops.secrets`
   # without an entry here are carried forward from the prior store by
   # that sync instead. Editing a URI here takes effect on the next sync

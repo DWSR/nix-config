@@ -44,7 +44,7 @@ let
   settingsFile = yamlFormat.generate "litellm-config.yaml" cfg.settings;
 
   # Shell PATH for anything litellm spawns as a subprocess (canonical
-  # refilenames, custom guardrail CLIs, ...). Mirrors home-manager/common/fabro.nix.
+  # refilenames, custom guardrail CLIs, ...). Mirrors flakes/fabro/modules/fabro.nix.
   servicePath = lib.concatStringsSep ":" (
     (lib.optionals (cfg.path != [ ]) [ (lib.makeBinPath cfg.path) ])
     ++ [
