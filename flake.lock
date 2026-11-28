@@ -48,6 +48,31 @@
       },
       "parent": []
     },
+    "area-builders": {
+      "inputs": {
+        "home-manager": [
+          "home-manager"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nixpkgs-unstable": [
+          "nixpkgs-unstable"
+        ],
+        "packages": [
+          "area-packages"
+        ]
+      },
+      "locked": {
+        "path": "./flakes/builders",
+        "type": "path"
+      },
+      "original": {
+        "path": "./flakes/builders",
+        "type": "path"
+      },
+      "parent": []
+    },
     "area-fly": {
       "inputs": {
         "nix-snapshotter": [
@@ -1444,6 +1469,7 @@
       "inputs": {
         "agentmemory": "agentmemory",
         "area-agentmemory": "area-agentmemory",
+        "area-builders": "area-builders",
         "area-fly": "area-fly",
         "area-home-base": "area-home-base",
         "area-macos-desktop": "area-macos-desktop",

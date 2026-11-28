@@ -286,6 +286,7 @@ class FlakeScopeTests(unittest.TestCase):
         ]
         sdd_checks = ["kiro-spec-cli", "sdd-packages"]
         pi_checks = ["pi-module-fixture", "pi-packages-fixture"]
+        builders_checks = ["lima-vm-fixture"]
         agentmemory_checks = [
             "agentmemory-importer-fixture",
             "agentmemory-module-fixture",
@@ -296,6 +297,10 @@ class FlakeScopeTests(unittest.TestCase):
                 "agentmemory": {
                     "aarch64-darwin": agentmemory_checks,
                     "x86_64-darwin": agentmemory_checks,
+                },
+                "builders": {
+                    "aarch64-darwin": builders_checks,
+                    "aarch64-linux": builders_checks,
                 },
                 "fly": {"aarch64-linux": ["fly-app-image", "fly-app-module"]},
                 "home-base": {
@@ -346,6 +351,7 @@ class FlakeScopeTests(unittest.TestCase):
             },
             "dag": {
                 "agentmemory": ["packages"],
+                "builders": ["packages"],
                 "fly": [],
                 "home-base": ["packages"],
                 "macos-desktop": [],
@@ -371,10 +377,10 @@ class FlakeScopeTests(unittest.TestCase):
         report = json.loads(result.stdout)
         self.assertEqual(report["status"], "pass", report["failures"])
         self.assertEqual([area["id"] for area in report["areas"]],
-                         ["agentmemory", "fly", "home-base", "macos-desktop", "mcp", "nixvim",
-                          "omlx", "packages", "pi", "sdd", "sqlite-backup"])
-        self.assertEqual(report["checked"]["locks"], 11)
-        self.assertEqual(report["checked"]["manifests"], 11)
+                         ["agentmemory", "builders", "fly", "home-base", "macos-desktop", "mcp",
+                          "nixvim", "omlx", "packages", "pi", "sdd", "sqlite-backup"])
+        self.assertEqual(report["checked"]["locks"], 12)
+        self.assertEqual(report["checked"]["manifests"], 12)
         self.assertEqual(report["failures"], [])
 
     def test_cli_validate_fixture_fails_by_name_with_json_report(self):

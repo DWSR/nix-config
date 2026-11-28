@@ -64,6 +64,7 @@ updates:
     directories:
       - /
       - /flakes/agentmemory
+      - /flakes/builders
       - /flakes/fly
       - /flakes/fly/tests/consumer
       - /flakes/home-base

@@ -2,6 +2,6 @@
   "name": "lima-vm-tests",
   "version": "0.0.0",
   "private": true,
-  "main": "hm-render.test.js",
+  "main": "personal-host.test.js",
   "description": "Test suite entry point for the lima-vm module. The main field lets node --test load this directory."
 }

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 
 const { nixEvalJson, repoRoot } = require('./helpers');
 
-const macGuestModulePath = `${repoRoot}/home-manager/common/lima-mac-guest.nix`;
+const macGuestModulePath = `${repoRoot}/flakes/builders/modules/lima-mac-guest.nix`;
 
 function standaloneMacGuestExpr(extraModule, name = 'mac-builder') {
   return `

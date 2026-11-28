@@ -436,6 +436,10 @@ jobs:
               "fly-app-module"
             ]
           },
+          "builders": {
+            "aarch64-darwin": ["lima-vm-fixture"],
+            "aarch64-linux": ["lima-vm-fixture"]
+          },
           "agentmemory": {
             "aarch64-darwin": [
               "agentmemory-importer-fixture",
@@ -612,7 +616,7 @@ jobs:
           }
         }
       AREA_DAG: |
-        {"agentmemory": ["packages"], "fly": [], "home-base": ["packages"], "macos-desktop": [], "mcp": ["packages"], "nixvim": ["packages"], "omlx": ["packages"], "packages": [], "pi": ["packages", "sdd"], "sdd": ["packages"], "sqlite-backup": ["packages"]}
+        {"agentmemory": ["packages"], "builders": ["packages"], "fly": [], "home-base": ["packages"], "macos-desktop": [], "mcp": ["packages"], "nixvim": ["packages"], "omlx": ["packages"], "packages": [], "pi": ["packages", "sdd"], "sdd": ["packages"], "sqlite-backup": ["packages"]}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
