@@ -13,7 +13,11 @@ direct `path:./flakes/<area>` copies only the subdirectory and breaks its
 | Area | Systems | Checks | Command |
 | --- | --- | --- | --- |
 | `agentmemory` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder) | `agentmemory-importer-fixture`, `agentmemory-module-fixture`, `agentmemory-package-fixture` | `nix build --no-link 'path:.?dir=flakes/agentmemory#checks.<system>.<check>'` |
+| `builders` | `aarch64-darwin`; `aarch64-linux` | `lima-vm-fixture` | `nix build --no-link 'path:.?dir=flakes/builders#checks.<system>.<check>'` |
 | `pi` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `pi-module-fixture`, `pi-packages-fixture` | `nix build --no-link 'path:.?dir=flakes/pi#checks.<system>.<check>'` |
+
+The `builders` fixture covers `limaVM` and `limaLinuxBuilder`; the mac-guest
+render proof stays in root `mac-nix-remote-builder` (`tests/mac-nix-remote-builder/personal-guest-render.test.js`), not `lima-vm-service`, which only records `macGuestPackage.drvPath`.
 
 ### AgentMemory matrix status
 

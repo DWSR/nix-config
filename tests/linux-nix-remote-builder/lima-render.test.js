@@ -5,13 +5,13 @@ const test = require('node:test');
 
 const { nixEvalFailure, nixEvalJson, repoRoot } = require('./helpers');
 
-// The builder-specific adapter (`home-manager/common/lima-linux-builder.nix`)
+// The builder-specific adapter (`flakes/builders/modules/lima-linux-builder.nix`)
 // is a separate Home Manager module: it must render the `linux-builder` Lima
 // instance with its own resources, launchd supervisor, and deploy command
 // while leaving the existing `virtualisation.limaVM` Fabro guest alone. The
 // personal host (`Brandons-MacBook-Pro`) is the only consumer; the portable
 // NixOS host is asserted independently in builder-host.test.js.
-const builderAdapterModulePath = `${repoRoot}/home-manager/common/lima-linux-builder.nix`;
+const builderAdapterModulePath = `${repoRoot}/flakes/builders/modules/lima-linux-builder.nix`;
 const personalHostName = 'Brandons-MacBook-Pro';
 const personalHostUser = 'brandonmcnama';
 const builderInstanceName = 'linux-builder';

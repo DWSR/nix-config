@@ -8,7 +8,7 @@
 # pin (see the boot comment below) so rebuilds reuse the release image's
 # kernel derivation. The VM the
 # personal host boots today is the pinned upstream RELEASE image
-# (home-manager/common/lima-vm.nix `image` default); this configuration
+# (flakes/builders/modules/lima-vm.nix `image` default); this configuration
 # matters once a Linux builder exists to build a custom image (then switch
 # the module's `image.location` to the store path) or for remote deployment
 # into the running instance (`nixos-rebuild --target`). The guest runs
@@ -347,7 +347,7 @@ in
       };
     };
 
-    # Guest hostname, matching home-manager/common/lima-vm.nix's
+    # Guest hostname, matching flakes/builders/modules/lima-vm.nix's
     # `hostname` provision (which covers the upstream release image until
     # this configuration can be built into a custom image / deployed).
     networking.hostName = "fabro";

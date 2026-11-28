@@ -29,9 +29,9 @@
     inputs.area-macos-desktop.homeManagerModules.hammerspoon-timezone-menubar
     inputs.area-sdd.homeManagerModules.kiro-spec
     ./launchd-activation.nix
-    ./lima-mac-guest.nix
-    ./lima-vm.nix
-    ./lima-linux-builder.nix
+    inputs.area-builders.homeManagerModules.lima-mac-guest
+    inputs.area-builders.homeManagerModules.lima-vm
+    inputs.area-builders.homeManagerModules.lima-linux-builder
     ./litellm.nix
     ./opencode-cost-diagnosis.nix
     ./opencode-nono.nix

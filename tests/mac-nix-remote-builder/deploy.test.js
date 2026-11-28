@@ -15,7 +15,7 @@ let cachedDeployBin = null;
 
 function buildDeployBin() {
   if (cachedDeployBin) return cachedDeployBin;
-  const expr = `let flake = builtins.getFlake (toString ${repoRoot}); pkgs = import flake.inputs.nixpkgs { system = builtins.currentSystem; config.allowUnfree = true; overlays = [ flake.outputs.overlays.unstable-packages flake.outputs.overlays.custom-packages ]; }; in pkgs.callPackage ${repoRoot}/scripts/mac-builder-deploy.nix { }`;
+  const expr = `let flake = builtins.getFlake (toString ${repoRoot}); pkgs = import flake.inputs.nixpkgs { system = builtins.currentSystem; config.allowUnfree = true; overlays = [ flake.outputs.overlays.unstable-packages flake.outputs.overlays.custom-packages ]; }; in pkgs.callPackage ${repoRoot}/flakes/builders/scripts/mac-builder-deploy.nix { }`;
   const out = childProcess.execFileSync(
     'nix',
     ['build', '--no-link', '--print-out-paths', '--impure', '--expr', expr],
