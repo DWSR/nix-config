@@ -8,7 +8,7 @@ let
   litestream = inputs.area-sqlite-backup.overlays.litestream;
   iiiEngine = import ./agentmemory.nix { };
   iii = import ./iii.nix { };
-  omlx = import ./omlx { inherit inputs; };
+  omlx = inputs.area-omlx.overlays.omlx;
   fabro = import ./fabro.nix;
   litellmDb = import ./litellm-db.nix;
   # The guest's proxy moved to nixpkgs-unstable's LiteLLM (1.108) for the

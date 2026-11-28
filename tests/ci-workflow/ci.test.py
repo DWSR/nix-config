@@ -82,6 +82,9 @@ SQLITE_BACKUP_LINUX_CHECKS = [
     "sqlite-backup-cli",
 ]
 SQLITE_BACKUP_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
+OMLX_DARWIN_CHECKS = ["omlx-package", "omlx-service"]
+OMLX_OTHER_CHECKS = ["omlx-service"]
+OMLX_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 
 
 def load_module():
@@ -315,6 +318,11 @@ class MatrixEntrypointTests(unittest.TestCase):
                             "x86_64-darwin": SQLITE_BACKUP_X86_CHECKS,
                             "aarch64-linux": SQLITE_BACKUP_LINUX_CHECKS,
                         },
+                        "omlx": {
+                            "aarch64-darwin": OMLX_DARWIN_CHECKS,
+                            "x86_64-darwin": OMLX_OTHER_CHECKS,
+                            "aarch64-linux": OMLX_OTHER_CHECKS,
+                        },
                     }
                 )
             )
@@ -323,6 +331,7 @@ class MatrixEntrypointTests(unittest.TestCase):
                 "home-base": ["packages"],
                 "macos-desktop": [],
                 "nixvim": ["packages"],
+                "omlx": ["packages"],
                 "packages": [],
                 "sqlite-backup": ["packages"],
             }))
@@ -339,6 +348,7 @@ class MatrixEntrypointTests(unittest.TestCase):
              ("home-base", "aarch64-darwin"), ("home-base", "aarch64-linux"),
              ("macos-desktop", "aarch64-darwin"), ("macos-desktop", "aarch64-linux"),
              ("nixvim", "aarch64-darwin"), ("nixvim", "aarch64-linux"),
+             ("omlx", "aarch64-darwin"), ("omlx", "aarch64-linux"),
              ("packages", "aarch64-darwin"), ("packages", "aarch64-linux"),
              ("sqlite-backup", "aarch64-darwin"), ("sqlite-backup", "aarch64-linux")},
         )
@@ -363,6 +373,12 @@ class MatrixEntrypointTests(unittest.TestCase):
         )
         self.assertEqual(
             rows[("sqlite-backup", "aarch64-linux")]["checks"], SQLITE_BACKUP_LINUX_CHECKS
+        )
+        self.assertEqual(
+            rows[("omlx", "aarch64-darwin")]["checks"], OMLX_DARWIN_CHECKS
+        )
+        self.assertEqual(
+            rows[("omlx", "aarch64-linux")]["checks"], OMLX_OTHER_CHECKS
         )
 
     def test_cli_invalid_inventory_is_nonzero_and_not_a_green_row(self):
@@ -426,11 +442,17 @@ class InventoryCrossCheckTests(unittest.TestCase):
             "x86_64-darwin": SQLITE_BACKUP_X86_CHECKS,
             "aarch64-linux": SQLITE_BACKUP_LINUX_CHECKS,
         })
+        self.assertEqual(checks["omlx"], {
+            "aarch64-darwin": OMLX_DARWIN_CHECKS,
+            "x86_64-darwin": OMLX_OTHER_CHECKS,
+            "aarch64-linux": OMLX_OTHER_CHECKS,
+        })
         self.assertEqual(dag, {
             "fly": [],
             "home-base": ["packages"],
             "macos-desktop": [],
             "nixvim": ["packages"],
+            "omlx": ["packages"],
             "packages": [],
             "sqlite-backup": ["packages"],
         })
@@ -463,6 +485,14 @@ class InventoryCrossCheckTests(unittest.TestCase):
                 "aarch64-linux": SQLITE_BACKUP_LINUX_CHECKS,
             },
         )
+        self.assertEqual(
+            flake_scope_inventory("omlx"),
+            {
+                "aarch64-darwin": OMLX_DARWIN_CHECKS,
+                "x86_64-darwin": OMLX_OTHER_CHECKS,
+                "aarch64-linux": OMLX_OTHER_CHECKS,
+            },
+        )
         fly = load(REPO / "flakes" / "fly" / "area.json")
         self.assertEqual(fly["systems"], ["aarch64-linux"])
         home_base = load(REPO / "flakes" / "home-base" / "area.json")
@@ -475,6 +505,8 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(macos_desktop["systems"], MACOS_DESKTOP_SYSTEMS)
         sqlite_backup = load(REPO / "flakes" / "sqlite-backup" / "area.json")
         self.assertEqual(sqlite_backup["systems"], SQLITE_BACKUP_SYSTEMS)
+        omlx = load(REPO / "flakes" / "omlx" / "area.json")
+        self.assertEqual(omlx["systems"], OMLX_SYSTEMS)
 
 
 class WorkflowContractTests(unittest.TestCase):
@@ -577,6 +609,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn('"nixvim": {', matrix)
         self.assertIn('"macos-desktop": {', matrix)
         self.assertIn('"sqlite-backup": {', matrix)
+        self.assertIn('"omlx": {', matrix)
         area = self.text.split("\n  area-checks:\n", 1)[1].split("\n  fly-shell:\n", 1)[0]
         self.assertIn("matrix: ${{ fromJSON(needs.scope-matrix.outputs.matrix) }}", area)
         self.assertIn("runs-on: ${{ matrix.runner }}", area)
