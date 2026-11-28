@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 
 const { nixEvalFailure, nixEvalJson, repoRoot } = require('./helpers');
 
-const litellmModulePath = `${repoRoot}/home-manager/common/litellm.nix`;
+const litellmModulePath = `${repoRoot}/flakes/litellm/home-manager.nix`;
 
 function standaloneLitellmExpr(extraModules = []) {
   return `
@@ -341,7 +341,7 @@ test('disabled configuration registers no launchd agent', () => {
 });
 
 // The fabro-vm is the deployed LiteLLM consumer. Its model_list and forwarding
-// list are generated from configurations/fabro-vm/litellm-catalog.nix, so this
+// list are generated from flakes/litellm/catalog.nix, so this
 // check asserts the served catalog shape: provider-free model names, unique
 // <logical>@<provider> deployment ids, and group-scoped forwarding.
 test('fabro-vm serves the catalog ids with dynamic session forwarding', () => {

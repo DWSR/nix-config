@@ -33,7 +33,7 @@ updates:
       - /flakes/agentmemory/pkgs/agentmemory-deps
       - /flakes/mcp/pkgs/gcloud-mcp
       - /flakes/mcp/pkgs/git-mcp-server
-      - /overlays/litellm-prisma
+      - /flakes/litellm/litellm-prisma
       - /flakes/mcp/pkgs/observability-mcp
       - /flakes/agentmemory/pkgs/obsidian-importer-deps
       - /overlays/opencode-cost-diagnosis-deps
@@ -68,6 +68,7 @@ updates:
       - /flakes/fly
       - /flakes/fly/tests/consumer
       - /flakes/home-base
+      - /flakes/litellm
       - /flakes/macos-desktop
       - /flakes/mcp
       - /flakes/nixvim

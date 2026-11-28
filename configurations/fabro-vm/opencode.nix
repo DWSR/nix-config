@@ -10,7 +10,7 @@
 #     (`opencode-litellm`) deliberately starts with "opencode" so opencode
 #     itself emits its dynamic `x-opencode-session` / `x-opencode-session-id`
 #     headers (v1.19.0 header logic). Header forwarding is group-scoped in
-#     the gateway: ./litellm-catalog.nix marks a logical model when any of
+#     the gateway: the LiteLLM catalog marks a logical model when any of
 #     its deployments' provider requires the client session header, and the
 #     unified group forwards the same headers to every sibling. Do NOT add
 #     static provider headers — that is the entire mechanism.
@@ -37,6 +37,7 @@
   areaSdd,
   config,
   lib,
+  litellmOpenCodeCatalog,
   pkgs,
   ...
 }:
@@ -46,9 +47,6 @@ let
   opencodeConfigDir = "${opencodeHome}/config";
   opencodeDataDir = "${opencodeHome}/share";
   opencodeCacheDir = "${opencodeHome}/cache";
-
-  # The served logical ids and their OpenCode projection (./litellm-catalog.nix).
-  inherit (import ./litellm-catalog.nix { inherit lib; }) catalog;
 
   # The per-project cc-sdd bootstrap helper (materialises .kiro/settings
   # template trees); shipped on PATH like the mac module's `cc-sdd-init`.
@@ -102,7 +100,7 @@ let
   opencodeJsonFormat = pkgs.formats.json { };
   opencodeSettings = opencodeJsonFormat.generate "opencode.json" {
     "$schema" = "https://opencode.ai/config.json";
-    model = "opencode-litellm/${catalog.openCode.defaultModel}";
+    model = "opencode-litellm/${litellmOpenCodeCatalog.defaultModel}";
     subagent_depth = 10;
     snapshot = false;
     autoupdate = false;
@@ -128,9 +126,9 @@ let
         baseURL = "http://127.0.0.1:4000/v1";
         apiKey = "{env:LITELLM_MASTER_KEY}";
       };
-      # Generated from ./litellm-catalog.nix and keyed by provider-free
+      # Supplied by the LiteLLM catalog projection and keyed by provider-free
       # logical ids.
-      models = catalog.openCode.models;
+      inherit (litellmOpenCodeCatalog) models;
     };
   };
 

@@ -124,6 +124,20 @@ SDD_CHECKS = ["kiro-spec-cli", "sdd-packages"]
 SDD_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 PI_CHECKS = ["pi-module-fixture", "pi-packages-fixture"]
 PI_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
+LITELLM_DARWIN_CHECKS = [
+    "litellm-affinity-bridge-fixture",
+    "litellm-catalog-fixture",
+    "litellm-gateway-fixture",
+    "litellm-home-manager-fixture",
+]
+LITELLM_X86_CHECKS = LITELLM_DARWIN_CHECKS[:3]
+LITELLM_LINUX_CHECKS = LITELLM_DARWIN_CHECKS + ["litellm-package-provenance"]
+LITELLM_CHECKS = {
+    "aarch64-darwin": LITELLM_DARWIN_CHECKS,
+    "x86_64-darwin": LITELLM_X86_CHECKS,
+    "aarch64-linux": LITELLM_LINUX_CHECKS,
+}
+LITELLM_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 
 
 def load_module():
@@ -371,6 +385,7 @@ class MatrixEntrypointTests(unittest.TestCase):
                         "mcp": MCP_CHECKS,
                         "sdd": {system: SDD_CHECKS for system in SDD_SYSTEMS},
                         "pi": {system: PI_CHECKS for system in PI_SYSTEMS},
+                        "litellm": LITELLM_CHECKS,
                     }
                 )
             )
@@ -379,6 +394,7 @@ class MatrixEntrypointTests(unittest.TestCase):
                 "builders": ["packages"],
                 "fly": [],
                 "home-base": ["packages"],
+                "litellm": ["packages"],
                 "macos-desktop": [],
                 "nixvim": ["packages"],
                 "mcp": ["packages"],
@@ -401,6 +417,7 @@ class MatrixEntrypointTests(unittest.TestCase):
              ("builders", "aarch64-darwin"), ("builders", "aarch64-linux"),
              ("fly", "aarch64-linux"),
              ("home-base", "aarch64-darwin"), ("home-base", "aarch64-linux"),
+             ("litellm", "aarch64-darwin"), ("litellm", "aarch64-linux"),
              ("macos-desktop", "aarch64-darwin"), ("macos-desktop", "aarch64-linux"),
              ("nixvim", "aarch64-darwin"), ("nixvim", "aarch64-linux"),
              ("mcp", "aarch64-darwin"), ("mcp", "aarch64-linux"),
@@ -458,6 +475,8 @@ class MatrixEntrypointTests(unittest.TestCase):
         self.assertEqual(rows[("sdd", "aarch64-linux")]["checks"], SDD_CHECKS)
         self.assertEqual(rows[("pi", "aarch64-darwin")]["checks"], PI_CHECKS)
         self.assertEqual(rows[("pi", "aarch64-linux")]["checks"], PI_CHECKS)
+        self.assertEqual(rows[("litellm", "aarch64-darwin")]["checks"], LITELLM_DARWIN_CHECKS)
+        self.assertEqual(rows[("litellm", "aarch64-linux")]["checks"], sorted(LITELLM_LINUX_CHECKS))
 
     def test_cli_invalid_inventory_is_nonzero_and_not_a_green_row(self):
         checks = json.loads(json.dumps(self.checks))
@@ -534,11 +553,13 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(checks["mcp"], MCP_CHECKS)
         self.assertEqual(checks["sdd"], {system: SDD_CHECKS for system in SDD_SYSTEMS})
         self.assertEqual(checks["pi"], {system: PI_CHECKS for system in PI_SYSTEMS})
+        self.assertEqual(checks["litellm"], LITELLM_CHECKS)
         self.assertEqual(dag, {
             "agentmemory": ["packages"],
             "builders": ["packages"],
             "fly": [],
             "home-base": ["packages"],
+            "litellm": ["packages"],
             "macos-desktop": [],
             "nixvim": ["packages"],
             "mcp": ["packages"],
@@ -600,6 +621,7 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(
             flake_scope_inventory("pi"), {system: PI_CHECKS for system in PI_SYSTEMS}
         )
+        self.assertEqual(flake_scope_inventory("litellm"), LITELLM_CHECKS)
         fly = load(REPO / "flakes" / "fly" / "area.json")
         self.assertEqual(fly["systems"], ["aarch64-linux"])
         builders = load(REPO / "flakes" / "builders" / "area.json")
@@ -624,6 +646,8 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(sdd["systems"], SDD_SYSTEMS)
         pi = load(REPO / "flakes" / "pi" / "area.json")
         self.assertEqual(pi["systems"], PI_SYSTEMS)
+        litellm = load(REPO / "flakes" / "litellm" / "area.json")
+        self.assertEqual(litellm["systems"], LITELLM_SYSTEMS)
 
 
 class WorkflowContractTests(unittest.TestCase):

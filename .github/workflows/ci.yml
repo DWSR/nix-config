@@ -613,10 +613,30 @@ jobs:
               "pi-module-fixture",
               "pi-packages-fixture"
             ]
+          },
+          "litellm": {
+            "aarch64-darwin": [
+              "litellm-affinity-bridge-fixture",
+              "litellm-catalog-fixture",
+              "litellm-gateway-fixture",
+              "litellm-home-manager-fixture"
+            ],
+            "x86_64-darwin": [
+              "litellm-affinity-bridge-fixture",
+              "litellm-catalog-fixture",
+              "litellm-gateway-fixture"
+            ],
+            "aarch64-linux": [
+              "litellm-affinity-bridge-fixture",
+              "litellm-catalog-fixture",
+              "litellm-gateway-fixture",
+              "litellm-home-manager-fixture",
+              "litellm-package-provenance"
+            ]
           }
         }
       AREA_DAG: |
-        {"agentmemory": ["packages"], "builders": ["packages"], "fly": [], "home-base": ["packages"], "macos-desktop": [], "mcp": ["packages"], "nixvim": ["packages"], "omlx": ["packages"], "packages": [], "pi": ["packages", "sdd"], "sdd": ["packages"], "sqlite-backup": ["packages"]}
+        {"agentmemory": ["packages"], "builders": ["packages"], "fly": [], "home-base": ["packages"], "litellm": ["packages"], "macos-desktop": [], "mcp": ["packages"], "nixvim": ["packages"], "omlx": ["packages"], "packages": [], "pi": ["packages", "sdd"], "sdd": ["packages"], "sqlite-backup": ["packages"]}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1

@@ -120,6 +120,31 @@
       },
       "parent": []
     },
+    "area-litellm": {
+      "inputs": {
+        "home-manager": [
+          "home-manager"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nixpkgs-unstable": [
+          "nixpkgs-unstable"
+        ],
+        "packages": [
+          "area-packages"
+        ]
+      },
+      "locked": {
+        "path": "./flakes/litellm",
+        "type": "path"
+      },
+      "original": {
+        "path": "./flakes/litellm",
+        "type": "path"
+      },
+      "parent": []
+    },
     "area-macos-desktop": {
       "inputs": {
         "home-manager": [
@@ -1472,6 +1497,7 @@
         "area-builders": "area-builders",
         "area-fly": "area-fly",
         "area-home-base": "area-home-base",
+        "area-litellm": "area-litellm",
         "area-macos-desktop": "area-macos-desktop",
         "area-mcp": "area-mcp",
         "area-nixvim": "area-nixvim",
