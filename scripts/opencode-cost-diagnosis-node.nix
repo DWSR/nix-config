@@ -7,7 +7,7 @@
   specific JS entry point and is the production CLI, this wrapper
   binds no script: it simply exports `NODE_PATH` against the vendored
   deps tree from Task 1.2 (`pkgs.opencode-cost-diagnosis-deps`,
-  defined in `overlays/mcp-servers.nix`) and execs `node` with
+  defined in `overlays/transitional-deps.nix`) and execs `node` with
   whatever arguments the caller passes.
 
   Consumers (per tasks.md):

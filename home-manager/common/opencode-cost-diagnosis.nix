@@ -38,7 +38,7 @@
 
   Both wrappers and the future smoke-test derivation reach
   `pkgs.opencode-cost-diagnosis-deps` (Task 1.2, defined in
-  `overlays/mcp-servers.nix`) transparently via callPackage's
+  `overlays/transitional-deps.nix`) transparently via callPackage's
   auto-resolution — they are not parameterised here.
 */
 {

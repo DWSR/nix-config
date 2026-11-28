@@ -86,6 +86,28 @@
       },
       "parent": []
     },
+    "area-mcp": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nixpkgs-unstable": [
+          "nixpkgs-unstable"
+        ],
+        "packages": [
+          "area-packages"
+        ]
+      },
+      "locked": {
+        "path": "./flakes/mcp",
+        "type": "path"
+      },
+      "original": {
+        "path": "./flakes/mcp",
+        "type": "path"
+      },
+      "parent": []
+    },
     "area-nixvim": {
       "inputs": {
         "home-manager": [
@@ -1340,6 +1362,7 @@
         "area-fly": "area-fly",
         "area-home-base": "area-home-base",
         "area-macos-desktop": "area-macos-desktop",
+        "area-mcp": "area-mcp",
         "area-nixvim": "area-nixvim",
         "area-omlx": "area-omlx",
         "area-packages": "area-packages",
