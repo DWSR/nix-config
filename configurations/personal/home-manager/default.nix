@@ -20,7 +20,7 @@ in
     ./deskflow.nix
     ./fabro-cli.nix
     ./git.nix
-    ./omlx.nix
+    inputs.area-omlx.homeManagerModules.omlx
     ./opencode.nix
     ./sqlite-backup.nix
   ];

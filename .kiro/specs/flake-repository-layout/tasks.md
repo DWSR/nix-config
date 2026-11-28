@@ -149,7 +149,7 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
   - _Depends: 13_
   - _Requirements: 2.2, 3.2, 4.1, 4.3_
 
-- [ ] 23. Register oMLX with its build and service fixture
+- [x] 23. Register oMLX with its build and service fixture
   - Move the Python packaging/lock and reusable launchd module. Keep the personal service enablement and OpenCode provider binding at root.
   - Done when the area renders the service and root retains the existing native package pin and provider wiring.
   - _Boundary: `flakes/omlx/`, oMLX overlay/module/tests, root personal imports, `flake.nix`, `flake.lock`_
@@ -358,3 +358,4 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
 - `hammerspoon-deskflow-watchdog-wiring` now lives in `checks/integration/watchdog.nix` with its host/fixture variants unchanged (drv/out identical). Standalone watchdog C/Lua tests, render and semantic checks remain at root.
 - `flakes/macos-desktop` owns Hammerspoon packaging/annotations/keybindings and the Deskflow renderer/module/fixtures plus host-free render and native package checks; root keeps the real-host wiring/semantic/watchdog checks and aliases the area checks. The root keybindings alias uses the same derivation in the root pin context; only standalone source-path naming differs. The pre-existing `tests/git-mcp/hm-render.test.js` terminal-attrset failure reproduces at HEAD and is unrelated.
 - The remaining fixture-only desktop suites (mock-HS/runtime, C helper, LuaLS positive/negative, consumer fixtures) now live in `flakes/macos-desktop`; root keeps semantic checks over actual host Lua and all wiring/watchdog subjects/gates. The watchdog helper receives the area `definitionSource` so its output differs only by the moved helper store path.
+- Task 23 moved the vendored `overlays/omlx/uv.lock` (4,702 lines) into `flakes/omlx`; the byte-identical move is an explicit task-23 deliverable that exceeds the design's soft diff cap. Root/area/host `pkgs.omlx` drvPaths compare equal, root keeps the only exported `omlx-service` selector (three systems), and the area adds an unexported `omlx-package` artifact proof. The pre-existing full-flake-check failure at `apps.aarch64-linux.opencode-nono-validate` (invalid `channel-rust-1.95.0.toml.drv`) reproduces at HEAD and is not a slice regression.

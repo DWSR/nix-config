@@ -41,6 +41,7 @@ updates:
       - /scripts/rpiv-todo
       - /flakes/home-base/tests/tailscale-serve
       - /flakes/home-base/tests/git-clone-isolation
+      - /flakes/omlx/tests/omlx-service
       - /tests/fabro-darwin-builds
       - /tests/fabro-sandbox
       - /tests/fabro-service
@@ -49,7 +50,6 @@ updates:
       - /tests/litellm-routing
       - /tests/litellm-service
       - /tests/mac-nix-remote-builder
-      - /tests/omlx-service
       - /tests/opencode-cost-diagnosis
       - /tests/opencode-cost-diagnosis/integration
       - /tests/opencode-nono
@@ -68,6 +68,7 @@ updates:
       - /flakes/home-base
       - /flakes/macos-desktop
       - /flakes/nixvim
+      - /flakes/omlx
       - /flakes/packages
       - /flakes/sqlite-backup
     schedule:
