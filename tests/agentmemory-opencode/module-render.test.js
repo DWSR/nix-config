@@ -13,7 +13,7 @@ const agentMemoryModuleSource = fs.readFileSync(
   'utf8',
 );
 const mcpModuleSource = fs.readFileSync(
-  path.join(repoRoot, 'home-manager/mcp/default.nix'),
+  path.join(repoRoot, 'flakes/mcp/modules/mcp.nix'),
   'utf8',
 );
 const mcpOverlaySource = fs.readFileSync(
@@ -130,7 +130,7 @@ function renderStockMcpModule({ enable, addInventoryServer = false }) {
     modules = [
        ${JSON.stringify(path.join(repoRoot, 'home-manager/common/agentmemory.nix'))}
        ${JSON.stringify(path.join(repoRoot, 'home-manager/common/opencode.nix'))}
-       ${JSON.stringify(path.join(repoRoot, 'home-manager/mcp'))}
+       ${JSON.stringify(path.join(repoRoot, 'flakes/mcp/modules/mcp.nix'))}
       "\${flake.inputs.home-manager}/modules/programs/opencode.nix"
       {
         home.username = "brandonmcnama";

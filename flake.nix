@@ -123,17 +123,18 @@
       inputs.pyproject-build-systems.follows = "pyproject-build-systems";
     };
 
-    # MCP package area (spec flake-repository-layout, task 24): the MCP
-    # server package definitions, their vendored npm/Go sources, and the
-    # existing package proof live in `flakes/mcp/`. Root delegates the
-    # package overlay through `custom-packages`; the OpenCode diagnosis and
-    # Obsidian dependency trees stay in the root transitional overlay until
-    # their consumers move. Every external pin follows the root so standing
-    # alone and composed package contexts stay identical.
+    # MCP area (spec flake-repository-layout, tasks 24-25): the MCP server
+    # package definitions, vendored npm/Go sources, reusable `home.mcp` and
+    # SOPS bridge modules, signing/operator scripts, and offline fixtures
+    # live in `flakes/mcp/`. Root delegates the package overlay through
+    # `custom-packages`, imports the modules with the personal host package
+    # set, and keeps the real-host checks. Every external pin follows the
+    # root so standing alone and composed package contexts stay identical.
     area-mcp = {
       url = "path:./flakes/mcp";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
+      inputs.home-manager.follows = "home-manager";
       inputs.packages.follows = "area-packages";
     };
 
@@ -422,28 +423,19 @@
       apps = forAllSystems (
         system:
         let
-          # mcp-sync-from-1password depends on `_1password-cli`, which is
-          # unfree-licensed. The legacyPackages set ships with the
-          # default upstream config (no allowUnfree), so importing
-          # nixpkgs explicitly with `config.allowUnfree = true` is
-          # required for the script's derivation to evaluate. The
-          # darwinConfigurations already do this via
-          # `configurations/common-darwin/default.nix`'s `nixpkgs.config`
-          # block; flake-app context must opt in separately.
-          #
-          # Custom overlays are applied so `pkgs.rtk` (defined in
+          # App-local CLI bindings that still import repository scripts use
+          # this package set. Some depend on unfree tools (`_1password-cli`,
+          # ...), so flake-app context opts in explicitly; the
+          # darwinConfigurations do the same through their `nixpkgs.config`
+          # block. Custom overlays are applied so `pkgs.rtk` (defined in
           # overlays/misc.nix and consumed by the rtk-opencode-validate
-          # script + Home Manager modules) is reachable from app
-          # bindings without re-importing nixpkgs at the call site.
+          # script + Home Manager modules) is reachable from app bindings.
           pkgs = import nixpkgs {
             inherit system;
             config.allowUnfree = true;
             overlays = [ outputs.overlays.custom-packages ];
           };
-          gitMcpAdmin = pkgs.callPackage ./scripts/git-mcp-secure-enclave-admin.nix { };
-          gitMcpAcceptance = pkgs.callPackage ./scripts/git-mcp-secure-enclave-acceptance.nix {
-            adminPackage = gitMcpAdmin;
-          };
+          mcpPackages = inputs.area-mcp.packages.${system};
         in
         {
           git-cache-clone = {
@@ -456,13 +448,11 @@
           };
           mcp-sync-from-1password = {
             type = "app";
-            program = "${
-              import ./scripts/mcp-sync-from-1password.nix { inherit pkgs; }
-            }/bin/mcp-sync-from-1password";
+            program = "${mcpPackages.mcp-sync-from-1password}/bin/mcp-sync-from-1password";
           };
           mcp-verify-secrets = {
             type = "app";
-            program = "${import ./scripts/mcp-verify-secrets.nix { inherit pkgs; }}/bin/mcp-verify-secrets";
+            program = "${mcpPackages.mcp-verify-secrets}/bin/mcp-verify-secrets";
           };
           # fabro store sync (secrets/fabro.fabro.yaml); see
           # scripts/fabro-sync-from-1password.nix and secrets/README.md.
@@ -480,7 +470,7 @@
           };
           git-mcp-secure-enclave-acceptance = {
             type = "app";
-            program = "${gitMcpAcceptance}/bin/git-mcp-secure-enclave-acceptance";
+            program = "${mcpPackages.git-mcp-secure-enclave-acceptance}/bin/git-mcp-secure-enclave-acceptance";
           };
           # Phase B operator validator for the rtk-install spec (task 6.1).
           # The script discovers the rendered RTK metadata + plugin under
@@ -1014,7 +1004,7 @@
                 inherit pkgs self;
               };
 
-          agentMemorySecretActivator = pkgs.callPackage ./scripts/mcp-secrets-activate.nix { };
+          agentMemorySecretActivator = inputs.area-mcp.packages.${system}.mcp-secrets-activate;
 
           agentMemoryMissingSecretActivation =
             import ./tests/agentmemory-opencode/missing-secret-activation.nix
@@ -1107,7 +1097,7 @@
                   cd source
                   node --test \
                     tests/gh-stack-mcp/hm-render.test.js \
-                    tests/gh-stack-mcp/proxy-contract.test.js \
+                    flakes/mcp/tests/gh-stack-mcp/proxy-contract.test.js \
                     tests/gh-stack-mcp/runbook.test.js
                   touch "$out"
                 '';
@@ -4002,14 +3992,23 @@
                         aarch64-darwin = [
                           "github-mcp-server"
                           "mcp-packages"
+                          "git-mcp-fixture"
+                          "gh-stack-mcp-fixture"
+                          "grep-app-mcp-fixture"
+                          "ast-grep-mcp-fixture"
                         ];
                         x86_64-darwin = [
                           "github-mcp-server"
                           "mcp-packages"
+                          "git-mcp-fixture"
+                          "grep-app-mcp-fixture"
+                          "ast-grep-mcp-fixture"
                         ];
                         aarch64-linux = [
                           "github-mcp-server"
                           "mcp-packages"
+                          "grep-app-mcp-fixture"
+                          "ast-grep-mcp-fixture"
                         ];
                       };
                     }
@@ -4135,6 +4134,10 @@
                   pkgs.mcpproxy-go
                   pkgs.coreutils
                 ];
+                NIXPKGS_PATH = nixpkgs.outPath;
+                GIT_MCP_CHECK_RUNTIME = "1";
+                GIT_MCP_FIXTURE_ENV_FILE =
+                  (import ./flakes/mcp/tests/git-mcp/fixture-env.nix { inherit pkgs; }).environment;
               }
               ''
                 export HOME=$(mktemp -d)
@@ -4143,16 +4146,16 @@
                 cp -R ${./.} source
                 chmod -R u+w source
                 cd source
-                go -C scripts/git-mcp-secure-enclave-signer test ./...
-                go -C tests/git-mcp/fixtures test ./...
+                go -C flakes/mcp/scripts/git-mcp-secure-enclave-signer test ./...
+                go -C flakes/mcp/tests/git-mcp/fixtures test ./...
                 # The signer suite owns a fixed real-time worker deadline, so
                 # run each contract suite in a fresh Node process.
-                node --test tests/git-mcp/fixtures/signing-tools.test.js
-                node --test tests/git-mcp/signer-adapter.test.js
+                node --test flakes/mcp/tests/git-mcp/fixtures/signing-tools.test.js
+                node --test flakes/mcp/tests/git-mcp/signer-adapter.test.js
                 node --test tests/git-mcp/hm-render.test.js
-                node --test tests/git-mcp/admin-contract.test.js
-                node --test tests/git-mcp/upstream-isolation.test.js
-                node --test tests/git-mcp/acceptance-client.test.js
+                node --test flakes/mcp/tests/git-mcp/admin-contract.test.js
+                node --test flakes/mcp/tests/git-mcp/upstream-isolation.test.js
+                node --test flakes/mcp/tests/git-mcp/acceptance-client.test.js
                 touch $out
               '';
 

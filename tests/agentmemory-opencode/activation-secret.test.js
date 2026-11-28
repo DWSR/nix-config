@@ -9,7 +9,7 @@ const { execFileSync } = require('node:child_process');
 const repoRoot = path.resolve(__dirname, '../..');
 const reportNixPath = path.join(__dirname, 'personal-secret-validation.nix');
 const activationProofNixPath = path.join(__dirname, 'missing-secret-activation.nix');
-const activatorNixPath = path.join(repoRoot, 'scripts', 'mcp-secrets-activate.nix');
+const activatorNixPath = path.join(repoRoot, 'flakes', 'mcp', 'scripts', 'mcp-secrets-activate.nix');
 const activatorSource = fs.readFileSync(activatorNixPath, 'utf8');
 
 function buildExpression(expression) {
@@ -56,8 +56,9 @@ test('personal evaluation renders the bearer secret contract without ciphertext'
     assert.equal(rendered.bearerReference, 'agentmemory-bearer');
     assert.equal(rendered.keychainReference, 'op://Private/AgentMemory/Bearer');
     assert.equal(rendered.secretPath, '/run/secrets/agentmemory-bearer');
-    assert.equal(rendered.validateSopsFiles, false);
   }
+  assert.equal(report.normal.validateSopsFiles, true);
+  assert.equal(report.withoutCiphertext.validateSopsFiles, false);
   assert.match(report.normal.sopsFile, /\/secrets\/mcp\.personal\.yaml$/);
   assert.match(
     report.withoutCiphertext.sopsFile,

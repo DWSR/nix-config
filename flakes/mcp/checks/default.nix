@@ -1,8 +1,8 @@
-# MCP package-surface proof. The metadata check evaluates every moved package
-# and asserts its version, entrypoint, and platform gate without building
-# the heavy servers; the package proof is the real Go build.
+# MCP area checks: package-surface proof, neutral Home Manager render
+# fixtures for the reusable module, and the offline Git/Stack suites.
 {
   pkgs,
+  home-manager,
   system,
 }:
 let
@@ -55,6 +55,10 @@ let
     mcpproxy-go = {
       version = "0.67.0";
       mainProgram = "mcpproxy";
+    };
+    mcpproxy-purge-tool-calls = {
+      version = "1";
+      mainProgram = "mcpproxy-purge-tool-calls";
     };
     gcloud-mcp = {
       version = "0.5.3";
@@ -116,14 +120,164 @@ let
     ++ lib.optional (
       surface.mcp-server-time.meta.platforms != lib.platforms.unix
     ) "mcp-server-time: expected the unix platform gate";
+
+  render = import ../tests/mcp-render.nix {
+    inherit pkgs home-manager;
+    isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
+  };
+
+  servers = builtins.listToAttrs (
+    map (server: {
+      inherit (server) name;
+      value = server;
+    }) render.rendered.mcpServers
+  );
+
+  baseServerNames = [
+    "github"
+    "time"
+    "instances-mcp"
+    "git-mcp"
+  ];
+  missingBaseServers = builtins.filter (name: !(servers ? ${name})) baseServerNames;
+
+  expectedCommands = {
+    grep-app = "grep-app-mcp-([^/]+)/bin/grep-app-mcp";
+    ast-grep = "ast-grep-mcp-([^/]+)/bin/ast-grep-mcp";
+  };
+
+  serverProblems = lib.concatMap (
+    name:
+    let
+      server = servers.${name} or null;
+    in
+    lib.optional (server == null) "${name}: rendered server is missing"
+    ++ lib.optionals (server != null) (
+      lib.optional (server.protocol != "stdio") "${name}: expected stdio protocol"
+      ++ lib.optional (!server.enabled) "${name}: expected enabled"
+      ++ lib.optional (server.quarantined or true) "${name}: expected not quarantined"
+      ++ lib.optional ((server.args or [ ]) != [ ]) "${name}: expected no args"
+      ++ lib.optional (
+        builtins.match ".*${expectedCommands.${name}}" (server.command or "") == null
+      ) "${name}: command does not point at the area package binary"
+    )
+  ) (builtins.attrNames expectedCommands);
+
+  renderProblems =
+    lib.optional (
+      missingBaseServers != [ ]
+    ) "missing base servers: ${lib.concatStringsSep ", " missingBaseServers}"
+    ++ serverProblems;
+
+  renderedConfigText = builtins.toJSON render.rendered;
+
+  mkRenderCheck =
+    name:
+    pkgs.runCommand "${name}-${system}"
+      {
+        config = builtins.unsafeDiscardStringContext renderedConfigText;
+        nativeBuildInputs = [ pkgs.jq ];
+        grepAppCommand = builtins.unsafeDiscardStringContext servers.grep-app.command;
+        astGrepCommand = builtins.unsafeDiscardStringContext servers.ast-grep.command;
+        expectedBaseServers = lib.concatStringsSep " " baseServerNames;
+      }
+      ''
+        printf '%s' "$config" | jq -e --arg grepApp "$grepAppCommand" --arg astGrep "$astGrepCommand" '
+          def server($name): first(.mcpServers[] | select(.name == $name));
+          (server("grep-app") | .protocol == "stdio" and .enabled == true and .quarantined == false
+            and (.args == []) and (.command == $grepApp))
+          and (server("ast-grep") | .protocol == "stdio" and .enabled == true and .quarantined == false
+            and (.args == []) and (.command == $astGrep))
+          and (server("github") != null and server("time") != null
+            and server("instances-mcp") != null and server("git-mcp") != null)
+        ' >/dev/null
+        touch $out
+      '';
+
+  gitMcpFixture = lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+    git-mcp-fixture =
+      pkgs.runCommand "git-mcp-fixture"
+        {
+          nativeBuildInputs = [
+            pkgs.nodejs
+            pkgs.go
+            pkgs.stdenv.cc
+            pkgs.apple-sdk
+            pkgs.git
+            pkgs.openssh
+            pkgs.mcpproxy-go
+            pkgs.coreutils
+          ];
+          GIT_MCP_CHECK_RUNTIME = "1";
+          GIT_MCP_FIXTURE_ENV_FILE = (import ../tests/git-mcp/fixture-env.nix { inherit pkgs; }).environment;
+        }
+        ''
+          export HOME=$(mktemp -d)
+          cp -R ${../.} source
+          chmod -R u+w source
+          cd source
+          go -C scripts/git-mcp-secure-enclave-signer test ./...
+          go -C tests/git-mcp/fixtures test ./...
+          # The signer suite owns a fixed real-time worker deadline, so run each
+          # contract suite in a fresh Node process.
+          node --test tests/git-mcp/fixtures/signing-tools.test.js
+          node --test tests/git-mcp/signer-adapter.test.js
+          node --test tests/git-mcp/admin-contract.test.js
+          node --test tests/git-mcp/upstream-isolation.test.js
+          node --test tests/git-mcp/acceptance-client.test.js
+          touch $out
+        '';
+  };
+
+  ghStackMcpFixture = lib.optionalAttrs (system == "aarch64-darwin") {
+    gh-stack-mcp-fixture =
+      pkgs.runCommand "gh-stack-mcp-fixture"
+        {
+          nativeBuildInputs = [
+            pkgs.git
+            pkgs.go_1_26
+            pkgs.nodejs
+            pkgs.gh-stack-mcp
+            pkgs.mcpproxy-go
+          ];
+          goModules = pkgs.gh-stack-mcp.goModules;
+          GH_STACK_MCP_PACKAGE_PATH = pkgs.gh-stack-mcp;
+          MCPPROXY_PACKAGE_PATH = pkgs.mcpproxy-go;
+        }
+        ''
+          export HOME="$(mktemp -d)"
+          export GOPROXY=off
+          export GOSUMDB=off
+          export GOTOOLCHAIN=local
+          cp -R ${../.} source
+          chmod -R u+w source
+          mkdir -p source/pkgs/gh-stack-mcp/vendor
+          cp -R "$goModules"/. source/pkgs/gh-stack-mcp/vendor/
+          chmod -R u+w source/pkgs/gh-stack-mcp/vendor
+          (
+            cd source/pkgs/gh-stack-mcp
+            go test -mod=vendor ./...
+          )
+          cd source
+          node --test tests/gh-stack-mcp/proxy-contract.test.js
+          touch "$out"
+        '';
+  };
 in
+assert lib.assertMsg (problems == [ ]) ("mcp packages:\n" + lib.concatStringsSep "\n" problems);
+assert lib.assertMsg (renderProblems == [ ]) (
+  "mcp render fixture:\n" + lib.concatStringsSep "\n" renderProblems
+);
 {
   inherit (pkgs) github-mcp-server;
 
-  mcp-packages =
-    assert lib.assertMsg (problems == [ ]) ("mcp packages:\n" + lib.concatStringsSep "\n" problems);
-    pkgs.runCommand "mcp-packages-${system}" { } ''
-      test -n "${lib.concatStringsSep ":" problemNames}"
-      touch $out
-    '';
+  mcp-packages = pkgs.runCommand "mcp-packages-${system}" { } ''
+    test -n "${lib.concatStringsSep ":" problemNames}"
+    touch $out
+  '';
+
+  grep-app-mcp-fixture = mkRenderCheck "grep-app-mcp-fixture";
+  ast-grep-mcp-fixture = mkRenderCheck "ast-grep-mcp-fixture";
 }
+// gitMcpFixture
+// ghStackMcpFixture

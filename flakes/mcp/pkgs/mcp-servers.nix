@@ -388,6 +388,30 @@ in
     };
   };
 
+  # Operator tool for deleting mcpproxy tool-call history buckets from an
+  # offline BBolt database. The Go source and its tests live with the MCP
+  # area; root still installs the package through the shared overlay.
+  mcpproxy-purge-tool-calls = final.buildGoModule {
+    pname = "mcpproxy-purge-tool-calls";
+    version = "1";
+
+    src = ../scripts/mcpproxy-purge-tool-calls;
+    vendorHash = "sha256-sZ2i3aCVufv5d2/NWb2OpM7/omEo1RmVmfOou+WyVKM=";
+
+    doCheck = true;
+    checkPhase = ''
+      runHook preCheck
+      go test ./...
+      runHook postCheck
+    '';
+
+    meta = {
+      description = "Delete mcpproxy tool-call history buckets from an offline BBolt database";
+      mainProgram = "mcpproxy-purge-tool-calls";
+      platforms = final.lib.platforms.unix;
+    };
+  };
+
   # Google Cloud MCP servers — all use the same template
   gcloud-mcp = mkGcloudMcp {
     pname = "gcloud-mcp";

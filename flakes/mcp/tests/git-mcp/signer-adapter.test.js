@@ -7,12 +7,10 @@ const { EventEmitter } = require('node:events');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { fixturePath } = require('./nix-prelude');
 const test = require('node:test');
 
 const repoRoot = path.resolve(__dirname, '../..');
-const fixturePath = path.join(repoRoot, 'tests/git-mcp/fixtures/signing-tools.nix');
-const signerPath = path.join(repoRoot, 'scripts/git-mcp-secure-enclave-signer.nix');
-const nixTimeoutMs = 600_000;
 const commandTimeoutMs = 30_000;
 const maxBuffer = 64 * 1024 * 1024;
 const fixtureOwnershipTimeoutMs = 2_000;
@@ -28,81 +26,16 @@ let signerCommand;
 let workerCommand;
 let fixtureProcessControlCommand;
 
-function nixBuild(expression) {
-  return childProcess.execFileSync(
-    'nix',
-    [
-      'build',
-      '--no-link',
-      '--print-out-paths',
-      '--impure',
-      '--expr',
-      expression,
-    ],
-    {
-      cwd: repoRoot,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: nixTimeoutMs,
-      maxBuffer,
-      env: {
-        ...process.env,
-        NIX_CONFIG: 'experimental-features = nix-command flakes',
-      },
-    },
-  ).trim();
-}
-
 function buildFixtureBundle() {
-  return nixBuild(`
-    let
-      flake = builtins.getFlake ${JSON.stringify(repoRoot)};
-      pkgs = flake.darwinConfigurations.Brandons-MacBook-Pro.pkgs;
-      fixture = import ${JSON.stringify(fixturePath)} { inherit pkgs; };
-    in fixture.packages
-  `);
+  return fixturePath('fixtureBundle');
 }
 
 function buildSigner() {
-  return nixBuild(`
-    let
-      flake = builtins.getFlake ${JSON.stringify(repoRoot)};
-      pkgs = flake.darwinConfigurations.Brandons-MacBook-Pro.pkgs;
-      fixture = import ${JSON.stringify(fixturePath)} {
-        inherit pkgs;
-        signerPackage = import ${JSON.stringify(signerPath)};
-      };
-    in fixture.signerPackage
-  `);
+  return fixturePath('signer');
 }
 
 function fixtureSummary() {
-  return JSON.parse(childProcess.execFileSync(
-    'nix',
-    ['eval', '--json', '--impure', '--expr', `
-      let
-        flake = builtins.getFlake ${JSON.stringify(repoRoot)};
-        pkgs = flake.darwinConfigurations.Brandons-MacBook-Pro.pkgs;
-        fixture = import ${JSON.stringify(fixturePath)} { inherit pkgs; };
-      in {
-        agentTrapExecutable = fixture.agentTrapExecutable;
-        nativeToolPaths = fixture.nativeToolPaths;
-        interceptorPaths = fixture.interceptorPaths;
-        scenarios = fixture.scenarios;
-      }
-    `],
-    {
-      cwd: repoRoot,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: nixTimeoutMs,
-      maxBuffer,
-      env: {
-        ...process.env,
-        NIX_CONFIG: 'experimental-features = nix-command flakes',
-      },
-    },
-  ));
+  return JSON.parse(fs.readFileSync(fixturePath('fixtureSummary'), 'utf8'));
 }
 
 function createScenarioRoot(scenario) {

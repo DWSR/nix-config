@@ -7,14 +7,12 @@ const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
+const { fixturePath } = require('./nix-prelude');
 const test = require('node:test');
 
 const repoRoot = path.resolve(__dirname, '../..');
-const fixturePath = path.join(repoRoot, 'tests/git-mcp/fixtures/signing-tools.nix');
 const recordingExecPath = path.join(repoRoot, 'tests/git-mcp/fixtures/recording-exec.js');
 const siblingPath = path.join(repoRoot, 'tests/git-mcp/fixtures/sibling-mcp.js');
-const signerPath = path.join(repoRoot, 'scripts/git-mcp-secure-enclave-signer.nix');
-const nixTimeoutMs = 600_000;
 const requestTimeoutMs = 30_000;
 const goBuildInfoMarker = Buffer.from('Go buildinf:', 'ascii');
 const publicSignerBuildPath = Buffer.from(
@@ -22,40 +20,12 @@ const publicSignerBuildPath = Buffer.from(
   'utf8',
 );
 
-function nixBuild(expression) {
-  return childProcess.execFileSync(
-    'nix',
-    ['build', '--no-link', '--print-out-paths', '--impure', '--expr', expression],
-    {
-      cwd: repoRoot,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: nixTimeoutMs,
-      maxBuffer: 64 * 1024 * 1024,
-      env: {
-        ...process.env,
-        NIX_CONFIG: 'experimental-features = nix-command flakes',
-      },
-    },
-  ).trim();
-}
-
 function buildSigner() {
-  return nixBuild(`
-    let
-      flake = builtins.getFlake ${JSON.stringify(repoRoot)};
-      pkgs = flake.darwinConfigurations.Brandons-MacBook-Pro.pkgs;
-      fixture = import ${JSON.stringify(fixturePath)} { inherit pkgs; };
-    in pkgs.callPackage (import ${JSON.stringify(signerPath)}) fixture.nativeToolArgs
-  `);
+  return fixturePath('signer');
 }
 
 function buildGitMcpServer() {
-  return nixBuild(`
-    let
-      flake = builtins.getFlake ${JSON.stringify(repoRoot)};
-    in flake.darwinConfigurations.Brandons-MacBook-Pro.pkgs.git-mcp-server
-  `);
+  return fixturePath('gitMcpServer');
 }
 
 function wrappedExecutable(command) {
@@ -80,40 +50,12 @@ function publicGoSignerExecutable(command) {
 }
 
 function buildFixtureBundle() {
-  return nixBuild(`
-    let
-      flake = builtins.getFlake ${JSON.stringify(repoRoot)};
-      pkgs = flake.darwinConfigurations.Brandons-MacBook-Pro.pkgs;
-      fixture = import ${JSON.stringify(fixturePath)} { inherit pkgs; };
-    in fixture.packages
-  `);
+  return fixturePath('fixtureBundle');
 }
 
 function fixtureSummary() {
-  return JSON.parse(childProcess.execFileSync(
-    'nix',
-    ['eval', '--json', '--impure', '--expr', `
-      let
-        flake = builtins.getFlake ${JSON.stringify(repoRoot)};
-        pkgs = flake.darwinConfigurations.Brandons-MacBook-Pro.pkgs;
-        fixture = import ${JSON.stringify(fixturePath)} { inherit pkgs; };
-      in {
-        nativeToolPaths = fixture.nativeToolPaths;
-        scenario = fixture.scenarios.providerFailure;
-      }
-    `],
-    {
-      cwd: repoRoot,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: nixTimeoutMs,
-      maxBuffer: 64 * 1024 * 1024,
-      env: {
-        ...process.env,
-        NIX_CONFIG: 'experimental-features = nix-command flakes',
-      },
-    },
-  ));
+  const summary = JSON.parse(fs.readFileSync(fixturePath('fixtureSummary'), 'utf8'));
+  return { ...summary, scenario: summary.scenarios.providerFailure };
 }
 
 let fixtureProcessControlCommand;

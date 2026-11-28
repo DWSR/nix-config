@@ -2,7 +2,7 @@
 # fabro-sync-from-1password: refresh the fabro host's encrypted secret
 # store (secrets/fabro.fabro.yaml) from 1Password.
 #
-# Sibling of scripts/mcp-sync-from-1password.nix with the three
+# Sibling of flakes/mcp/scripts/mcp-sync-from-1password.nix with the three
 # differences the fabro NixOS guest forces:
 #
 #   1. The source manifest is the guest config's
