@@ -3,10 +3,14 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/57f1c8965649ce5bcac5118a0d2e41f1fbdc56e5";
+    home-manager = {
+      url = "github:nix-community/home-manager/6eb2d33d1d0c95a37ef6443c88e6c1686012ee8b";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
-    { nixpkgs, ... }:
+    { nixpkgs, home-manager, ... }:
     let
       systems = [
         "aarch64-darwin"
@@ -23,13 +27,21 @@
       homeManagerModules = {
         deskflow = ./modules/deskflow;
         hammerspoon = ./modules/hammerspoon-keybindings;
+        hammerspoon-brightness-ac = ./modules/hammerspoon-brightness-ac;
+        hammerspoon-caffeinate = ./modules/hammerspoon-caffeinate;
+        hammerspoon-deskflow-watchdog = ./modules/hammerspoon-deskflow-watchdog;
+        hammerspoon-mic-mute = ./modules/hammerspoon-mic-mute;
+        hammerspoon-timezone-menubar = ./modules/hammerspoon-timezone-menubar;
       };
 
       lib = {
         deskflowFixtures = ./tests/deskflow/fixtures.nix;
         hammerspoonFixtures = ./tests/hammerspoon-keybindings/fixtures.nix;
+        mkDeskflowProcessSnapshot =
+          pkgs: pkgs.callPackage ./modules/hammerspoon-deskflow-watchdog/process-snapshot.nix { };
         mkHammerspoonSemanticCheck = import ./modules/hammerspoon-keybindings/semantic-check.nix;
         renderDeskflow = import ./modules/deskflow/render.nix;
+        renderDeskflowWatchdog = import ./modules/hammerspoon-deskflow-watchdog/render.nix;
         renderHammerspoon = import ./modules/hammerspoon-keybindings/render.nix;
       };
 
@@ -50,7 +62,7 @@
       checks = forAllSystems (
         system:
         import ./checks/default.nix {
-          inherit system nixpkgs;
+          inherit system nixpkgs home-manager;
         }
       );
     };

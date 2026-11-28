@@ -5,9 +5,9 @@
 let
   inherit (pkgs) lib;
 
-  modulePath = ../../home-manager/common/hammerspoon-deskflow-watchdog/default.nix;
+  modulePath = ../../modules/hammerspoon-deskflow-watchdog/default.nix;
   snapshotHelper =
-    pkgs.callPackage ../../home-manager/common/hammerspoon-deskflow-watchdog/process-snapshot.nix
+    pkgs.callPackage ../../modules/hammerspoon-deskflow-watchdog/process-snapshot.nix
       { };
   snapshotCommand = "${snapshotHelper}/bin/deskflow-process-snapshot";
   snapshotLiteral = builtins.toJSON (builtins.unsafeDiscardStringContext snapshotCommand);
@@ -27,8 +27,8 @@ let
     };
   };
   testModules = [
-    ../../flakes/macos-desktop/modules/hammerspoon-keybindings/default.nix
-    ../../flakes/macos-desktop/modules/deskflow/default.nix
+    ../../modules/hammerspoon-keybindings/default.nix
+    ../../modules/deskflow/default.nix
     modulePath
     testHome
   ];

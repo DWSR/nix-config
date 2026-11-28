@@ -1,6 +1,6 @@
 local source = debug.getinfo(1, "S").source
 local testDirectory = assert(source:match("^@(.*/)"), "cannot locate model test directory")
-local modelPath = testDirectory .. "../../home-manager/common/hammerspoon-deskflow-watchdog/model.lua"
+local modelPath = testDirectory .. "../../modules/hammerspoon-deskflow-watchdog/model.lua"
 local fixturePath = testDirectory .. "fixtures.lua"
 
 local modelEnvironment = {

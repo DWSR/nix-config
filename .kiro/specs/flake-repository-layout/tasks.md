@@ -136,7 +136,7 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
   - _Depends: 13, 17, 18, 19_
   - _Requirements: 2.2, 3.3, 4.1, 4.2, 4.3_
 
-- [ ] 21. Move desktop semantic and watchdog fixture suites
+- [x] 21. Move desktop semantic and watchdog fixture suites
   - Colocate mock-HS/runtime, C helper, LuaLS positive and negative tests, and remaining desktop consumer fixtures. Keep semantic checks over actual host Lua at root.
   - Done when fixture-only desktop checks run in the area and all prior semantic/wiring outputs retain their subjects and system gates.
   - _Boundary: `flakes/macos-desktop/`, remaining Hammerspoon modules/tests and desktop checks in `flake.nix`_
@@ -357,3 +357,4 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
 - Deskflow is split into a host-free renderer proof (`tests/deskflow/`) and a real forced-on host-wiring proof (`checks/integration/deskflow.nix`); both root selectors and drvPaths are unchanged. The modal-suppression list is intentionally duplicated so the host proof does not depend on renderer fixtures. Watchdog wiring is untouched.
 - `hammerspoon-deskflow-watchdog-wiring` now lives in `checks/integration/watchdog.nix` with its host/fixture variants unchanged (drv/out identical). Standalone watchdog C/Lua tests, render and semantic checks remain at root.
 - `flakes/macos-desktop` owns Hammerspoon packaging/annotations/keybindings and the Deskflow renderer/module/fixtures plus host-free render and native package checks; root keeps the real-host wiring/semantic/watchdog checks and aliases the area checks. The root keybindings alias uses the same derivation in the root pin context; only standalone source-path naming differs. The pre-existing `tests/git-mcp/hm-render.test.js` terminal-attrset failure reproduces at HEAD and is unrelated.
+- The remaining fixture-only desktop suites (mock-HS/runtime, C helper, LuaLS positive/negative, consumer fixtures) now live in `flakes/macos-desktop`; root keeps semantic checks over actual host Lua and all wiring/watchdog subjects/gates. The watchdog helper receives the area `definitionSource` so its output differs only by the moved helper store path.

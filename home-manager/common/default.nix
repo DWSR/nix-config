@@ -21,12 +21,12 @@
     inputs.area-home-base.homeManagerModules.git
     inputs.area-home-base.homeManagerModules.git-hooks
     inputs.area-home-base.homeManagerModules.git-clone-isolation
-    ./hammerspoon-brightness-ac
-    ./hammerspoon-caffeinate
-    ./hammerspoon-deskflow-watchdog
     inputs.area-macos-desktop.homeManagerModules.hammerspoon
-    ./hammerspoon-mic-mute
-    ./hammerspoon-timezone-menubar
+    inputs.area-macos-desktop.homeManagerModules.hammerspoon-brightness-ac
+    inputs.area-macos-desktop.homeManagerModules.hammerspoon-caffeinate
+    inputs.area-macos-desktop.homeManagerModules.hammerspoon-deskflow-watchdog
+    inputs.area-macos-desktop.homeManagerModules.hammerspoon-mic-mute
+    inputs.area-macos-desktop.homeManagerModules.hammerspoon-timezone-menubar
     ./kiro-spec.nix
     ./launchd-activation.nix
     ./lima-mac-guest.nix

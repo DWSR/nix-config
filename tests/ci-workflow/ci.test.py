@@ -45,6 +45,21 @@ NIXVIM_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 MACOS_DESKTOP_DARWIN_CHECKS = [
     "deskflow-render",
     "hammerspoon-annotations",
+    "hammerspoon-brightness-ac-semantic",
+    "hammerspoon-caffeinate-semantic",
+    "hammerspoon-config-semantic",
+    "hammerspoon-config-semantic-rejects-bogus",
+    "hammerspoon-deskflow-watchdog-render",
+    "hammerspoon-deskflow-watchdog-semantic",
+    "hammerspoon-deskflow-watchdog-tests",
+    "hammerspoon-keybindings",
+    "hammerspoon-package",
+    "hammerspoon-timezone-menubar-semantic",
+    "hammerspoon-timezone-menubar-tests",
+]
+MACOS_DESKTOP_X86_CHECKS = [
+    "deskflow-render",
+    "hammerspoon-annotations",
     "hammerspoon-keybindings",
     "hammerspoon-package",
 ]
@@ -278,7 +293,7 @@ class MatrixEntrypointTests(unittest.TestCase):
                         },
                         "macos-desktop": {
                             "aarch64-darwin": MACOS_DESKTOP_DARWIN_CHECKS,
-                            "x86_64-darwin": MACOS_DESKTOP_DARWIN_CHECKS,
+                            "x86_64-darwin": MACOS_DESKTOP_X86_CHECKS,
                             "aarch64-linux": MACOS_DESKTOP_LINUX_CHECKS,
                         },
                     }
@@ -376,7 +391,7 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(checks["nixvim"], {system: NIXVIM_CHECKS for system in NIXVIM_SYSTEMS})
         self.assertEqual(checks["macos-desktop"], {
             "aarch64-darwin": MACOS_DESKTOP_DARWIN_CHECKS,
-            "x86_64-darwin": MACOS_DESKTOP_DARWIN_CHECKS,
+            "x86_64-darwin": MACOS_DESKTOP_X86_CHECKS,
             "aarch64-linux": MACOS_DESKTOP_LINUX_CHECKS,
         })
         self.assertEqual(dag, {
@@ -403,7 +418,7 @@ class InventoryCrossCheckTests(unittest.TestCase):
             flake_scope_inventory("macos-desktop"),
             {
                 "aarch64-darwin": MACOS_DESKTOP_DARWIN_CHECKS,
-                "x86_64-darwin": MACOS_DESKTOP_DARWIN_CHECKS,
+                "x86_64-darwin": MACOS_DESKTOP_X86_CHECKS,
                 "aarch64-linux": MACOS_DESKTOP_LINUX_CHECKS,
             },
         )

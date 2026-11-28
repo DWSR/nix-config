@@ -497,8 +497,17 @@ jobs:
             "aarch64-darwin": [
               "deskflow-render",
               "hammerspoon-annotations",
+              "hammerspoon-brightness-ac-semantic",
+              "hammerspoon-caffeinate-semantic",
+              "hammerspoon-config-semantic",
+              "hammerspoon-config-semantic-rejects-bogus",
+              "hammerspoon-deskflow-watchdog-render",
+              "hammerspoon-deskflow-watchdog-semantic",
+              "hammerspoon-deskflow-watchdog-tests",
               "hammerspoon-keybindings",
-              "hammerspoon-package"
+              "hammerspoon-package",
+              "hammerspoon-timezone-menubar-semantic",
+              "hammerspoon-timezone-menubar-tests"
             ],
             "x86_64-darwin": [
               "deskflow-render",

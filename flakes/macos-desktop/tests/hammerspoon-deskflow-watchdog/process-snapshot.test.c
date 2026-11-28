@@ -50,7 +50,7 @@ static int mock_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 #define sysctl mock_sysctl
 #ifndef PROCESS_SNAPSHOT_SOURCE
 #define PROCESS_SNAPSHOT_SOURCE                                                 \
-  "../../home-manager/common/hammerspoon-deskflow-watchdog/process-snapshot.c"
+  "../../modules/hammerspoon-deskflow-watchdog/process-snapshot.c"
 #endif
 #include PROCESS_SNAPSHOT_SOURCE
 #undef sysctl
