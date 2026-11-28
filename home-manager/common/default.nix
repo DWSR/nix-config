@@ -40,7 +40,7 @@
     ./opencode.nix
     ./pi.nix
     ./session-compaction.nix
-    ./sqlite-backup.nix
+    inputs.area-sqlite-backup.homeManagerModules.sqlite-backup
     ./subagent-context-budget.nix
     inputs.area-home-base.homeManagerModules.ssh
     inputs.area-home-base.homeManagerModules.starship

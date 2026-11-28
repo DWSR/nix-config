@@ -519,10 +519,25 @@ jobs:
               "deskflow-render",
               "hammerspoon-keybindings"
             ]
+          },
+          "sqlite-backup": {
+            "aarch64-darwin": [
+              "litestream-runtime-pin",
+              "sqlite-backup-cli",
+              "sqlite-backup-tests"
+            ],
+            "x86_64-darwin": [
+              "sqlite-backup-cli",
+              "sqlite-backup-tests"
+            ],
+            "aarch64-linux": [
+              "litestream-runtime-pin",
+              "sqlite-backup-cli"
+            ]
           }
         }
       AREA_DAG: |
-        {"fly": [], "home-base": ["packages"], "macos-desktop": [], "nixvim": ["packages"], "packages": []}
+        {"fly": [], "home-base": ["packages"], "macos-desktop": [], "nixvim": ["packages"], "packages": [], "sqlite-backup": ["packages"]}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1

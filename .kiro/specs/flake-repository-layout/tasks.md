@@ -142,7 +142,7 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
   - _Boundary: `flakes/macos-desktop/`, remaining Hammerspoon modules/tests and desktop checks in `flake.nix`_
   - _Requirements: 2.2, 2.5, 4.1, 4.2, 4.3_
 
-- [ ] 22. Register SQLite backup with its runtime pin
+- [x] 22. Register SQLite backup with its runtime pin
   - Move Litestream, backup modules, CLI, Darwin verifier and fixtures. Leave the actual backup selection in the personal profile.
   - Done when standalone backup tests and the unchanged personal profile evaluate on baseline systems.
   - _Boundary: `flakes/sqlite-backup/`, Litestream overlay, SQLite backup module/CLI/verifier/tests, `flake.nix`, `flake.lock`_
