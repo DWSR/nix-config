@@ -88,6 +88,9 @@
     },
     "area-mcp": {
       "inputs": {
+        "home-manager": [
+          "home-manager"
+        ],
         "nixpkgs": [
           "nixpkgs"
         ],

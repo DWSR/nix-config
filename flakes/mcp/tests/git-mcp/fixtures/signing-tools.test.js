@@ -8,133 +8,27 @@ const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
+const { fixturePath } = require('../nix-prelude');
 const test = require('node:test');
 
-const repoRoot = path.resolve(__dirname, '../../..');
 const legacyProcessIdentitySourcePath = path.join(__dirname, 'process-identity.c');
 const legacyProcessOwnershipPath = path.join(__dirname, 'process-ownership.js');
 const processControlSourcePath = path.join(__dirname, 'process-control_darwin.go');
-const nixTimeoutMs = 600_000;
 const harnessResultsFile = 'harness-results.jsonl';
 const fixtureStartupTimeoutMs = 5_000;
 const agentLifecycleRole = 'agent-socket-trap-lifecycle';
 let cachedFixtureBundle;
 let cachedFixtureSummary;
 
-function nixEvalJson(expression) {
-  return JSON.parse(childProcess.execFileSync(
-    'nix',
-    ['eval', '--json', '--impure', '--expr', expression],
-    {
-      cwd: repoRoot,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: nixTimeoutMs,
-      maxBuffer: 64 * 1024 * 1024,
-      env: {
-        ...process.env,
-        NIX_CONFIG: 'experimental-features = nix-command flakes',
-      },
-    },
-  ));
-}
-
-function nixBuild(expression) {
-  return childProcess.execFileSync(
-    'nix',
-    [
-      'build',
-      '--no-link',
-      '--print-out-paths',
-      '--impure',
-      '--expr',
-      expression,
-    ],
-    {
-      cwd: repoRoot,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: nixTimeoutMs,
-      maxBuffer: 64 * 1024 * 1024,
-      env: {
-        ...process.env,
-        NIX_CONFIG: 'experimental-features = nix-command flakes',
-      },
-    },
-  ).trim();
-}
-
 function fixtureSummary() {
   if (cachedFixtureSummary) return cachedFixtureSummary;
-  cachedFixtureSummary = nixEvalJson(`
-    let
-      flake = builtins.getFlake ${JSON.stringify(repoRoot)};
-      pkgs = flake.darwinConfigurations.Brandons-MacBook-Pro.pkgs;
-      fixture = import ${JSON.stringify(`${repoRoot}/tests/git-mcp/fixtures/signing-tools.nix`)} { inherit pkgs; };
-    in
-    {
-      bundle = builtins.unsafeDiscardStringContext "\${fixture.packages}";
-      nativeToolNames = builtins.mapAttrs (_: package: package.name) fixture.nativeTools;
-      nativeToolPaths = fixture.nativeToolPaths;
-      interceptorPaths = fixture.interceptorPaths;
-      agentTrapExecutable = fixture.agentTrapExecutable;
-      scenarios = fixture.scenarios;
-    }
-  `);
+  cachedFixtureSummary = JSON.parse(fs.readFileSync(fixturePath('fixtureSummary'), 'utf8'));
   return cachedFixtureSummary;
 }
 
 function buildFixtureBundle() {
   if (cachedFixtureBundle) return cachedFixtureBundle;
-  const expression = `
-    let
-      flake = builtins.getFlake ${JSON.stringify(repoRoot)};
-      pkgs = flake.darwinConfigurations.Brandons-MacBook-Pro.pkgs;
-      fixture = import ${JSON.stringify(`${repoRoot}/tests/git-mcp/fixtures/signing-tools.nix`)} {
-        inherit pkgs;
-        signerPackage = { nativeToolPaths, ... }:
-          pkgs.writeShellApplication {
-            name = "fixture-signer-probe";
-            text = ''
-              printf '%s\\n' \${builtins.toJSON nativeToolPaths.scAuth}
-              printf '%s\\n' \${builtins.toJSON nativeToolPaths.provider}
-              printf '%s\\n' \${builtins.toJSON nativeToolPaths.sshKeygen}
-            '';
-          };
-        adminPackage = { nativeToolPaths, ... }:
-          pkgs.writeShellApplication {
-            name = "fixture-admin-probe";
-            text = ''
-              printf '%s\\n' \${builtins.toJSON nativeToolPaths.scAuth}
-              printf '%s\\n' \${builtins.toJSON nativeToolPaths.provider}
-              printf '%s\\n' \${builtins.toJSON nativeToolPaths.sshKeygen}
-            '';
-          };
-      };
-    in fixture.packages
-  `;
-  cachedFixtureBundle = childProcess.execFileSync(
-    'nix',
-    [
-      'build',
-      '--no-link',
-      '--print-out-paths',
-      '--impure',
-      '--expr',
-      expression,
-    ],
-    {
-      cwd: repoRoot,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: nixTimeoutMs,
-      maxBuffer: 64 * 1024 * 1024,
-      env: {
-        ...process.env,
-        NIX_CONFIG: 'experimental-features = nix-command flakes',
-      },
-    },
-  ).trim();
+  cachedFixtureBundle = fixturePath('probeFixtureBundle');
   return cachedFixtureBundle;
 }
 

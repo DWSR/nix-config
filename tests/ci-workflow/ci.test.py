@@ -85,7 +85,32 @@ SQLITE_BACKUP_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 OMLX_DARWIN_CHECKS = ["omlx-package", "omlx-service"]
 OMLX_OTHER_CHECKS = ["omlx-service"]
 OMLX_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
-MCP_CHECKS = ["github-mcp-server", "mcp-packages"]
+MCP_DARWIN_CHECKS = [
+    "github-mcp-server",
+    "mcp-packages",
+    "git-mcp-fixture",
+    "gh-stack-mcp-fixture",
+    "grep-app-mcp-fixture",
+    "ast-grep-mcp-fixture",
+]
+MCP_X86_CHECKS = [
+    "github-mcp-server",
+    "mcp-packages",
+    "git-mcp-fixture",
+    "grep-app-mcp-fixture",
+    "ast-grep-mcp-fixture",
+]
+MCP_LINUX_CHECKS = [
+    "github-mcp-server",
+    "mcp-packages",
+    "grep-app-mcp-fixture",
+    "ast-grep-mcp-fixture",
+]
+MCP_CHECKS = {
+    "aarch64-darwin": MCP_DARWIN_CHECKS,
+    "x86_64-darwin": MCP_X86_CHECKS,
+    "aarch64-linux": MCP_LINUX_CHECKS,
+}
 MCP_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 
 
@@ -325,9 +350,7 @@ class MatrixEntrypointTests(unittest.TestCase):
                             "x86_64-darwin": OMLX_OTHER_CHECKS,
                             "aarch64-linux": OMLX_OTHER_CHECKS,
                         },
-                        "mcp": {
-                            system: MCP_CHECKS for system in MCP_SYSTEMS
-                        },
+                        "mcp": MCP_CHECKS,
                     }
                 )
             )
@@ -381,8 +404,12 @@ class MatrixEntrypointTests(unittest.TestCase):
         self.assertEqual(
             rows[("sqlite-backup", "aarch64-linux")]["checks"], SQLITE_BACKUP_LINUX_CHECKS
         )
-        self.assertEqual(rows[("mcp", "aarch64-darwin")]["checks"], MCP_CHECKS)
-        self.assertEqual(rows[("mcp", "aarch64-linux")]["checks"], MCP_CHECKS)
+        self.assertEqual(
+            rows[("mcp", "aarch64-darwin")]["checks"], sorted(MCP_DARWIN_CHECKS)
+        )
+        self.assertEqual(
+            rows[("mcp", "aarch64-linux")]["checks"], sorted(MCP_LINUX_CHECKS)
+        )
         self.assertEqual(
             rows[("omlx", "aarch64-darwin")]["checks"], OMLX_DARWIN_CHECKS
         )
@@ -456,7 +483,7 @@ class InventoryCrossCheckTests(unittest.TestCase):
             "x86_64-darwin": OMLX_OTHER_CHECKS,
             "aarch64-linux": OMLX_OTHER_CHECKS,
         })
-        self.assertEqual(checks["mcp"], {system: MCP_CHECKS for system in MCP_SYSTEMS})
+        self.assertEqual(checks["mcp"], MCP_CHECKS)
         self.assertEqual(dag, {
             "fly": [],
             "home-base": ["packages"],
@@ -504,10 +531,7 @@ class InventoryCrossCheckTests(unittest.TestCase):
                 "aarch64-linux": OMLX_OTHER_CHECKS,
             },
         )
-        self.assertEqual(
-            flake_scope_inventory("mcp"),
-            {system: MCP_CHECKS for system in MCP_SYSTEMS},
-        )
+        self.assertEqual(flake_scope_inventory("mcp"), MCP_CHECKS)
         fly = load(REPO / "flakes" / "fly" / "area.json")
         self.assertEqual(fly["systems"], ["aarch64-linux"])
         home_base = load(REPO / "flakes" / "home-base" / "area.json")
@@ -631,6 +655,10 @@ class WorkflowContractTests(unittest.TestCase):
         area = self.text.split("\n  area-checks:\n", 1)[1].split("\n  fly-shell:\n", 1)[0]
         self.assertIn("matrix: ${{ fromJSON(needs.scope-matrix.outputs.matrix) }}", area)
         self.assertIn("runs-on: ${{ matrix.runner }}", area)
+        self.assertIn("Run builds as the runner user", area)
+        self.assertIn("if: runner.os == 'macOS'", area)
+        self.assertIn("build-users-group =", area)
+        self.assertIn("launchctl kickstart -k system/org.nixos.nix-daemon", area)
         self.assertIn('nix build --no-link "path:.?dir=flakes/${AREA}#checks.${SYSTEM}.${check}"', area)
         self.assertIn("nix eval --raw --impure --expr builtins.currentSystem", area)
         self.assertIn("lane` and `flake` matrix fields are informational", area)

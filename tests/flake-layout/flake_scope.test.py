@@ -263,7 +263,27 @@ class FlakeScopeTests(unittest.TestCase):
         sqlite_backup_linux = ["litestream-runtime-pin", "sqlite-backup-cli"]
         omlx_darwin = ["omlx-package", "omlx-service"]
         omlx_other = ["omlx-service"]
-        mcp = ["github-mcp-server", "mcp-packages"]
+        mcp_darwin = [
+            "github-mcp-server",
+            "mcp-packages",
+            "git-mcp-fixture",
+            "gh-stack-mcp-fixture",
+            "grep-app-mcp-fixture",
+            "ast-grep-mcp-fixture",
+        ]
+        mcp_x86 = [
+            "github-mcp-server",
+            "mcp-packages",
+            "git-mcp-fixture",
+            "grep-app-mcp-fixture",
+            "ast-grep-mcp-fixture",
+        ]
+        mcp_linux = [
+            "github-mcp-server",
+            "mcp-packages",
+            "grep-app-mcp-fixture",
+            "ast-grep-mcp-fixture",
+        ]
         inventories = {
             "checks": {
                 "fly": {"aarch64-linux": ["fly-app-image", "fly-app-module"]},
@@ -293,9 +313,9 @@ class FlakeScopeTests(unittest.TestCase):
                     "x86_64-darwin": omlx_other,
                 },
                 "mcp": {
-                    "aarch64-darwin": mcp,
-                    "aarch64-linux": mcp,
-                    "x86_64-darwin": mcp,
+                    "aarch64-darwin": mcp_darwin,
+                    "aarch64-linux": mcp_linux,
+                    "x86_64-darwin": mcp_x86,
                 },
                 "packages": {
                     "aarch64-darwin": packages,

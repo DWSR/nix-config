@@ -41,17 +41,13 @@ const STACK_TOOL_ARGUMENTS = Object.freeze({
 
 function packageRoot(attribute, environmentName) {
   const configuredPath = process.env[environmentName];
-  if (configuredPath) return configuredPath;
-
-  return childProcess.execFileSync(
-    'nix',
-    ['build', '--no-link', '--print-out-paths', `.#darwinConfigurations.Brandons-MacBook-Pro.pkgs.${attribute}`],
-    {
-      cwd: repoRoot,
-      encoding: 'utf8',
-      timeout: 600_000,
-    },
-  ).trim().split('\n').at(-1);
+  if (!configuredPath) {
+    throw new Error(
+      `${environmentName} must point at the prebuilt ${attribute} package `
+        + '(build flakes/mcp#checks.<system>.gh-stack-mcp-fixture)',
+    );
+  }
+  return configuredPath;
 }
 
 function packagePaths() {
@@ -562,15 +558,16 @@ function routeArgs(toolName, pathValue, toolArguments = {}) {
   };
 }
 
-test('the Darwin flake check runs vendored Go contracts across all packages', () => {
+test('the MCP area Darwin check runs vendored Go contracts across all packages', () => {
   const flakeSource = fs.readFileSync(path.join(repoRoot, 'flake.nix'), 'utf8');
-  const checkStart = flakeSource.indexOf('ghStackMcpChecks =');
-  const checkEnd = flakeSource.indexOf('\n        in\n', checkStart);
+  const checkSource = fs.readFileSync(path.join(repoRoot, 'checks/default.nix'), 'utf8');
+  const combined = flakeSource + '\n' + checkSource;
+  const checkStart = checkSource.indexOf('ghStackMcpFixture =');
+  const checkEnd = checkSource.indexOf('\n  };\n', checkStart);
   assert.ok(checkStart >= 0 && checkEnd > checkStart, 'the Stack MCP check block is present');
-  const checkSource = flakeSource.slice(checkStart, checkEnd);
 
-  assert.match(checkSource, /system == "aarch64-darwin"/, 'the check is Darwin-only');
-  assert.match(checkSource, /pkgs\.gh-stack-mcp\.goModules/, 'the test uses the package-pinned vendor tree');
+  assert.match(combined, /system == "aarch64-darwin"/, 'the check is Darwin-only');
+  assert.match(checkSource, /goModules = pkgs\.gh-stack-mcp\.goModules/, 'the test uses the package-pinned vendor tree');
   assert.match(checkSource, /pkgs\.go_1_26/, 'the test uses the locked Go 1.26 toolchain');
   assert.match(checkSource, /go test -mod=vendor \.\/\.\.\./, 'all Go packages are tested offline');
   assert.match(checkSource, /pkgs\.gh-stack-mcp/, 'the production package remains a check dependency');

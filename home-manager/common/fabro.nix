@@ -73,7 +73,7 @@ let
     ++ cfg.extraArgs;
 
   # Secrets the launchd wrapper resolves from the mcpproxy-routed Keychain
-  # layout (see scripts/mcp-secrets-activate.nix) — e.g. the dev-token
+  # layout (see flakes/mcp/scripts/mcp-secrets-activate.nix) — e.g. the dev-token
   # auth pair. fabro reads them in-process at start-up (dev-token auth
   # refuses to start without SESSION_SECRET / FABRO_DEV_TOKEN), so they
   # must not be passed through the world-readable launchd plist.

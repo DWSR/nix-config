@@ -48,7 +48,7 @@ function renderRuntimeConfig(homeDirectory, configHome, listenPort) {
     inherit pkgs;
     modules = [
       ${JSON.stringify(path.join(repoRoot, 'home-manager/common/agentmemory.nix'))}
-      ${JSON.stringify(path.join(repoRoot, 'home-manager/mcp'))}
+      ${JSON.stringify(path.join(repoRoot, 'flakes/mcp/modules/mcp.nix'))}
       {
         home.username = "brandonmcnama";
         home.homeDirectory = ${JSON.stringify(homeDirectory)};

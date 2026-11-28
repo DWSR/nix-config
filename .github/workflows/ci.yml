@@ -550,15 +550,24 @@ jobs:
           "mcp": {
             "aarch64-darwin": [
               "github-mcp-server",
-              "mcp-packages"
+              "mcp-packages",
+              "git-mcp-fixture",
+              "gh-stack-mcp-fixture",
+              "grep-app-mcp-fixture",
+              "ast-grep-mcp-fixture"
             ],
             "x86_64-darwin": [
               "github-mcp-server",
-              "mcp-packages"
+              "mcp-packages",
+              "git-mcp-fixture",
+              "grep-app-mcp-fixture",
+              "ast-grep-mcp-fixture"
             ],
             "aarch64-linux": [
               "github-mcp-server",
-              "mcp-packages"
+              "mcp-packages",
+              "grep-app-mcp-fixture",
+              "ast-grep-mcp-fixture"
             ]
           }
         }
@@ -632,6 +641,17 @@ jobs:
           restore-keys: |
             nix-eval-${{ runner.os }}-${{ matrix.area }}-${{ hashFiles('flake.lock', 'flakes/**/flake.lock') }}-
             nix-eval-${{ runner.os }}-${{ matrix.area }}-
+
+      # Match the legacy root lane: some checks still realise derivations while
+      # the daemon would otherwise drop store-copy requests from the untrusted
+      # nixbld users. The installer appends its own build-users-group line, so
+      # override it after installation. Only the disposable macOS runner runs
+      # as root; the Linux runner keeps its normal daemon.
+      - name: Run builds as the runner user
+        if: runner.os == 'macOS'
+        run: |
+          echo 'build-users-group =' | sudo tee -a /etc/nix/nix.conf
+          sudo launchctl kickstart -k system/org.nixos.nix-daemon
 
       - name: Verify the mapped platform
         env:

@@ -34,7 +34,7 @@ function evalMatrix() {
          ${JSON.stringify(path.join(repoRoot, 'home-manager/common/opencode.nix'))}
          ${JSON.stringify(path.join(repoRoot, 'home-manager/common/opencode-nono.nix'))}
          ${JSON.stringify(path.join(repoRoot, 'home-manager/common/session-compaction.nix'))}
-         ${JSON.stringify(path.join(repoRoot, 'home-manager/mcp'))}
+         ${JSON.stringify(path.join(repoRoot, 'flakes/mcp/modules/mcp.nix'))}
       ];
       mkSynthetic = scenario:
         (flake.inputs.home-manager.lib.homeManagerConfiguration {

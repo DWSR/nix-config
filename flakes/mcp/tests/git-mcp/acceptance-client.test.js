@@ -5,12 +5,10 @@ const childProcess = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { fixturePath } = require('./nix-prelude');
 const test = require('node:test');
 
 const repoRoot = path.resolve(__dirname, '../..');
-const acceptancePath = path.join(repoRoot, 'scripts/git-mcp-secure-enclave-acceptance.nix');
-const adminPath = path.join(repoRoot, 'scripts/git-mcp-secure-enclave-admin.nix');
-const nixTimeoutMs = 600_000;
 const enrollment = Object.freeze({
   stateDir: 'STATE_DIR',
   identityLabel: 'git-mcp-test-host',
@@ -20,145 +18,12 @@ const enrollment = Object.freeze({
   githubSigningKeyRegistered: true,
 });
 
-function nixBuild(expression) {
-  return childProcess.execFileSync(
-    'nix',
-    [
-      'build',
-      '--no-link',
-      '--print-out-paths',
-      '--impure',
-      '--expr',
-      expression,
-    ],
-    {
-      cwd: repoRoot,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: nixTimeoutMs,
-      maxBuffer: 64 * 1024 * 1024,
-      env: {
-        ...process.env,
-        NIX_CONFIG: 'experimental-features = nix-command flakes',
-      },
-    },
-  ).trim();
-}
-
 function buildAcceptancePackage() {
-  return nixBuild(`
-    let
-      flake = builtins.getFlake ${JSON.stringify(repoRoot)};
-      pkgs = flake.darwinConfigurations.Brandons-MacBook-Pro.pkgs;
-      admin = pkgs.callPackage ${JSON.stringify(adminPath)} { };
-    in
-      pkgs.callPackage ${JSON.stringify(acceptancePath)} { adminPackage = admin; }
-  `);
+  return fixturePath('acceptance');
 }
 
 function buildAcceptanceFixturePackage() {
-  return nixBuild(`
-    let
-      flake = builtins.getFlake ${JSON.stringify(repoRoot)};
-      pkgs = flake.darwinConfigurations.Brandons-MacBook-Pro.pkgs;
-      fakeGit = pkgs.writeShellApplication {
-        name = "git";
-        runtimeInputs = [ pkgs.coreutils pkgs.gnugrep ];
-        text = ''
-          repo="";
-          if [[ "''\${1:-}" == "-C" ]]; then
-            repo="$2";
-            shift 2;
-          fi
-          case "''\${1:-}" in
-            rev-parse)
-              if [[ "''\${2:-}" == "--show-toplevel" ]]; then
-                printf '%s\\n' "$repo";
-              elif [[ "''\${2:-}" == "HEAD" ]]; then
-                [[ -f "$repo/.fake-commit-count" ]] || exit 1;
-                printf '%040d\\n' "$(<"$repo/.fake-commit-count")";
-              fi
-              ;;
-            config)
-              case "''\${3:-}" in
-                user.name) printf '%s\\n' 'Fixture Operator' ;;
-                user.email) printf '%s\\n' 'fixture@example.test' ;;
-              esac
-              ;;
-            diff-tree)
-              printf '%s\\n' '.git-mcp-secure-enclave-acceptance/unlocked.txt';
-              ;;
-            verify-commit)
-              allowed_signers="";
-              for argument in "$@"; do
-                case "$argument" in
-                  gpg.ssh.allowedSignersFile=*) allowed_signers="''\${argument#gpg.ssh.allowedSignersFile=}" ;;
-                esac
-              done
-              grep -Fx 'git-mcp-test-host namespaces="git" sk-ecdsa-sha2-nistp256@openssh.com AAAAtest' "$allowed_signers" >/dev/null \
-                || exit 1
-              printf '%s\\n' 'Good "git" signature for git-mcp-test-host with ED25519 key SHA256:test-fingerprint';
-              ;;
-            show)
-              if [[ " $* " == *'%cI'* ]]; then
-                printf '%s\\n' '2026-09-14T12:00:00+00:00';
-              else
-                printf '%s\\n' 'Fixture Operator <fixture@example.test>';
-              fi
-              ;;
-            *)
-              ;;
-          esac
-        '';
-      };
-      fakeCurl = pkgs.writeShellApplication {
-        name = "curl";
-        text = ''
-          printf '%s\\n' '{"status":"ok"}';
-        '';
-      };
-      fakeMcpproxy = pkgs.writeShellApplication {
-        name = "mcpproxy";
-        runtimeInputs = [ pkgs.jq ];
-        text = ''
-          invocation=" $* ";
-          [[ "$invocation" == *" --data-dir "* ]] \
-            || { printf '%s\n' 'missing mcpproxy data-dir' >&2; exit 2; }
-          [[ "$invocation" == *" call tool-write --config $HOME/.mcpproxy/runtime-config/mcp_config.json "* ]] \
-            || { printf '%s\n' 'missing mcpproxy runtime config' >&2; exit 2; }
-          [[ "$invocation" == *" --tool-name=git-mcp:git_commit "* ]] \
-            || { printf '%s\n' 'missing git-mcp commit tool' >&2; exit 2; }
-          [[ "$invocation" == *" --timeout=75s "* ]] \
-            || { printf '%s\n' 'missing mcpproxy timeout' >&2; exit 2; }
-          json_args="";
-          for argument in "$@"; do
-            case "$argument" in
-              --json_args=*) json_args="''\${argument#--json_args=}" ;;
-            esac
-          done
-          jq -e '.path and .message and (.filesToStage | length == 1)' <<< "$json_args" >/dev/null
-          repo="$(jq -r .path <<< "$json_args")";
-          count_file="$repo/.fake-commit-count";
-          count=0;
-          if [[ -f "$count_file" ]]; then count="$(<"$count_file")"; fi
-          printf '%s\\n' "$((count + 1))" > "$count_file";
-          printf '%s\\n' '{}';
-        '';
-      };
-      fakeAdmin = pkgs.writeShellApplication {
-        name = "git-mcp-secure-enclave-admin";
-        text = ''
-          exit 0;
-        '';
-      };
-    in
-      pkgs.callPackage ${JSON.stringify(acceptancePath)} {
-        adminPackage = fakeAdmin;
-        curl = fakeCurl;
-        git = fakeGit;
-        "mcpproxy-go" = fakeMcpproxy;
-      }
-  `);
+  return fixturePath('acceptanceFixture');
 }
 
 function createFixture() {

@@ -19,7 +19,7 @@
 # session-bound runtime state that stays out of management. fabro-login
 # bridges them: it resolves the token from the Keychain (provisioned at
 # darwin-rebuild switch from op://Private/Fabro/Dev Token via
-# home.mcp.keychainSecrets, scripts/mcp-secrets-activate.nix) and runs
+# home.mcp.keychainSecrets, flakes/mcp/scripts/mcp-secrets-activate.nix) and runs
 # the one-time `fabro auth login` exchange against svc:fabro, writing
 # auth.json into FABRO_HOME.
 {
