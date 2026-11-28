@@ -10,15 +10,15 @@ const repoRoot = path.resolve(__dirname, '../..');
 const read = (relativePath) => fs.readFileSync(path.join(repoRoot, relativePath), 'utf8');
 
 test('dependency manifest and lock retain the selected upstream package contract', () => {
-  const manifest = JSON.parse(read('overlays/agentmemory-deps/package.json'));
-  const lock = JSON.parse(read('overlays/agentmemory-deps/package-lock.json'));
+  const manifest = JSON.parse(read('flakes/agentmemory/pkgs/agentmemory-deps/package.json'));
+  const lock = JSON.parse(read('flakes/agentmemory/pkgs/agentmemory-deps/package-lock.json'));
 
   assert.equal(manifest.name, '@agentmemory/agentmemory');
   assert.equal(manifest.version, '0.9.29');
   assert.equal(manifest.repository.url, 'https://github.com/DWSR/agentmemory');
   assert.equal(manifest.type, 'module');
   assert.equal(manifest.license, 'Apache-2.0');
-  assert.equal(manifest.dependencies['iii-sdk'], '0.11.5');
+  assert.equal(manifest.dependencies['iii-sdk'], '0.26.0');
   for (const requiredFile of [
     'dist/', 'plugin/', 'integrations/', 'iii-config.yaml',
     'iii-config.docker.yaml', 'docker-compose.yml', '.env.example',
@@ -37,16 +37,19 @@ test('dependency manifest and lock retain the selected upstream package contract
   assert.deepEqual(lockRoot.devDependencies, manifest.devDependencies);
   assert.deepEqual(lockRoot.engines, manifest.engines);
   assert.deepEqual(lockRoot.bin, manifest.bin);
-  assert.equal(lock.packages['node_modules/iii-sdk'].version, '0.11.5');
+  assert.equal(lock.packages['node_modules/iii-sdk'].version, '0.26.0');
 });
 
 test('the effective AgentMemory package comes from the flake and retains its patches', () => {
   const flake = read('flake.nix');
-  const overlays = read('overlays/default.nix');
-  const module = read('home-manager/common/agentmemory.nix');
+  const rootOverlays = read('overlays/default.nix');
+  const overlay = read('flakes/agentmemory/pkgs/agentmemory.nix');
+  const module = read('flakes/agentmemory/modules/agentmemory.nix');
 
   assert.match(flake, /agentmemory\s*=\s*\{\s*url = "github:DWSR\/agentmemory"/s);
-  assert.match(overlays, /agentmemory =\s*inputs\.agentmemory\.packages\.\$\{final\.stdenv\.hostPlatform\.system\}\.agentmemory\.overrideAttrs/);
+  assert.match(rootOverlays, /agentmemory = inputs\.area-agentmemory\.overlays\.agentmemory/);
+  assert.match(rootOverlays, /\(agentmemory final prev\)/);
+  assert.match(overlay, /agentmemory =\s+inputs\.agentmemory\.packages\.\$\{final\.stdenv\.hostPlatform\.system\}\.agentmemory\.overrideAttrs/);
   assert.match(module, /default = pkgs\.agentmemory/);
 
   const expression = `let
@@ -76,20 +79,19 @@ test('the effective AgentMemory package comes from the flake and retains its pat
     'opencode-capture.patch', 'opencode-cache-stability.patch',
     'bm25-index-cap.patch', 'disable-otel.patch',
   ]);
-  assert.match(overlays, /cp \$\{\.\/agentmemory-deps\/package\.json\} package\.json/);
-  assert.match(overlays, /cp \$\{\.\/agentmemory-deps\/package-lock\.json\} package-lock\.json/);
-  assert.match(overlays, /npmDeps = final\.importNpmLock/);
-  assert.match(overlays, /npmConfigHook = final\.importNpmLock\.npmConfigHook/);
-  assert.match(overlays, /input\.name or ""\) != "npm-config-hook"/);
+  assert.match(overlay, /cp \$\{\.\/agentmemory-deps\/package\.json\} package\.json/);
+  assert.match(overlay, /cp \$\{\.\/agentmemory-deps\/package-lock\.json\} package-lock\.json/);
+  assert.match(overlay, /npmDeps = final\.importNpmLock/);
+  assert.match(overlay, /npmConfigHook = final\.importNpmLock\.npmConfigHook/);
+  assert.match(overlay, /input\.name or ""\) != "npm-config-hook"/);
   assert.match(flake, /agentMemoryPackage = pkgs\.agentmemory/);
 });
 
 test('the separate iii-engine overlay pins both Darwin releases without a second AgentMemory definition', () => {
-  const overlay = read('overlays/agentmemory.nix');
-  const overlays = read('overlays/default.nix');
+  const overlay = read('flakes/agentmemory/pkgs/iii-engine.nix');
+  const rootOverlays = read('overlays/default.nix');
 
-  assert.match(overlays, /iiiEngine = import \.\/agentmemory\.nix/);
-  assert.match(overlays, /\(iiiEngine final prev\)/);
+  assert.match(rootOverlays, /agentmemory = inputs\.area-agentmemory\.overlays\.agentmemory/);
   assert.match(overlay, /iii-engine = iiiEngine/);
   assert.match(overlay, /pname = "iii-engine"/);
   assert.match(overlay, /iiiVersion = "0\.11\.5"/);
@@ -126,8 +128,8 @@ test('the separate iii-engine overlay pins both Darwin releases without a second
 });
 
 test('the runtime patch keeps iii exporters disabled and BM25 bounds enforced', () => {
-  const otel = read('overlays/agentmemory-patches/disable-otel.patch');
-  const bm25 = read('overlays/agentmemory-patches/bm25-index-cap.patch');
+  const otel = read('flakes/agentmemory/patches/disable-otel.patch');
+  const bm25 = read('flakes/agentmemory/patches/bm25-index-cap.patch');
 
   assert.match(otel, /enabled: false/);
   assert.match(otel, /metrics_enabled: false/);

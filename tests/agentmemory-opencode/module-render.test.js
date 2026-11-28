@@ -9,7 +9,7 @@ const { execFileSync } = require('node:child_process');
 
 const repoRoot = path.resolve(__dirname, '../..');
 const agentMemoryModuleSource = fs.readFileSync(
-  path.join(repoRoot, 'home-manager/common/agentmemory.nix'),
+  path.join(repoRoot, 'flakes/agentmemory/modules/agentmemory.nix'),
   'utf8',
 );
 const mcpModuleSource = fs.readFileSync(
@@ -48,7 +48,7 @@ function renderModule({ enable }) {
     inherit pkgs;
     extraSpecialArgs = { inherit (flake) inputs; };
     modules = [
-       ${JSON.stringify(path.join(repoRoot, 'home-manager/common/agentmemory.nix'))}
+       ${JSON.stringify(path.join(repoRoot, 'flakes/agentmemory/modules/agentmemory.nix'))}
        ${JSON.stringify(path.join(repoRoot, 'home-manager/common/opencode.nix'))}
        "\${flake.inputs.home-manager}/modules/programs/opencode.nix"
        {
@@ -130,7 +130,7 @@ function renderStockMcpModule({ enable, addInventoryServer = false }) {
     inherit pkgs;
     extraSpecialArgs = { inherit (flake) inputs; };
     modules = [
-       ${JSON.stringify(path.join(repoRoot, 'home-manager/common/agentmemory.nix'))}
+       ${JSON.stringify(path.join(repoRoot, 'flakes/agentmemory/modules/agentmemory.nix'))}
        ${JSON.stringify(path.join(repoRoot, 'home-manager/common/opencode.nix'))}
        ${JSON.stringify(path.join(repoRoot, 'flakes/mcp/modules/mcp.nix'))}
       "\${flake.inputs.home-manager}/modules/programs/opencode.nix"

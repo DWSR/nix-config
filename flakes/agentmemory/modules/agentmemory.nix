@@ -18,7 +18,7 @@ let
     pkgs.lsof
   ]
   ++ lib.optional (builtins.hasAttr "iii-engine" pkgs) pkgs.iii-engine;
-  statusPackage = pkgs.callPackage ../../scripts/agentmemory-status.nix {
+  statusPackage = pkgs.callPackage ../scripts/agentmemory-status.nix {
     inherit (cfg)
       bearerReference
       dataDir
@@ -34,14 +34,14 @@ let
     sourceRevision = cfg.package.sourceRevision or "unknown";
   };
 
-  restartPackage = pkgs.callPackage ../../scripts/agentmemory-restart.nix { };
+  restartPackage = pkgs.callPackage ../scripts/agentmemory-restart.nix { };
 
-  sessionReaperPackage = pkgs.callPackage ../../scripts/agentmemory-reap-sessions.nix {
+  sessionReaperPackage = pkgs.callPackage ../scripts/agentmemory-reap-sessions.nix {
     inherit (cfg) bearerReference restPort;
     inherit keychainPath;
   };
 
-  obsidianImportPackage = pkgs.callPackage ../../scripts/agentmemory-import-obsidian.nix {
+  obsidianImportPackage = pkgs.callPackage ../scripts/agentmemory-import-obsidian.nix {
     inherit (cfg) bearerReference;
     inherit keychainPath;
     restEndpoint = "http://127.0.0.1:${toString cfg.restPort}";
@@ -208,7 +208,7 @@ in
           restartPackage
           sessionReaperPackage
           obsidianImportPackage
-          (pkgs.callPackage ../../scripts/opencode-cache-validate.nix { })
+          (pkgs.callPackage ../scripts/opencode-cache-validate.nix { })
         ];
 
         file."${cfg.runtimeDir}/.env".text = settingsText;

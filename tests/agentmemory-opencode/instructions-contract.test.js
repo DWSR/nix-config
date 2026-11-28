@@ -32,7 +32,7 @@ function renderOpenCodeContext() {
     inherit pkgs;
     extraSpecialArgs = { inherit (flake) inputs; };
     modules = [
-      ${JSON.stringify(path.join(repoRoot, 'home-manager/common/agentmemory.nix'))}
+      ${JSON.stringify(path.join(repoRoot, 'flakes/agentmemory/modules/agentmemory.nix'))}
       ${JSON.stringify(path.join(repoRoot, 'home-manager/common/opencode.nix'))}
       "\${flake.inputs.home-manager}/modules/programs/opencode.nix"
       {

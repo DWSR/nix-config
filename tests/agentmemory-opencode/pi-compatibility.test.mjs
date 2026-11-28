@@ -20,7 +20,7 @@ const commandOptions = {
 
 test('managed AgentMemory package contains the bundled Pi integration', () => {
   const manifest = JSON.parse(
-    fs.readFileSync(path.join(repoRoot, 'overlays/agentmemory-deps/package.json'), 'utf8'),
+    fs.readFileSync(path.join(repoRoot, 'flakes/agentmemory/pkgs/agentmemory-deps/package.json'), 'utf8'),
   );
   const packagePath = process.env.AGENTMEMORY_PACKAGE_PATH || execFileSync(
     'nix',

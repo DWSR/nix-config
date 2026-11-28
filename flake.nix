@@ -152,6 +152,17 @@
       inputs.packages.follows = "area-packages";
     };
 
+    # AgentMemory area (task 27): root delegates the overlay and module, keeps
+    # the real host matrix, and shares the upstream `agentmemory` source pin.
+    area-agentmemory = {
+      url = "path:./flakes/agentmemory";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
+      inputs.home-manager.follows = "home-manager";
+      inputs.packages.follows = "area-packages";
+      inputs.agentmemory.follows = "agentmemory";
+    };
+
     # Sandbox image builder for the fabro Lima VM guest
     # (configurations/fabro-vm): the pinned pdtpartners/nix-snapshotter,
     # consumed through its `overlays.default` so the guest's
@@ -1027,7 +1038,7 @@
                 inherit pkgs;
               };
 
-          agentMemoryObsidianImporter = pkgs.callPackage ./scripts/agentmemory-import-obsidian.nix {
+          agentMemoryObsidianImporter = pkgs.callPackage inputs.area-agentmemory.lib.mkObsidianImporter {
             bearerReference = "fixture-bearer";
             restEndpoint = "http://127.0.0.1:3111";
           };
@@ -1854,7 +1865,7 @@
           iii-agentmemory-isolation =
             let
               inherit (pkgs) lib;
-              # Systems AgentMemory's overlays/agentmemory.nix supports (3.3).
+              # Systems the area's iii-engine overlay supports (3.3).
               engineSystems = [
                 "aarch64-darwin"
                 "x86_64-darwin"
@@ -3901,6 +3912,18 @@
                           "fly-app-module"
                         ];
                       };
+                      agentmemory = {
+                        aarch64-darwin = [
+                          "agentmemory-importer-fixture"
+                          "agentmemory-module-fixture"
+                          "agentmemory-package-fixture"
+                        ];
+                        x86_64-darwin = [
+                          "agentmemory-importer-fixture"
+                          "agentmemory-module-fixture"
+                          "agentmemory-package-fixture"
+                        ];
+                      };
                       home-base = {
                         aarch64-darwin = [
                           "git-cache-clone"
@@ -4044,6 +4067,7 @@
                   dag = pkgs.writeText "flake-layout-dag.json" (
                     builtins.toJSON {
                       fly = [ ];
+                      agentmemory = [ "packages" ];
                       home-base = [ "packages" ];
                       macos-desktop = [ ];
                       mcp = [ "packages" ];

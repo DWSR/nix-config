@@ -8,7 +8,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const repoRoot = path.resolve(__dirname, '../..');
-const patchPath = path.join(repoRoot, 'overlays/agentmemory-patches/opencode-capture.patch');
+const patchPath = path.join(repoRoot, 'flakes/agentmemory/patches/opencode-capture.patch');
 
 function readPatch() {
   return fs.readFileSync(patchPath, 'utf8');

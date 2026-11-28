@@ -20,6 +20,34 @@
         "type": "github"
       }
     },
+    "area-agentmemory": {
+      "inputs": {
+        "agentmemory": [
+          "agentmemory"
+        ],
+        "home-manager": [
+          "home-manager"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nixpkgs-unstable": [
+          "nixpkgs-unstable"
+        ],
+        "packages": [
+          "area-packages"
+        ]
+      },
+      "locked": {
+        "path": "./flakes/agentmemory",
+        "type": "path"
+      },
+      "original": {
+        "path": "./flakes/agentmemory",
+        "type": "path"
+      },
+      "parent": []
+    },
     "area-fly": {
       "inputs": {
         "nix-snapshotter": [
@@ -1384,6 +1412,7 @@
     "root": {
       "inputs": {
         "agentmemory": "agentmemory",
+        "area-agentmemory": "area-agentmemory",
         "area-fly": "area-fly",
         "area-home-base": "area-home-base",
         "area-macos-desktop": "area-macos-desktop",

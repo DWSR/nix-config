@@ -3,6 +3,25 @@
 `tests/flake-layout/baseline_check.py` checks a live inventory against
 `baseline.json`; runner blockers are reported separately, never as a pass.
 
+## Area commands
+
+Areas with sibling `path:` inputs must be addressed through the full capture; a
+direct `path:./flakes/<area>` copies only the subdirectory and breaks its
+`path:../<sibling>` inputs. Use `path:.?dir=flakes/<area>` (the same pattern as
+`flakes/mcp`).
+
+| Area | Systems | Checks | Command |
+| --- | --- | --- | --- |
+| `agentmemory` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder) | `agentmemory-importer-fixture`, `agentmemory-module-fixture`, `agentmemory-package-fixture` | `nix build --no-link 'path:.?dir=flakes/agentmemory#checks.<system>.<check>'` |
+
+### AgentMemory matrix status
+
+`.#checks.aarch64-darwin.agentmemory-opencode-matrix` is not a pass: the
+sandboxed check hits the nested evaluator/daemon limitation, and AgentMemory
+0.9.29 with `iii-sdk` 0.26.0 fails at `registerTrigger` (package drvPath
+identical at HEAD). A working daemon alone would not make the matrix pass;
+repairing the runtime is outside this task.
+
 ## Engine rollout
 
 Status: prepared/evaluated only; live activation, daemon replacement, and store recovery are operator-owned and pending.

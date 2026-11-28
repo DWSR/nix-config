@@ -30,12 +30,12 @@ updates:
   - package-ecosystem: npm
     directories:
       - /home-manager/common/extensions/pi-mcpproxy-go
-      - /overlays/agentmemory-deps
+      - /flakes/agentmemory/pkgs/agentmemory-deps
       - /flakes/mcp/pkgs/gcloud-mcp
       - /flakes/mcp/pkgs/git-mcp-server
       - /overlays/litellm-prisma
       - /flakes/mcp/pkgs/observability-mcp
-      - /overlays/obsidian-importer-deps
+      - /flakes/agentmemory/pkgs/obsidian-importer-deps
       - /overlays/opencode-cost-diagnosis-deps
       - /flakes/mcp/pkgs/storage-mcp
       - /scripts/rpiv-todo
@@ -63,6 +63,7 @@ updates:
   - package-ecosystem: nix
     directories:
       - /
+      - /flakes/agentmemory
       - /flakes/fly
       - /flakes/fly/tests/consumer
       - /flakes/home-base
