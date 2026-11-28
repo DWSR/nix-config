@@ -176,6 +176,17 @@
       inputs.sdd.follows = "area-sdd";
     };
 
+    # Builders area (task 29): portable Lima launcher modules and their
+    # standalone render fixtures. Root keeps the personal-host proofs and
+    # passes the Fabro mount tags from the host declaration.
+    area-builders = {
+      url = "path:./flakes/builders";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
+      inputs.home-manager.follows = "home-manager";
+      inputs.packages.follows = "area-packages";
+    };
+
     # Sandbox image builder for the fabro Lima VM guest
     # (configurations/fabro-vm): the pinned pdtpartners/nix-snapshotter,
     # consumed through its `overlays.default` so the guest's
@@ -362,7 +373,7 @@
     # NixOS guest for the fabro Lima VM (configurations/fabro-vm): the
     # guest-side module provides lima-init (cidata boot-time setup) and the
     # lima-guestagent systemd service. Pinned to the release tag whose
-    # image the VM boots by default (home-manager/common/lima-vm.nix
+    # image the VM boots by default (flakes/builders/modules/lima-vm.nix
     # `image` default). The guest shares the flake's nixpkgs.
     nixos-lima = {
       url = "github:nixos-lima/nixos-lima/v0.2.2";
@@ -550,7 +561,7 @@
           };
           mac-builder-deploy = {
             type = "app";
-            program = "${pkgs.callPackage ./scripts/mac-builder-deploy.nix { }}/bin/mac-builder-deploy";
+            program = "${inputs.area-builders.packages.${system}.mac-builder-deploy}/bin/mac-builder-deploy";
           };
           mac-builder-readiness = {
             type = "app";
@@ -1259,23 +1270,71 @@
                 touch $out
               '';
 
-          # lima-vm module node tests (render assertions over a standalone
-          # homeManagerConfiguration + personal-host wiring).
+          # Personal-host Lima wiring and mount-tag assertions (task 29).
           lima-vm-service =
+            let
+              hmConfig =
+                self.darwinConfigurations."Brandons-MacBook-Pro".config.home-manager.users.brandonmcnama;
+              lima = hmConfig.virtualisation.limaVM;
+              builder = hmConfig.virtualisation.limaLinuxBuilder;
+              macGuest = hmConfig.virtualisation.limaMacGuest;
+              agentName = "lima-${lima.name}";
+              agent =
+                if builtins.hasAttr agentName hmConfig.launchd.agents then
+                  hmConfig.launchd.agents.${agentName}
+                else
+                  null;
+              render = pkgs.writeText "lima-vm-service-render.json" (
+                builtins.toJSON {
+                  macGuestPackage.drvPath = builtins.unsafeDiscardStringContext macGuest.package.drvPath;
+                  deployNotNull = lima._deploy != null;
+                  supervisorNotNull = lima._supervisor != null;
+                  builder = {
+                    inherit (builder)
+                      enable
+                      name
+                      guestSystem
+                      cpus
+                      memory
+                      disk
+                      ;
+                    packageName = builder.package.name;
+                    packageDrvPath = builtins.unsafeDiscardStringContext builder.package.drvPath;
+                  };
+                  fabro = {
+                    inherit (lima)
+                      enable
+                      name
+                      hostname
+                      guestSystem
+                      cpus
+                      memory
+                      disk
+                      mounts
+                      _mountTags
+                      ;
+                    packageName = lima.package.name;
+                    packageDrvPath = builtins.unsafeDiscardStringContext lima.package.drvPath;
+                    agent =
+                      if agent == null then
+                        null
+                      else
+                        {
+                          label = agent.config.Label;
+                          programArgument = builtins.unsafeDiscardStringContext "${builtins.head agent.config.ProgramArguments}";
+                          limaHome = agent.config.EnvironmentVariables.LIMA_HOME;
+                        };
+                  };
+                }
+              );
+            in
             pkgs.runCommand "lima-vm-service"
               {
-                nativeBuildInputs = [
-                  pkgs.nix
-                  pkgs.nodejs
-                ];
+                nativeBuildInputs = [ pkgs.nodejs ];
+                LIMA_PERSONAL_RENDER = render;
               }
               ''
-                export HOME=$(mktemp -d)
-                export NIX_CONFIG="experimental-features = nix-command flakes"
-                cp -R ${./.} source
-                chmod -R u+w source
-                cd source
-                node --test tests/lima-vm/
+                node --test ${./tests/lima-vm}/personal-host.test.js
                 touch $out
               '';
 
@@ -4089,10 +4148,15 @@
                           "pi-packages-fixture"
                         ];
                       };
+                      builders = {
+                        aarch64-darwin = [ "lima-vm-fixture" ];
+                        aarch64-linux = [ "lima-vm-fixture" ];
+                      };
                     }
                   );
                   dag = pkgs.writeText "flake-layout-dag.json" (
                     builtins.toJSON {
+                      builders = [ "packages" ];
                       fly = [ ];
                       agentmemory = [ "packages" ];
                       home-base = [ "packages" ];
@@ -4293,12 +4357,15 @@
             pkgs.runCommand "lima-vm-config-validate"
               {
                 configYaml = limaConfigYaml;
-                nativeBuildInputs = [ pkgs.unstable.lima ];
+                nativeBuildInputs = [ pkgs.unstable.lima pkgs.gnugrep ];
               }
               ''
                 export HOME=$(mktemp -d)
                 export USER=nix
                 limactl validate "$configYaml"
+                grep -Eq "echo '?fabro'? >/proc/sys/kernel/hostname" "$configYaml"
+                grep -Fq 'location: ~/.local/state/fabro' "$configYaml"
+                grep -Fq 'mountPoint: /var/lib/fabro' "$configYaml"
                 touch $out
               '';
 
@@ -4740,7 +4807,7 @@
       # qcow-efi boot image for the fabro Lima VM guest (`system.build.qcow-efi`
       # on nixosConfigurations.fabro-vm), the same format nixos-lima builds its
       # release images with. The personal host boots the pinned upstream
-      # RELEASE image by default (home-manager/common/lima-vm.nix `image`
+      # RELEASE image by default (flakes/builders/modules/lima-vm.nix `image`
       # default); switch that module's `image.location` to this output's
       # `nixos.qcow2` store path (digest null) once the image can be built.
       packages.aarch64-linux.fabro-vm-image =

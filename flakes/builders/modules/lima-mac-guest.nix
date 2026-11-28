@@ -114,7 +114,7 @@ let
     '';
   };
 
-  deployScript = pkgs.callPackage ../../scripts/mac-builder-deploy.nix { };
+  deployScript = pkgs.callPackage ../scripts/mac-builder-deploy.nix { };
 in
 {
   options.virtualisation.limaMacGuest = {
