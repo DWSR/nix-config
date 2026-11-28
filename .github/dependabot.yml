@@ -19,7 +19,7 @@ updates:
 
   - package-ecosystem: gomod
     directories:
-      - /scripts/gh-stack-mcp
+      - /flakes/mcp/pkgs/gh-stack-mcp
       - /scripts/git-mcp-secure-enclave-signer
       - /scripts/mcpproxy-purge-tool-calls
     schedule:
@@ -31,13 +31,13 @@ updates:
     directories:
       - /home-manager/common/extensions/pi-mcpproxy-go
       - /overlays/agentmemory-deps
-      - /overlays/gcloud-mcp
-      - /overlays/git-mcp-server
+      - /flakes/mcp/pkgs/gcloud-mcp
+      - /flakes/mcp/pkgs/git-mcp-server
       - /overlays/litellm-prisma
-      - /overlays/observability-mcp
+      - /flakes/mcp/pkgs/observability-mcp
       - /overlays/obsidian-importer-deps
       - /overlays/opencode-cost-diagnosis-deps
-      - /overlays/storage-mcp
+      - /flakes/mcp/pkgs/storage-mcp
       - /scripts/rpiv-todo
       - /flakes/home-base/tests/tailscale-serve
       - /flakes/home-base/tests/git-clone-isolation
@@ -67,6 +67,7 @@ updates:
       - /flakes/fly/tests/consumer
       - /flakes/home-base
       - /flakes/macos-desktop
+      - /flakes/mcp
       - /flakes/nixvim
       - /flakes/omlx
       - /flakes/packages

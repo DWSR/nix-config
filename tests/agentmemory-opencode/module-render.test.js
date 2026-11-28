@@ -17,7 +17,7 @@ const mcpModuleSource = fs.readFileSync(
   'utf8',
 );
 const mcpOverlaySource = fs.readFileSync(
-  path.join(repoRoot, 'overlays/mcp-servers.nix'),
+  path.join(repoRoot, 'flakes/mcp/pkgs/mcp-servers.nix'),
   'utf8',
 );
 const commonDefaultSource = fs.readFileSync(

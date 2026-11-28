@@ -158,7 +158,7 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
 
 ## Agent stack and VM dependencies
 
-- [ ] 24. Register the MCP package surface
+- [x] 24. Register the MCP package surface
   - Carve the OpenCode diagnosis and Obsidian deps out of the mixed overlay without changing their consumers. Move MCP packages and their sources into the area with its existing package proof.
   - Done when the package proof builds and the old overlay yields the same package versions and sources.
   - _Boundary: `flakes/mcp/` packages, `overlays/mcp-servers.nix`, MCP sources, transitional foreign deps, `flake.nix`, `flake.lock`_
@@ -359,3 +359,4 @@ Use the design's [migration rules](design.md#integration-and-migration-notes) in
 - `flakes/macos-desktop` owns Hammerspoon packaging/annotations/keybindings and the Deskflow renderer/module/fixtures plus host-free render and native package checks; root keeps the real-host wiring/semantic/watchdog checks and aliases the area checks. The root keybindings alias uses the same derivation in the root pin context; only standalone source-path naming differs. The pre-existing `tests/git-mcp/hm-render.test.js` terminal-attrset failure reproduces at HEAD and is unrelated.
 - The remaining fixture-only desktop suites (mock-HS/runtime, C helper, LuaLS positive/negative, consumer fixtures) now live in `flakes/macos-desktop`; root keeps semantic checks over actual host Lua and all wiring/watchdog subjects/gates. The watchdog helper receives the area `definitionSource` so its output differs only by the moved helper store path.
 - Task 23 moved the vendored `overlays/omlx/uv.lock` (4,702 lines) into `flakes/omlx`; the byte-identical move is an explicit task-23 deliverable that exceeds the design's soft diff cap. Root/area/host `pkgs.omlx` drvPaths compare equal, root keeps the only exported `omlx-service` selector (three systems), and the area adds an unexported `omlx-package` artifact proof. The pre-existing full-flake-check failure at `apps.aarch64-linux.opencode-nono-validate` (invalid `channel-rust-1.95.0.toml.drv`) reproduces at HEAD and is not a slice regression.
+- `flakes/mcp` owns the MCP package overlay, vendored npm locks, the GitHub MCP patch and the `gh-stack-mcp` Go source (moved out of `scripts/`); `overlays/transitional-deps.nix` keeps the Obsidian importer and OpenCode diagnosis deps at root with unchanged attrs until their consumers move. Root re-exports only `github-mcp-server`; the area's `mcp-packages` provenance check stays area-only. All 14 MCP packages plus both foreign deps matched their HEAD drvPaths in the production overlay stack on all three systems.

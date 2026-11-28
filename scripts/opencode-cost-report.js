@@ -27,7 +27,7 @@
  * Invoked from `scripts/opencode-cost-report.nix`, which is a
  * `writeShellApplication` that sets NODE_PATH to the vendored deps
  * tree produced by `pkgs.opencode-cost-diagnosis-deps`
- * (overlays/mcp-servers.nix) and execs `node` against this file.
+ * (overlays/transitional-deps.nix) and execs `node` against this file.
  *
  * Design references:
  *   - design.md SQLite Reader component (lines 408-540)

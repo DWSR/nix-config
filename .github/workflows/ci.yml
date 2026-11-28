@@ -546,10 +546,24 @@ jobs:
             "aarch64-linux": [
               "omlx-service"
             ]
+          },
+          "mcp": {
+            "aarch64-darwin": [
+              "github-mcp-server",
+              "mcp-packages"
+            ],
+            "x86_64-darwin": [
+              "github-mcp-server",
+              "mcp-packages"
+            ],
+            "aarch64-linux": [
+              "github-mcp-server",
+              "mcp-packages"
+            ]
           }
         }
       AREA_DAG: |
-        {"fly": [], "home-base": ["packages"], "macos-desktop": [], "nixvim": ["packages"], "omlx": ["packages"], "packages": [], "sqlite-backup": ["packages"]}
+        {"fly": [], "home-base": ["packages"], "macos-desktop": [], "mcp": ["packages"], "nixvim": ["packages"], "omlx": ["packages"], "packages": [], "sqlite-backup": ["packages"]}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1

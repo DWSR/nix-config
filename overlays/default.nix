@@ -1,6 +1,7 @@
 { inputs, ... }:
 let
-  mcpServers = import ./mcp-servers.nix { inherit inputs; };
+  mcpServers = inputs.area-mcp.overlays.mcp;
+  transitionalDeps = import ./transitional-deps.nix;
   zellijPlugins = inputs.area-home-base.overlays.zellij-plugins;
   editor = inputs.area-nixvim.overlays.editor;
   misc = import ./misc.nix { inherit inputs; };
@@ -62,6 +63,7 @@ in
   custom-packages =
     final: prev:
     (mcpServers final prev)
+    // (transitionalDeps final prev)
     // (zellijPlugins final prev)
     // (misc final prev)
     // (macosDesktop final prev)

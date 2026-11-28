@@ -123,6 +123,20 @@
       inputs.pyproject-build-systems.follows = "pyproject-build-systems";
     };
 
+    # MCP package area (spec flake-repository-layout, task 24): the MCP
+    # server package definitions, their vendored npm/Go sources, and the
+    # existing package proof live in `flakes/mcp/`. Root delegates the
+    # package overlay through `custom-packages`; the OpenCode diagnosis and
+    # Obsidian dependency trees stay in the root transitional overlay until
+    # their consumers move. Every external pin follows the root so standing
+    # alone and composed package contexts stay identical.
+    area-mcp = {
+      url = "path:./flakes/mcp";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
+      inputs.packages.follows = "area-packages";
+    };
+
     # Sandbox image builder for the fabro Lima VM guest
     # (configurations/fabro-vm): the pinned pdtpartners/nix-snapshotter,
     # consumed through its `overlays.default` so the guest's
@@ -1083,11 +1097,11 @@
                   export GOTOOLCHAIN=local
                   cp -R ${./.} source
                   chmod -R u+w source
-                  mkdir -p source/scripts/gh-stack-mcp/vendor
-                  cp -R "$goModules"/. source/scripts/gh-stack-mcp/vendor/
-                  chmod -R u+w source/scripts/gh-stack-mcp/vendor
+                  mkdir -p source/flakes/mcp/pkgs/gh-stack-mcp/vendor
+                  cp -R "$goModules"/. source/flakes/mcp/pkgs/gh-stack-mcp/vendor/
+                  chmod -R u+w source/flakes/mcp/pkgs/gh-stack-mcp/vendor
                   (
-                    cd source/scripts/gh-stack-mcp
+                    cd source/flakes/mcp/pkgs/gh-stack-mcp
                     go test -mod=vendor ./...
                   )
                   cd source
@@ -3616,8 +3630,6 @@
                 touch $out
               '';
 
-          inherit (pkgs) github-mcp-server;
-
           grep-app-mcp =
             pkgs.runCommand "grep-app-mcp"
               {
@@ -3986,6 +3998,20 @@
                         x86_64-darwin = [ "omlx-service" ];
                         aarch64-linux = [ "omlx-service" ];
                       };
+                      mcp = {
+                        aarch64-darwin = [
+                          "github-mcp-server"
+                          "mcp-packages"
+                        ];
+                        x86_64-darwin = [
+                          "github-mcp-server"
+                          "mcp-packages"
+                        ];
+                        aarch64-linux = [
+                          "github-mcp-server"
+                          "mcp-packages"
+                        ];
+                      };
                     }
                   );
                   dag = pkgs.writeText "flake-layout-dag.json" (
@@ -3993,6 +4019,7 @@
                       fly = [ ];
                       home-base = [ "packages" ];
                       macos-desktop = [ ];
+                      mcp = [ "packages" ];
                       nixvim = [ "packages" ];
                       omlx = [ "packages" ];
                       packages = [ ];
@@ -4073,6 +4100,17 @@
               origin = "omlx";
               names = [ "omlx-service" ];
               source = inputs.area-omlx.checks.${system};
+            };
+            # The MCP package surface moved to the mcp area (spec
+            # flake-repository-layout, task 24; Requirements 2.2, 3.2, 4.1,
+            # 5.4). The published package proof keeps its original
+            # three-system availability and aliases the area derivation in
+            # the root pin context; the new area-only metadata check is not
+            # re-exported.
+            mcp = compat.reExport {
+              origin = "mcp";
+              names = [ "github-mcp-server" ];
+              source = inputs.area-mcp.checks.${system};
             };
             # Trailing system-gated check groups are named origins too, so a
             # name claimed by both a gated group and an area export fails
