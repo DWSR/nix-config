@@ -229,6 +229,37 @@
       },
       "parent": []
     },
+    "area-pi": {
+      "inputs": {
+        "home-manager": [
+          "home-manager"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nixpkgs-unstable": [
+          "nixpkgs-unstable"
+        ],
+        "packages": [
+          "area-packages"
+        ],
+        "pi": [
+          "pi"
+        ],
+        "sdd": [
+          "area-sdd"
+        ]
+      },
+      "locked": {
+        "path": "./flakes/pi",
+        "type": "path"
+      },
+      "original": {
+        "path": "./flakes/pi",
+        "type": "path"
+      },
+      "parent": []
+    },
     "area-sdd": {
       "inputs": {
         "nixpkgs": [
@@ -1420,6 +1451,7 @@
         "area-nixvim": "area-nixvim",
         "area-omlx": "area-omlx",
         "area-packages": "area-packages",
+        "area-pi": "area-pi",
         "area-sdd": "area-sdd",
         "area-sqlite-backup": "area-sqlite-backup",
         "darwin": "darwin",

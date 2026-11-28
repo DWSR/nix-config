@@ -15,7 +15,7 @@ picked up before the ecosystem has had time to notice it.
   ``cooldown.default-days`` is at least seven.
 
 Vendored lockfiles that have no manifest next to them (for example the
-upstream ``package-lock.json`` copies under ``scripts/pi-lens``) are pinned
+upstream ``package-lock.json`` copies under ``flakes/pi/pkgs/pi-lens``) are pinned
 snapshots: nothing resolves a version there, so no package-manager config
 applies.
 
