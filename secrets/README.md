@@ -527,7 +527,7 @@ nix shell --impure --expr 'let
     system = builtins.currentSystem;
     config.allowUnfree = true;
   };
-in import ./scripts/linux-builder-sync-from-1password.nix { inherit pkgs; }' \
+in import ./flakes/builders/scripts/linux-builder-sync-from-1password.nix { inherit pkgs; }' \
   -c linux-builder-sync-from-1password
 ```
 
@@ -537,7 +537,7 @@ runtime input is unfree. The flake does not register
 is the supported form; the design's `## Operator Provisioning` table names the
 builder sync as a flake app, and that app registration is tracked separately.
 The invocation above evaluates the same
-`scripts/linux-builder-sync-from-1password.nix` derivation the app will expose.
+`flakes/builders/scripts/linux-builder-sync-from-1password.nix` derivation the app will expose.
 
 `nix run '.#fabro-sync-from-1password'` separately mirrors the Fabro guest's
 `linux-builder-client-key` into `secrets/fabro.fabro.yaml` with the rest of
@@ -719,7 +719,7 @@ Run this after the builder is deployed, the pin is committed, both clients
 have switched, and the tailnet grants are active. Every check is read-only
 except the no-fallback check, which stops and restarts the builder.
 
-The checked-in `scripts/linux-builder-live-validate.nix` harness automates
+The checked-in `flakes/builders/scripts/linux-builder-live-validate.nix` harness automates
 the sequence below and appends its observations to
 `.kiro/specs/create-a-linux-nix-remote-builder-instance/live-validation-7.md`.
 Run it on the personal Mac after the steps above:
@@ -728,7 +728,7 @@ Run it on the personal Mac after the steps above:
 nix build --impure --no-link --print-out-paths --expr 'let
   flake = builtins.getFlake (toString ./.);
   pkgs = import flake.inputs.nixpkgs { system = builtins.currentSystem; };
-in import ./scripts/linux-builder-live-validate.nix { inherit pkgs; }'
+in import ./flakes/builders/scripts/linux-builder-live-validate.nix { inherit pkgs; }'
 # then run <result>/bin/linux-builder-live-validate --confirm-live-state-changes
 ```
 
@@ -1398,7 +1398,7 @@ should get its own spec rather than expanding this pipeline.
 
 - `scripts/bootstrap-nix-github-token.sh` — no-Nix 1Password seeder
   for the Nix GitHub access-token file.
-- `scripts/linux-builder-sync-from-1password.nix` — builder and personal
+- `flakes/builders/scripts/linux-builder-sync-from-1password.nix` — builder and personal
   Linux-builder client store sync from the 1Password sources above.
 - Repo-root `.sops.yaml` — the recipient policy file.
 - `.kiro/specs/create-a-linux-nix-remote-builder-instance/design.md` —

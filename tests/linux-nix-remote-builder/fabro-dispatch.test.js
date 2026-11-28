@@ -34,7 +34,7 @@ function buildRenderer() {
       `let
         flake = builtins.getFlake (toString ${JSON.stringify(repoRoot)});
         pkgs = flake.inputs.nixpkgs.legacyPackages.\${builtins.currentSystem};
-      in (import ./scripts/fabro-darwin-machines.nix { inherit pkgs; }).text`,
+      in (import ./flakes/builders/scripts/fabro-darwin-machines.nix { inherit pkgs; }).text`,
     ],
     { cwd: repoRoot, encoding: 'utf8', timeout: 300_000 },
   );
