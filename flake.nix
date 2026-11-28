@@ -88,6 +88,7 @@
     area-macos-desktop = {
       url = "path:./flakes/macos-desktop";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.home-manager.follows = "home-manager";
     };
 
     # Sandbox image builder for the fabro Lima VM guest
@@ -832,24 +833,12 @@
           # with no host switch or Accessibility grant (Req 4.1, 4.4).
           hammerspoonChecks = pkgs.lib.optionalAttrs (system == "aarch64-darwin") (
             let
-              hsFixtures = import inputs.area-macos-desktop.lib.hammerspoonFixtures;
               mkSemanticCheck = inputs.area-macos-desktop.lib.mkHammerspoonSemanticCheck {
                 inherit pkgs;
                 inherit (pkgs) lib;
               };
-              renderHammerspoon = inputs.area-macos-desktop.lib.renderHammerspoon {
-                inherit (pkgs) lib;
-              };
-              deskflowProcessSnapshot =
-                pkgs.callPackage ./home-manager/common/hammerspoon-deskflow-watchdog/process-snapshot.nix
-                  { };
-              deskflowWatchdogRenderTest = import ./tests/hammerspoon-deskflow-watchdog/render.test.nix {
-                inherit pkgs;
-              };
-              deskflowWatchdogModuleTest = import ./tests/hammerspoon-deskflow-watchdog/module.test.nix {
-                inherit pkgs;
-                inherit (inputs) home-manager;
-              };
+              areaChecks = inputs.area-macos-desktop.checks.${system};
+              deskflowProcessSnapshot = inputs.area-macos-desktop.lib.mkDeskflowProcessSnapshot pkgs;
               timezoneMenubarTimezones = [
                 {
                   label = "Toronto";
@@ -864,192 +853,29 @@
                   timeZone = "America/Vancouver";
                 }
               ];
-              timezoneMenubarContribution = import ./home-manager/common/hammerspoon-timezone-menubar/render.nix timezoneMenubarTimezones;
-              timezoneMenubarRenderTest = import ./tests/hammerspoon-timezone-menubar/render.test.nix {
-                inherit pkgs;
-              };
-              timezoneMenubarModuleTest = import ./tests/hammerspoon-timezone-menubar/module.test.nix {
-                inherit pkgs;
-                inherit (inputs) home-manager;
-              };
-              renderDeskflowWatchdog = import ./home-manager/common/hammerspoon-deskflow-watchdog/render.nix {
+              renderDeskflowWatchdog = inputs.area-macos-desktop.lib.renderDeskflowWatchdog {
                 trustedSnapshotHelper = deskflowProcessSnapshot;
               };
               watchdogIntegration = import ./checks/integration/watchdog.nix {
                 inherit pkgs;
               };
-              deskflowWatchdogServerContribution = renderDeskflowWatchdog {
-                role = "server";
-                snapshotCommand = "${deskflowProcessSnapshot}/bin/deskflow-process-snapshot";
-              };
-              deskflowWatchdogSemanticConfig = {
-                keybindings = [ ];
-                extraConfig = deskflowWatchdogServerContribution;
-                reloadOnConfigChange = true;
-              };
-              deskflowWatchdogSemantic = mkSemanticCheck deskflowWatchdogSemanticConfig;
-              deskflowWatchdogBogusApi = "deskflowWatchdogBogusApi";
-              deskflowWatchdogBogusInit = pkgs.writeText "hammerspoon-deskflow-watchdog-bogus.lua" (
-                renderHammerspoon (
-                  deskflowWatchdogSemanticConfig
-                  // {
-                    extraConfig = deskflowWatchdogServerContribution + ''
-                      hs.${deskflowWatchdogBogusApi}.start()
-                    '';
-                  }
-                )
-              );
-              # The negative check re-runs the SAME lua-language-server gate as
-              # mkSemanticCheck on the bogus fixture. semantic-check.nix keeps its
-              # `.luarc.json` internal, so the keys are mirrored here: annotations
-              # as workspace.library, `hs` deliberately NOT a declared global (so
-              # member-checking stays on), undefined-field/global forced to Error,
-              # checkThirdParty=false to stay offline.
-              bogusInit = pkgs.writeText "hammerspoon-init-bogus.lua" (renderHammerspoon hsFixtures.bogus);
-              negativeLuarc = pkgs.writeText "hammerspoon-luarc-negative.json" (
-                builtins.toJSON {
-                  runtime.version = "Lua 5.4";
-                  workspace = {
-                    library = [ "${pkgs.hammerspoonHsAnnotations}" ];
-                    checkThirdParty = false;
-                  };
-                  diagnostics.severity = {
-                    "undefined-field" = "Error";
-                    "undefined-global" = "Error";
-                  };
-                }
-              );
             in
             {
-              hammerspoon-package = inputs.area-macos-desktop.checks.${system}.hammerspoon-package;
-
-              hammerspoon-deskflow-watchdog-tests =
-                pkgs.runCommand "hammerspoon-deskflow-watchdog-tests"
-                  {
-                    nativeBuildInputs = [ pkgs.lua5_4 ];
-                    processSnapshot = deskflowProcessSnapshot;
-                  }
-                  ''
-                    test -x "$processSnapshot/bin/deskflow-process-snapshot"
-                    lua ${./.}/tests/hammerspoon-deskflow-watchdog/fixtures.test.lua
-                    lua ${./.}/tests/hammerspoon-deskflow-watchdog/model.test.lua
-                    lua ${./.}/tests/hammerspoon-deskflow-watchdog/fake-hs.test.lua
-                    lua ${./.}/tests/hammerspoon-deskflow-watchdog/runtime.test.lua
-                    touch "$out"
-                  '';
-
-              hammerspoon-deskflow-watchdog-render =
-                pkgs.runCommand "hammerspoon-deskflow-watchdog-render"
-                  {
-                    moduleTest = deskflowWatchdogModuleTest;
-                    renderTest = deskflowWatchdogRenderTest;
-                  }
-                  ''
-                    test -e "$moduleTest"
-                    test -e "$renderTest"
-                    touch "$out"
-                  '';
-
-              hammerspoon-deskflow-watchdog-semantic =
-                pkgs.runCommand "hammerspoon-deskflow-watchdog-semantic"
-                  {
-                    nativeBuildInputs = [ pkgs.lua-language-server ];
-                    positiveSemantic = deskflowWatchdogSemantic;
-                  }
-                  ''
-                    set -eu
-
-                    test -e "$positiveSemantic"
-
-                    export HOME="$(mktemp -d)"
-                    export XDG_CACHE_HOME="$(mktemp -d)"
-
-                    work="$(mktemp -d)"
-                    mkdir -p "$work/ws" "$work/log" "$work/meta"
-                    cp ${deskflowWatchdogBogusInit} "$work/ws/init.lua"
-                    cp ${negativeLuarc} "$work/ws/.luarc.json"
-
-                    status=0
-                    diagnostics="$(lua-language-server --check "$work/ws" \
-                      --configpath "$work/ws/.luarc.json" \
-                      --logpath "$work/log" \
-                      --metapath "$work/meta" \
-                      --checklevel=Error 2>&1)" || status=$?
-
-                    printf '%s\n' "$diagnostics"
-
-                    if [ "$status" -eq 0 ]; then
-                      echo "Deskflow watchdog semantic negative check FAILED: lua-language-server accepted hs.${deskflowWatchdogBogusApi}." >&2
-                      exit 1
-                    fi
-
-                    if ! printf '%s' "$diagnostics" | grep -qF 'Undefined field `${deskflowWatchdogBogusApi}`.' \
-                      || ! printf '%s' "$diagnostics" | grep -qF '(undefined-field)'; then
-                      echo "Deskflow watchdog semantic negative check FAILED: expected undefined-field diagnostic for '${deskflowWatchdogBogusApi}':" >&2
-                      printf '%s\n' "$diagnostics" >&2
-                      exit 1
-                    fi
-
-                    touch "$out"
-                  '';
-
-              # Positive (5.2): build the REAL mkSemanticCheck on a valid
-              # representative fixture. `nix flake check` building this derivation
-              # IS the proof that a valid rendered config passes the LuaLS
-              # member-checking gate. Hermetic + aarch64-gated (5.5); no host or
-              # Accessibility grant (4.4).
-              hammerspoon-config-semantic = mkSemanticCheck hsFixtures.validMulti;
-
-              # Negative (5.4): a check that PASSES only when the bogus fixture is
-              # REJECTED. A failing build cannot be a passing check, and recursive
-              # nix is unavailable in the flake-check sandbox, so this re-runs the
-              # gate's `lua-language-server --check` on the bogus fixture's rendered
-              # config and asserts a non-zero exit naming the nonexistent symbol
-              # (`undefined-field` 'bogusModule'). Offline + host-free (5.5/4.4).
-              hammerspoon-config-semantic-rejects-bogus =
-                pkgs.runCommand "hammerspoon-config-semantic-rejects-bogus"
-                  {
-                    nativeBuildInputs = [ pkgs.lua-language-server ];
-                  }
-                  ''
-                    set -eu
-
-                    # Redirect every writable path LuaLS touches into build-temp:
-                    # the store install dir is read-only. mktemp honours $TMPDIR,
-                    # so no /tmp literal is used (mirrors semantic-check.nix).
-                    export HOME="$(mktemp -d)"
-                    export XDG_CACHE_HOME="$(mktemp -d)"
-
-                    work="$(mktemp -d)"
-                    mkdir -p "$work/ws" "$work/log" "$work/meta"
-                    cp ${bogusInit} "$work/ws/init.lua"
-                    cp ${negativeLuarc} "$work/ws/.luarc.json"
-
-                    # Same invocation the gate uses; capture its exit + output
-                    # instead of letting a non-zero exit abort the build.
-                    status=0
-                    diagnostics="$(lua-language-server --check "$work/ws" \
-                      --configpath "$work/ws/.luarc.json" \
-                      --logpath "$work/log" \
-                      --metapath "$work/meta" \
-                      --checklevel=Error 2>&1)" || status=$?
-
-                    printf '%s\n' "$diagnostics"
-
-                    if [ "$status" -eq 0 ]; then
-                      echo "NEGATIVE semantic check FAILED: lua-language-server accepted the nonexistent hs symbol (exit 0); the bogus fixture was NOT rejected." >&2
-                      exit 1
-                    fi
-
-                    if ! printf '%s' "$diagnostics" | grep -qF 'bogusModule'; then
-                      echo "NEGATIVE semantic check FAILED: bogus fixture rejected (exit $status) but the diagnostic did not name 'bogusModule':" >&2
-                      printf '%s\n' "$diagnostics" >&2
-                      exit 1
-                    fi
-
-                    echo "NEGATIVE semantic check PASSED: nonexistent hs symbol rejected (exit $status; undefined-field naming bogusModule)."
-                    touch "$out"
-                  '';
+              # The fixture-only suites moved to the area; these published
+              # names alias the area checks in the root pin context and keep
+              # their original aarch64-darwin gate.
+              inherit (areaChecks)
+                hammerspoon-package
+                hammerspoon-deskflow-watchdog-tests
+                hammerspoon-deskflow-watchdog-render
+                hammerspoon-deskflow-watchdog-semantic
+                hammerspoon-config-semantic
+                hammerspoon-config-semantic-rejects-bogus
+                hammerspoon-caffeinate-semantic
+                hammerspoon-brightness-ac-semantic
+                hammerspoon-timezone-menubar-tests
+                hammerspoon-timezone-menubar-semantic
+                ;
 
               # Live mic-mute semantic check — design "Components and Interfaces →
               # Verification → #### Verification" `hammerspoon-mic-mute-semantic`
@@ -1058,8 +884,8 @@
               # the framework's real `mkSemanticCheck` gate. Building it proves the
               # mic-mute Lua references only existing `hs` symbols (Req 6.1);
               # aarch64-gated and host-free, with no Hammerspoon install, run, or
-              # Accessibility grant (Req 6.3). The framework checks above are
-              # unchanged.
+              # Accessibility grant (Req 6.3). The fixture-only checks live in
+              # the area.
               hammerspoon-mic-mute-semantic = mkSemanticCheck {
                 inherit
                   (self.darwinConfigurations."Brandons-MacBook-Pro".config.home-manager.users.brandonmcnama.home.hammerspoon
@@ -1068,51 +894,6 @@
                   extraConfig
                   reloadOnConfigChange
                   ;
-              };
-
-              # Isolated caffeinate semantic check — design "#### Verification"
-              # `hammerspoon-caffeinate-semantic` bullet. Feeds an ISOLATED caffeinate
-              # cfg (empty keybindings, extraConfig = the caffeinate.lua) through the
-              # framework's real `mkSemanticCheck`. Building it proves the caffeinate
-              # Lua references only existing `hs.*` symbols (Req 7.1). Isolated input
-              # keeps ownership independent of the mic-mute consumer. aarch64-gated,
-              # host-free (Req 7.4); the framework + mic-mute checks are unchanged.
-              hammerspoon-caffeinate-semantic = mkSemanticCheck {
-                keybindings = [ ];
-                extraConfig = builtins.readFile ./home-manager/common/hammerspoon-caffeinate/caffeinate.lua;
-                reloadOnConfigChange = true;
-              };
-
-              # Isolated brightness-on-AC semantic check — mirrors
-              # `hammerspoon-caffeinate-semantic`. Feeds an ISOLATED cfg (empty
-              # keybindings, extraConfig = the brightness-ac.lua) through the
-              # framework's real `mkSemanticCheck`. Building it proves the
-              # brightness-ac Lua references only existing `hs.*` symbols
-              # (hs.battery.powerSource, hs.battery.watcher.new, hs.brightness.set),
-              # independent of whether any host enables the consumer. aarch64-gated,
-              # host-free; the framework + other consumer checks are unchanged.
-              hammerspoon-brightness-ac-semantic = mkSemanticCheck {
-                keybindings = [ ];
-                extraConfig = builtins.readFile ./home-manager/common/hammerspoon-brightness-ac/brightness-ac.lua;
-                reloadOnConfigChange = true;
-              };
-
-              hammerspoon-timezone-menubar-tests =
-                pkgs.runCommand "hammerspoon-timezone-menubar-tests"
-                  {
-                    moduleTest = timezoneMenubarModuleTest;
-                    renderTest = timezoneMenubarRenderTest;
-                  }
-                  ''
-                    test -e "$moduleTest"
-                    test -e "$renderTest"
-                    touch "$out"
-                  '';
-
-              hammerspoon-timezone-menubar-semantic = mkSemanticCheck {
-                keybindings = [ ];
-                extraConfig = timezoneMenubarContribution;
-                reloadOnConfigChange = true;
               };
 
               # Hammerspoon base and consumer host assertions live in the root
@@ -1141,6 +922,7 @@
               };
 
               hammerspoon-deskflow-watchdog-wiring = watchdogIntegration.mkHammerspoonDeskflowWatchdogWiring {
+                definitionSource = inputs.area-macos-desktop.homeManagerModules.hammerspoon-deskflow-watchdog;
                 inherit
                   deskflowProcessSnapshot
                   renderDeskflowWatchdog
@@ -4146,8 +3928,17 @@
                         aarch64-darwin = [
                           "deskflow-render"
                           "hammerspoon-annotations"
+                          "hammerspoon-brightness-ac-semantic"
+                          "hammerspoon-caffeinate-semantic"
+                          "hammerspoon-config-semantic"
+                          "hammerspoon-config-semantic-rejects-bogus"
+                          "hammerspoon-deskflow-watchdog-render"
+                          "hammerspoon-deskflow-watchdog-semantic"
+                          "hammerspoon-deskflow-watchdog-tests"
                           "hammerspoon-keybindings"
                           "hammerspoon-package"
+                          "hammerspoon-timezone-menubar-semantic"
+                          "hammerspoon-timezone-menubar-tests"
                         ];
                         x86_64-darwin = [
                           "deskflow-render"

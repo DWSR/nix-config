@@ -12,8 +12,8 @@ let
     };
   };
   modules = [
-    ../../flakes/macos-desktop/modules/hammerspoon-keybindings/default.nix
-    ../../home-manager/common/hammerspoon-timezone-menubar/default.nix
+    ../../modules/hammerspoon-keybindings/default.nix
+    ../../modules/hammerspoon-timezone-menubar/default.nix
     testHome
   ];
   homeManagerPath = home-manager.outPath;

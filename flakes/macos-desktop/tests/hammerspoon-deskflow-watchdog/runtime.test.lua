@@ -1,7 +1,7 @@
 local source = debug.getinfo(1, "S").source
 local testDirectory = assert(source:match("^@(.*/)"), "cannot locate runtime test directory")
-local runtimePath = testDirectory .. "../../home-manager/common/hammerspoon-deskflow-watchdog/runtime.lua"
-local modelPath = testDirectory .. "../../home-manager/common/hammerspoon-deskflow-watchdog/model.lua"
+local runtimePath = testDirectory .. "../../modules/hammerspoon-deskflow-watchdog/runtime.lua"
+local modelPath = testDirectory .. "../../modules/hammerspoon-deskflow-watchdog/model.lua"
 local fakeHsPath = testDirectory .. "fake-hs.lua"
 local fixturePath = testDirectory .. "fixtures.lua"
 

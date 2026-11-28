@@ -2,12 +2,13 @@
 # `mkHammerspoonDeskflowWatchdogWiring` function consumes the actual deployed
 # personal host declarations and the canonical process-snapshot helper;
 # `flake.nix` keeps the selector name and the aarch64-darwin gate. The
-# standalone C/Lua watchdog suites stay at root.
+# standalone C/Lua watchdog suites run in the `macos-desktop` area.
 { pkgs }:
 {
   mkHammerspoonDeskflowWatchdogWiring =
     {
       self,
+      definitionSource,
       deskflowProcessSnapshot,
       renderDeskflowWatchdog,
     }:
@@ -17,7 +18,7 @@
       expectedSnapshotCommandText = builtins.unsafeDiscardStringContext expectedSnapshotCommand;
       expectedSnapshotContext = builtins.getContext expectedSnapshotCommand;
       expectedSnapshotContextPaths = builtins.attrNames expectedSnapshotContext;
-      watchdogDefinitionSource = builtins.unsafeDiscardStringContext "${self.outPath}/home-manager/common/hammerspoon-deskflow-watchdog";
+      watchdogDefinitionSource = builtins.unsafeDiscardStringContext (toString definitionSource);
       count = needle: text: builtins.length (pkgs.lib.splitString needle text) - 1;
       canonicalRole =
         role:

@@ -1,6 +1,6 @@
 { pkgs }:
 let
-  render = import ../../home-manager/common/hammerspoon-timezone-menubar/render.nix;
+  render = import ../../modules/hammerspoon-timezone-menubar/render.nix;
   rendered = render [
     {
       label = "Toronto";
