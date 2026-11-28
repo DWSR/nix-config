@@ -85,6 +85,8 @@ SQLITE_BACKUP_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 OMLX_DARWIN_CHECKS = ["omlx-package", "omlx-service"]
 OMLX_OTHER_CHECKS = ["omlx-service"]
 OMLX_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
+MCP_CHECKS = ["github-mcp-server", "mcp-packages"]
+MCP_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 
 
 def load_module():
@@ -323,6 +325,9 @@ class MatrixEntrypointTests(unittest.TestCase):
                             "x86_64-darwin": OMLX_OTHER_CHECKS,
                             "aarch64-linux": OMLX_OTHER_CHECKS,
                         },
+                        "mcp": {
+                            system: MCP_CHECKS for system in MCP_SYSTEMS
+                        },
                     }
                 )
             )
@@ -331,6 +336,7 @@ class MatrixEntrypointTests(unittest.TestCase):
                 "home-base": ["packages"],
                 "macos-desktop": [],
                 "nixvim": ["packages"],
+                "mcp": ["packages"],
                 "omlx": ["packages"],
                 "packages": [],
                 "sqlite-backup": ["packages"],
@@ -348,6 +354,7 @@ class MatrixEntrypointTests(unittest.TestCase):
              ("home-base", "aarch64-darwin"), ("home-base", "aarch64-linux"),
              ("macos-desktop", "aarch64-darwin"), ("macos-desktop", "aarch64-linux"),
              ("nixvim", "aarch64-darwin"), ("nixvim", "aarch64-linux"),
+             ("mcp", "aarch64-darwin"), ("mcp", "aarch64-linux"),
              ("omlx", "aarch64-darwin"), ("omlx", "aarch64-linux"),
              ("packages", "aarch64-darwin"), ("packages", "aarch64-linux"),
              ("sqlite-backup", "aarch64-darwin"), ("sqlite-backup", "aarch64-linux")},
@@ -374,6 +381,8 @@ class MatrixEntrypointTests(unittest.TestCase):
         self.assertEqual(
             rows[("sqlite-backup", "aarch64-linux")]["checks"], SQLITE_BACKUP_LINUX_CHECKS
         )
+        self.assertEqual(rows[("mcp", "aarch64-darwin")]["checks"], MCP_CHECKS)
+        self.assertEqual(rows[("mcp", "aarch64-linux")]["checks"], MCP_CHECKS)
         self.assertEqual(
             rows[("omlx", "aarch64-darwin")]["checks"], OMLX_DARWIN_CHECKS
         )
@@ -447,11 +456,13 @@ class InventoryCrossCheckTests(unittest.TestCase):
             "x86_64-darwin": OMLX_OTHER_CHECKS,
             "aarch64-linux": OMLX_OTHER_CHECKS,
         })
+        self.assertEqual(checks["mcp"], {system: MCP_CHECKS for system in MCP_SYSTEMS})
         self.assertEqual(dag, {
             "fly": [],
             "home-base": ["packages"],
             "macos-desktop": [],
             "nixvim": ["packages"],
+            "mcp": ["packages"],
             "omlx": ["packages"],
             "packages": [],
             "sqlite-backup": ["packages"],
@@ -493,6 +504,10 @@ class InventoryCrossCheckTests(unittest.TestCase):
                 "aarch64-linux": OMLX_OTHER_CHECKS,
             },
         )
+        self.assertEqual(
+            flake_scope_inventory("mcp"),
+            {system: MCP_CHECKS for system in MCP_SYSTEMS},
+        )
         fly = load(REPO / "flakes" / "fly" / "area.json")
         self.assertEqual(fly["systems"], ["aarch64-linux"])
         home_base = load(REPO / "flakes" / "home-base" / "area.json")
@@ -507,6 +522,8 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(sqlite_backup["systems"], SQLITE_BACKUP_SYSTEMS)
         omlx = load(REPO / "flakes" / "omlx" / "area.json")
         self.assertEqual(omlx["systems"], OMLX_SYSTEMS)
+        mcp = load(REPO / "flakes" / "mcp" / "area.json")
+        self.assertEqual(mcp["systems"], MCP_SYSTEMS)
 
 
 class WorkflowContractTests(unittest.TestCase):
@@ -610,6 +627,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn('"macos-desktop": {', matrix)
         self.assertIn('"sqlite-backup": {', matrix)
         self.assertIn('"omlx": {', matrix)
+        self.assertIn('"mcp": {', matrix)
         area = self.text.split("\n  area-checks:\n", 1)[1].split("\n  fly-shell:\n", 1)[0]
         self.assertIn("matrix: ${{ fromJSON(needs.scope-matrix.outputs.matrix) }}", area)
         self.assertIn("runs-on: ${{ matrix.runner }}", area)

@@ -8,7 +8,7 @@
    A `writeShellApplication` pins the Node runtime via
   `runtimeInputs`, points `NODE_PATH` at the vendored deps tree
   produced by `pkgs.opencode-cost-diagnosis-deps` (Task 1.2, defined
-  in `overlays/mcp-servers.nix`), and execs Node against the
+  in `overlays/transitional-deps.nix`), and execs Node against the
   diagnostic's JS entry point.
 
    No per-host parameterisation: the diagnostic discovers opencode's

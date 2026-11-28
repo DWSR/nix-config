@@ -39,7 +39,7 @@ Given a URL or description of a tool the user wants installed, produce a working
 3. **Private Shopify taps stay `builtins.fetchGit`.** The `no-builtins-fetch` pre-commit hook excludes only `configurations/shopify/default.nix`. Do not convert those to flake inputs — `nix flake update` would fail on the personal machine that lacks Shopify git credentials.
 4. **Always `nix fmt` before concluding.** The `treefmt-nix` formatter wraps `nixfmt-rfc-style` and is surfaced as `nix fmt` at the flake root. Run it after every edit.
 5. **Verify both darwin configs evaluate.** `nix eval --raw '.#darwinConfigurations.ShopifyLaptop.system.drvPath'` and the same for `Brandons-MacBook-Pro`. Package additions applied via the common overlay must not break either host.
-6. **Place packages in the right file.** `overlays/mcp-servers.nix` for MCP servers. `flakes/home-base/overlays/zellij-plugins.nix` for zellij WASM plugins. `overlays/misc.nix` for everything else.
+6. **Place packages in the right file.** `flakes/mcp/pkgs/mcp-servers.nix` for MCP servers. `flakes/home-base/overlays/zellij-plugins.nix` for zellij WASM plugins. `overlays/misc.nix` for everything else.
 7. **Place consumers in the right file too.** `home-manager/common/default.nix → home.packages` for cross-machine tools. `configurations/shopify/home-manager/default.nix → home.packages` (or a nested module) for Shopify-only tools. `configurations/personal/home-manager/...` for personal-only.
 8. **Never add `fetchurl`/`fetchTarball`/`fetchGit` as `builtins.*` outside `configurations/shopify/default.nix`.** Use `pkgs.fetchurl` / `pkgs.fetchFromGitHub` / `inputs.<name>` instead. The pre-commit hook will fail the commit.
 9. **Don't commit on the user's behalf.** Produce the change, verify it, describe what you changed, and stop. The user commits.
@@ -75,7 +75,8 @@ Do not call AgentMemory REST endpoints directly or write memory data to files.
 ```nix
 { inputs, ... }:
 let
-  mcpServers = import ./mcp-servers.nix { inherit inputs; };
+  mcpServers = inputs.area-mcp.overlays.mcp;
+  transitionalDeps = import ./transitional-deps.nix;
   zellijPlugins = inputs.area-home-base.overlays.zellij-plugins;
   misc = import ./misc.nix { inherit inputs; };
 in
@@ -88,7 +89,11 @@ in
   };
 
   custom-packages =
-    final: prev: (mcpServers final prev) // (zellijPlugins final prev) // (misc final prev);
+    final: prev:
+    (mcpServers final prev)
+    // (transitionalDeps final prev)
+    // (zellijPlugins final prev)
+    // (misc final prev);
 
   shopify-packages = final: _prev: {
     opencode-shopify = ...; # wrapper around final.opencode-pinned
@@ -248,7 +253,7 @@ Use this explicitly at the start of every packaging task. Don't skip it.
 | Symptom | Root cause | Fix |
 |---|---|---|
 | `nix flake update` hangs / fails with auth error on the personal machine | Private Shopify repo accidentally promoted to flake input | Move back to `builtins.fetchGit` inside `configurations/shopify/default.nix`; add a `bump-shopify-taps` app entry |
-| `nix build` can't find the package | Added to wrong overlay (e.g., mcp-servers.nix for a non-MCP tool) | Move to `overlays/misc.nix` |
+| `nix build` can't find the package | Added to wrong overlay (e.g., flakes/mcp/pkgs/mcp-servers.nix for a non-MCP tool) | Move to `overlays/misc.nix` |
 | Works on ShopifyLaptop but fails on Brandons-MacBook-Pro | Used `final.opencode-shopify` or another Shopify-only overlay attr in common code | Use the common `final.opencode-pinned` or gate the reference behind a host check |
 | `pre-commit-check` fails: "No builtins.fetchGit/fetchTarball" | Used `builtins.fetchGit` outside `configurations/shopify/default.nix` | Switch to `pkgs.fetchFromGitHub` / flake input, or move the code into that file |
 | `nix flake check` fails on formatting | Forgot `nix fmt` | Run it, re-stage, re-check |

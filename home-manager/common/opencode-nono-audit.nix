@@ -20,7 +20,7 @@
   `home-manager/common/opencode-cost-diagnosis.nix`.
 
   The wrapper reaches `pkgs.opencode-cost-diagnosis-deps` (defined in
-  `overlays/mcp-servers.nix`) transparently via callPackage's
+  `overlays/transitional-deps.nix`) transparently via callPackage's
   auto-resolution — it is not parameterised here.
 */
 {

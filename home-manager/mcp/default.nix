@@ -529,7 +529,7 @@ let
     # base server so every host's agents perform git operations through MCP
     # instead of shelling out to `git` (the opencode-nono sandbox denies the
     # `git_config` group and ~/.config/git). The package wrapper
-    # (overlays/mcp-servers.nix) pins MCP_TRANSPORT_TYPE=stdio so the server
+    # (flakes/mcp/pkgs/mcp-servers.nix) pins MCP_TRANSPORT_TYPE=stdio so the server
     # never opens an HTTP listener. Here we pin the remaining posture:
     #   - MCP_SESSION_MODE=stateless: no per-session state retained.
     #   - STORAGE_PROVIDER_TYPE=in-memory: never write a `.storage` dir into

@@ -73,7 +73,7 @@ paths = [
   '''tests/fly-app/.*\.test\.py''',
   '''tests/binks-pr-review/hm-render\.test\.js''',
   '''tests/shopify-remote-builder/proxy\.test\.js''',
-  '''scripts/gh-stack-mcp/internal/stackmcp/.*_test\.go''',
+  '''flakes/mcp/pkgs/gh-stack-mcp/internal/stackmcp/.*_test\.go''',
   '''scripts/opencode-cost-report\.js''',
   '''secrets/README\.md''',
   '''scripts/fabro-sync-from-1password\.nix''',

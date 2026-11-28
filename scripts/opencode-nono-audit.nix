@@ -6,7 +6,7 @@
   `writeShellApplication` that pins the Node runtime via `runtimeInputs`,
   points `NODE_PATH` at the vendored deps tree produced by
   `pkgs.opencode-cost-diagnosis-deps` (defined in
-  `overlays/mcp-servers.nix`), and execs Node against the audit CLI's JS
+  `overlays/transitional-deps.nix`), and execs Node against the audit CLI's JS
   entry point.
 
   Two env vars are injected:

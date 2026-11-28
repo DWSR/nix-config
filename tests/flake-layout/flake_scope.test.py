@@ -263,6 +263,7 @@ class FlakeScopeTests(unittest.TestCase):
         sqlite_backup_linux = ["litestream-runtime-pin", "sqlite-backup-cli"]
         omlx_darwin = ["omlx-package", "omlx-service"]
         omlx_other = ["omlx-service"]
+        mcp = ["github-mcp-server", "mcp-packages"]
         inventories = {
             "checks": {
                 "fly": {"aarch64-linux": ["fly-app-image", "fly-app-module"]},
@@ -291,6 +292,11 @@ class FlakeScopeTests(unittest.TestCase):
                     "aarch64-linux": omlx_other,
                     "x86_64-darwin": omlx_other,
                 },
+                "mcp": {
+                    "aarch64-darwin": mcp,
+                    "aarch64-linux": mcp,
+                    "x86_64-darwin": mcp,
+                },
                 "packages": {
                     "aarch64-darwin": packages,
                     "aarch64-linux": packages,
@@ -302,6 +308,7 @@ class FlakeScopeTests(unittest.TestCase):
                 "home-base": ["packages"],
                 "macos-desktop": [],
                 "nixvim": ["packages"],
+                "mcp": ["packages"],
                 "omlx": ["packages"],
                 "packages": [],
                 "sqlite-backup": ["packages"],
@@ -320,10 +327,10 @@ class FlakeScopeTests(unittest.TestCase):
         report = json.loads(result.stdout)
         self.assertEqual(report["status"], "pass", report["failures"])
         self.assertEqual([area["id"] for area in report["areas"]],
-                         ["fly", "home-base", "macos-desktop", "nixvim", "omlx", "packages",
+                         ["fly", "home-base", "macos-desktop", "mcp", "nixvim", "omlx", "packages",
                           "sqlite-backup"])
-        self.assertEqual(report["checked"]["locks"], 7)
-        self.assertEqual(report["checked"]["manifests"], 7)
+        self.assertEqual(report["checked"]["locks"], 8)
+        self.assertEqual(report["checked"]["manifests"], 8)
         self.assertEqual(report["failures"], [])
 
     def test_cli_validate_fixture_fails_by_name_with_json_report(self):
