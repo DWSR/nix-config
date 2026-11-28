@@ -87,7 +87,7 @@ list ordering, prompt-cache-key default, model suggestion priority).
 
 ### LiteLLM header forwarding
 
-`configurations/fabro-vm/litellm.nix` drives
+`flakes/litellm/litellm.nix` drives
 `litellm_settings.model_group_settings.forward_client_headers_to_llm_api`
 from the catalog:
 
@@ -245,7 +245,7 @@ Notes:
 
 - The model map is `catalog.openCode.models` and the default is
   `catalog.openCode.defaultModel`, both generated from
-  `configurations/fabro-vm/litellm-catalog.nix`. Do not hand-edit the map:
+  `flakes/litellm/catalog.nix`. Do not hand-edit the map:
   a catalog edit reaches `opencode.json` at the next service restart.
 - The provider id **must start with `opencode`** (hence
   `opencode-litellm`); that is the entire mechanism for OpenCode's dynamic
@@ -282,7 +282,7 @@ identity (see "Session identity").
 
 ### Adding a model
 
-Add the model to `configurations/fabro-vm/litellm-catalog.nix`. Both client
+Add the model to `flakes/litellm/catalog.nix`. Both client
 surfaces are generated projections of the validated catalog: OpenCode reads
 `catalog.openCode.models` and Fabro reads `catalog.fabro.models`, so each
 client picks the model up on its next service restart. Do not add it to
@@ -303,7 +303,7 @@ takes the identity from one of three request sources:
 - **Fabro's `prompt_cache_key`.** Fabro emits a per-conversation key for
   every catalog record because each record sets `caching` and
   `cache_routing`. The in-process bridge in
-  `configurations/fabro-vm/litellm_affinity_bridge.py` hashes the key to
+  `flakes/litellm/litellm_affinity_bridge.py` hashes the key to
   `bridge:v1:<producer>:<sha256>`, using the `User-Agent` product token as
   the producer, then drops the key from the outbound body.
 - **The static `x-opencode-session: fabro-litellm`.** Fabro attaches it at

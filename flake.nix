@@ -187,6 +187,21 @@
       inputs.packages.follows = "area-packages";
     };
 
+    # LiteLLM area (spec flake-repository-layout, task 32): the catalog,
+    # NixOS gateway and database modules, Home Manager agent, affinity
+    # bridge, Prisma overlay, and schema/views live in `flakes/litellm/`.
+    # Root imports the modules, passes the catalog projections to the guest
+    # Fabro/OpenCode modules, and keeps the real PostgreSQL/ordering proofs
+    # and published selectors. Every external pin follows the root so the
+    # standalone and composed package contexts stay identical.
+    area-litellm = {
+      url = "path:./flakes/litellm";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
+      inputs.home-manager.follows = "home-manager";
+      inputs.packages.follows = "area-packages";
+    };
+
     # Sandbox image builder for the fabro Lima VM guest
     # (configurations/fabro-vm): the pinned pdtpartners/nix-snapshotter,
     # consumed through its `overlays.default` so the guest's
@@ -1897,10 +1912,7 @@
               litellmDbInitUnit = vm.systemd.services.litellm-db-init or { };
               litellmBootstrapUnit = vm.systemd.services.postgres-bootstrap or { };
               litellmGrantsUnit = vm.systemd.services.postgres-grants or { };
-              litellmCatalog =
-                (import ./configurations/fabro-vm/litellm-catalog.nix {
-                  inherit (pkgs) lib;
-                }).catalog;
+              litellmCatalog = inputs.area-litellm.lib.catalog;
               litellmDatabaseName = "litellm";
               litellmAppRole = "litellm_app";
               litellmMigratorRole = "litellm_migrator";
@@ -2304,7 +2316,7 @@
                   "fabro-vm: fabro.postgres must not declare the postgres superuser identity for a workload; '${builtins.head pgPostgresIdentities}' does.";
                 # LiteLLM's state store: the `litellm` database, its two
                 # distinct roles, and the application role's exact grant set
-                # (configurations/fabro-vm/litellm-db.nix). The migration role
+                # (flakes/litellm/litellm-db.nix). The migration role
                 # owns the database and the schema-initialization unit creates
                 # its objects; the application role holds only CONNECT, schema
                 # USAGE, and table/sequence DML, so it can never create, alter,
@@ -2553,12 +2565,7 @@
                 assert pkgs.lib.assertMsg
                   (
                     let
-                      inherit
-                        (import ./configurations/fabro-vm/litellm-catalog.nix {
-                          inherit (pkgs) lib;
-                        })
-                        catalog
-                        ;
+                      catalog = litellmCatalog;
                       models = vm.services.litellm.settings.model_list;
                       forwarding =
                         vm.services.litellm.settings.litellm_settings.model_group_settings.forward_client_headers_to_llm_api;
@@ -3342,9 +3349,9 @@
                 cp -R ${./.} source
                 chmod -R u+w source
                 cd source
-                export PYTHONPATH=configurations/fabro-vm
+                export PYTHONPATH=flakes/litellm
                 export PYTHONDONTWRITEBYTECODE=1
-                python3 -m unittest discover -s tests/litellm-affinity-bridge
+                python3 -m unittest discover -s flakes/litellm/tests/affinity-bridge
                 touch $out
               '';
 
@@ -3819,6 +3826,26 @@
                           "pi-packages-fixture"
                         ];
                       };
+                      litellm = {
+                        aarch64-darwin = [
+                          "litellm-affinity-bridge-fixture"
+                          "litellm-catalog-fixture"
+                          "litellm-gateway-fixture"
+                          "litellm-home-manager-fixture"
+                        ];
+                        x86_64-darwin = [
+                          "litellm-affinity-bridge-fixture"
+                          "litellm-catalog-fixture"
+                          "litellm-gateway-fixture"
+                        ];
+                        aarch64-linux = [
+                          "litellm-affinity-bridge-fixture"
+                          "litellm-catalog-fixture"
+                          "litellm-gateway-fixture"
+                          "litellm-home-manager-fixture"
+                          "litellm-package-provenance"
+                        ];
+                      };
                       builders = {
                         aarch64-darwin = [
                           "builder-roles-fixture"
@@ -3837,6 +3864,7 @@
                       fly = [ ];
                       agentmemory = [ "packages" ];
                       home-base = [ "packages" ];
+                      litellm = [ "packages" ];
                       macos-desktop = [ ];
                       mcp = [ "packages" ];
                       nixvim = [ "packages" ];
@@ -4424,6 +4452,11 @@
           inherit (inputs) rsync34;
           # Builders area exports for the guest dispatch renderer/smoke tools.
           areaBuilders = inputs.area-builders;
+          # LiteLLM area modules (gateway and database workload) plus the
+          # catalog projections the guest Fabro and OpenCode modules consume.
+          areaLitellm = inputs.area-litellm;
+          litellmFabroCatalog = inputs.area-litellm.lib.catalog.fabro;
+          litellmOpenCodeCatalog = inputs.area-litellm.lib.catalog.openCode;
           # SDD area exports for the guest OpenCode config: the per-project
           # cc-sdd bootstrap helper and the shared Kiro prompt assets.
           areaSdd = inputs.area-sdd;

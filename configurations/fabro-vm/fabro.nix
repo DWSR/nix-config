@@ -34,12 +34,11 @@
 {
   config,
   lib,
+  litellmFabroCatalog,
   pkgs,
   ...
 }:
 let
-  inherit (import ./litellm-catalog.nix { inherit lib; }) catalog;
-
   tomlFormat = pkgs.formats.toml { };
 
   fabroStateDir = "/var/lib/fabro/home";
@@ -53,7 +52,7 @@ let
       # need another logical model select it by its provider-free catalog
       # id; there is no cross-model fallback, so a rate-limited model fails
       # over only inside its own group.
-      default_model = catalog.fabro.defaultModel;
+      default_model = litellmFabroCatalog.defaultModel;
 
       # OpenCode's Go gateway rejects requests without a stable
       # x-opencode-session id; fabro never sends one itself (its lithos
@@ -65,16 +64,16 @@ let
       # `cache_routing`, which the gateway derives the session id from.
       default_headers."x-opencode-session" = "fabro-litellm";
 
-      # Model records are generated from ./litellm-catalog.nix: one per
+      # Model records are supplied by the LiteLLM catalog projection: one per
       # logical model, keyed by provider-free logical id with `api_model`
       # equal to the key.
-      models = catalog.fabro.models;
+      inherit (litellmFabroCatalog) models;
     };
 
     cli = {
       exec.model = {
         provider = "litellm";
-        name = catalog.fabro.defaultModel;
+        name = litellmFabroCatalog.defaultModel;
       };
 
       target = {
@@ -85,7 +84,7 @@ let
 
     run = {
       environment.id = "default";
-      model.name = catalog.fabro.defaultModel;
+      model.name = litellmFabroCatalog.defaultModel;
 
       # Push every checkpoint: after each node commits to fabro/run/<id>,
       # publish the branch to origin so checkpoint timeline, fork, and

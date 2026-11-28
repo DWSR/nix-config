@@ -6,7 +6,7 @@
 # override live in `./litellm-db.nix`.
 #
 # The served model list and the header-forwarding list are generated from
-# `./litellm-catalog.nix`, the single source of the served logical ids: every
+# `./catalog.nix`, the single source of the served logical ids: every
 # deployment in the catalog becomes one `model_list` entry under a
 # provider-free `model_name`, with an explicit deployment id and weight.
 #
@@ -53,7 +53,7 @@
 let
   # The served model ids and the header-forwarding list: the catalog is the
   # single source (one deployment per gateway entry).
-  inherit (import ./litellm-catalog.nix { inherit lib; }) catalog;
+  inherit (import ./catalog.nix { inherit lib; }) catalog;
 
   # Same renderer the nixpkgs module uses, so the option value yields
   # byte-identical YAML whichever path the service loads.

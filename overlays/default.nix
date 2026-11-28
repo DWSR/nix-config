@@ -12,22 +12,12 @@ let
   iii = import ./iii.nix { };
   omlx = inputs.area-omlx.overlays.omlx;
   fabro = import ./fabro.nix;
-  litellmDb = import ./litellm-db.nix;
+  litellmDb = inputs.area-litellm.overlays.litellm-db;
   # The guest's proxy moved to nixpkgs-unstable's LiteLLM (1.108) for the
-  # Decisions API. Rebuild the same offline Prisma wiring against that
-  # package set so the proxy keeps its generated client and no runtime
+  # Decisions API. The area reuses the same offline Prisma wiring against
+  # that package set so the proxy keeps its generated client and no runtime
   # generation.
-  litellmDbUnstable =
-    final: _prev:
-    let
-      unstable = final.unstable.extend (import ./litellm-db.nix);
-    in
-    {
-      litellm-db-unstable = unstable.litellm-db;
-      litellm-prisma-cli-unstable = unstable.litellm-prisma-cli;
-      litellm-prisma-engines-unstable = unstable.litellm-prisma-engines;
-      litellm-prisma-client-unstable = unstable.litellm-prisma-client;
-    };
+  litellmDbUnstable = inputs.area-litellm.overlays.litellm-db-unstable;
   tailscale = inputs.area-packages.overlays.tailscale;
 in
 {

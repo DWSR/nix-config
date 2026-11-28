@@ -13,7 +13,7 @@ const clientExpr = `
   let
     flake = builtins.getFlake (toString ${repoRoot});
     lib = flake.inputs.nixpkgs.lib;
-    catalog = (import ${repoRoot}/configurations/fabro-vm/litellm-catalog.nix { inherit lib; }).catalog;
+    catalog = (import ${repoRoot}/flakes/litellm/catalog.nix { inherit lib; }).catalog;
   in
   {
     inherit (catalog) logicalIds clientLogicalIds openCode fabro;
@@ -153,6 +153,26 @@ test('every Fabro record enables caching and cache_routing with the catalog limi
       Object.hasOwn(fabro.models[logicalId], 'small_default'),
       false,
       `Fabro record '${logicalId}' must not carry small_default`,
+    );
+  }
+});
+
+test('guest modules consume the passed catalog projections without inline catalog imports', () => {
+  const consumers = [
+    ['opencode', clientFiles[0], 'litellmOpenCodeCatalog'],
+    ['fabro', clientFiles[1], 'litellmFabroCatalog'],
+  ];
+
+  for (const [name, filePath, projection] of consumers) {
+    const source = fs.readFileSync(filePath, 'utf8');
+    assert.equal(
+      source.includes('catalog.nix'),
+      false,
+      `${name} must not import the LiteLLM catalog directly`,
+    );
+    assert.ok(
+      source.includes(projection),
+      `${name} must consume the ${projection} projection`,
     );
   }
 });

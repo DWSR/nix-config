@@ -20,6 +20,7 @@
 # the tailnet as a Tailscale Services host advertising the applications
 # (./tailscale.nix).
 {
+  areaLitellm,
   rsync34,
   config,
   imageNixpkgs,
@@ -57,11 +58,11 @@ in
     ./sandbox-image.nix
     ./sandbox.nix
     ./darwin-dispatch.nix
-    ./litellm.nix
+    areaLitellm.nixosModules.litellm
     # The `fabro.postgres` declaration surface for the shared cluster.
     ./postgres.nix
     # LiteLLM's `fabro.postgres` declarations and fixed system accounts.
-    ./litellm-db.nix
+    areaLitellm.nixosModules.litellm-db
     # The podman-bridge API bridge that lets dispatch workflow sandboxes
     # create and start (and the bridge transparently approves) child runs
     # without a Fabro credential in any sandbox environment.
