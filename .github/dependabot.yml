@@ -4,7 +4,7 @@ updates:
     directories:
       - /configurations/fabro-vm/api-bridge
       - /configurations/fabro-vm/iii-supervisor
-      - /scripts/kiro-spec
+      - /flakes/sdd/scripts/kiro-spec
     schedule:
       interval: weekly
     cooldown:
@@ -71,6 +71,7 @@ updates:
       - /flakes/nixvim
       - /flakes/omlx
       - /flakes/packages
+      - /flakes/sdd
       - /flakes/sqlite-backup
     schedule:
       interval: weekly

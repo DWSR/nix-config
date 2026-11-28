@@ -201,6 +201,28 @@
       },
       "parent": []
     },
+    "area-sdd": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nixpkgs-unstable": [
+          "nixpkgs-unstable"
+        ],
+        "packages": [
+          "area-packages"
+        ]
+      },
+      "locked": {
+        "path": "./flakes/sdd",
+        "type": "path"
+      },
+      "original": {
+        "path": "./flakes/sdd",
+        "type": "path"
+      },
+      "parent": []
+    },
     "area-sqlite-backup": {
       "inputs": {
         "home-manager": [
@@ -1369,6 +1391,7 @@
         "area-nixvim": "area-nixvim",
         "area-omlx": "area-omlx",
         "area-packages": "area-packages",
+        "area-sdd": "area-sdd",
         "area-sqlite-backup": "area-sqlite-backup",
         "darwin": "darwin",
         "direnv-instant": "direnv-instant",

@@ -138,6 +138,20 @@
       inputs.packages.follows = "area-packages";
     };
 
+    # SDD area (spec flake-repository-layout, task 26): the kiro-spec CLI,
+    # cc-sdd scaffolder/skills, bootstrap helper, Home Manager modules, and
+    # shared Kiro prompt assets live in `flakes/sdd/`. Root delegates the
+    # package overlay through `custom-packages`, imports the named modules,
+    # and keeps the whole-repo corpus and real host/image wiring checks.
+    # Every external pin follows the root so standalone and composed package
+    # contexts stay identical.
+    area-sdd = {
+      url = "path:./flakes/sdd";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
+      inputs.packages.follows = "area-packages";
+    };
+
     # Sandbox image builder for the fabro Lima VM guest
     # (configurations/fabro-vm): the pinned pdtpartners/nix-snapshotter,
     # consumed through its `overlays.default` so the guest's
@@ -4011,6 +4025,20 @@
                           "ast-grep-mcp-fixture"
                         ];
                       };
+                      sdd = {
+                        aarch64-darwin = [
+                          "kiro-spec-cli"
+                          "sdd-packages"
+                        ];
+                        x86_64-darwin = [
+                          "kiro-spec-cli"
+                          "sdd-packages"
+                        ];
+                        aarch64-linux = [
+                          "kiro-spec-cli"
+                          "sdd-packages"
+                        ];
+                      };
                     }
                   );
                   dag = pkgs.writeText "flake-layout-dag.json" (
@@ -4022,6 +4050,7 @@
                       nixvim = [ "packages" ];
                       omlx = [ "packages" ];
                       packages = [ ];
+                      sdd = [ "packages" ];
                       sqlite-backup = [ "packages" ];
                     }
                   );
@@ -4611,6 +4640,9 @@
         ];
         specialArgs = {
           inherit (inputs) rsync34;
+          # SDD area exports for the guest OpenCode config: the per-project
+          # cc-sdd bootstrap helper and the shared Kiro prompt assets.
+          areaSdd = inputs.area-sdd;
           # Every locked flake input source, threaded through so the guest
           # can root the repository's input closure in its store for the
           # sandbox prewarm (configurations/fabro-vm/sandbox.nix).

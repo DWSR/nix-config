@@ -34,6 +34,7 @@
 # mirroring home-manager's `programs.gh.extensions` layout
 # (modules/programs/gh.nix).
 {
+  areaSdd,
   config,
   lib,
   pkgs,
@@ -51,7 +52,7 @@ let
 
   # The per-project cc-sdd bootstrap helper (materialises .kiro/settings
   # template trees); shipped on PATH like the mac module's `cc-sdd-init`.
-  ccSddInit = import ../../scripts/cc-sdd-init.nix {
+  ccSddInit = areaSdd.lib.mkCcSddInit {
     inherit pkgs;
     inherit (pkgs) cc-sdd-skills;
   };
@@ -80,7 +81,7 @@ let
     base: pkgs.writeText (baseNameOf base) (builtins.readFile base + "\n\n" + cavemanSnippet);
   opencodeAgents = {
     nix-pkg = agentWithCaveman ../../home-manager/common/agents/nix-pkg.md;
-    kiro-spec-orchestrator = agentWithCaveman ../../home-manager/common/agents/kiro-spec-orchestrator.md;
+    kiro-spec-orchestrator = agentWithCaveman areaSdd.lib.paths.kiroSpecOrchestrator;
     nvim-tailor = agentWithCaveman ../../home-manager/common/agents/nvim-tailor.md;
     security-auditor = agentWithCaveman ../../home-manager/common/agents/security-auditor.md;
   };
@@ -89,9 +90,7 @@ let
   # appended verbatim (the cc-sdd chunk contains no sandbox/memory
   # references and applies unchanged).
   opencodeAgentsMd = pkgs.writeText "opencode-AGENTS.md" (
-    builtins.readFile ./opencode/AGENTS.md
-    + "\n\n"
-    + builtins.readFile ../../home-manager/common/agents-cc-sdd.md
+    builtins.readFile ./opencode/AGENTS.md + "\n\n" + builtins.readFile areaSdd.lib.paths.agentsCcSdd
   );
 
   # opencode settings, adapted from home-manager/common/opencode.nix:

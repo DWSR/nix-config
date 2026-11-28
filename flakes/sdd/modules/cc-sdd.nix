@@ -15,7 +15,7 @@ let
   # Per-project bootstrap helper. Built here rather than at the flake
   # level so it has direct access to the cc-sdd-skills derivation
   # without going through specialArgs / outputs threading.
-  cc-sdd-init = import ../../scripts/cc-sdd-init.nix {
+  cc-sdd-init = import ../scripts/cc-sdd-init.nix {
     inherit pkgs;
     cc-sdd-skills = cfg.skillsPackage;
   };
@@ -34,7 +34,7 @@ in
           bootstrap.
 
       Per-project Kiro template overrides (.kiro/settings/templates/) are
-      materialised by `cc-sdd-init` (see scripts/cc-sdd-init.nix) which
+      materialised by `cc-sdd-init` (see flakes/sdd/scripts/cc-sdd-init.nix) which
       copies from the same cc-sdd-skills source tree.
     '';
 

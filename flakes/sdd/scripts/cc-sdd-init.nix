@@ -2,7 +2,7 @@
 # cc-sdd-init: per-project bootstrap for the Kiro template tree.
 #
 # Skills install globally via home-manager (see
-# home-manager/common/cc-sdd.nix), so /kiro-* slash commands are always
+# flakes/sdd/modules/cc-sdd.nix), so /kiro-* slash commands are always
 # available. They reference templates living at
 # <cwd>/.kiro/settings/templates/ when generating spec artifacts; this
 # helper materialises that tree from the Nix-managed cc-sdd-skills

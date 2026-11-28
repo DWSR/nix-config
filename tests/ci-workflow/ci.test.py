@@ -112,6 +112,8 @@ MCP_CHECKS = {
     "aarch64-linux": MCP_LINUX_CHECKS,
 }
 MCP_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
+SDD_CHECKS = ["kiro-spec-cli", "sdd-packages"]
+SDD_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 
 
 def load_module():
@@ -351,6 +353,7 @@ class MatrixEntrypointTests(unittest.TestCase):
                             "aarch64-linux": OMLX_OTHER_CHECKS,
                         },
                         "mcp": MCP_CHECKS,
+                        "sdd": {system: SDD_CHECKS for system in SDD_SYSTEMS},
                     }
                 )
             )
@@ -362,6 +365,7 @@ class MatrixEntrypointTests(unittest.TestCase):
                 "mcp": ["packages"],
                 "omlx": ["packages"],
                 "packages": [],
+                "sdd": ["packages"],
                 "sqlite-backup": ["packages"],
             }))
             result = subprocess.run(
@@ -380,6 +384,7 @@ class MatrixEntrypointTests(unittest.TestCase):
              ("mcp", "aarch64-darwin"), ("mcp", "aarch64-linux"),
              ("omlx", "aarch64-darwin"), ("omlx", "aarch64-linux"),
              ("packages", "aarch64-darwin"), ("packages", "aarch64-linux"),
+             ("sdd", "aarch64-darwin"), ("sdd", "aarch64-linux"),
              ("sqlite-backup", "aarch64-darwin"), ("sqlite-backup", "aarch64-linux")},
         )
         fly = rows[("fly", "aarch64-linux")]
@@ -416,6 +421,8 @@ class MatrixEntrypointTests(unittest.TestCase):
         self.assertEqual(
             rows[("omlx", "aarch64-linux")]["checks"], OMLX_OTHER_CHECKS
         )
+        self.assertEqual(rows[("sdd", "aarch64-darwin")]["checks"], SDD_CHECKS)
+        self.assertEqual(rows[("sdd", "aarch64-linux")]["checks"], SDD_CHECKS)
 
     def test_cli_invalid_inventory_is_nonzero_and_not_a_green_row(self):
         checks = json.loads(json.dumps(self.checks))
@@ -484,6 +491,7 @@ class InventoryCrossCheckTests(unittest.TestCase):
             "aarch64-linux": OMLX_OTHER_CHECKS,
         })
         self.assertEqual(checks["mcp"], MCP_CHECKS)
+        self.assertEqual(checks["sdd"], {system: SDD_CHECKS for system in SDD_SYSTEMS})
         self.assertEqual(dag, {
             "fly": [],
             "home-base": ["packages"],
@@ -492,6 +500,7 @@ class InventoryCrossCheckTests(unittest.TestCase):
             "mcp": ["packages"],
             "omlx": ["packages"],
             "packages": [],
+            "sdd": ["packages"],
             "sqlite-backup": ["packages"],
         })
         self.assertEqual(flake_scope_inventory("fly"), {"aarch64-linux": FLY_CHECKS})
@@ -532,6 +541,9 @@ class InventoryCrossCheckTests(unittest.TestCase):
             },
         )
         self.assertEqual(flake_scope_inventory("mcp"), MCP_CHECKS)
+        self.assertEqual(
+            flake_scope_inventory("sdd"), {system: SDD_CHECKS for system in SDD_SYSTEMS}
+        )
         fly = load(REPO / "flakes" / "fly" / "area.json")
         self.assertEqual(fly["systems"], ["aarch64-linux"])
         home_base = load(REPO / "flakes" / "home-base" / "area.json")
@@ -548,6 +560,8 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(omlx["systems"], OMLX_SYSTEMS)
         mcp = load(REPO / "flakes" / "mcp" / "area.json")
         self.assertEqual(mcp["systems"], MCP_SYSTEMS)
+        sdd = load(REPO / "flakes" / "sdd" / "area.json")
+        self.assertEqual(sdd["systems"], SDD_SYSTEMS)
 
 
 class WorkflowContractTests(unittest.TestCase):

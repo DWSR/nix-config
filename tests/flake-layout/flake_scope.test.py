@@ -284,6 +284,7 @@ class FlakeScopeTests(unittest.TestCase):
             "grep-app-mcp-fixture",
             "ast-grep-mcp-fixture",
         ]
+        sdd_checks = ["kiro-spec-cli", "sdd-packages"]
         inventories = {
             "checks": {
                 "fly": {"aarch64-linux": ["fly-app-image", "fly-app-module"]},
@@ -317,6 +318,11 @@ class FlakeScopeTests(unittest.TestCase):
                     "aarch64-linux": mcp_linux,
                     "x86_64-darwin": mcp_x86,
                 },
+                "sdd": {
+                    "aarch64-darwin": sdd_checks,
+                    "aarch64-linux": sdd_checks,
+                    "x86_64-darwin": sdd_checks,
+                },
                 "packages": {
                     "aarch64-darwin": packages,
                     "aarch64-linux": packages,
@@ -331,6 +337,7 @@ class FlakeScopeTests(unittest.TestCase):
                 "mcp": ["packages"],
                 "omlx": ["packages"],
                 "packages": [],
+                "sdd": ["packages"],
                 "sqlite-backup": ["packages"],
             },
         }
@@ -348,9 +355,9 @@ class FlakeScopeTests(unittest.TestCase):
         self.assertEqual(report["status"], "pass", report["failures"])
         self.assertEqual([area["id"] for area in report["areas"]],
                          ["fly", "home-base", "macos-desktop", "mcp", "nixvim", "omlx", "packages",
-                          "sqlite-backup"])
-        self.assertEqual(report["checked"]["locks"], 8)
-        self.assertEqual(report["checked"]["manifests"], 8)
+                          "sdd", "sqlite-backup"])
+        self.assertEqual(report["checked"]["locks"], 9)
+        self.assertEqual(report["checked"]["manifests"], 9)
         self.assertEqual(report["failures"], [])
 
     def test_cli_validate_fixture_fails_by_name_with_json_report(self):
