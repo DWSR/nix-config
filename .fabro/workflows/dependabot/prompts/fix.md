@@ -89,7 +89,7 @@ Substitute `python3`, `go`, or `rustc`/`cargo` for other ecosystems. Use
 `timeout_ms: 600000` for Nix checks and builds.
 
 For dependency-only packages — the checkout contains no test files, whether
-manifest-only (`flakes/mcp/pkgs/storage-mcp`, `overlays/agentmemory-deps`) or source without a
+manifest-only (`flakes/mcp/pkgs/storage-mcp`, `flakes/agentmemory/pkgs/agentmemory-deps`) or source without a
 test script (`home-manager/common/extensions/pi-mcpproxy-go`) — do
 not add `tsc` or `vitest`: validate the lockfile with `npm ci --ignore-scripts` under a
 Nix-provided Node and record that evidence in `fix_summary`. An `npm test` failure whose

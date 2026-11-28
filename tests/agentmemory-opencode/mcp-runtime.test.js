@@ -47,7 +47,7 @@ function renderRuntimeConfig(homeDirectory, configHome, listenPort) {
   hm = (flake.inputs.home-manager.lib.homeManagerConfiguration {
     inherit pkgs;
     modules = [
-      ${JSON.stringify(path.join(repoRoot, 'home-manager/common/agentmemory.nix'))}
+      ${JSON.stringify(path.join(repoRoot, 'flakes/agentmemory/modules/agentmemory.nix'))}
       ${JSON.stringify(path.join(repoRoot, 'flakes/mcp/modules/mcp.nix'))}
       {
         home.username = "brandonmcnama";

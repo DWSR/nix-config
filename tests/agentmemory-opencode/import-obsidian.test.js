@@ -27,8 +27,8 @@ const {
 } = require('./fixtures/obsidian-import-harness.js');
 
 const repoRoot = path.resolve(__dirname, '../..');
-const importerPath = path.join(repoRoot, 'scripts', 'agentmemory-import-obsidian.ts');
-const importerPackageNixPath = path.join(repoRoot, 'scripts', 'agentmemory-import-obsidian.nix');
+const importerPath = path.join(repoRoot, 'flakes', 'agentmemory', 'scripts', 'agentmemory-import-obsidian.ts');
+const importerPackageNixPath = path.join(repoRoot, 'flakes', 'agentmemory', 'scripts', 'agentmemory-import-obsidian.nix');
 let cachedDependencyNodePath;
 let cachedImporterNodeBin;
 const cachedImporterPackagePaths = new Map();
@@ -1573,8 +1573,8 @@ test('packages the managed importer with Node 22, YAML dependencies, and no embe
 });
 
 test('the importer dependency package contains only js-yaml and its pure-JS transitive dependency', () => {
-  const manifest = JSON.parse(fs.readFileSync(path.join(repoRoot, 'overlays/obsidian-importer-deps/package.json'), 'utf8'));
-  const lock = JSON.parse(fs.readFileSync(path.join(repoRoot, 'overlays/obsidian-importer-deps/package-lock.json'), 'utf8'));
+  const manifest = JSON.parse(fs.readFileSync(path.join(repoRoot, 'flakes/agentmemory/pkgs/obsidian-importer-deps/package.json'), 'utf8'));
+  const lock = JSON.parse(fs.readFileSync(path.join(repoRoot, 'flakes/agentmemory/pkgs/obsidian-importer-deps/package-lock.json'), 'utf8'));
 
   assert.deepEqual(manifest.dependencies, { 'js-yaml': '4.3.2' });
   assert.deepEqual(lock.packages[''].dependencies, manifest.dependencies);

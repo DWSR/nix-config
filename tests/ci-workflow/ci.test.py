@@ -24,6 +24,12 @@ SCRIPT = REPO / "scripts" / "flake-scope.py"
 CI = REPO / ".github" / "workflows" / "ci.yml"
 FIXTURES = REPO / "tests" / "flake-layout" / "fixtures" / "scope"
 FLY_CHECKS = ["fly-app-consumer", "fly-app-image", "fly-app-module"]
+AGENTMEMORY_CHECKS = [
+    "agentmemory-importer-fixture",
+    "agentmemory-module-fixture",
+    "agentmemory-package-fixture",
+]
+AGENTMEMORY_SYSTEMS = ["aarch64-darwin", "x86_64-darwin"]
 HOME_BASE_CHECKS = [
     "git-cache-clone",
     "git-cache-clone-package",
@@ -328,6 +334,9 @@ class MatrixEntrypointTests(unittest.TestCase):
                 json.dumps(
                     {
                         "fly": {"aarch64-linux": FLY_CHECKS},
+                        "agentmemory": {
+                            system: AGENTMEMORY_CHECKS for system in AGENTMEMORY_SYSTEMS
+                        },
                         "home-base": {
                             system: HOME_BASE_CHECKS for system in HOME_BASE_SYSTEMS
                         },
@@ -358,6 +367,7 @@ class MatrixEntrypointTests(unittest.TestCase):
                 )
             )
             dag.write_text(json.dumps({
+                "agentmemory": ["packages"],
                 "fly": [],
                 "home-base": ["packages"],
                 "macos-desktop": [],
@@ -377,7 +387,8 @@ class MatrixEntrypointTests(unittest.TestCase):
         rows = {(row["area"], row["system"]): row for row in matrix["include"]}
         self.assertEqual(
             set(rows),
-            {("fly", "aarch64-linux"),
+            {("agentmemory", "aarch64-darwin"),
+             ("fly", "aarch64-linux"),
              ("home-base", "aarch64-darwin"), ("home-base", "aarch64-linux"),
              ("macos-desktop", "aarch64-darwin"), ("macos-desktop", "aarch64-linux"),
              ("nixvim", "aarch64-darwin"), ("nixvim", "aarch64-linux"),
@@ -390,6 +401,9 @@ class MatrixEntrypointTests(unittest.TestCase):
         fly = rows[("fly", "aarch64-linux")]
         self.assertEqual(fly["runner"], "ubuntu-24.04-arm")
         self.assertEqual(fly["checks"], FLY_CHECKS)
+        self.assertEqual(
+            rows[("agentmemory", "aarch64-darwin")]["checks"], AGENTMEMORY_CHECKS
+        )
         self.assertEqual(rows[("home-base", "aarch64-darwin")]["checks"], HOME_BASE_CHECKS)
         self.assertEqual(rows[("home-base", "aarch64-linux")]["runner"], "ubuntu-24.04-arm")
         self.assertEqual(rows[("packages", "aarch64-darwin")]["runner"], "macos-latest")
@@ -470,6 +484,9 @@ class InventoryCrossCheckTests(unittest.TestCase):
     def test_area_inventories_match_workflow_and_root_scope(self):
         checks, dag = workflow_area_inventory(CI.read_text())
         self.assertEqual(checks["fly"]["aarch64-linux"], FLY_CHECKS)
+        self.assertEqual(checks["agentmemory"], {
+            system: AGENTMEMORY_CHECKS for system in AGENTMEMORY_SYSTEMS
+        })
         self.assertEqual(checks["home-base"], {
             system: HOME_BASE_CHECKS for system in HOME_BASE_SYSTEMS
         })
@@ -493,6 +510,7 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(checks["mcp"], MCP_CHECKS)
         self.assertEqual(checks["sdd"], {system: SDD_CHECKS for system in SDD_SYSTEMS})
         self.assertEqual(dag, {
+            "agentmemory": ["packages"],
             "fly": [],
             "home-base": ["packages"],
             "macos-desktop": [],
@@ -504,6 +522,10 @@ class InventoryCrossCheckTests(unittest.TestCase):
             "sqlite-backup": ["packages"],
         })
         self.assertEqual(flake_scope_inventory("fly"), {"aarch64-linux": FLY_CHECKS})
+        self.assertEqual(
+            flake_scope_inventory("agentmemory"),
+            {system: AGENTMEMORY_CHECKS for system in AGENTMEMORY_SYSTEMS},
+        )
         self.assertEqual(
             flake_scope_inventory("home-base"),
             {system: HOME_BASE_CHECKS for system in HOME_BASE_SYSTEMS},
@@ -546,6 +568,8 @@ class InventoryCrossCheckTests(unittest.TestCase):
         )
         fly = load(REPO / "flakes" / "fly" / "area.json")
         self.assertEqual(fly["systems"], ["aarch64-linux"])
+        agentmemory = load(REPO / "flakes" / "agentmemory" / "area.json")
+        self.assertEqual(agentmemory["systems"], AGENTMEMORY_SYSTEMS)
         home_base = load(REPO / "flakes" / "home-base" / "area.json")
         self.assertEqual(home_base["systems"], HOME_BASE_SYSTEMS)
         packages = load(REPO / "flakes" / "packages" / "area.json")
@@ -660,6 +684,7 @@ class WorkflowContractTests(unittest.TestCase):
         matrix = self.text.split("\n  scope-matrix:\n", 1)[1].split("\n  area-checks:\n", 1)[0]
         self.assertIn("python3 scripts/flake-scope.py matrix", matrix)
         self.assertIn('"fly": {', matrix)
+        self.assertIn('"agentmemory": {', matrix)
         self.assertIn('"packages": {', matrix)
         self.assertIn('"nixvim": {', matrix)
         self.assertIn('"macos-desktop": {', matrix)

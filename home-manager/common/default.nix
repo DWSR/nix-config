@@ -10,7 +10,7 @@
     inputs.nix-index-database.homeModules.nix-index
     inputs.direnv-instant.homeModules.direnv-instant
 
-    ./agentmemory.nix
+    inputs.area-agentmemory.homeManagerModules.agentmemory
     inputs.area-home-base.homeManagerModules.atuin
     inputs.area-sdd.homeManagerModules.cc-sdd
     inputs.area-macos-desktop.homeManagerModules.deskflow
