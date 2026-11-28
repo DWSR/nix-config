@@ -1,0 +1,9 @@
+{
+  "pi-mcpproxy-go": { "pname": "pi-mcpproxy-go", "version": "0.1.0", "srcName": "pi-mcpproxy-go" },
+  "pi-subagents": { "pname": "pi-subagents", "version": "0.68.0", "owner": "nicobailon", "repo": "pi-subagents", "rev": "f3ccf47dc236b6c0fcc0d897cec4a9e6da3e916d", "url": "https://github.com/nicobailon/pi-subagents/archive/f3ccf47dc236b6c0fcc0d897cec4a9e6da3e916d.tar.gz" },
+  "pi-nord": { "pname": "pi-nord", "version": "1.0.0", "url": "https://registry.npmjs.org/@maddeye/pi-nord/-/pi-nord-1.0.0.tgz", "outputHash": "sha512-6kp1GLdS3akX7AEh4+1/7OrCW3PXU5dXr8snz57cELYQrh79GV1MUdPjjMmENKQW1Rt/vAoKXrZK+u+pFXBlWw==" },
+  "pi-lens": { "pname": "pi-lens", "version": "4.4.11", "url": "https://registry.npmjs.org/pi-lens/-/pi-lens-4.4.11.tgz", "outputHash": "sha256-IQzUX4Shb3Szjxjr7671+GVrQOZqadwFi26I97PG9SQ=" },
+  "rpiv-todo": { "pname": "rpiv-todo", "version": "2.10.1", "url": "https://registry.npmjs.org/@juicesharp/rpiv-todo/-/rpiv-todo-2.10.1.tgz", "outputHash": "sha256-a1tVGhYwgRZFab8V6Za7/oanrCeeyWJgEsL3P06Yn04=" },
+  "rpiv-ask-user-question": { "pname": "rpiv-ask-user-question", "version": "2.10.1", "url": "https://registry.npmjs.org/@juicesharp/rpiv-ask-user-question/-/rpiv-ask-user-question-2.10.1.tgz", "outputHash": "sha512-7DBrnso9jv99OaK9cLfBIPv+qK0n4OrQ8I8gfi1tnYZcDLG8Kj/acuC7MLFlzcvc4F1PtAak342emSR9W/O5GQ==" },
+  "ponytail": { "pname": "ponytail", "version": "4.10.0", "url": "https://registry.npmjs.org/@dietrichgebert/ponytail/-/ponytail-4.10.0.tgz", "outputHash": "sha512-O2H+RWO0ojk8D8yz9q1F82ybKTXpYtrBb7mHkQT+/iCtsXndAxJo05KU1hkLPjV203ABq+cj89Th9jFvdnc6Mg==" }
+}

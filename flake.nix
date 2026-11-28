@@ -163,6 +163,19 @@
       inputs.agentmemory.follows = "agentmemory";
     };
 
+    # Pi area (task 28): active `programs.pi.coding-agent` wrapper, assets,
+    # extension, and RPIV packages. Root imports the module with the real
+    # AgentMemory/cc-sdd interfaces and keeps the host-matrix assertions.
+    area-pi = {
+      url = "path:./flakes/pi";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
+      inputs.home-manager.follows = "home-manager";
+      inputs.pi.follows = "pi";
+      inputs.packages.follows = "area-packages";
+      inputs.sdd.follows = "area-sdd";
+    };
+
     # Sandbox image builder for the fabro Lima VM guest
     # (configurations/fabro-vm): the pinned pdtpartners/nix-snapshotter,
     # consumed through its `overlays.default` so the guest's
@@ -4062,6 +4075,20 @@
                           "sdd-packages"
                         ];
                       };
+                      pi = {
+                        aarch64-darwin = [
+                          "pi-module-fixture"
+                          "pi-packages-fixture"
+                        ];
+                        x86_64-darwin = [
+                          "pi-module-fixture"
+                          "pi-packages-fixture"
+                        ];
+                        aarch64-linux = [
+                          "pi-module-fixture"
+                          "pi-packages-fixture"
+                        ];
+                      };
                     }
                   );
                   dag = pkgs.writeText "flake-layout-dag.json" (
@@ -4074,6 +4101,10 @@
                       nixvim = [ "packages" ];
                       omlx = [ "packages" ];
                       packages = [ ];
+                      pi = [
+                        "packages"
+                        "sdd"
+                      ];
                       sdd = [ "packages" ];
                       sqlite-backup = [ "packages" ];
                     }

@@ -29,7 +29,7 @@ updates:
 
   - package-ecosystem: npm
     directories:
-      - /home-manager/common/extensions/pi-mcpproxy-go
+      - /flakes/pi/extensions/pi-mcpproxy-go
       - /flakes/agentmemory/pkgs/agentmemory-deps
       - /flakes/mcp/pkgs/gcloud-mcp
       - /flakes/mcp/pkgs/git-mcp-server
@@ -38,7 +38,7 @@ updates:
       - /flakes/agentmemory/pkgs/obsidian-importer-deps
       - /overlays/opencode-cost-diagnosis-deps
       - /flakes/mcp/pkgs/storage-mcp
-      - /scripts/rpiv-todo
+      - /flakes/pi/pkgs/rpiv-todo
       - /flakes/home-base/tests/tailscale-serve
       - /flakes/home-base/tests/git-clone-isolation
       - /flakes/omlx/tests/omlx-service
@@ -72,6 +72,7 @@ updates:
       - /flakes/nixvim
       - /flakes/omlx
       - /flakes/packages
+      - /flakes/pi
       - /flakes/sdd
       - /flakes/sqlite-backup
     schedule:

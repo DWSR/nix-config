@@ -18,7 +18,7 @@ const ACTIVE_PROMPT_DIRS = Object.freeze([
   'flakes/sdd/assets/agents',
   'home-manager/common/commands',
   'home-manager/common/opencode',
-  'home-manager/common/pi-agent',
+  'flakes/pi/assets',
   'home-manager/common/subagent-context-budget',
 ]);
 const ACTIVE_SKILL_DIRS = Object.freeze([
@@ -287,9 +287,9 @@ test('active prompt inventory excludes retired workflow and preserves AgentMemor
   }
 
   assertAgentMemoryWorkflow('global AgentMemory instructions', artifacts.get('home-manager/common/agents-agentmemory.md'));
-  assert.match(artifacts.get('home-manager/common/pi-agent/instructions.md'), /AgentMemory/);
-  assert.match(artifacts.get('home-manager/common/pi-agent/instructions.md'), /memory_(?:recall|smart_search)/);
-  assert.match(artifacts.get('home-manager/common/pi-agent/instructions.md'), /memory_(?:save|lesson_save)/);
+  assert.match(artifacts.get('flakes/pi/assets/instructions.md'), /AgentMemory/);
+  assert.match(artifacts.get('flakes/pi/assets/instructions.md'), /memory_(?:recall|smart_search)/);
+  assert.match(artifacts.get('flakes/pi/assets/instructions.md'), /memory_(?:save|lesson_save)/);
   assertAgentMemoryOperations('context-budget source memory fragment', memoryFragment);
   assert.equal(pluginMemoryFragment, memoryFragment.trim(), 'plugin mirror must match the canonical fragment');
   assertAgentMemoryOperations('context-budget plugin memory fragment', pluginMemoryFragment);
@@ -367,7 +367,7 @@ test('OpenCode and Pi rendered startup contracts keep the shortened preflight an
     assert.equal(config.pi.extensions.some((extension) => /pi-mcpproxy-go[^/]*\/index\.ts$/.test(extension)), true, `${host} keeps Pi mcpproxy extension`);
     assert.equal(config.pi.mcpPort, 8080, `${host} keeps Pi mcpproxy transport`);
     assert.equal(
-       config.pi.instructionResources.some(({ path: resourcePath }) => /pi-agent\/instructions\.md$/.test(resourcePath)),
+       config.pi.instructionResources.some(({ path: resourcePath }) => /assets\/instructions\.md$/.test(resourcePath)),
       true,
       `${host} renders managed Pi instructions`,
     );

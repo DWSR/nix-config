@@ -118,7 +118,7 @@ Dependency-only packages (no runnable test suite in the checkout, for example
   `flakes/mcp/pkgs/observability-mcp`, and
   `flakes/agentmemory/pkgs/agentmemory-deps` hold only manifest and lockfile even though they declare
   `vitest`/`tsc` scripts and the lockfile may install the runner;
-  `home-manager/common/extensions/pi-mcpproxy-go` has index.ts but no test script and no
+  `flakes/pi/extensions/pi-mcpproxy-go` has index.ts but no test script and no
   test files. `vitest run` exits 1 by design when no test files exist ("No test files
   found"), so an installed runner is not evidence of a test suite.
 - Probe: a test command is runnable only when the checkout has test files AND the runner

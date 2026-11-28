@@ -38,7 +38,7 @@
     ./opencode-nono-audit.nix
     ./opencode-rtk.nix
     ./opencode.nix
-    ./pi.nix
+    inputs.area-pi.homeManagerModules.pi
     ./session-compaction.nix
     inputs.area-sqlite-backup.homeManagerModules.sqlite-backup
     ./subagent-context-budget.nix
