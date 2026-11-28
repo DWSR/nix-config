@@ -124,7 +124,7 @@ let
   hm = home-manager.lib.homeManagerConfiguration {
     pkgs = testPkgs;
     modules = [
-      ../../home-manager/common/sqlite-backup.nix
+      ../../modules/sqlite-backup.nix
       (
         { lib, ... }:
         {

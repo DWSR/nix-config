@@ -68,6 +68,20 @@ MACOS_DESKTOP_LINUX_CHECKS = [
     "hammerspoon-keybindings",
 ]
 MACOS_DESKTOP_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
+SQLITE_BACKUP_DARWIN_CHECKS = [
+    "litestream-runtime-pin",
+    "sqlite-backup-cli",
+    "sqlite-backup-tests",
+]
+SQLITE_BACKUP_X86_CHECKS = [
+    "sqlite-backup-cli",
+    "sqlite-backup-tests",
+]
+SQLITE_BACKUP_LINUX_CHECKS = [
+    "litestream-runtime-pin",
+    "sqlite-backup-cli",
+]
+SQLITE_BACKUP_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 
 
 def load_module():
@@ -296,6 +310,11 @@ class MatrixEntrypointTests(unittest.TestCase):
                             "x86_64-darwin": MACOS_DESKTOP_X86_CHECKS,
                             "aarch64-linux": MACOS_DESKTOP_LINUX_CHECKS,
                         },
+                        "sqlite-backup": {
+                            "aarch64-darwin": SQLITE_BACKUP_DARWIN_CHECKS,
+                            "x86_64-darwin": SQLITE_BACKUP_X86_CHECKS,
+                            "aarch64-linux": SQLITE_BACKUP_LINUX_CHECKS,
+                        },
                     }
                 )
             )
@@ -305,6 +324,7 @@ class MatrixEntrypointTests(unittest.TestCase):
                 "macos-desktop": [],
                 "nixvim": ["packages"],
                 "packages": [],
+                "sqlite-backup": ["packages"],
             }))
             result = subprocess.run(
                 [sys.executable, str(SCRIPT), "matrix", "--root", str(REPO),
@@ -319,7 +339,8 @@ class MatrixEntrypointTests(unittest.TestCase):
              ("home-base", "aarch64-darwin"), ("home-base", "aarch64-linux"),
              ("macos-desktop", "aarch64-darwin"), ("macos-desktop", "aarch64-linux"),
              ("nixvim", "aarch64-darwin"), ("nixvim", "aarch64-linux"),
-             ("packages", "aarch64-darwin"), ("packages", "aarch64-linux")},
+             ("packages", "aarch64-darwin"), ("packages", "aarch64-linux"),
+             ("sqlite-backup", "aarch64-darwin"), ("sqlite-backup", "aarch64-linux")},
         )
         fly = rows[("fly", "aarch64-linux")]
         self.assertEqual(fly["runner"], "ubuntu-24.04-arm")
@@ -336,6 +357,12 @@ class MatrixEntrypointTests(unittest.TestCase):
         )
         self.assertEqual(
             rows[("macos-desktop", "aarch64-linux")]["checks"], MACOS_DESKTOP_LINUX_CHECKS
+        )
+        self.assertEqual(
+            rows[("sqlite-backup", "aarch64-darwin")]["checks"], SQLITE_BACKUP_DARWIN_CHECKS
+        )
+        self.assertEqual(
+            rows[("sqlite-backup", "aarch64-linux")]["checks"], SQLITE_BACKUP_LINUX_CHECKS
         )
 
     def test_cli_invalid_inventory_is_nonzero_and_not_a_green_row(self):
@@ -394,12 +421,18 @@ class InventoryCrossCheckTests(unittest.TestCase):
             "x86_64-darwin": MACOS_DESKTOP_X86_CHECKS,
             "aarch64-linux": MACOS_DESKTOP_LINUX_CHECKS,
         })
+        self.assertEqual(checks["sqlite-backup"], {
+            "aarch64-darwin": SQLITE_BACKUP_DARWIN_CHECKS,
+            "x86_64-darwin": SQLITE_BACKUP_X86_CHECKS,
+            "aarch64-linux": SQLITE_BACKUP_LINUX_CHECKS,
+        })
         self.assertEqual(dag, {
             "fly": [],
             "home-base": ["packages"],
             "macos-desktop": [],
             "nixvim": ["packages"],
             "packages": [],
+            "sqlite-backup": ["packages"],
         })
         self.assertEqual(flake_scope_inventory("fly"), {"aarch64-linux": FLY_CHECKS})
         self.assertEqual(
@@ -422,6 +455,14 @@ class InventoryCrossCheckTests(unittest.TestCase):
                 "aarch64-linux": MACOS_DESKTOP_LINUX_CHECKS,
             },
         )
+        self.assertEqual(
+            flake_scope_inventory("sqlite-backup"),
+            {
+                "aarch64-darwin": SQLITE_BACKUP_DARWIN_CHECKS,
+                "x86_64-darwin": SQLITE_BACKUP_X86_CHECKS,
+                "aarch64-linux": SQLITE_BACKUP_LINUX_CHECKS,
+            },
+        )
         fly = load(REPO / "flakes" / "fly" / "area.json")
         self.assertEqual(fly["systems"], ["aarch64-linux"])
         home_base = load(REPO / "flakes" / "home-base" / "area.json")
@@ -432,6 +473,8 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(nixvim["systems"], NIXVIM_SYSTEMS)
         macos_desktop = load(REPO / "flakes" / "macos-desktop" / "area.json")
         self.assertEqual(macos_desktop["systems"], MACOS_DESKTOP_SYSTEMS)
+        sqlite_backup = load(REPO / "flakes" / "sqlite-backup" / "area.json")
+        self.assertEqual(sqlite_backup["systems"], SQLITE_BACKUP_SYSTEMS)
 
 
 class WorkflowContractTests(unittest.TestCase):
@@ -533,6 +576,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn('"packages": {', matrix)
         self.assertIn('"nixvim": {', matrix)
         self.assertIn('"macos-desktop": {', matrix)
+        self.assertIn('"sqlite-backup": {', matrix)
         area = self.text.split("\n  area-checks:\n", 1)[1].split("\n  fly-shell:\n", 1)[0]
         self.assertIn("matrix: ${{ fromJSON(needs.scope-matrix.outputs.matrix) }}", area)
         self.assertIn("runs-on: ${{ matrix.runner }}", area)

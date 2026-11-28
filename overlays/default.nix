@@ -5,7 +5,7 @@ let
   editor = inputs.area-nixvim.overlays.editor;
   misc = import ./misc.nix { inherit inputs; };
   macosDesktop = inputs.area-macos-desktop.overlays.hammerspoon;
-  litestream = import ./litestream.nix;
+  litestream = inputs.area-sqlite-backup.overlays.litestream;
   iiiEngine = import ./agentmemory.nix { };
   iii = import ./iii.nix { };
   omlx = import ./omlx { inherit inputs; };

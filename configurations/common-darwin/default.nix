@@ -139,7 +139,7 @@ in
     ./1password.nix
     ./pared.nix
     ./slack.nix
-    ./sqlite-backup-verify.nix
+    inputs.area-sqlite-backup.darwinModules.sqlite-backup-verify
     ./stylix.nix
   ];
 

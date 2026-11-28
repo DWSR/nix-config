@@ -352,7 +352,7 @@ in
       # Manifest path is baked into the derivation at build time via
       # `cfg._manifestPath`; the script then reads its own configuration
       # without needing the path passed at runtime.
-      cliBinary = import ../../scripts/sqlite-backup-cli.nix {
+      cliBinary = import ../scripts/sqlite-backup-cli.nix {
         inherit pkgs lib;
         manifestPath = cfg._manifestPath;
       };
@@ -382,7 +382,7 @@ in
               home.sqliteBackup requires pkgs.litestream version
               ${toolMinima.litestream} or newer, but the available
               version is ${pkgs.litestream.version}. Update the
-              Litestream overlay (overlays/litestream.nix) or the
+              Litestream overlay (flakes/sqlite-backup/overlays/litestream.nix) or the
               `nixpkgs-unstable` flake input that backs it.
             '';
           }

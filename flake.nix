@@ -91,6 +91,21 @@
       inputs.home-manager.follows = "home-manager";
     };
 
+    # SQLite backup area (spec flake-repository-layout, task 22): the
+    # Litestream overlay, `home.sqliteBackup` Home Manager module, operator
+    # CLI, and Darwin rclone verifier live in `flakes/sqlite-backup/`. Root
+    # imports the named modules, delegates the overlay through
+    # `custom-packages`, and keeps the real backup selection in the personal
+    # profile. The shared pins follow the root so the standalone and composed
+    # package contexts stay identical.
+    area-sqlite-backup = {
+      url = "path:./flakes/sqlite-backup";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
+      inputs.home-manager.follows = "home-manager";
+      inputs.packages.follows = "area-packages";
+    };
+
     # Sandbox image builder for the fabro Lima VM guest
     # (configurations/fabro-vm): the pinned pdtpartners/nix-snapshotter,
     # consumed through its `overlays.default` so the guest's
@@ -3951,6 +3966,21 @@
                           "hammerspoon-keybindings"
                         ];
                       };
+                      sqlite-backup = {
+                        aarch64-darwin = [
+                          "litestream-runtime-pin"
+                          "sqlite-backup-cli"
+                          "sqlite-backup-tests"
+                        ];
+                        x86_64-darwin = [
+                          "sqlite-backup-cli"
+                          "sqlite-backup-tests"
+                        ];
+                        aarch64-linux = [
+                          "litestream-runtime-pin"
+                          "sqlite-backup-cli"
+                        ];
+                      };
                     }
                   );
                   dag = pkgs.writeText "flake-layout-dag.json" (
@@ -3960,6 +3990,7 @@
                       macos-desktop = [ ];
                       nixvim = [ "packages" ];
                       packages = [ ];
+                      sqlite-backup = [ "packages" ];
                     }
                   );
                 in
@@ -4015,6 +4046,18 @@
               ];
               source = inputs.area-home-base.checks.${system};
             };
+            # The SQLite backup pipeline moved to the sqlite-backup area
+            # (spec flake-repository-layout, task 22; Requirements 2.2, 3.2,
+            # 4.1, 4.3). The published selector keeps its original Darwin-only
+            # gate and aliases the area check in the root pin context; the
+            # new area-only runtime/CLI checks are not re-exported.
+            sqlite-backup = pkgs.lib.optionalAttrs (builtins.elem system darwinSystems) (
+              compat.reExport {
+                origin = "sqlite-backup";
+                names = [ "sqlite-backup-tests" ];
+                source = inputs.area-sqlite-backup.checks.${system};
+              }
+            );
             # Trailing system-gated check groups are named origins too, so a
             # name claimed by both a gated group and an area export fails
             # duplicate detection instead of being silently shadowed.
@@ -4094,13 +4137,6 @@
                 node --test tests/opencode-nono/
                 touch $out
               '';
-
-          # home.sqliteBackup only implements the Darwin platforms.
-          sqlite-backup-tests = import ./tests/sqlite-backup {
-            inherit pkgs;
-            inherit (inputs) home-manager;
-            realLitestream = if system == "aarch64-darwin" then pkgs.litestream else null;
-          };
 
           # Schema-validate the personal host's rendered Lima YAML with the
           # same limactl the launchd service uses (`limactl validate` is
