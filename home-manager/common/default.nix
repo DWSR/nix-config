@@ -14,7 +14,7 @@
     inputs.area-home-base.homeManagerModules.atuin
     inputs.area-sdd.homeManagerModules.cc-sdd
     inputs.area-macos-desktop.homeManagerModules.deskflow
-    ./fabro.nix
+    inputs.area-fabro.homeManagerModules.fabro
     ./fly-skill.nix
     inputs.area-home-base.homeManagerModules.gh-cli
     ./ghostty.nix

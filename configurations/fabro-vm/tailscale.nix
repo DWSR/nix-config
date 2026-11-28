@@ -44,6 +44,7 @@
 # does not require iii.service: registration is the gate, so the engine and
 # console stay loopback-only until the tailnet is up.
 {
+  areaFabro,
   config,
   lib,
   pkgs,
@@ -51,7 +52,7 @@
 }:
 let
   cfg = config.services.tailscale;
-  reconcile = pkgs.callPackage ../../scripts/fabro-tailscale-reconcile.nix { };
+  reconcile = areaFabro.packages.${pkgs.stdenv.hostPlatform.system}.fabro-tailscale-reconcile;
 in
 {
   services.tailscale = {

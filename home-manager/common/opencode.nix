@@ -150,7 +150,7 @@ in
     # validating, and debugging Fabro workflow packages. Copied from upstream
     # main at cf7d897dba3e54216bfb52ab230ac9448c9ef22f.
     xdg.configFile."opencode/skills/fabro-workflow" = {
-      source = ./skills/fabro-workflow;
+      source = inputs.area-fabro.lib.paths.fabroWorkflowSkill;
     };
 
     # Upstream skill for generating self-contained process flow diagrams.

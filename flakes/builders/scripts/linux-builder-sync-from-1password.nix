@@ -3,7 +3,7 @@
 # secret stores from 1Password.
 #
 # This command is the builder-side counterpart of
-# scripts/fabro-sync-from-1password.nix and
+# flakes/fabro/scripts/fabro-sync-from-1password.nix and
 # flakes/builders/scripts/mac-builder-sync-from-1password.nix. It writes two independent
 # stores and never mints, generates, or rotates a secret value:
 #

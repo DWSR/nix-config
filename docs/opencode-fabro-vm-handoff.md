@@ -440,7 +440,7 @@ second template is fine.
 
 ## Implementation tasks
 
-1. **`scripts/fabro-sync-from-1password.nix` — multi-line value support.**
+1. **`flakes/fabro/scripts/fabro-sync-from-1password.nix` — multi-line value support.**
    The current emit writes single-quoted scalars; a multi-line PEM would be
    folded to spaces and corrupted. Change the emit loop to:
 

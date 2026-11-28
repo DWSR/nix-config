@@ -20,7 +20,7 @@ let
     '';
   };
   # The upstream fabro release ships aarch64-darwin and aarch64-linux
-  # artifacts (overlays/fabro.nix). Provide it on both so the dev
+  # artifacts (flakes/fabro/overlays/fabro.nix). Provide it on both so the dev
   # shell can run `fabro validate` on the fabro Lima guest; the
   # x86_64 systems keep an evaluable shell without the CLI.
   fabroPackages =

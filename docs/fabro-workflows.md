@@ -2,7 +2,7 @@
 
 The Fabro workflow packages that used to live in `DWSR/fabro` are maintained
 here alongside the Nix configuration that builds the Fabro host. The Fabro CLI
-itself is pinned by `overlays/fabro.nix`.
+itself is pinned by `flakes/fabro/overlays/fabro.nix`.
 
 ## Layout
 
@@ -60,7 +60,7 @@ names.
 
 `nix flake check` also runs `fabro-workflows-validate` on `aarch64-darwin` and
 `aarch64-linux` — the systems with a pinned upstream Fabro release artifact in
-`overlays/fabro.nix`. The check is absent on `x86_64-darwin` because upstream
+`flakes/fabro/overlays/fabro.nix`. The check is absent on `x86_64-darwin` because upstream
 ships no artifact for it. On the `aarch64-linux` fabro VM guest, `nix develop`
 supplies both `prek` and the pinned `fabro` CLI.
 

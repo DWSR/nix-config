@@ -73,6 +73,31 @@
       },
       "parent": []
     },
+    "area-fabro": {
+      "inputs": {
+        "home-manager": [
+          "home-manager"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nixpkgs-unstable": [
+          "nixpkgs-unstable"
+        ],
+        "packages": [
+          "area-packages"
+        ]
+      },
+      "locked": {
+        "path": "./flakes/fabro",
+        "type": "path"
+      },
+      "original": {
+        "path": "./flakes/fabro",
+        "type": "path"
+      },
+      "parent": []
+    },
     "area-fly": {
       "inputs": {
         "nix-snapshotter": [
@@ -1495,6 +1520,7 @@
         "agentmemory": "agentmemory",
         "area-agentmemory": "area-agentmemory",
         "area-builders": "area-builders",
+        "area-fabro": "area-fabro",
         "area-fly": "area-fly",
         "area-home-base": "area-home-base",
         "area-litellm": "area-litellm",

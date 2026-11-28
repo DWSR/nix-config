@@ -87,33 +87,35 @@ let
   # `''` string-from-shell escaping swallowing the `${`.
   envRef = name: "\${" + name + ":-}";
 
+  fabroWrapperText = ''
+    set -eu
+
+    keychain_path=${lib.escapeShellArg keychainPath}
+
+    ${lib.concatMapStringsSep "\n" (
+      {
+        envName,
+        secretName,
+      }:
+      ''
+        if ! ${envName}="$(/usr/bin/security find-generic-password -s mcpproxy -a ${lib.escapeShellArg secretName} -w "$keychain_path" 2>/dev/null)" || [ -z "${envRef envName}" ]; then
+          echo "ERROR: ${envName} (${secretName}) unavailable from macOS Keychain; not starting without it." >&2
+          echo "  Provision it via the 1Password item declared in home.mcp.keychainSecrets," >&2
+          echo "  then refresh the Keychain with a switch and restart:" >&2
+          echo "  launchctl kickstart -k gui/\$(id -u)/dev.dwsr.fabro" >&2
+          exit 1
+        else
+          export ${envName}
+        fi
+      ''
+    ) fabroWrapperSecrets}
+
+    exec ${cfg.package}/bin/fabro server start --foreground ${lib.escapeShellArgs serverArgs}
+  '';
+
   fabroWrapper = pkgs.writeShellApplication {
     name = "fabro-launchd-wrapper";
-    text = ''
-      set -eu
-
-      keychain_path=${lib.escapeShellArg keychainPath}
-
-      ${lib.concatMapStringsSep "\n" (
-        {
-          envName,
-          secretName,
-        }:
-        ''
-          if ! ${envName}="$(/usr/bin/security find-generic-password -s mcpproxy -a ${lib.escapeShellArg secretName} -w "$keychain_path" 2>/dev/null)" || [ -z "${envRef envName}" ]; then
-            echo "ERROR: ${envName} (${secretName}) unavailable from macOS Keychain; not starting without it." >&2
-            echo "  Provision it via the 1Password item declared in home.mcp.keychainSecrets," >&2
-            echo "  then refresh the Keychain with a switch and restart:" >&2
-            echo "  launchctl kickstart -k gui/\$(id -u)/dev.dwsr.fabro" >&2
-            exit 1
-          else
-            export ${envName}
-          fi
-        ''
-      ) fabroWrapperSecrets}
-
-      exec ${cfg.package}/bin/fabro server start --foreground ${lib.escapeShellArgs serverArgs}
-    '';
+    text = fabroWrapperText;
   };
 in
 {
