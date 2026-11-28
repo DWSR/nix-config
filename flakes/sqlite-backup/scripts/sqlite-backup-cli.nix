@@ -27,7 +27,7 @@
 #
 # Manifest path is baked at derivation time via the `manifestPath`
 # argument so the binary is self-contained: `home.sqliteBackup.
-# _manifestPath` (rendered by `home-manager/common/sqlite-backup.nix`)
+# _manifestPath` (rendered by `flakes/sqlite-backup/modules/sqlite-backup.nix`)
 # is threaded through `home.packages = [ (import ./sqlite-backup-cli.nix
 # { inherit pkgs lib; manifestPath = ...; }) ]` in task 4. Operators
 # never need to discover or pass the path themselves.
@@ -49,7 +49,7 @@ pkgs.writeShellApplication {
     # implemented in task 3.5 (as the `rclone:` backend for `restic`).
     # Pinned to nixpkgs 25.11's rclone per design.md §"Architecture
     # Pattern" (v1.72.1) and the minimum-version assertion in
-    # `home-manager/common/sqlite-backup.nix`.
+    # `flakes/sqlite-backup/modules/sqlite-backup.nix`.
     rclone
     # `litestream` is consumed by the `restore` subcommand (task 3.7)
     # for stage-2 of the two-stage restore: after `restic restore`
@@ -58,7 +58,7 @@ pkgs.writeShellApplication {
     # reconstructs the SQLite database file at the operator's chosen
     # target path. Lifted from `pkgs.unstable.litestream` via the
     # repo's litestream overlay; the minimum-version assertion lives
-    # in `home-manager/common/sqlite-backup.nix`.
+    # in `flakes/sqlite-backup/modules/sqlite-backup.nix`.
     litestream
   ];
   text = ''
@@ -1233,8 +1233,8 @@ pkgs.writeShellApplication {
     # litestream_label <db>
     # The launchd label of the per-DB Litestream daemon, mirroring the
     # `Label` rendered by the HM module's `mkAgent db "litestream"` in
-    # `home-manager/common/sqlite-backup.nix`. Centralised so a future
-    # rename only has to be made in one place.
+    # `flakes/sqlite-backup/modules/sqlite-backup.nix`. Centralised so a
+    # future rename only has to be made in one place.
     litestream_label() {
       printf 'dev.dwsr.sqlite-backup.litestream.%s' "$1"
     }

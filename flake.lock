@@ -139,6 +139,31 @@
       },
       "parent": []
     },
+    "area-sqlite-backup": {
+      "inputs": {
+        "home-manager": [
+          "home-manager"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nixpkgs-unstable": [
+          "nixpkgs-unstable"
+        ],
+        "packages": [
+          "area-packages"
+        ]
+      },
+      "locked": {
+        "path": "./flakes/sqlite-backup",
+        "type": "path"
+      },
+      "original": {
+        "path": "./flakes/sqlite-backup",
+        "type": "path"
+      },
+      "parent": []
+    },
     "base16": {
       "inputs": {
         "fromYaml": "fromYaml"
@@ -1280,6 +1305,7 @@
         "area-macos-desktop": "area-macos-desktop",
         "area-nixvim": "area-nixvim",
         "area-packages": "area-packages",
+        "area-sqlite-backup": "area-sqlite-backup",
         "darwin": "darwin",
         "direnv-instant": "direnv-instant",
         "fenix": "fenix",

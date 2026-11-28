@@ -258,6 +258,9 @@ class FlakeScopeTests(unittest.TestCase):
             "hammerspoon-timezone-menubar-tests",
         ]
         macos_desktop_linux = ["deskflow-render", "hammerspoon-keybindings"]
+        sqlite_backup_darwin = ["litestream-runtime-pin", "sqlite-backup-cli", "sqlite-backup-tests"]
+        sqlite_backup_x86 = ["sqlite-backup-cli", "sqlite-backup-tests"]
+        sqlite_backup_linux = ["litestream-runtime-pin", "sqlite-backup-cli"]
         inventories = {
             "checks": {
                 "fly": {"aarch64-linux": ["fly-app-image", "fly-app-module"]},
@@ -276,13 +279,25 @@ class FlakeScopeTests(unittest.TestCase):
                     "aarch64-linux": macos_desktop_linux,
                     "x86_64-darwin": macos_desktop_darwin,
                 },
+                "sqlite-backup": {
+                    "aarch64-darwin": sqlite_backup_darwin,
+                    "aarch64-linux": sqlite_backup_linux,
+                    "x86_64-darwin": sqlite_backup_x86,
+                },
                 "packages": {
                     "aarch64-darwin": packages,
                     "aarch64-linux": packages,
                     "x86_64-darwin": packages,
                 },
             },
-            "dag": {"fly": [], "home-base": ["packages"], "macos-desktop": [], "nixvim": ["packages"], "packages": []},
+            "dag": {
+                "fly": [],
+                "home-base": ["packages"],
+                "macos-desktop": [],
+                "nixvim": ["packages"],
+                "packages": [],
+                "sqlite-backup": ["packages"],
+            },
         }
         with tempfile.TemporaryDirectory() as workdir:
             paths = {}
@@ -297,9 +312,9 @@ class FlakeScopeTests(unittest.TestCase):
         report = json.loads(result.stdout)
         self.assertEqual(report["status"], "pass", report["failures"])
         self.assertEqual([area["id"] for area in report["areas"]],
-                         ["fly", "home-base", "macos-desktop", "nixvim", "packages"])
-        self.assertEqual(report["checked"]["locks"], 5)
-        self.assertEqual(report["checked"]["manifests"], 5)
+                         ["fly", "home-base", "macos-desktop", "nixvim", "packages", "sqlite-backup"])
+        self.assertEqual(report["checked"]["locks"], 6)
+        self.assertEqual(report["checked"]["manifests"], 6)
         self.assertEqual(report["failures"], [])
 
     def test_cli_validate_fixture_fails_by_name_with_json_report(self):

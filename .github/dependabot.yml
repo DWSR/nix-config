@@ -69,6 +69,7 @@ updates:
       - /flakes/macos-desktop
       - /flakes/nixvim
       - /flakes/packages
+      - /flakes/sqlite-backup
     schedule:
       interval: weekly
     cooldown:
