@@ -245,8 +245,17 @@ class FlakeScopeTests(unittest.TestCase):
         macos_desktop_darwin = [
             "deskflow-render",
             "hammerspoon-annotations",
+            "hammerspoon-brightness-ac-semantic",
+            "hammerspoon-caffeinate-semantic",
+            "hammerspoon-config-semantic",
+            "hammerspoon-config-semantic-rejects-bogus",
+            "hammerspoon-deskflow-watchdog-render",
+            "hammerspoon-deskflow-watchdog-semantic",
+            "hammerspoon-deskflow-watchdog-tests",
             "hammerspoon-keybindings",
             "hammerspoon-package",
+            "hammerspoon-timezone-menubar-semantic",
+            "hammerspoon-timezone-menubar-tests",
         ]
         macos_desktop_linux = ["deskflow-render", "hammerspoon-keybindings"]
         inventories = {

@@ -9,7 +9,7 @@ stdenv.mkDerivation {
   version = "0.1.0";
 
   src = ./process-snapshot.c;
-  testSrc = ../../../tests/hammerspoon-deskflow-watchdog/process-snapshot.test.c;
+  testSrc = ../../tests/hammerspoon-deskflow-watchdog/process-snapshot.test.c;
   dontUnpack = true;
   strictDeps = true;
 

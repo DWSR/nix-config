@@ -1,12 +1,12 @@
 { pkgs }:
 let
   trustedSnapshotHelper =
-    pkgs.callPackage ../../home-manager/common/hammerspoon-deskflow-watchdog/process-snapshot.nix
+    pkgs.callPackage ../../modules/hammerspoon-deskflow-watchdog/process-snapshot.nix
       { };
-  render = import ../../home-manager/common/hammerspoon-deskflow-watchdog/render.nix {
+  render = import ../../modules/hammerspoon-deskflow-watchdog/render.nix {
     inherit trustedSnapshotHelper;
   };
-  renderSource = builtins.readFile ../../home-manager/common/hammerspoon-deskflow-watchdog/render.nix;
+  renderSource = builtins.readFile ../../modules/hammerspoon-deskflow-watchdog/render.nix;
   snapshotCommand = "${trustedSnapshotHelper}/bin/deskflow-process-snapshot";
   snapshotLiteral = builtins.toJSON (builtins.unsafeDiscardStringContext snapshotCommand);
   expectedHelperContext = builtins.getContext snapshotCommand;
