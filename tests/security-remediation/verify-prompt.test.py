@@ -88,7 +88,7 @@ class ExclusionTests(unittest.TestCase):
         self.assertIn("flakes/mcp/pkgs/storage-mcp", text)
         self.assertIn("flakes/mcp/pkgs/gcloud-mcp", text)
         self.assertIn("flakes/mcp/pkgs/observability-mcp", text)
-        self.assertIn("overlays/agentmemory-deps", text)
+        self.assertIn("flakes/agentmemory/pkgs/agentmemory-deps", text)
         self.assertIn("home-manager/common/extensions/pi-mcpproxy-go", text)
         self.assertIn("npm ci --ignore-scripts", text)
         self.assertIn("lockfile", text)

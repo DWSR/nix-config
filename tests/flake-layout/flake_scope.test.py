@@ -285,8 +285,17 @@ class FlakeScopeTests(unittest.TestCase):
             "ast-grep-mcp-fixture",
         ]
         sdd_checks = ["kiro-spec-cli", "sdd-packages"]
+        agentmemory_checks = [
+            "agentmemory-importer-fixture",
+            "agentmemory-module-fixture",
+            "agentmemory-package-fixture",
+        ]
         inventories = {
             "checks": {
+                "agentmemory": {
+                    "aarch64-darwin": agentmemory_checks,
+                    "x86_64-darwin": agentmemory_checks,
+                },
                 "fly": {"aarch64-linux": ["fly-app-image", "fly-app-module"]},
                 "home-base": {
                     "aarch64-darwin": home_base,
@@ -330,6 +339,7 @@ class FlakeScopeTests(unittest.TestCase):
                 },
             },
             "dag": {
+                "agentmemory": ["packages"],
                 "fly": [],
                 "home-base": ["packages"],
                 "macos-desktop": [],
@@ -354,10 +364,10 @@ class FlakeScopeTests(unittest.TestCase):
         report = json.loads(result.stdout)
         self.assertEqual(report["status"], "pass", report["failures"])
         self.assertEqual([area["id"] for area in report["areas"]],
-                         ["fly", "home-base", "macos-desktop", "mcp", "nixvim", "omlx", "packages",
-                          "sdd", "sqlite-backup"])
-        self.assertEqual(report["checked"]["locks"], 9)
-        self.assertEqual(report["checked"]["manifests"], 9)
+                         ["agentmemory", "fly", "home-base", "macos-desktop", "mcp", "nixvim",
+                          "omlx", "packages", "sdd", "sqlite-backup"])
+        self.assertEqual(report["checked"]["locks"], 10)
+        self.assertEqual(report["checked"]["manifests"], 10)
         self.assertEqual(report["failures"], [])
 
     def test_cli_validate_fixture_fails_by_name_with_json_report(self):

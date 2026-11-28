@@ -20,9 +20,9 @@ The managed runtime uses:
 | MCP exposure | Eight stock core tools through mcpproxy |
 | OTel worker and engine exporters | Disabled in the current tree |
 
-The relevant configuration is in `home-manager/common/agentmemory.nix`,
+The relevant configuration is in `flakes/agentmemory/modules/agentmemory.nix`,
 `configurations/shopify/home-manager/default.nix`, and
-`overlays/agentmemory.nix`.
+`flakes/agentmemory/pkgs/agentmemory.nix`.
 
 ## Evidence
 
@@ -78,7 +78,7 @@ not a substitute for a controlled benchmark.
 
 #### 1. Guard persisted index loading
 
-Files: `overlays/agentmemory-patches/bm25-index-cap.patch`, upstream
+Files: `flakes/agentmemory/patches/bm25-index-cap.patch`, upstream
 `src/state/search-index.ts`, upstream `src/state/index-persistence.ts`.
 
 Implement all of the following:
@@ -114,8 +114,8 @@ Files: upstream `src/functions/compress.ts`, `src/functions/graph.ts`,
 
 #### 3. Make daemon health authoritative
 
-Files: `home-manager/common/agentmemory.nix`,
-`scripts/agentmemory-status.nix`, and the launchd wrapper.
+Files: `flakes/agentmemory/modules/agentmemory.nix`,
+`flakes/agentmemory/scripts/agentmemory-status.nix`, and the launchd wrapper.
 
 - Ensure failed Keychain resolution removes or invalidates stale runtime
   metadata rather than leaving healthy-looking listeners.
@@ -161,7 +161,7 @@ Possible implementations, in increasing order of scope:
 
 #### 7. Make enrichment project-scoped and indexed
 
-Files: `overlays/agentmemory-patches/opencode-cache-stability.patch`, upstream
+Files: `flakes/agentmemory/patches/opencode-cache-stability.patch`, upstream
 `src/functions/enrich.ts`, `src/functions/file-index.ts`.
 
 - Pass `projectFor(sessionId).name` through `/enrich`.
@@ -188,7 +188,7 @@ Files: upstream `src/functions/summarize.ts`, `src/functions/graph.ts`,
 #### 9. Make persistence incremental and serialized
 
 Files: upstream `src/state/index-persistence.ts` and
-`overlays/agentmemory-patches/bm25-index-cap.patch`.
+`flakes/agentmemory/patches/bm25-index-cap.patch`.
 
 - Prevent overlapping saves with one in-flight save and one dirty bit.
 - Coalesce changes over a load-aware interval instead of serializing every five
@@ -235,7 +235,7 @@ Measure each stream separately, then make expensive streams conditional:
 
 #### 13. Control repeated context injection
 
-Files: `overlays/agentmemory-patches/opencode-cache-stability.patch` and
+Files: `flakes/agentmemory/patches/opencode-cache-stability.patch` and
 `home-manager/common/agents-agentmemory.md`.
 
 The current cache prevents repeated `/context` server calls, but the same
@@ -263,8 +263,8 @@ Maintenance should yield to interactive capture and search work.
 #### 15. Reduce local log volume
 
 OTel metrics, traces, and engine observability are disabled in the current tree
-by `overlays/agentmemory-patches/disable-otel.patch` and the environment in
-`home-manager/common/agentmemory.nix`. Normal local logs remain available via
+by `flakes/agentmemory/patches/disable-otel.patch` and the environment in
+`flakes/agentmemory/modules/agentmemory.nix`. Normal local logs remain available via
 the SDK console fallback and launchd log files.
 
 Remaining work:
@@ -334,13 +334,13 @@ Suggested acceptance gates:
 
 ## References
 
-- `home-manager/common/agentmemory.nix`
+- `flakes/agentmemory/modules/agentmemory.nix`
 - `configurations/shopify/home-manager/default.nix`
-- `overlays/agentmemory.nix`
-- `overlays/agentmemory-patches/bm25-index-cap.patch`
-- `overlays/agentmemory-patches/opencode-capture.patch`
-- `overlays/agentmemory-patches/opencode-cache-stability.patch`
-- `overlays/agentmemory-patches/disable-otel.patch`
+- `flakes/agentmemory/pkgs/agentmemory.nix`
+- `flakes/agentmemory/patches/bm25-index-cap.patch`
+- `flakes/agentmemory/patches/opencode-capture.patch`
+- `flakes/agentmemory/patches/opencode-cache-stability.patch`
+- `flakes/agentmemory/patches/disable-otel.patch`
 - `tests/agentmemory-opencode/core-surface.test.js`
 - `tests/agentmemory-opencode/capture-smoke.test.js`
 - `tests/agentmemory-opencode/package-contract.test.js`
