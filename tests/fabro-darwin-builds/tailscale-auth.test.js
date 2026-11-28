@@ -10,7 +10,7 @@ const { setTimeout: delay } = require('node:timers/promises');
 const { test } = require('node:test');
 const { repoRoot } = require('./helpers');
 
-const wrapperSource = path.join(repoRoot, 'scripts/mac-builder-tailscale-auth.nix');
+const wrapperSource = path.join(repoRoot, 'flakes/builders/scripts/mac-builder-tailscale-auth.nix');
 const dummyCredential = 'dummy-test-credential';
 
 function fixture(backendState, options = {}) {

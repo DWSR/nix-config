@@ -8,7 +8,7 @@
 let
   # The dedicated Linux-builder client store is operator-provisioned (see the
   # design's Operator Provisioning section and
-  # scripts/linux-builder-sync-from-1password.nix). Until it exists, point
+  # flakes/builders/scripts/linux-builder-sync-from-1password.nix). Until it exists, point
   # sops-nix at an empty evaluation-only file so the host configuration still
   # evaluates; activation fails closed when sops-install-secrets cannot
   # decrypt it. No secret value is ever written here.
@@ -40,7 +40,7 @@ in
     # authenticate to linux-builder without widening the mac-builder identity.
     # Only the runtime path enters the generated machine record; the value is
     # provisioned by the operator (see the design's Operator Provisioning
-    # section and scripts/linux-builder-sync-from-1password.nix).
+    # section and flakes/builders/scripts/linux-builder-sync-from-1password.nix).
     secrets.linux-builder-client-key = {
       sopsFile =
         if builtins.pathExists linuxBuilderClientStore then

@@ -130,13 +130,13 @@ test('the documented builder sync command resolves to the checked-in script', ()
   // The script's derivation name is the program the documented -c runs; keep
   // the two in lockstep, then let Nix resolve the documented expression.
   const script = fs.readFileSync(
-    path.join(repoRoot, 'scripts/linux-builder-sync-from-1password.nix'),
+    path.join(repoRoot, 'flakes/builders/scripts/linux-builder-sync-from-1password.nix'),
     'utf8',
   );
   assert.match(
     script,
     new RegExp(`name = "${program}";`),
-    `scripts/linux-builder-sync-from-1password.nix must produce ${program}`,
+    `flakes/builders/scripts/linux-builder-sync-from-1password.nix must produce ${program}`,
   );
 
   const resolved = childProcess.execFileSync(

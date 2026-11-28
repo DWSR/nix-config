@@ -1,4 +1,8 @@
-{ pkgs }:
+{
+  pkgs,
+  lib ? pkgs.lib,
+  linuxHostName ? "linux-builder.tuxedo-musical.ts.net",
+}:
 pkgs.writeShellApplication {
   name = "fabro-darwin-machines";
   runtimeInputs = [
@@ -86,8 +90,8 @@ pkgs.writeShellApplication {
       fi
     done
 
-    if [[ "$linux_host_name" != "linux-builder.tuxedo-musical.ts.net" ]]; then
-      echo "fabro-darwin-machines: --linux-host-name must be linux-builder.tuxedo-musical.ts.net" >&2
+    if [[ "$linux_host_name" != ${lib.escapeShellArg linuxHostName} ]]; then
+      echo "fabro-darwin-machines: --linux-host-name must be ${linuxHostName}" >&2
       exit 2
     fi
     if [[ "$linux_system" != "aarch64-linux" ]]; then

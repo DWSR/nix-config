@@ -514,7 +514,7 @@
           mac-builder-sync-from-1password = {
             type = "app";
             program = "${
-              import ./scripts/mac-builder-sync-from-1password.nix { inherit pkgs; }
+              inputs.area-builders.packages.${system}.mac-builder-sync-from-1password
             }/bin/mac-builder-sync-from-1password";
           };
           git-mcp-secure-enclave-acceptance = {
@@ -565,7 +565,9 @@
           };
           mac-builder-readiness = {
             type = "app";
-            program = "${pkgs.callPackage ./scripts/mac-builder-readiness.nix { }}/bin/mac-builder-readiness";
+            program = "${
+              inputs.area-builders.packages.${system}.mac-builder-readiness
+            }/bin/mac-builder-readiness";
           };
           fabro-darwin-live-validate = {
             type = "app";
@@ -4149,8 +4151,14 @@
                         ];
                       };
                       builders = {
-                        aarch64-darwin = [ "lima-vm-fixture" ];
-                        aarch64-linux = [ "lima-vm-fixture" ];
+                        aarch64-darwin = [
+                          "builder-roles-fixture"
+                          "lima-vm-fixture"
+                        ];
+                        aarch64-linux = [
+                          "builder-roles-fixture"
+                          "lima-vm-fixture"
+                        ];
                       };
                     }
                   );
@@ -4762,6 +4770,8 @@
         ];
         specialArgs = {
           inherit (inputs) rsync34;
+          # Builders area exports for the guest dispatch renderer/smoke tools.
+          areaBuilders = inputs.area-builders;
           # SDD area exports for the guest OpenCode config: the per-project
           # cc-sdd bootstrap helper and the shared Kiro prompt assets.
           areaSdd = inputs.area-sdd;
@@ -4802,6 +4812,7 @@
           inputs.sops-nix.nixosModules.default
           ./configurations/linux-builder
         ];
+        specialArgs = { inherit inputs; };
       };
 
       # qcow-efi boot image for the fabro Lima VM guest (`system.build.qcow-efi`

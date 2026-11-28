@@ -12,8 +12,8 @@ const path = require('node:path');
 const test = require('node:test');
 
 const repoRoot = path.resolve(__dirname, '../..');
-const scriptNix = path.join(repoRoot, 'scripts/linux-builder-live-validate.nix');
-const scriptShell = path.join(repoRoot, 'scripts/linux-builder-live-validate.sh');
+const scriptNix = path.join(repoRoot, 'flakes/builders/scripts/linux-builder-live-validate.nix');
+const scriptShell = path.join(repoRoot, 'flakes/builders/scripts/linux-builder-live-validate.sh');
 const fixturePinPath = path.join(
   repoRoot,
   'tests/linux-nix-remote-builder/fixtures/ssh_host_ed25519_key.pub',

@@ -13,7 +13,7 @@ let
   # Nix machine records carry the remote SSH host key as the base64 of a
   # known_hosts entry (`ssh-ed25519 <blob> [comment]`); Nix has no base64
   # builtin, so encode the pinned public key here. The encoding matches
-  # `base64 -w0 < <pin>`, which is what scripts/fabro-darwin-machines.nix
+  # `base64 -w0 < <pin>`, which is what flakes/builders/scripts/fabro-darwin-machines.nix
   # produces for Fabro's Linux record.
   base64Encode =
     text:

@@ -8,7 +8,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { nixEvalJson, repoRoot } = require('./helpers');
 
-const script = path.join(__dirname, '../../scripts/fabro-darwin-build-smoke.nix');
+const script = path.join(__dirname, '../../flakes/builders/scripts/fabro-darwin-build-smoke.nix');
 
 function fixture(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fabro-build-smoke-'));

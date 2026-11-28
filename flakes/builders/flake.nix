@@ -1,5 +1,5 @@
 {
-  description = "Portable Lima host modules and their standalone render fixtures";
+  description = "Portable Lima hosts, mac/Linux builder roles, dispatch renderer/smoke, and builder operator tools";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/57f1c8965649ce5bcac5118a0d2e41f1fbdc56e5";
@@ -45,14 +45,44 @@
         lima-mac-guest = ./modules/lima-mac-guest.nix;
       };
 
-      packages = forAllPackageSystems (system: {
-        mac-builder-deploy = (pkgsFor system).callPackage ./scripts/mac-builder-deploy.nix { };
-      });
+      darwinModules = {
+        mac-builder = ./modules/mac-builder.nix;
+        mac-builder-substituters = ./modules/mac-builder-substituters.nix;
+        mac-builder-tailscale = ./modules/mac-builder-tailscale.nix;
+      };
+
+      nixosModules.linux-builder = ./modules/linux-builder.nix;
+
+      lib = {
+        mkFabroDarwinMachines = args: import ./scripts/fabro-darwin-machines.nix args;
+        mkFabroDarwinBuildSmoke = args: import ./scripts/fabro-darwin-build-smoke.nix args;
+      };
+
+      packages = forAllPackageSystems (
+        system:
+        let
+          pkgs = pkgsFor system;
+        in
+        {
+          mac-builder-deploy = pkgs.callPackage ./scripts/mac-builder-deploy.nix { };
+          mac-builder-readiness = pkgs.callPackage ./scripts/mac-builder-readiness.nix { };
+          mac-builder-sync-from-1password =
+            pkgs.callPackage ./scripts/mac-builder-sync-from-1password.nix
+              { };
+          mac-builder-tailscale-auth = pkgs.callPackage ./scripts/mac-builder-tailscale-auth.nix { };
+          linux-builder-sync-from-1password =
+            pkgs.callPackage ./scripts/linux-builder-sync-from-1password.nix
+              { };
+          linux-builder-live-validate = pkgs.callPackage ./scripts/linux-builder-live-validate.nix { };
+          fabro-darwin-machines = pkgs.callPackage ./scripts/fabro-darwin-machines.nix { };
+          fabro-darwin-build-smoke = pkgs.callPackage ./scripts/fabro-darwin-build-smoke.nix { };
+        }
+      );
 
       checks = forAllSystems (
         system:
         import ./checks/default.nix {
-          inherit system home-manager;
+          inherit system home-manager nixpkgs;
           pkgs = pkgsFor system;
         }
       );

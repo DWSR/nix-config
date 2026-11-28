@@ -1,4 +1,5 @@
 {
+  areaBuilders,
   config,
   lib,
   pkgs,
@@ -6,7 +7,10 @@
 }:
 let
   cfg = config.fabro.darwinBuilder;
-  renderer = import ../../scripts/fabro-darwin-machines.nix { inherit pkgs; };
+  renderer = areaBuilders.lib.mkFabroDarwinMachines {
+    inherit pkgs;
+    linuxHostName = cfg.linuxMachine.hostName;
+  };
 
   # The renderer reads the pinned host key at runtime, so the path must be a
   # store path the system closure references. A flake-source path string has
@@ -18,7 +22,7 @@ let
     if builtins.pathExists linuxHostKeyPin then builtins.readFile linuxHostKeyPin else ""
   );
 
-  buildSmoke = import ../../scripts/fabro-darwin-build-smoke.nix {
+  buildSmoke = areaBuilders.lib.mkFabroDarwinBuildSmoke {
     inherit pkgs;
     inherit (cfg) clientKeyPath hostKeyPath machinesFile;
     imageName = config.fabro.sandboxImage.name;

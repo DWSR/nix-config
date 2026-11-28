@@ -82,7 +82,7 @@ function buildRenderer() {
     `let
       flake = builtins.getFlake (toString ${JSON.stringify(repoRoot)});
       pkgs = flake.inputs.nixpkgs.legacyPackages.${'${builtins.currentSystem}'};
-    in pkgs.callPackage ./scripts/fabro-darwin-machines.nix {}`,
+    in pkgs.callPackage ./flakes/builders/scripts/fabro-darwin-machines.nix {}`,
   ], { cwd: repoRoot, encoding: 'utf8', timeout: 120_000 });
   return path.join(output.trim(), 'bin/fabro-darwin-machines');
 }
