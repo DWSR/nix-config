@@ -94,7 +94,7 @@ let
           skip && /^---$/ { skip = 0; print; next }
           skip { next }
           { print }
-        ' ${./agents/kiro-spec-orchestrator.md} > "$out/kiro-spec-orchestrator.md"
+        ' ${inputs.area-sdd.lib.paths.kiroSpecOrchestrator} > "$out/kiro-spec-orchestrator.md"
       '';
   kiroSkillPaths = map (
     name: "${config.programs.cc-sdd.skillsPackage}/skills/${name}"

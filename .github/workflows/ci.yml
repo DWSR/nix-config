@@ -569,10 +569,24 @@ jobs:
               "grep-app-mcp-fixture",
               "ast-grep-mcp-fixture"
             ]
+          },
+          "sdd": {
+            "aarch64-darwin": [
+              "kiro-spec-cli",
+              "sdd-packages"
+            ],
+            "x86_64-darwin": [
+              "kiro-spec-cli",
+              "sdd-packages"
+            ],
+            "aarch64-linux": [
+              "kiro-spec-cli",
+              "sdd-packages"
+            ]
           }
         }
       AREA_DAG: |
-        {"fly": [], "home-base": ["packages"], "macos-desktop": [], "mcp": ["packages"], "nixvim": ["packages"], "omlx": ["packages"], "packages": [], "sqlite-backup": ["packages"]}
+        {"fly": [], "home-base": ["packages"], "macos-desktop": [], "mcp": ["packages"], "nixvim": ["packages"], "omlx": ["packages"], "packages": [], "sdd": ["packages"], "sqlite-backup": ["packages"]}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1

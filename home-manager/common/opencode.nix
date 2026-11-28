@@ -2,6 +2,7 @@
   pkgs,
   lib,
   config,
+  inputs,
   ...
 }:
 let
@@ -305,18 +306,19 @@ in
       # AGENTS.md is composed from three vendored chunks:
       #   1. ./agents-agentmemory.md — stock AgentMemory rules
       #   2. ./agents.md            — global non-memory rules + commit/time conventions
-      #   3. ./agents-cc-sdd.md     — SDD preamble + cc-sdd-init bootstrap + the
-      #                               kiro skills catalog + workflow summary
+      #   3. inputs.area-sdd.lib.paths.agentsCcSdd — SDD preamble +
+      #                               cc-sdd-init bootstrap + the kiro skills
+      #                               catalog + workflow summary
       # The upstream cc-sdd quickstart (pkgs.cc-sdd-skills/agents-md) is
       # intentionally NOT included — its slash-command catalogue duplicates
       # what each kiro-* SKILL.md frontmatter already exposes to opencode at
       # session start, and its "Skills Structure" block is now inlined
-      # verbatim into ./agents-cc-sdd.md. See the AgentMemory topic
-      # "agents md compression" for the rationale.
+      # verbatim into the SDD area's agents-cc-sdd.md. See the AgentMemory
+      # topic "agents md compression" for the rationale.
       context = lib.concatStringsSep "\n\n" [
         (builtins.readFile ./agents-agentmemory.md)
         (builtins.readFile ./agents.md)
-        (builtins.readFile ./agents-cc-sdd.md)
+        (builtins.readFile inputs.area-sdd.lib.paths.agentsCcSdd)
       ];
 
       # Subagent prompts. When `home.opencode.enableCaveman = true`, the
@@ -329,7 +331,7 @@ in
       # based on the toggle.
       agents = {
         nix-pkg = config.home.opencode.agentWithCaveman ./agents/nix-pkg.md;
-        kiro-spec-orchestrator = config.home.opencode.agentWithCaveman ./agents/kiro-spec-orchestrator.md;
+        kiro-spec-orchestrator = config.home.opencode.agentWithCaveman inputs.area-sdd.lib.paths.kiroSpecOrchestrator;
         nvim-tailor = config.home.opencode.agentWithCaveman ./agents/nvim-tailor.md;
         security-auditor = config.home.opencode.agentWithCaveman ./agents/security-auditor.md;
       };

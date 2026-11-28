@@ -322,7 +322,7 @@ removed ids.
 
 Compose at eval time: a new server chunk (write it at
 `configurations/fabro-vm/opencode/AGENTS.md`) plus
-`home-manager/common/agents-cc-sdd.md` appended verbatim (verified to contain
+`flakes/sdd/assets/agents-cc-sdd.md` appended verbatim (verified to contain
 no nono/mcpproxy/AgentMemory references). The server chunk must state:
 
 - Git/gh/nix CLIs are available and are the correct tools here; there is no
@@ -346,7 +346,7 @@ no nono/mcpproxy/AgentMemory references). The server chunk must state:
     fetch pinned in `configurations/personal/home-manager/opencode.nix`
     (rev `4b9087d55268c79a935105439dbcd37b630fc3f3`).
   - All 17 `kiro-*` skills from `pkgs.cc-sdd-skills/skills` (enumerate with
-    `builtins.readDir`, mirroring `home-manager/common/cc-sdd.nix`).
+    `builtins.readDir`, mirroring `flakes/sdd/modules/cc-sdd.nix`).
   - **Exclude `github-native-stacks`** — its workflow depends on the MCP stack
     tooling that does not exist on this host.
 - Plugins are **not** ported (see Out of scope).

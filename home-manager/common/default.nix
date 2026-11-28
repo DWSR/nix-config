@@ -12,7 +12,7 @@
 
     ./agentmemory.nix
     inputs.area-home-base.homeManagerModules.atuin
-    ./cc-sdd.nix
+    inputs.area-sdd.homeManagerModules.cc-sdd
     inputs.area-macos-desktop.homeManagerModules.deskflow
     ./fabro.nix
     ./fly-skill.nix
@@ -27,7 +27,7 @@
     inputs.area-macos-desktop.homeManagerModules.hammerspoon-deskflow-watchdog
     inputs.area-macos-desktop.homeManagerModules.hammerspoon-mic-mute
     inputs.area-macos-desktop.homeManagerModules.hammerspoon-timezone-menubar
-    ./kiro-spec.nix
+    inputs.area-sdd.homeManagerModules.kiro-spec
     ./launchd-activation.nix
     ./lima-mac-guest.nix
     ./lima-vm.nix
