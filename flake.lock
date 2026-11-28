@@ -120,6 +120,43 @@
       },
       "parent": []
     },
+    "area-omlx": {
+      "inputs": {
+        "home-manager": [
+          "home-manager"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nixpkgs-unstable": [
+          "nixpkgs-unstable"
+        ],
+        "omlx": [
+          "omlx"
+        ],
+        "packages": [
+          "area-packages"
+        ],
+        "pyproject-build-systems": [
+          "pyproject-build-systems"
+        ],
+        "pyproject-nix": [
+          "pyproject-nix"
+        ],
+        "uv2nix": [
+          "uv2nix"
+        ]
+      },
+      "locked": {
+        "path": "./flakes/omlx",
+        "type": "path"
+      },
+      "original": {
+        "path": "./flakes/omlx",
+        "type": "path"
+      },
+      "parent": []
+    },
     "area-packages": {
       "inputs": {
         "nixpkgs": [
@@ -1304,6 +1341,7 @@
         "area-home-base": "area-home-base",
         "area-macos-desktop": "area-macos-desktop",
         "area-nixvim": "area-nixvim",
+        "area-omlx": "area-omlx",
         "area-packages": "area-packages",
         "area-sqlite-backup": "area-sqlite-backup",
         "darwin": "darwin",

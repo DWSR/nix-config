@@ -534,10 +534,22 @@ jobs:
               "litestream-runtime-pin",
               "sqlite-backup-cli"
             ]
+          },
+          "omlx": {
+            "aarch64-darwin": [
+              "omlx-package",
+              "omlx-service"
+            ],
+            "x86_64-darwin": [
+              "omlx-service"
+            ],
+            "aarch64-linux": [
+              "omlx-service"
+            ]
           }
         }
       AREA_DAG: |
-        {"fly": [], "home-base": ["packages"], "macos-desktop": [], "nixvim": ["packages"], "packages": [], "sqlite-backup": ["packages"]}
+        {"fly": [], "home-base": ["packages"], "macos-desktop": [], "nixvim": ["packages"], "omlx": ["packages"], "packages": [], "sqlite-backup": ["packages"]}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1

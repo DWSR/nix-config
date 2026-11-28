@@ -106,6 +106,23 @@
       inputs.packages.follows = "area-packages";
     };
 
+    # oMLX area (spec flake-repository-layout, task 23): the Python
+    # packaging/lock, `home.omlx` launchd module, and render/artifact checks
+    # live in `flakes/omlx/`. Root keeps the personal service enablement and
+    # the OpenCode provider binding. Every external pin follows the root so
+    # the standalone package context matches the composed host package set.
+    area-omlx = {
+      url = "path:./flakes/omlx";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
+      inputs.home-manager.follows = "home-manager";
+      inputs.packages.follows = "area-packages";
+      inputs.omlx.follows = "omlx";
+      inputs.uv2nix.follows = "uv2nix";
+      inputs.pyproject-nix.follows = "pyproject-nix";
+      inputs.pyproject-build-systems.follows = "pyproject-build-systems";
+    };
+
     # Sandbox image builder for the fabro Lima VM guest
     # (configurations/fabro-vm): the pinned pdtpartners/nix-snapshotter,
     # consumed through its `overlays.default` so the guest's
@@ -196,10 +213,11 @@
       flake = false;
     };
 
-    # oMLX source, pinned. `overlays/omlx/default.nix` builds it into the
-    # `omlx` package via uv2nix (see that file); this input is only the
-    # upstream source tree, consumed through the flake (no Homebrew tap).
-    # The vendored overlays/omlx/uv.lock was generated from this revision.
+    # oMLX source, pinned. `flakes/omlx/overlays/omlx/default.nix` builds it
+    # into the `omlx` package via uv2nix (see that file); this input is only
+    # the upstream source tree, consumed through the flake (no Homebrew tap).
+    # The vendored flakes/omlx/overlays/omlx/uv.lock was generated from this
+    # revision.
     omlx = {
       url = "github:jundot/omlx/cc1fdc9a24053224521a8dc6e1350d64e8ec16f4";
       flake = false;
@@ -1164,27 +1182,6 @@
             pkgs.runCommand "git-clone-isolation-host" { inherit report; } ''
               printf '%s\n' "$report" > $out
             '';
-
-          omlx-service =
-            pkgs.runCommand "omlx-service"
-              {
-                nativeBuildInputs = [
-                  pkgs.git
-                  pkgs.nix
-                  pkgs.nodejs
-                ];
-                GIT_SSL_CAINFO = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
-                SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
-              }
-              ''
-                export HOME=$(mktemp -d)
-                export NIX_CONFIG="experimental-features = nix-command flakes"
-                cp -R ${./.} source
-                chmod -R u+w source
-                cd source
-                node --test tests/omlx-service/
-                touch $out
-              '';
 
           fabro-service =
             pkgs.runCommand "fabro-service"
@@ -3981,6 +3978,14 @@
                           "sqlite-backup-cli"
                         ];
                       };
+                      omlx = {
+                        aarch64-darwin = [
+                          "omlx-package"
+                          "omlx-service"
+                        ];
+                        x86_64-darwin = [ "omlx-service" ];
+                        aarch64-linux = [ "omlx-service" ];
+                      };
                     }
                   );
                   dag = pkgs.writeText "flake-layout-dag.json" (
@@ -3989,6 +3994,7 @@
                       home-base = [ "packages" ];
                       macos-desktop = [ ];
                       nixvim = [ "packages" ];
+                      omlx = [ "packages" ];
                       packages = [ ];
                       sqlite-backup = [ "packages" ];
                     }
@@ -4058,6 +4064,16 @@
                 source = inputs.area-sqlite-backup.checks.${system};
               }
             );
+            # The oMLX launchd service moved to the omlx area (spec
+            # flake-repository-layout, task 23; Requirements 2.2, 3.2, 4.1,
+            # 5.2). The published selector keeps its original three-system
+            # gate and aliases the area check in the root pin context; the
+            # Darwin-gated package artifact proof is not re-exported.
+            omlx = compat.reExport {
+              origin = "omlx";
+              names = [ "omlx-service" ];
+              source = inputs.area-omlx.checks.${system};
+            };
             # Trailing system-gated check groups are named origins too, so a
             # name claimed by both a gated group and an area export fails
             # duplicate detection instead of being silently shadowed.
