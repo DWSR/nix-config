@@ -120,6 +120,8 @@ MCP_CHECKS = {
 MCP_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 SDD_CHECKS = ["kiro-spec-cli", "sdd-packages"]
 SDD_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
+PI_CHECKS = ["pi-module-fixture", "pi-packages-fixture"]
+PI_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 
 
 def load_module():
@@ -363,6 +365,7 @@ class MatrixEntrypointTests(unittest.TestCase):
                         },
                         "mcp": MCP_CHECKS,
                         "sdd": {system: SDD_CHECKS for system in SDD_SYSTEMS},
+                        "pi": {system: PI_CHECKS for system in PI_SYSTEMS},
                     }
                 )
             )
@@ -375,6 +378,7 @@ class MatrixEntrypointTests(unittest.TestCase):
                 "mcp": ["packages"],
                 "omlx": ["packages"],
                 "packages": [],
+                "pi": ["packages", "sdd"],
                 "sdd": ["packages"],
                 "sqlite-backup": ["packages"],
             }))
@@ -395,6 +399,7 @@ class MatrixEntrypointTests(unittest.TestCase):
              ("mcp", "aarch64-darwin"), ("mcp", "aarch64-linux"),
              ("omlx", "aarch64-darwin"), ("omlx", "aarch64-linux"),
              ("packages", "aarch64-darwin"), ("packages", "aarch64-linux"),
+             ("pi", "aarch64-darwin"), ("pi", "aarch64-linux"),
              ("sdd", "aarch64-darwin"), ("sdd", "aarch64-linux"),
              ("sqlite-backup", "aarch64-darwin"), ("sqlite-backup", "aarch64-linux")},
         )
@@ -437,6 +442,8 @@ class MatrixEntrypointTests(unittest.TestCase):
         )
         self.assertEqual(rows[("sdd", "aarch64-darwin")]["checks"], SDD_CHECKS)
         self.assertEqual(rows[("sdd", "aarch64-linux")]["checks"], SDD_CHECKS)
+        self.assertEqual(rows[("pi", "aarch64-darwin")]["checks"], PI_CHECKS)
+        self.assertEqual(rows[("pi", "aarch64-linux")]["checks"], PI_CHECKS)
 
     def test_cli_invalid_inventory_is_nonzero_and_not_a_green_row(self):
         checks = json.loads(json.dumps(self.checks))
@@ -509,6 +516,7 @@ class InventoryCrossCheckTests(unittest.TestCase):
         })
         self.assertEqual(checks["mcp"], MCP_CHECKS)
         self.assertEqual(checks["sdd"], {system: SDD_CHECKS for system in SDD_SYSTEMS})
+        self.assertEqual(checks["pi"], {system: PI_CHECKS for system in PI_SYSTEMS})
         self.assertEqual(dag, {
             "agentmemory": ["packages"],
             "fly": [],
@@ -518,6 +526,7 @@ class InventoryCrossCheckTests(unittest.TestCase):
             "mcp": ["packages"],
             "omlx": ["packages"],
             "packages": [],
+            "pi": ["packages", "sdd"],
             "sdd": ["packages"],
             "sqlite-backup": ["packages"],
         })
@@ -566,6 +575,9 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(
             flake_scope_inventory("sdd"), {system: SDD_CHECKS for system in SDD_SYSTEMS}
         )
+        self.assertEqual(
+            flake_scope_inventory("pi"), {system: PI_CHECKS for system in PI_SYSTEMS}
+        )
         fly = load(REPO / "flakes" / "fly" / "area.json")
         self.assertEqual(fly["systems"], ["aarch64-linux"])
         agentmemory = load(REPO / "flakes" / "agentmemory" / "area.json")
@@ -586,6 +598,8 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(mcp["systems"], MCP_SYSTEMS)
         sdd = load(REPO / "flakes" / "sdd" / "area.json")
         self.assertEqual(sdd["systems"], SDD_SYSTEMS)
+        pi = load(REPO / "flakes" / "pi" / "area.json")
+        self.assertEqual(pi["systems"], PI_SYSTEMS)
 
 
 class WorkflowContractTests(unittest.TestCase):
@@ -691,6 +705,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn('"sqlite-backup": {', matrix)
         self.assertIn('"omlx": {', matrix)
         self.assertIn('"mcp": {', matrix)
+        self.assertIn('"pi": {', matrix)
         area = self.text.split("\n  area-checks:\n", 1)[1].split("\n  fly-shell:\n", 1)[0]
         self.assertIn("matrix: ${{ fromJSON(needs.scope-matrix.outputs.matrix) }}", area)
         self.assertIn("runs-on: ${{ matrix.runner }}", area)

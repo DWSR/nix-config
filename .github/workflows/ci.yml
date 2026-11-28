@@ -595,10 +595,24 @@ jobs:
               "kiro-spec-cli",
               "sdd-packages"
             ]
+          },
+          "pi": {
+            "aarch64-darwin": [
+              "pi-module-fixture",
+              "pi-packages-fixture"
+            ],
+            "x86_64-darwin": [
+              "pi-module-fixture",
+              "pi-packages-fixture"
+            ],
+            "aarch64-linux": [
+              "pi-module-fixture",
+              "pi-packages-fixture"
+            ]
           }
         }
       AREA_DAG: |
-        {"agentmemory": ["packages"], "fly": [], "home-base": ["packages"], "macos-desktop": [], "mcp": ["packages"], "nixvim": ["packages"], "omlx": ["packages"], "packages": [], "sdd": ["packages"], "sqlite-backup": ["packages"]}
+        {"agentmemory": ["packages"], "fly": [], "home-base": ["packages"], "macos-desktop": [], "mcp": ["packages"], "nixvim": ["packages"], "omlx": ["packages"], "packages": [], "pi": ["packages", "sdd"], "sdd": ["packages"], "sqlite-backup": ["packages"]}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
