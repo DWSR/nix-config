@@ -5,6 +5,7 @@ let
   zellijPlugins = inputs.area-home-base.overlays.zellij-plugins;
   editor = inputs.area-nixvim.overlays.editor;
   misc = import ./misc.nix { inherit inputs; };
+  sdd = inputs.area-sdd.overlays.sdd;
   macosDesktop = inputs.area-macos-desktop.overlays.hammerspoon;
   litestream = inputs.area-sqlite-backup.overlays.litestream;
   iiiEngine = import ./agentmemory.nix { };
@@ -66,6 +67,7 @@ in
     // (transitionalDeps final prev)
     // (zellijPlugins final prev)
     // (misc final prev)
+    // (sdd final prev)
     // (macosDesktop final prev)
     // (editor final prev)
     // (litestream final prev)

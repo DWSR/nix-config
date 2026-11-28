@@ -34,7 +34,7 @@ children is a grouping entry and is skipped; its first incomplete child is
 reported instead.
 
 ```sh
-kiro-spec --root scripts/kiro-spec/tests/fixtures/basic --spec basic next
+kiro-spec --root flakes/sdd/scripts/kiro-spec/tests/fixtures/basic --spec basic next
 ```
 
 ```text
@@ -50,7 +50,7 @@ Print every task entry in document order, one line each, with two spaces of
 indent per subtask level.
 
 ```sh
-kiro-spec --root scripts/kiro-spec/tests/fixtures/basic --spec basic tasks
+kiro-spec --root flakes/sdd/scripts/kiro-spec/tests/fixtures/basic --spec basic tasks
 ```
 
 ```text
@@ -74,7 +74,7 @@ a readable, valid `spec.json`; a missing or invalid file is exit 1 with no
 result on stdout.
 
 ```sh
-kiro-spec --root scripts/kiro-spec/tests/fixtures/basic --spec basic status
+kiro-spec --root flakes/sdd/scripts/kiro-spec/tests/fixtures/basic --spec basic status
 ```
 
 ```text
@@ -97,7 +97,7 @@ Read all artifacts and print one finding per line, then a summary. Findings are
 result data on stdout in both human and JSON form; they are never diagnostics.
 
 ```sh
-kiro-spec --root scripts/kiro-spec/tests/fixtures/basic --spec basic validate
+kiro-spec --root flakes/sdd/scripts/kiro-spec/tests/fixtures/basic --spec basic validate
 ```
 
 ```text
@@ -210,7 +210,7 @@ and nothing to stdout. Usage errors take the same form. A failed command never
 writes a partial result document.
 
 ```sh
-kiro-spec --root scripts/kiro-spec/tests/fixtures/basic --spec basic complete 2 --json
+kiro-spec --root flakes/sdd/scripts/kiro-spec/tests/fixtures/basic --spec basic complete 2 --json
 ```
 
 ```text
@@ -510,7 +510,7 @@ No incomplete task.
 A clean fixture reports no findings and exits 0:
 
 ```sh
-kiro-spec --root scripts/kiro-spec/tests/fixtures/basic --spec basic validate
+kiro-spec --root flakes/sdd/scripts/kiro-spec/tests/fixtures/basic --spec basic validate
 ```
 
 ```text
@@ -521,7 +521,7 @@ Warnings are findings but do not fail validation. The `unnumbered` fixture
 reports one warning at a line and exits 0:
 
 ```sh
-kiro-spec --root scripts/kiro-spec/tests/fixtures/malformed/unnumbered --spec unnumbered validate
+kiro-spec --root flakes/sdd/scripts/kiro-spec/tests/fixtures/malformed/unnumbered --spec unnumbered validate
 ```
 
 ```text
@@ -532,7 +532,7 @@ tasks.md:3: warning [tasks.line.unnumbered] checkbox line has no numeric task id
 The `missing-language` fixture has an error and exits 1:
 
 ```sh
-kiro-spec --root scripts/kiro-spec/tests/fixtures/spec-json-cases/missing-language --spec missing-language validate
+kiro-spec --root flakes/sdd/scripts/kiro-spec/tests/fixtures/spec-json-cases/missing-language --spec missing-language validate
 ```
 
 ```text
@@ -583,7 +583,7 @@ The suite is offline and read-only against `.kiro/specs/`. Run the unit and
 integration tests from the crate:
 
 ```sh
-cd scripts/kiro-spec && nix shell nixpkgs#cargo nixpkgs#rustc --command cargo test --locked
+cd flakes/sdd/scripts/kiro-spec && nix shell nixpkgs#cargo nixpkgs#rustc --command cargo test --locked
 ```
 
 Run the corpus determinism test, which is skipped unless `KIRO_SPEC_CORPUS` is

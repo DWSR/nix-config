@@ -11,10 +11,11 @@ const repoRoot = path.resolve(__dirname, '../..');
 const ACTIVE_PROMPT_FILES = Object.freeze([
   'home-manager/common/agents.md',
   'home-manager/common/agents-agentmemory.md',
-  'home-manager/common/agents-cc-sdd.md',
+  'flakes/sdd/assets/agents-cc-sdd.md',
 ]);
 const ACTIVE_PROMPT_DIRS = Object.freeze([
   'home-manager/common/agents',
+  'flakes/sdd/assets/agents',
   'home-manager/common/commands',
   'home-manager/common/opencode',
   'home-manager/common/pi-agent',

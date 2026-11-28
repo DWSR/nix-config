@@ -1,7 +1,7 @@
 # Spec-Driven Development with cc-sdd
 
 This host installs the cc-sdd Kiro-style SDD toolset globally via Nix
-(see `home-manager/common/cc-sdd.nix`). The 17 `kiro-*` skills are
+(see `flakes/sdd/modules/cc-sdd.nix`). The 17 `kiro-*` skills are
 available from any project — no bootstrap required to invoke
 `/kiro-discovery`, `/kiro-spec-init`, or any `/kiro-*` slash command.
 Skills load from `~/.config/opencode/skills/` automatically.
@@ -38,7 +38,7 @@ First time you start an SDD feature in a project, run:
 cc-sdd-init
 ```
 
-(Provided by `scripts/cc-sdd-init.nix`, on PATH via the `cc-sdd` HM
+(Provided by `flakes/sdd/scripts/cc-sdd-init.nix`, on PATH via the `cc-sdd` HM
 module.) Materialises `.kiro/settings/templates/`,
 `.kiro/settings/steering/`, and `.kiro/settings/steering-custom/` from
 the Nix-managed cc-sdd template tree. After that, all `/kiro-*` skills
