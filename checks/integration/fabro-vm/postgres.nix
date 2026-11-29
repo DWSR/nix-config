@@ -6,7 +6,7 @@
 # `flake.nix` keeps the `fabro-vm-guest-eval` selector and concatenates this
 # family with the remaining legacy assertions in its original order. The
 # LiteLLM-specific database, schema-initialization, gateway, and routing
-# assertions stay in the aggregate until the LiteLLM slice extracts them.
+# assertions live in checks/integration/fabro-vm/litellm.nix.
 { pkgs }:
 { guest }:
 let
