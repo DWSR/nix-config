@@ -2,7 +2,7 @@
 # the CLI (the fabro server launchd agent in flakes/fabro/modules/fabro.nix
 # retired with it) and must reach the guest engine across the tailnet, so
 # settings.toml declares the same [cli.target] shape the guest's in-guest
-# CLI consumer uses (configurations/fabro-vm/fabro.nix), pointed at
+# CLI consumer uses (flakes/fabro-vm/fabro.nix), pointed at
 # svc:fabro's 443 advertisement. Without the file the CLI aborts ("Cannot
 # reach Fabro server: no settings.toml configured") because fabro's
 # default target is a Unix socket at $FABRO_HOME/fabro.sock and the mac

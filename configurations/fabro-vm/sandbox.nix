@@ -12,8 +12,9 @@
 # untouched. Nothing is pushed: `podman load` reads the local archive and
 # the digest reference is checked against the local store only.
 #
-# `fabro.service` (./fabro.nix) is ordered after and `wants` this unit so
-# the image is loaded before Fabro's `default` environment can use it.
+# `fabro.service` (flakes/fabro-vm/fabro.nix) is ordered after and `wants`
+# this unit so the image is loaded before Fabro's `default` environment can
+# use it.
 #
 # `fabro-sandbox-image-keep.service` keeps one trivial long-running
 # container from the loaded image (scripts/fabro-sandbox-image-keep.nix).
@@ -119,7 +120,7 @@ in
 
     # The rootful Podman API socket must be listening before `podman load`;
     # podman.service is socket-activated, so ordering on the socket is
-    # sufficient (see ./fabro.nix for the same reasoning).
+    # sufficient (see flakes/fabro-vm/fabro.nix for the same reasoning).
     after = [ "podman.socket" ];
     requires = [ "podman.socket" ];
 

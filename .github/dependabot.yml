@@ -2,7 +2,7 @@ version: 2
 updates:
   - package-ecosystem: cargo
     directories:
-      - /configurations/fabro-vm/api-bridge
+      - /flakes/fabro-vm/api-bridge
       - /configurations/fabro-vm/iii-supervisor
       - /flakes/sdd/scripts/kiro-spec
     schedule:

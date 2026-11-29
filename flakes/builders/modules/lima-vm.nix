@@ -436,7 +436,7 @@ in
         writes to need it. On the VZ driver each entry is a virtiofs
         share, which VZ maps wholesale to the Lima cidata user — guest
         services that write through a share must run as that user (the
-        fabro guest does; see configurations/fabro-vm/fabro.nix). The
+        fabro guest does; see flakes/fabro-vm/fabro.nix). The
         nixos-lima guest's lima-init service reparses these into
         /etc/fstab on every boot. A `location` beginning with `~` is
         expanded against the configuring user's home on the host.

@@ -55,7 +55,7 @@ function guest() {
       archivePath = builtins.unsafeDiscardStringContext (toString cfg.archive);
       digestPath = builtins.unsafeDiscardStringContext (toString cfg.digest);
       reconcilerScript = builtins.readFile (toString ${repoRoot} + "/scripts/fabro-sandbox-env-reconcile.nix");
-      fabroModule = builtins.readFile (toString ${repoRoot} + "/configurations/fabro-vm/fabro.nix");
+      fabroModule = builtins.readFile (toString ${repoRoot} + "/flakes/fabro-vm/fabro.nix");
     }
   `);
 }

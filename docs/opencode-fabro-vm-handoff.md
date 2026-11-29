@@ -26,7 +26,7 @@ branch `main`, HEAD `8765bac` ("chore(fabro): bump to 0.386.0-nightly.0").
 ## Locked decisions
 
 1. **Guest-local workspace.** A DynamicUser cannot write a Lima virtiofs share
-   (VZ maps shares to the cidata user; see `configurations/fabro-vm/fabro.nix`
+   (VZ maps shares to the cidata user; see `flakes/fabro-vm/fabro.nix`
    comments). Repos live in the VM; sync via GitHub.
 2. **Config: reuse the common opencode config, adapted.** Port settings,
    `AGENTS.md`, subagents, skills, LSP set, and env exports. Drop everything
@@ -80,7 +80,7 @@ headers: {
 ```
 
 So `x-opencode-session` (what the Go/Zen gateway requires; see the comment in
-`configurations/fabro-vm/fabro.nix` around `default_headers."x-opencode-session"`)
+`flakes/fabro-vm/fabro.nix` around `default_headers."x-opencode-session"`)
 is emitted **only when the provider id starts with `"opencode"`**. Other
 `startsWith("opencode")` branches in the bundle are cosmetic/benign (provider
 list ordering, prompt-cache-key default, model suggestion priority).
@@ -263,7 +263,7 @@ Notes:
 
 ### Fabro model surface
 
-`configurations/fabro-vm/fabro.nix` sets
+`flakes/fabro-vm/fabro.nix` sets
 `llm.providers.litellm.models = catalog.fabro.models`. Each record is keyed
 by a provider-free logical id and carries:
 
@@ -288,7 +288,7 @@ surfaces are generated projections of the validated catalog: OpenCode reads
 client picks the model up on its next service restart. Do not add it to
 `configurations/fabro-vm/opencode.nix` (binding the reusable module in
 `flakes/opencode/modules/opencode-web.nix`) or
-`configurations/fabro-vm/fabro.nix` by hand, and do not update only one
+`flakes/fabro-vm/fabro.nix` by hand, and do not update only one
 client: the two surfaces move together. The full catalog edit procedure is
 in `docs/litellm-routing-runbook.md`.
 

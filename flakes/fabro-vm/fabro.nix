@@ -5,6 +5,13 @@
 # provider) with hard `requires` semantics: stopping either stops fabro,
 # and both are up before fabro starts.
 #
+# This module is staged under the future `flakes/fabro-vm/` area and imported
+# by `configurations/fabro-vm/default.nix` with an ordinary path import. The
+# root host keeps the deployed identity (the Lima cidata user and its podman
+# group), the sops declarations/templates, and the network bindings; this
+# module only references the rendered sops env file and declares the unit
+# behavior.
+#
 # The ported settings keep the runtime-verified values the mac agent
 # deployed (same fabro build channel), with the guest paths substituted:
 #   * artifacts local.root: <FABRO_STORAGE_DIR>/objects (was the mac's
@@ -14,20 +21,20 @@
 #     method, and dev-token start requires the SESSION_SECRET +
 #     FABRO_DEV_TOKEN pair). The pair is NOT in the Nix store: systemd
 #     loads it from the sops-nix-rendered env file
-#     (`sops.templates."fabro-env"` in default.nix: decrypted from
-#     secrets/fabro.fabro.yaml into /run/secrets at activation, then
-#     rendered as an EnvironmentFile). The template carries the
-#     1Password Fabro pair, so switching to it invalidates web/CLI
+#     (`sops.templates."fabro-env"` in configurations/fabro-vm/default.nix:
+#     decrypted from secrets/fabro.fabro.yaml into /run/secrets at
+#     activation, then rendered as an EnvironmentFile). The template carries
+#     the 1Password Fabro pair, so switching to it invalidates web/CLI
 #     sessions bound to the pair the VM previously generated in-guest.
 #
 # settings.toml is installed into FABRO_HOME before every start (the
 # state root /var/lib/fabro is Lima's writable virtiofs share of the
 # host's ~/.local/state/fabro, so the fabro state physically lives on
 # the macOS host and survives VM recreation). VZ maps the whole share to
-# the Lima cidata user (`brandonmcnama`), so the service runs as that
-# identity rather than a DynamicUser, needs explicit ReadWritePaths
-# under ProtectSystem=strict, and waits for lima-init's fstab-derived
-# mount units; see the module comment in
+# the Lima cidata user, so the guest binds that identity rather than a
+# DynamicUser in configurations/fabro-vm/default.nix; this module needs
+# explicit ReadWritePaths under ProtectSystem=strict and waits for
+# lima-init's fstab-derived mount units; see the module comment in
 # configurations/personal/home-manager/default.nix). The install keeps
 # the declarative-wins semantics: the generated settings.toml overwrites
 # runtime wizard edits on every start.
@@ -110,9 +117,9 @@ let
         # allowlist. The sandbox server configuration derives from this file,
         # and the oneshot reviewer runs `fabro preflight` for workflow diffs,
         # so leaving the list empty turns every such review into an
-        # environment block. DWSR is the only human account that signs in
-        # through the web UI.
-        github.allowed_usernames = [ "DWSR" ];
+        # environment block. The guest supplies the only accounts that may
+        # sign in through the web UI.
+        github.allowed_usernames = config.fabro.server.githubAllowedUsernames;
       };
 
       integrations.github.strategy = "token";
@@ -137,9 +144,10 @@ let
         # The tailnet-facing URL (svc:fabro is advertised at 443 by
         # tailscale.nix): the server redirects the web UI root here, and a
         # loopback self-reference would point tailnet clients at themselves.
-        # The API URL below stays loopback-only — the in-guest CLI consumer
-        # does not traverse the tailnet.
-        url = "https://fabro.tuxedo-musical.ts.net";
+        # The guest binds the deployed name; the API URL below stays
+        # loopback-only — the in-guest CLI consumer does not traverse the
+        # tailnet.
+        url = config.fabro.server.webUrl;
       };
     };
   };
@@ -253,21 +261,13 @@ in
       ExecStart = "${lib.getExe pkgs.fabro} server start --foreground";
       ExecStartPost = lib.getExe fabroHealthGate;
 
-      # The state root is Lima's writable virtiofs share of the host's
-      # ~/.local/state/fabro. VZ maps the whole share to the Lima cidata
-      # user: any other identity (a DynamicUser above all) fails EPERM
-      # against even a chown of the state dirs, so the service runs as
-      # the cidata user, which the share's host directory is owned by
-      # (see configurations/personal/home-manager/default.nix's mounts).
-      User = "brandonmcnama";
-
       # explicit ReadWritePaths under ProtectSystem=strict.
       ReadWritePaths = [ "/var/lib/fabro" ];
 
-      # The docker sandbox provider talks over /run/docker.sock, a symlink
-      # to podman's API socket (the service user needs the podman gid
-      # regardless of /etc/group membership).
-      SupplementaryGroups = [ "podman" ];
+      # The guest binds the deployed service identity (the Lima cidata user
+      # that owns the state share) and the `podman` supplementary group in
+      # configurations/fabro-vm/default.nix. A reusable area module must not
+      # hardcode a host identity.
       Restart = "on-failure";
       RestartSec = 5;
       NoNewPrivileges = true;
