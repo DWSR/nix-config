@@ -125,39 +125,29 @@ let
     pkgs = testPkgs;
     modules = [
       ../../modules/sqlite-backup.nix
-      (
-        { lib, ... }:
-        {
-          options.home.mcp.keychainSecrets = lib.mkOption {
-            type = lib.types.attrsOf lib.types.str;
-            default = { };
-          };
-
-          config = {
-            home = {
-              username = "sqlite-backup-test";
-              homeDirectory = "/var/empty/sqlite-backup-test";
-              stateVersion = "26.05";
-              sqliteBackup = {
-                enable = true;
-                pressureGuard = {
-                  minimumFilesystemAvailableBytes = 102400;
-                  checkIntervalSeconds = 60;
-                };
-                rcloneDestinations.fixture.type = "local";
-                databases = [
-                  {
-                    name = "fixture";
-                    path = databaseFixture;
-                    remote = "fixture";
-                    pressureGuard.maximumManagedLocalBytes = 3072;
-                  }
-                ];
-              };
+      (_: {
+        home = {
+          username = "sqlite-backup-test";
+          homeDirectory = "/var/empty/sqlite-backup-test";
+          stateVersion = "26.05";
+          sqliteBackup = {
+            enable = true;
+            pressureGuard = {
+              minimumFilesystemAvailableBytes = 102400;
+              checkIntervalSeconds = 60;
             };
+            rcloneDestinations.fixture.type = "local";
+            databases = [
+              {
+                name = "fixture";
+                path = databaseFixture;
+                remote = "fixture";
+                pressureGuard.maximumManagedLocalBytes = 3072;
+              }
+            ];
           };
-        }
-      )
+        };
+      })
     ];
   };
 

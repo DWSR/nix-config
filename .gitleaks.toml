@@ -21,7 +21,9 @@ description = "Secret references and placeholder names"
 regexTarget = "secret"
 regexes = [
   '''(?i)^(op://|os\.environ/|readKeychainSecret|config\.|lib\.|\{env:|mkDefault|optionalString|toString).*''',
-  '''(?i)^(opencode-api-key|mcp-[a-z0-9-]+|fabro-[a-z0-9-]+|local-[a-z0-9-]+|nix-[a-z0-9-]+|agentmemory-[a-z0-9-]+|sqlite-backup-[a-z0-9-]+|restic-[a-z0-9-]+|rclone-[a-z0-9-]+|binks-[a-z0-9-]+|prompt-cache-key|cache-[a-z0-9-]+|shopify-pi-proxy)$''',
+  '''(?i)^(opencode-api-key|mcp-[a-z0-9-]+|fabro-[a-z0-9-]+|local-[a-z0-9-]+|nix-[a-z0-9-]+|agentmemory-[a-z0-9-]+|sqlite-backup-[a-z0-9-]+|restic-[a-z0-9-]+|rclone-[a-z0-9-]+|binks-[a-z0-9-]+|builder-authorized-keys|prompt-cache-key|cache-[a-z0-9-]+|shopify-pi-proxy)$''',
+  '''^\s*guest\.sops\.templates\..*''',
+  '''^fixture-opencode$''',
   '''(?i)^\s*vm\.(services|sops\.templates).*''',
 ]
 stopwords = ["example", "dummy", "fake", "placeholder", "sentinel", "stub", "redacted", "test"]

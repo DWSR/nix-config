@@ -289,6 +289,7 @@ class FlakeScopeTests(unittest.TestCase):
             "gh-stack-mcp-fixture",
             "grep-app-mcp-fixture",
             "ast-grep-mcp-fixture",
+            "mcp-sops-bridge-fixture",
         ]
         mcp_x86 = [
             "github-mcp-server",
@@ -296,6 +297,7 @@ class FlakeScopeTests(unittest.TestCase):
             "git-mcp-fixture",
             "grep-app-mcp-fixture",
             "ast-grep-mcp-fixture",
+            "mcp-sops-bridge-fixture",
         ]
         mcp_linux = [
             "github-mcp-server",

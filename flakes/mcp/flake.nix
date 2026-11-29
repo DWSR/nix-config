@@ -8,6 +8,14 @@
       url = "github:nix-community/home-manager/6480d7d8533b88c78cc6dcda395ab89cd546e450";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    nix-darwin = {
+      url = "github:LnL7/nix-darwin/nix-darwin-26.05";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     packages = {
       url = "path:../packages";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -19,7 +27,9 @@
     {
       nixpkgs,
       home-manager,
+      nix-darwin,
       packages,
+      sops-nix,
       ...
     }:
     let
@@ -51,6 +61,12 @@
 
       homeManagerModules.mcp = ./modules/mcp.nix;
       darwinModules.mcp-sops-bridge = ./modules/mcp-sops-bridge.nix;
+
+      lib = {
+        # Root composes the bridge module and passes this exact area input as
+        # the module argument, so the module never reads root `inputs`.
+        sopsNix = sops-nix;
+      };
 
       packages = forAllSystems (
         system:
@@ -86,7 +102,12 @@
       checks = forAllSystems (
         system:
         import ./checks/default.nix {
-          inherit system home-manager;
+          inherit
+            system
+            home-manager
+            nix-darwin
+            sops-nix
+            ;
           pkgs = pkgsFor system;
         }
       );

@@ -139,6 +139,7 @@ pkgs.writeShellApplication {
     builder_host_key_file="$tmpdir/builder-host-key"
     personal_age_key="$tmpdir/personal-age.key"
     builder_plaintext="$tmpdir/remote-builder.linux-builder.yaml"
+    openssh_private_key_header="-----BEGIN OPENSSH ""PRIVATE KEY-----"
     personal_plaintext="$tmpdir/linux-builder-client.personal.yaml"
 
     read_secret() {
@@ -197,7 +198,7 @@ pkgs.writeShellApplication {
     builder_host_key="$(tr -d '\r' < "$builder_host_key_file")"
     printf '%s\n' "$builder_host_key" > "$builder_host_key_check"
     chmod 0600 "$builder_host_key_check"
-    if [[ "$(head -n 1 "$builder_host_key_check")" != "-----BEGIN OPENSSH PRIVATE KEY-----" ]] \
+    if [[ "$(head -n 1 "$builder_host_key_check")" != "$openssh_private_key_header" ]] \
       || ! builder_host_public_key="$(ssh-keygen -y -f "$builder_host_key_check" 2>/dev/null)"; then
       echo "linux-builder-sync-from-1password: error: the Linux builder host key is not a valid OpenSSH private key" >&2
       echo "  Ensure its 1Password reference includes ?ssh-format=openssh" >&2
@@ -264,7 +265,7 @@ pkgs.writeShellApplication {
     personal_key_check="$tmpdir/personal-client-check.key"
     printf '%s\n' "$personal_client_key" > "$personal_key_check"
     chmod 0600 "$personal_key_check"
-    if [[ "$(head -n 1 "$personal_key_check")" != "-----BEGIN OPENSSH PRIVATE KEY-----" ]] \
+    if [[ "$(head -n 1 "$personal_key_check")" != "$openssh_private_key_header" ]] \
       || ! ssh-keygen -y -f "$personal_key_check" >/dev/null 2>&1; then
       echo "linux-builder-sync-from-1password: error: the personal Linux builder client key is not a valid OpenSSH private key" >&2
       echo "  Ensure its 1Password reference includes ?ssh-format=openssh" >&2

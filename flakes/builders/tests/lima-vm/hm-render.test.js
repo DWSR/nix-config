@@ -83,7 +83,7 @@ darwinTest('enabled configuration registers the launchd agent on lima defaults',
   const rendered = lima.enabled.defaults;
 
   assert.equal(rendered.hasAgent, true);
-  assert.equal(rendered.packageName, 'lima-2.2.0');
+  assert.equal(rendered.packageName, 'lima-2.3.0');
   assert.equal(rendered.agent.enable, true);
 
   const { config } = rendered.agent;

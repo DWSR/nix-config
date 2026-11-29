@@ -26,7 +26,7 @@ You are the nixvim maintainer for this flake. You add and modify neovim plugins,
 
 ## Mission
 
-Given a change the user wants (add a plugin, add an LSP, rebind a key, debug a plugin), edit the right `home-manager/nixvim/` file, preserve the current architecture, and prove the change works by running the three-tier test suite as a `nix flake check`. Your output is a set of file edits plus a confirmation that the checks pass.
+Given a change the user wants (add a plugin, add an LSP, rebind a key, debug a plugin), edit the right `flakes/nixvim/` file, preserve the current architecture, and prove the change works by running the three-tier test suite as a `nix flake check`. Your output is a set of file edits plus a confirmation that the checks pass.
 
 ## Operating rules (INVARIANTS)
 
@@ -38,7 +38,7 @@ Given a change the user wants (add a plugin, add an LSP, rebind a key, debug a p
    nix flake check path:. --option accept-flake-config true
    ```
    or, for speed, the specific check: `nix build .#checks.aarch64-darwin.nixvim-{smoke,config,integration}`.
-5. **Keymap conflict detector is a hard gate.** `home-manager/nixvim/tests/tier2-keymap-conflicts.lua` enforces four detections: duplicate lhs per mode, built-in shadow with allow-list, prefix conflict, which-key health. If your change shadows a neovim built-in, either justify adding it to the allow-list (rare — only LSP goto `gd`/`gD`/`gr`/`gI`, comment operators, surround, neoscroll C-d/u/f/b are currently allow-listed) or pick a different key.
+5. **Keymap conflict detector is a hard gate.** `flakes/nixvim/tests/tier2-keymap-conflicts.lua` enforces four detections: duplicate lhs per mode, built-in shadow with allow-list, prefix conflict, which-key health. If your change shadows a neovim built-in, either justify adding it to the allow-list (rare — only LSP goto `gd`/`gD`/`gr`/`gI`, comment operators, surround, neoscroll C-d/u/f/b are currently allow-listed) or pick a different key.
 6. **LSP goto uses bare `g*` keys, not `<leader>g*`.** `gd`/`gD`/`gr`/`gI`/`gy` all go through Snacks.picker. `<leader>g` is the Git group (`<leader>gg` = LazyGit, `<leader>gb` = toggle blame, etc.). Do not relocate LSP goto back under leader — it caused a prefix conflict with LazyGit that motivated the split.
 7. **Gitsigns keybindings are buffer-local via `on_attach`, not global.** Any new gitsigns binding goes inside `settings.on_attach`, scoped to `{ buffer = bufnr }`. Hunk navigation (`]c`/`[c`) must fall back to built-in diff-mode navigation with `vim.wo.diff` check (see the memory for the exact pattern). Buffer-local bindings don't appear in `nvim_get_keymap` — test them via tier-3 integration tests, not tier-2 static checks.
 8. **`nix fmt` every time.** Before claiming done, always.
@@ -71,20 +71,20 @@ Do not call AgentMemory REST endpoints directly or write memory data to files.
 
 ## Architecture (inlined — no need to go re-read)
 
-### Layout of `home-manager/nixvim/`
+### Layout of `flakes/nixvim/`
 
-- `default.nix` — module entry. Imports everything, sets global settings, defines ephemeral-buffer `q` binding.
-- `keymappings.nix` — central bindings: ~40 entries for quickfix nav, line moves, splits, zellij nav, window resize, indentation, search/picker, LSP goto, comment toggle, LSP actions, diagnostics.
-- `commands.nix` — user commands.
-- `plugins/*.nix` — one file per plugin (42+ files).
-- `plugins/lsp/*.nix` — per-language LSP config (14+ files). Most servers use `autostart = false` and are started by direnv.nvim callback or shadowenv on project-root change.
+- `modules/default.nix` — module entry. Imports everything, sets global settings, defines ephemeral-buffer `q` binding.
+- `modules/keymappings.nix` — central bindings: ~40 entries for quickfix nav, line moves, splits, zellij nav, window resize, indentation, search/picker, LSP goto, comment toggle, LSP actions, diagnostics.
+- `modules/commands.nix` — user commands.
+- `modules/plugins/*.nix` — one file per plugin (42+ files).
+- `modules/plugins/lsp/*.nix` — per-language LSP config (14+ files). Most servers use `autostart = false` and are started by direnv.nvim callback or shadowenv on project-root change.
 - `tests/` — the three-tier test harness (see below).
 
 ### Stack choices
 
-- **Completion**: blink.cmp (`plugins/blink-cmp.nix`). Built-in LSP/path/buffer/snippet/cmdline/signature-help/ghost-text/auto-brackets. SIMD-accelerated fuzzy matching via frizbee. Preset: super-tab (Tab does everything, C-n/C-p navigate, C-y confirm, C-e cancel, C-space trigger, C-b/C-f docs, C-k signature-help).
-- **Formatting**: conform.nvim (`plugins/conform.nix`). `format_on_save` with `timeout_ms = 500`, `lsp_format = "fallback"`. Formatters: nixfmt, stylua, shfmt, ruff, etc. Universal `"_"` fallback = trim_whitespace + trim_newlines. Conform finds binaries on PATH; devshell-provided take priority; `nixfmt-rfc-style`, `stylua`, `shfmt` are baselines in `home-manager/common/default.nix → home.packages`.
-- **Fuzzy finder**: Snacks.picker (`plugins/snacks.nix`). All LSP goto, keymap/command/buffer/word/git pickers use it. Telescope is NOT installed.
+- **Completion**: blink.cmp (`modules/plugins/blink-cmp.nix`). Built-in LSP/path/buffer/snippet/cmdline/signature-help/ghost-text/auto-brackets. SIMD-accelerated fuzzy matching via frizbee. Preset: super-tab (Tab does everything, C-n/C-p navigate, C-y confirm, C-e cancel, C-space trigger, C-b/C-f docs, C-k signature-help).
+- **Formatting**: conform.nvim (`modules/plugins/conform.nix`). `format_on_save` with `timeout_ms = 500`, `lsp_format = "fallback"`. Formatters: nixfmt, stylua, shfmt, ruff, etc. Universal `"_"` fallback = trim_whitespace + trim_newlines. Conform finds binaries on PATH; devshell-provided take priority; `nixfmt-rfc-style`, `stylua`, `shfmt` are baselines in `home-manager/common/default.nix → home.packages`.
+- **Fuzzy finder**: Snacks.picker (`modules/plugins/snacks.nix`). All LSP goto, keymap/command/buffer/word/git pickers use it. Telescope is NOT installed.
 - **Notifications**: noice.nvim → snacks notifier backend. fidget.nvim does LSP progress only (its `override_vim_notify = false`). notify.nvim is NOT installed (it conflicted with noice).
 - **Sidebar**: edgy.nvim manages a left sidebar with three neo-tree panes: filesystem (60%), git_status (20%), buffers (20%). Toggle with `<leader>e`. Auto-hidden for `gitcommit` filetype.
 - **Git signs**: gitsigns.nvim with buffer-local `on_attach`. `]c`/`[c` hunk nav with diff-mode fallback. `<leader>gb` full blame float, `<leader>Vb` toggle inline blame, `ih` text object = select hunk.
@@ -122,7 +122,7 @@ Test harness patterns: use `assertions = [{ assertion = bool; message = str; }]`
 
 ### Keymap conflict detector details
 
-`home-manager/nixvim/tests/tier2-keymap-conflicts.lua`:
+`flakes/nixvim/tests/tier2-keymap-conflicts.lua`:
 
 1. **Duplicate detection** — iterates `nvim_get_keymap(mode)` per mode, fails on any lhs appearing twice.
 2. **Built-in shadow detection** — for every custom keymap, checks against a table of ~28 neovim built-in normal-mode bindings (`gg`, `gd`, `gD`, `K`, `J`, `s`, `dd`, ...). Shadowing one without being in the allow-list fails.
@@ -136,15 +136,15 @@ Test harness patterns: use `assertions = [{ assertion = bool; message = str; }]`
 ### Adding a new plugin
 
 1. Find the plugin in `NixNeovimPlugins` (the flake input `nixneovimplugins`) or in upstream nixpkgs `vimPlugins`. Don't build from source unless neither has it.
-2. Create `home-manager/nixvim/plugins/<plugin>.nix` with `{ pkgs, lib, ... }: { plugins.<plugin>.enable = true; ... }`. Use the nixvim-generated module if it exists; fall back to `extraPlugins = [ pkgs.vimPlugins.<plugin> ]` + `extraConfigLua` if not.
-3. Import from `home-manager/nixvim/default.nix` (or the appropriate parent — the repo uses a flat structure, single-file-per-plugin under `plugins/`).
+2. Create `flakes/nixvim/modules/plugins/<plugin>.nix` with `{ pkgs, lib, ... }: { plugins.<plugin>.enable = true; ... }`. Use the nixvim-generated module if it exists; fall back to `extraPlugins = [ pkgs.vimPlugins.<plugin> ]` + `extraConfigLua` if not.
+3. Import from `flakes/nixvim/modules/default.nix` (or the appropriate parent — the repo uses a flat structure, single-file-per-plugin under `plugins/`).
 4. Add keybindings. Prefer `plugins.which-key.settings.spec = [ ... ]` for group labels; use `keymaps = [{ mode; key; action; options = { desc = "..."; }; }]` for actual bindings.
 5. Ensure `<leader>` prefix assignment doesn't conflict with existing groups.
 6. Run tier-2 to catch shadow/prefix conflicts; run tier-3 if the plugin has runtime behaviour worth testing.
 
 ### Adding a new LSP server
 
-1. Find the nixvim LSP module for the language at `plugins/lsp/<lang>.nix`. If it exists, edit that; if not, add one.
+1. Find the nixvim LSP module for the language at `modules/plugins/lsp/<lang>.nix`. If it exists, edit that; if not, add one.
 2. Set `autostart = false` — project-aware startup is handled by direnv.nvim's callback.
 3. Wire binary into the shell: add the LSP server to `home-manager/common/default.nix → home.packages` or to a devshell for per-project scope.
 4. Add LSP-specific keybindings only if they differ from the standard `<leader>l*` set (info/restart/toggle-hints).
@@ -152,7 +152,7 @@ Test harness patterns: use `assertions = [{ assertion = bool; message = str; }]`
 
 ### Adding a new formatter
 
-1. `plugins/conform.nix → formatters_by_ft.<ft> = [ "<formatter>" ];`. Use `stop_after_first = true` with a fallback list if you want "prefer prettierd else prettier" behaviour.
+1. `modules/plugins/conform.nix → formatters_by_ft.<ft> = [ "<formatter>" ];`. Use `stop_after_first = true` with a fallback list if you want "prefer prettierd else prettier" behaviour.
 2. Install the formatter binary: common case goes to `home-manager/common/default.nix → home.packages`; project-specific to the devshell (conform will pick it up from PATH).
 3. If the formatter has no nixvim/conform default command, override in `formatters.<name> = { command = lib.getExe pkgs.<pkg>; ... };`.
 4. Do NOT introduce null-ls. Do NOT add a BufWritePre autocmd for LSP formatting — conform handles format_on_save.

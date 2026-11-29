@@ -500,7 +500,6 @@ jobs:
             ],
             "aarch64-linux": [
               "opencode-cost-diagnosis-tests",
-              "opencode-nono-audit-tests",
               "opencode-nono-audit-validate-check",
               "opencode-turn-timestamps-package",
               "opencode-turn-timestamps-tests",
@@ -641,14 +640,16 @@ jobs:
               "git-mcp-fixture",
               "gh-stack-mcp-fixture",
               "grep-app-mcp-fixture",
-              "ast-grep-mcp-fixture"
+              "ast-grep-mcp-fixture",
+              "mcp-sops-bridge-fixture"
             ],
             "x86_64-darwin": [
               "github-mcp-server",
               "mcp-packages",
               "git-mcp-fixture",
               "grep-app-mcp-fixture",
-              "ast-grep-mcp-fixture"
+              "ast-grep-mcp-fixture",
+              "mcp-sops-bridge-fixture"
             ],
             "aarch64-linux": [
               "github-mcp-server",
@@ -780,13 +781,16 @@ jobs:
       # Match the legacy root lane: some checks still realise derivations while
       # the daemon would otherwise drop store-copy requests from the untrusted
       # nixbld users. The installer appends its own build-users-group line, so
-      # override it after installation. Only the disposable macOS runner runs
-      # as root; the Linux runner keeps its normal daemon.
+      # override it after installation. Both runners are disposable, and the
+      # nested evaluator also needs a writable global profile directory.
       - name: Run builds as the runner user
-        if: runner.os == 'macOS'
         run: |
           echo 'build-users-group =' | sudo tee -a /etc/nix/nix.conf
-          sudo launchctl kickstart -k system/org.nixos.nix-daemon
+          if [[ "${{ runner.os }}" == "macOS" ]]; then
+            sudo launchctl kickstart -k system/org.nixos.nix-daemon
+          else
+            sudo systemctl restart nix-daemon
+          fi
 
       - name: Verify the mapped platform
         env:

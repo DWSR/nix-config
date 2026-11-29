@@ -65,7 +65,7 @@ creation_rules:
   # list is empty on purpose. No `host_linux_builder` recipient is known at
   # commit time, so config-only encryption fails closed with "empty key group provided"
   # rather than writing a store that no operator key can decrypt.
-  # scripts/linux-builder-sync-from-1password.nix supplies the recipient
+  # flakes/builders/scripts/linux-builder-sync-from-1password.nix supplies the recipient
   # derived from the operator-provisioned age key with `--age`.
   - path_regex: secrets/remote-builder\.linux-builder\.yaml$
     key_groups:

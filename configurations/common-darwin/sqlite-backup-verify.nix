@@ -1,14 +1,18 @@
 {
+  inputs,
   pkgs,
   lib,
   config,
   username,
   ...
 }:
-# sqlite-backup-verify: nix-darwin SYSTEM module that owns the
-# activation-time verification of the operator's encrypted rclone
+# sqlite-backup-verify: root-only nix-darwin integration module that owns
+# the activation-time verification of the operator's encrypted rclone
 # configuration against the SQLite Backup module's Nix-declared
-# destinations (R17.1 – R17.5).
+# destinations (R17.1 – R17.5). The backup area exports the verifier
+# package; this module crosses the area boundary by reading the evaluated
+# Home Manager config and ordering after the MCP SOPS bridge, so root
+# composes it here.
 #
 # Two halves of this module:
 #
@@ -82,7 +86,7 @@
 let
   hmCfg = config.home-manager.users.${username}.home.sqliteBackup;
 
-  verifyScript = import ../scripts/sqlite-backup-verify.nix { inherit pkgs; };
+  verifyScript = inputs.area-sqlite-backup.lib.mkVerifier { inherit pkgs; };
 in
 {
   # `lib.mkOrder 10000` places this fragment strictly after
