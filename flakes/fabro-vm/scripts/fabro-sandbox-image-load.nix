@@ -2,7 +2,7 @@
 # fabro-sandbox-image-load: load the repo-built sandbox image into the
 # guest's local Podman store and record its content digest.
 #
-# The image (configurations/fabro-vm/sandbox-image.nix) is an OCI
+# The image (flakes/fabro-vm/sandbox-image.nix) is an OCI
 # image-layout archive produced by the pinned `nix-snapshotter`. The
 # guest's `fabro-sandbox-image-load.service` runs this script on every
 # switch whose image contents changed: the unit's ExecStart passes the

@@ -288,7 +288,14 @@ class FlakeScopeTests(unittest.TestCase):
         pi_checks = ["pi-module-fixture", "pi-packages-fixture"]
         builders_checks = ["builder-roles-fixture", "lima-vm-fixture"]
         fabro_checks = ["fabro-service", "fabro-tailscale-reconcile"]
-        fabro_vm_checks = ["fabro-service-fixture", "iii-packages"]
+        fabro_vm_checks = [
+            "boot-image-fixture",
+            "fabro-service-fixture",
+            "iii-packages",
+            "sandbox-loader-fixture",
+            "sandbox-pin-fixture",
+            "sandbox-rules-fixture",
+        ]
         opencode_darwin = [
             "opencode-cost-diagnosis-tests",
             "opencode-nono-audit-tests",

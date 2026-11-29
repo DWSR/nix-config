@@ -223,10 +223,10 @@
     # module, API bridge, and iii console/software-factory modules live in
     # `flakes/fabro-vm/`. Root delegates the overlay and imports the named
     # modules with the guest package set; the area also exports the reusable
-    # boot/image wiring (`nixosModules.boot`/`image`), while the sandbox
-    # modules stay root-owned until their later slices. Every external pin
-    # follows the root so standalone and composed package contexts stay
-    # identical.
+    # boot/image wiring (`nixosModules.boot`/`image`), the sandbox modules
+    # (`nixosModules.sandbox`/`sandbox-image`), and their scripts, artifact
+    # constructors, pin resolution, and fixtures. Every external pin follows
+    # the root so standalone and composed package contexts stay identical.
     area-fabro-vm = {
       url = "path:./flakes/fabro-vm";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -510,15 +510,25 @@
       # transitive inputs that do NOT follow one of the root's inputs are
       # included too (fenix's rust-analyzer-src, nix-snapshotter's
       # flake-parts/globset, homebrew's brew-src, ...). The fabro guest roots
-      # this closure in its store (configurations/fabro-vm/sandbox.nix) so its
-      # sandbox containers, which bind-mount the guest `/nix/store`, resolve
+      # this closure in its store (flakes/fabro-vm/sandbox.nix) so its sandbox
+      # containers, which bind-mount the guest `/nix/store`, resolve
       # `nix flake metadata` / `nix flake check --no-build` inputs offline
       # instead of re-fetching the pinned archives from GitHub. Local area
       # inputs are traversed for their external dependencies but their
       # checkout-derived sources are excluded; `self.outPath` identifies them.
-      flakeInputSources = (import ./scripts/fabro-flake-inputs.nix) {
+      # The walk is part of the fabro-vm area's sandbox/prewarm surface; root
+      # supplies its own input graph and checkout path.
+      flakeInputSources = (import "${inputs.area-fabro-vm}/scripts/fabro-flake-inputs.nix") {
         inputs = builtins.removeAttrs inputs [ "self" ];
         rootOutPath = self.outPath;
+      };
+
+      # The published sandbox artifacts and the shared real-guest/area fixture
+      # subject use the area's constructors, so the archive/digest identity
+      # contract and the smoke/verify executables have one implementation.
+      sandboxArtifacts = inputs.area-fabro-vm.lib.mkSandboxArtifacts {
+        pkgs = self.nixosConfigurations.fabro-vm.pkgs;
+        config = self.nixosConfigurations.fabro-vm.config;
       };
     in
     {
@@ -1788,39 +1798,81 @@
           # check reads flake.lock and fails evaluation unless the root
           # `nix-snapshotter` input edge resolves to a node carrying
           # locked.rev + locked.narHash, so an unpinned image input cannot
-          # ship. The logic lives in scripts/fabro-sandbox-pinned.nix so the
-          # fixture-based assertion in tests/fabro-sandbox can evaluate the
-          # same function.
-          fabro-sandbox-pinned = import ./scripts/fabro-sandbox-pinned.nix {
+          # ship. The area owns the script and the pure graph function; the
+          # area pin fixture exercises the negative locks through the same
+          # implementation.
+          fabro-sandbox-pinned = import "${inputs.area-fabro-vm}/scripts/fabro-sandbox-pinned.nix" {
             inherit pkgs;
             lockFile = ./flake.lock;
           };
 
-          # Node test harness for the sandbox image and its guest wiring
-          # (nix-built-container-for-default-fabro-environmen spec, task 7.3;
-          # design "Repository Checks → Implementation Notes" and "Testing
-          # Strategy"; requirements 6.1, 6.2). The suite evaluates the guest
-          # configuration through the flake (`fabro.sandboxImage`'s OCI config,
-          # contents, archive, and digest derivation; the loader/reconciler
-          # unit shape and ordering; the containers.conf mounts; the reconciler
-          # GET/compare/If-Match flow), so a regression fails the check with a
-          # named assertion. Mirrors the `fabro-service` check: the source is
-          # copied into the sandbox and `nix` + `nodejs` run the tests there.
+          # Real-guest sandbox check (nix-built-container-for-default-fabro-
+          # environmen spec, task 7.3; design "Repository Checks → Implementation
+          # Notes" and "Testing Strategy"; requirements 6.1, 6.2). The area now
+          # owns the rules/loader/pin assertion suite; this check builds the
+          # subject report from the actual `fabro-vm` guest and runs those same
+          # assertions against it. The report is evaluated outside the build
+          # sandbox (no nested `builtins.getFlake`), so a regression fails the
+          # check with a named assertion instead of a daemon error.
           fabro-sandbox-tests =
+            let
+              vm = self.nixosConfigurations.fabro-vm;
+              area = inputs.area-fabro-vm;
+              pinsFor = lockFile: import "${area}/lib/sandbox-pins.nix" { inherit lockFile; };
+              fixtureLock = name: "${area}/tests/sandbox/fixtures/${name}";
+              subject = area.lib.mkSandboxSubject {
+                inherit (vm) pkgs config;
+                pins = {
+                  real = pinsFor ./flake.lock;
+                  renamed = pinsFor (fixtureLock "flake.lock.renamed");
+                  follows = pinsFor (fixtureLock "flake.lock.follows");
+                  unpinned = pinsFor (fixtureLock "flake.lock.unpinned");
+                  missing = pinsFor (fixtureLock "flake.lock.missing");
+                  dangling = pinsFor (fixtureLock "flake.lock.dangling");
+                };
+                prewarm = {
+                  sources = flakeInputSources;
+                  rootOutPath = self.outPath;
+                  count = builtins.length flakeInputSources;
+                  unique =
+                    builtins.length flakeInputSources
+                    == builtins.length (pkgs.lib.unique flakeInputSources);
+                  containsRoot = builtins.elem self.outPath flakeInputSources;
+                };
+                packages = {
+                  image = builtins.unsafeDiscardStringContext (
+                    toString self.packages.aarch64-linux.fabro-sandbox-image
+                  );
+                  imageSystem = self.packages.aarch64-linux.fabro-sandbox-image.system;
+                  digest = builtins.unsafeDiscardStringContext (
+                    toString self.packages.aarch64-linux.fabro-sandbox-image-digest
+                  );
+                  digestSystem = self.packages.aarch64-linux.fabro-sandbox-image-digest.system;
+                  smoke = builtins.unsafeDiscardStringContext (
+                    toString self.packages.aarch64-linux.fabro-sandbox-smoke
+                  );
+                  smokeSystem = self.packages.aarch64-linux.fabro-sandbox-smoke.system;
+                  verify = builtins.unsafeDiscardStringContext (
+                    toString self.packages.aarch64-linux.fabro-sandbox-verify
+                  );
+                  verifySystem = self.packages.aarch64-linux.fabro-sandbox-verify.system;
+                  verifyDrvPath = builtins.unsafeDiscardStringContext self.packages.aarch64-linux.fabro-sandbox-verify.drvPath;
+                };
+              };
+              report = pkgs.writeText "fabro-sandbox-subject.json" (builtins.toJSON subject);
+              verify = area.lib.mkSandboxVerifyFixture { inherit pkgs; };
+            in
             pkgs.runCommand "fabro-sandbox-tests"
               {
-                nativeBuildInputs = [
-                  pkgs.nix
-                  pkgs.nodejs
-                ];
+                nativeBuildInputs = [ pkgs.nodejs ];
+                SANDBOX_REPORT = report;
+                SANDBOX_AREA_ROOT = "${area}";
+                SANDBOX_VERIFY_BIN = "${verify}/bin/fabro-sandbox-verify";
               }
               ''
-                export HOME=$(mktemp -d)
-                export NIX_CONFIG="experimental-features = nix-command flakes"
-                cp -R ${./.} source
-                chmod -R u+w source
-                cd source
-                node --test tests/fabro-sandbox/
+                cp -R ${area}/tests/sandbox tests
+                chmod -R u+w tests
+                node --test tests/rules.test.js tests/loader.test.js tests/pin.test.js
                 touch $out
               '';
 
@@ -2282,11 +2334,17 @@
                           "boot-image-fixture"
                           "fabro-service-fixture"
                           "iii-packages"
+                          "sandbox-loader-fixture"
+                          "sandbox-pin-fixture"
+                          "sandbox-rules-fixture"
                         ];
                         aarch64-linux = [
                           "boot-image-fixture"
                           "fabro-service-fixture"
                           "iii-packages"
+                          "sandbox-loader-fixture"
+                          "sandbox-pin-fixture"
+                          "sandbox-rules-fixture"
                         ];
                       };
                       opencode = {
@@ -3053,7 +3111,7 @@
           areaSdd = inputs.area-sdd;
           # Every locked flake input source, threaded through so the guest
           # can root the repository's input closure in its store for the
-          # sandbox prewarm (configurations/fabro-vm/sandbox.nix).
+          # sandbox prewarm (flakes/fabro-vm/sandbox.nix).
           inherit flakeInputSources;
           # The pinned nix-snapshotter flake, threaded through so the guest
           # modules can reference its `buildImage`/archive derivations
@@ -3109,23 +3167,16 @@
       #   - fabro-sandbox-image-digest: the manifest-digest text file
       #     (fabro.sandboxImage.digest) that identifies the archive contents.
       #   - fabro-sandbox-smoke: the runtime smoke check, resolved through the
-      #     same script module (same guest pkgs + image name) the guest
-      #     installs into environment.systemPackages, so both bind to one
+      #     area's shared script constructor (same guest pkgs + image name) the
+      #     guest installs into environment.systemPackages, so both bind to one
       #     derivation.
-      packages.aarch64-linux.fabro-sandbox-image =
-        self.nixosConfigurations.fabro-vm.config.fabro.sandboxImage.archive;
+      # `sandboxArtifacts` above calls the area's `mkSandboxArtifacts`, so the
+      # root selectors and the area fixtures share one implementation.
+      packages.aarch64-linux.fabro-sandbox-image = sandboxArtifacts.image;
 
-      packages.aarch64-linux.fabro-sandbox-image-digest =
-        self.nixosConfigurations.fabro-vm.config.fabro.sandboxImage.digest;
+      packages.aarch64-linux.fabro-sandbox-image-digest = sandboxArtifacts.digest;
 
-      packages.aarch64-linux.fabro-sandbox-smoke =
-        let
-          vm = self.nixosConfigurations.fabro-vm;
-        in
-        import ./scripts/fabro-sandbox-smoke.nix {
-          inherit (vm) pkgs;
-          inherit (vm.config.fabro.sandboxImage) name;
-        };
+      packages.aarch64-linux.fabro-sandbox-smoke = sandboxArtifacts.smoke;
 
       # Operator-facing end-to-end verification harness (spec
       # nix-built-container-for-default-fabro-environmen, task 7.5; Requirements
@@ -3133,18 +3184,7 @@
       # smoke derivations, so `nix run .#fabro-sandbox-verify -- all` on the
       # guest rebuilds the exact image the loader loaded, confirms the persisted
       # `default` environment references its digest, and runs the smoke check.
-      packages.aarch64-linux.fabro-sandbox-verify =
-        let
-          vm = self.nixosConfigurations.fabro-vm;
-          cfg = vm.config.fabro.sandboxImage;
-        in
-        vm.pkgs.callPackage ./scripts/fabro-sandbox-verify.nix {
-          inherit (cfg) name archive digest;
-          smoke = import ./scripts/fabro-sandbox-smoke.nix {
-            inherit (vm) pkgs;
-            inherit (cfg) name;
-          };
-        };
+      packages.aarch64-linux.fabro-sandbox-verify = sandboxArtifacts.verify;
 
       # kiro-spec Linux build (spec rust-based-cli-for-interacting-with-kiro-
       # specs, task 9.4; requirements 11.6; design "Testing Strategy →

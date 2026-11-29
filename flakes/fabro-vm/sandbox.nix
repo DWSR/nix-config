@@ -17,7 +17,7 @@
 # use it.
 #
 # `fabro-sandbox-image-keep.service` keeps one trivial long-running
-# container from the loaded image (scripts/fabro-sandbox-image-keep.nix).
+# container from the loaded image (./scripts/fabro-sandbox-image-keep.nix).
 # The guest's hourly `podman system prune -af --volumes` reaper removes
 # every image not referenced by a running container; the loaded image is only
 # referenced transiently while Fabro creates sandbox containers, so without
@@ -26,7 +26,7 @@
 # `localhost/fabro-sandbox` from the nonexistent `localhost` registry.
 #
 # `fabro-sandbox-env.service` reconciles Fabro's persisted `default`
-# environment to the digest the loader recorded (scripts/
+# environment to the digest the loader recorded (./scripts/
 # fabro-sandbox-env-reconcile.nix). It is a oneshot ordered after both
 # `fabro.service` (the environments API) and the loader (the declared
 # digest), and reads `FABRO_DEV_TOKEN` from the sops-rendered `fabro-env`
@@ -64,16 +64,16 @@ let
   # locked flake input source, so `system.extraDependencies` below pulls the
   # whole set into the system closure (a GC root) without installing
   # anything on PATH. `passthru.sources` exposes the exact set for
-  # tests/fabro-sandbox; the output file records the count and apparent size
-  # so an operator can audit the added closure (`nix path-info -rS`).
-  prewarmFlakeInputs = import ../../scripts/fabro-sandbox-prewarm.nix {
+  # tests/sandbox; the output file records the count and apparent size so an
+  # operator can audit the added closure (`nix path-info -rS`).
+  prewarmFlakeInputs = import ./scripts/fabro-sandbox-prewarm.nix {
     inherit lib pkgs;
     sources = flakeInputSources;
   };
 
   # The loader script is parameterised by the image name (baked in at build
   # time); the unit passes the archive and digest store paths positionally.
-  loadScript = import ../../scripts/fabro-sandbox-image-load.nix {
+  loadScript = import ./scripts/fabro-sandbox-image-load.nix {
     inherit pkgs;
     inherit (cfg) name;
   };
@@ -82,7 +82,7 @@ let
   # build time); it reads the digest the loader recorded at run time, so an
   # unchanged image leaves this unit (and the persisted environment)
   # untouched.
-  reconcileScript = import ../../scripts/fabro-sandbox-env-reconcile.nix {
+  reconcileScript = import ./scripts/fabro-sandbox-env-reconcile.nix {
     inherit pkgs;
     inherit (cfg) name;
   };
@@ -90,7 +90,7 @@ let
   # The keeper script is parameterised by the image name (baked in at build
   # time); the unit passes the digest store path and the script reads the
   # loaded digest at run time.
-  keepScript = import ../../scripts/fabro-sandbox-image-keep.nix {
+  keepScript = import ./scripts/fabro-sandbox-image-keep.nix {
     inherit pkgs;
     inherit (cfg) name;
   };
@@ -98,7 +98,7 @@ let
   # The runtime smoke check is parameterised by the image name (baked in at
   # build time); it reads the digest the loader recorded at run time, so it
   # always exercises the image the guest just loaded.
-  smokeScript = import ../../scripts/fabro-sandbox-smoke.nix {
+  smokeScript = import ./scripts/fabro-sandbox-smoke.nix {
     inherit pkgs;
     inherit (cfg) name;
   };
@@ -108,7 +108,7 @@ let
   # own archive/digest/smoke derivations so `fabro-sandbox-verify all` on the
   # guest rebuilds the exact image the loader loaded and compares it with the
   # digest the reconciler published.
-  verifyScript = pkgs.callPackage ../../scripts/fabro-sandbox-verify.nix {
+  verifyScript = pkgs.callPackage ./scripts/fabro-sandbox-verify.nix {
     inherit (cfg) name archive digest;
     smoke = smokeScript;
   };
@@ -139,7 +139,8 @@ in
   };
 
   # Keep one long-running container from the loaded image (see
-  # scripts/fabro-sandbox-image-keep.nix): `podman system prune -af --volumes`
+  # ./scripts/fabro-sandbox-image-keep.nix): `podman system prune -af
+  # --volumes`
   # removes every image not referenced by a running container, so the hourly
   # store reaper would otherwise delete the image between runs and the next
   # run's docker provider would fail trying to pull `localhost/fabro-sandbox`

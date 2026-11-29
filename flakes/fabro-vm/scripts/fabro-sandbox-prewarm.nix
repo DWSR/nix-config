@@ -2,13 +2,13 @@
 # #374). One derivation whose output references every locked flake input
 # source, so `system.extraDependencies` pulls the whole set into the guest's
 # system closure (a GC root) without installing anything on PATH.
-# `passthru.sources` exposes the exact set for tests/fabro-sandbox; the output
-# file records the count and apparent size so an operator can audit the added
-# closure (`nix path-info -rS`).
+# `passthru.sources` exposes the exact set for the area sandbox tests; the
+# output file records the count and apparent size so an operator can audit the
+# added closure (`nix path-info -rS`).
 #
-# `sources` is parameterised so tests/fabro-sandbox/prewarm.test.js can
-# evaluate the manifest with fixture sources instead of forcing the real flake
-# input closure inside the test build.
+# `sources` is parameterised so tests/sandbox/pin.test.js can evaluate the
+# manifest with fixture sources instead of forcing the real flake input
+# closure inside the test build.
 {
   pkgs,
   lib,
