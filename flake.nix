@@ -693,6 +693,10 @@
             inherit pkgs;
           };
 
+          fabroVmIntegration = import ./checks/integration/fabro-vm {
+            inherit pkgs;
+          };
+
           opencodeTurnTimestampHosts = [
             "Brandons-MacBook-Pro"
           ];
@@ -1906,7 +1910,11 @@
           fabro-vm-guest-eval =
             let
               vm = self.nixosConfigurations.fabro-vm.config;
-              kernelConfig = builtins.readFile vm.boot.kernelPackages.kernel.configfile;
+              # Mount tags computed by the HOST's lima-vm module from its
+              # declared mounts (see {option}`_mountTags`). The persistence
+              # family checks the guest's /var/lib/fabro entry against these.
+              limaMountTags =
+                self.darwinConfigurations."Brandons-MacBook-Pro".config.home-manager.users."brandonmcnama".virtualisation.limaVM._mountTags;
 
               # Rendered PostgreSQL values for the cluster invariants below.
               # Each assertMsg names the option, unit, role, or extension it
@@ -2166,99 +2174,22 @@
                 "-f"
                 "/var/lib/iii-software-factory/software-factory/worker-compose.yaml"
               ];
+              # Lima, maintenance, persistence, and boot/platform assertion
+              # families live in checks/integration/fabro-vm/; the remaining
+              # legacy assertions stay inline for tasks 38-43.
               guestReport =
-                assert pkgs.lib.assertMsg vm.services.lima.enable
-                  "fabro-vm: services.lima must be enabled (lima-init + guestagent).";
-                assert pkgs.lib.assertMsg vm.services.openssh.enable
-                  "fabro-vm: services.openssh must be enabled (Lima connects over SSH).";
-                assert pkgs.lib.assertMsg (
-                  !vm.security.sudo.wheelNeedsPassword
-                ) "fabro-vm: the cidata user needs passwordless sudo for Lima provisioning.";
-                assert pkgs.lib.assertMsg vm.users.mutableUsers
-                  "fabro-vm: users.mutableUsers must stay true (lima-init creates the user imperatively).";
-                # switch-to-configuration runs user activation for every
-                # logind user; without a running user manager its child cannot
-                # connect to /run/user/501/bus and nixos-rebuild exits 4.
-                assert pkgs.lib.assertMsg
-                  (
-                    vm.systemd.services ? fabro-lima-user-manager
-                    && builtins.elem "multi-user.target" vm.systemd.services.fabro-lima-user-manager.wantedBy
-                    && vm.systemd.services.fabro-lima-user-manager.serviceConfig.RemainAfterExit
-                    && vm.systemd.services.fabro-lima-user-manager.unitConfig.Upholds == "user@501.service"
-                    && pkgs.lib.hasInfix "enable-linger brandonmcnama" vm.systemd.services.fabro-lima-user-manager.script
-                    && pkgs.lib.hasInfix "user@" vm.systemd.services.fabro-lima-user-manager.script
-                  )
-                  "fabro-vm: fabro-lima-user-manager must enable linger, start the cidata user manager, and Uphold it (switch-to-configuration connects to its dbus).";
+                assert builtins.all (assertion: assertion) (
+                  fabroVmIntegration.mkLimaAssertions { guest = vm; }
+                );
                 assert pkgs.lib.assertMsg (builtins.elem "nix-command" (
                   vm.nix.settings.experimental-features or [ ]
                 )) "fabro-vm: guest nix must enable the nix-command experimental feature.";
                 assert pkgs.lib.assertMsg (builtins.elem "flakes" (
                   vm.nix.settings.experimental-features or [ ]
                 )) "fabro-vm: guest nix must enable the flakes experimental feature.";
-                # Store maintenance (nixpkgs' nix-gc / nix-optimise
-                # modules): daily reaping with the repo's shared
-                # --delete-older-than 7d retention, plus the optimiser.
-                assert pkgs.lib.assertMsg
-                  (
-                    vm.nix.gc.automatic
-                    && vm.nix.gc.dates == [ "daily" ]
-                    && vm.nix.gc.options == "--delete-older-than 7d"
-                    && vm.nix.optimise.automatic
-                    && vm.nix.optimise.dates == [ "daily" ]
-                  )
-                  "fabro-vm: nix.gc must run daily with --delete-older-than 7d and nix.optimise must be enabled daily.";
-                assert pkgs.lib.assertMsg (
-                  vm.systemd.timers ? nix-gc
-                  && vm.systemd.timers ? nix-optimise
-                  && builtins.elem "daily" vm.systemd.timers.nix-gc.timerConfig.OnCalendar
-                  && builtins.elem "daily" vm.systemd.timers.nix-optimise.timerConfig.OnCalendar
-                  && vm.systemd.timers.nix-gc.timerConfig.Persistent
-                  && vm.systemd.timers.nix-optimise.timerConfig.Persistent
-                ) "fabro-vm: the generated nix-gc and nix-optimise timers must fire daily and persist missed runs.";
-                assert pkgs.lib.assertMsg
-                  (
-                    vm.systemd.services ? nix-gc
-                    && vm.systemd.services.nix-gc.serviceConfig.Type == "oneshot"
-                    && pkgs.lib.hasInfix "--delete-older-than 7d" vm.systemd.services.nix-gc.script
-                    && pkgs.lib.hasInfix "--optimise" vm.systemd.services.nix-optimise.serviceConfig.ExecStart
-                  )
-                  "fabro-vm: nix-gc must collect with --delete-older-than 7d and nix-optimise must run nix-store --optimise.";
-                assert pkgs.lib.assertMsg vm.virtualisation.podman.enable
-                  "fabro-vm: virtualisation.podman must be enabled (the container engine behind the docker sandbox provider).";
-                assert pkgs.lib.assertMsg vm.virtualisation.podman.dockerSocket.enable
-                  "fabro-vm: virtualisation.podman.dockerSocket must be enabled (fabro reaches the API via /run/docker.sock).";
-                # The store reaper (virtualisation.podman.autoPrune): fabro
-                # runs leak containers/images/volumes into the rootful store,
-                # so the generated podman-prune oneshot+timer must stay
-                # enabled and hourly; a dropped `-a` silently degrades it to
-                # dangling-only, and a dropped `--volumes` leaves per-run
-                # volumes to accumulate.
-                assert pkgs.lib.assertMsg
-                  (
-                    vm.virtualisation.podman.autoPrune.enable
-                    && vm.virtualisation.podman.autoPrune.dates == "hourly"
-                    &&
-                      vm.virtualisation.podman.autoPrune.flags == [
-                        "-a"
-                        "--volumes"
-                      ]
-                  )
-                  "fabro-vm: virtualisation.podman.autoPrune must be enabled hourly with the -a --volumes flags (leftover sandbox containers/images/volumes fill the guest disk).";
-                assert pkgs.lib.assertMsg
-                  (
-                    vm.systemd.services ? podman-prune
-                    && vm.systemd.services.podman-prune.serviceConfig.Type == "oneshot"
-                    && pkgs.lib.hasInfix "\"system\" \"prune\" \"-f\" \"-a\" \"--volumes\"" vm.systemd.services.podman-prune.serviceConfig.ExecStart
-                  )
-                  "fabro-vm: the generated podman-prune service must be a oneshot running `podman system prune -f -a --volumes`.";
-                assert pkgs.lib.assertMsg
-                  (
-                    vm.systemd.timers ? podman-prune
-                    && vm.systemd.timers.podman-prune.timerConfig.OnCalendar == [ "hourly" ]
-                    && vm.systemd.timers.podman-prune.timerConfig.Persistent
-                    && builtins.elem "timers.target" vm.systemd.timers.podman-prune.wantedBy
-                  )
-                  "fabro-vm: the generated podman-prune timer must fire hourly (persistent, enabled via timers.target).";
+                assert builtins.all (assertion: assertion) (
+                  fabroVmIntegration.mkMaintenanceAssertions { guest = vm; }
+                );
                 assert pkgs.lib.assertMsg (builtins.any (p: (p.pname or p.name or "") == "fabro")
                   vm.environment.systemPackages
                 ) "fabro-vm: environment.systemPackages must contain the fabro package.";
@@ -2291,33 +2222,12 @@
                 assert pkgs.lib.assertMsg (builtins.any (p: (p.pname or p.name or "") == "bash-interactive")
                   vm.systemd.services.fabro.path
                 ) "fabro-vm: the fabro service PATH must contain bashInteractive (the `sh` host hooks spawn).";
-                # The state share must be a first-class fileSystems entry:
-                # nixos-lima's lima-init re-appends its fstab block only at
-                # boot, so a post-boot switch would otherwise regenerate
-                # /etc/fstab without the share, stop var-lib-fabro.mount,
-                # and strand the fabro service (see the default.nix
-                # comment on the entry). Device must equal the host
-                # config's computed Lima tag so the share's mount unit
-                # text is stable across switches and boots.
-                assert pkgs.lib.assertMsg
-                  (
-                    let
-                      hostTags =
-                        self.darwinConfigurations."Brandons-MacBook-Pro".config.home-manager.users."brandonmcnama".virtualisation.limaVM._mountTags;
-                      hostTagForFabro = builtins.head (
-                        map (m: m.tag) (builtins.filter (m: m.mountPoint == "/var/lib/fabro") hostTags)
-                      );
-                    in
-                    vm.fileSystems ? "/var/lib/fabro"
-                    && vm.fileSystems."/var/lib/fabro".device == hostTagForFabro
-                    && vm.fileSystems."/var/lib/fabro".fsType == "virtiofs"
-                    &&
-                      vm.fileSystems."/var/lib/fabro".options == [
-                        "rw"
-                        "nofail"
-                      ]
-                  )
-                  "fabro-vm: fileSystems.\"/var/lib/fabro\" must declare the Lima share (virtiofs, host config's mount tag, rw+nofail) so switches keep the state share mounted.";
+                assert builtins.all (assertion: assertion) (
+                  fabroVmIntegration.mkStateShareAssertions {
+                    guest = vm;
+                    hostMountTags = limaMountTags;
+                  }
+                );
                 assert pkgs.lib.assertMsg (
                   vm.sops.age.keyFile == "/var/lib/sops-nix/key.txt"
                 ) "fabro-vm: sops.age.keyFile must point at the guest's age key.";
@@ -2339,33 +2249,12 @@
                   !(vm.systemd.services.fabro.serviceConfig.DynamicUser or false)
                   && (vm.systemd.services.fabro.serviceConfig.User or "") == "brandonmcnama"
                 ) "fabro-vm: the fabro service must run as the Lima cidata user (the state share's VZ identity).";
-                assert pkgs.lib.assertMsg
-                  (
-                    builtins.elem "/var/lib/fabro" (vm.systemd.services.fabro.serviceConfig.ReadWritePaths or [ ])
-                    && builtins.elem "/var/lib/fabro" (
-                      let
-                        rmf = vm.systemd.services.fabro.unitConfig.RequiresMountsFor or "";
-                      in
-                      if builtins.isString rmf then pkgs.lib.splitString " " rmf else rmf
-                    )
-                    # Render the actual unit file, so a misnested
-                    # serviceConfig/unitConfig key (or any other
-                    # set-coercion failure in the unit) fails the check
-                    # instead of the guest at switch time.
-                    && pkgs.lib.hasInfix "RequiresMountsFor=/var/lib/fabro" vm.systemd.units."fabro.service".text
-                  )
-                  "fabro-vm: the fabro service must get ReadWritePaths + RequiresMountsFor on /var/lib/fabro (the host state share).";
-                assert pkgs.lib.assertMsg (builtins.elem "lima-init.service" (
-                  vm.systemd.services.fabro.after or [ ]
-                )) "fabro-vm: the fabro service must start after lima-init (which mounts the state share).";
-                assert pkgs.lib.assertMsg
-                  (
-                    !builtins.any (p: p.name or "" == "virtio-fs") vm.boot.kernelPatches
-                    # `lib.hasInfix` overflows the evaluator stack on the
-                    # multi-hundred-KB kernel config, so use split instead.
-                    && builtins.length (builtins.split "CONFIG_VIRTIO_FS=m" kernelConfig) > 1
-                  )
-                  "fabro-vm: the stock kernel config must set CONFIG_VIRTIO_FS=m (the state share needs virtiofs) and the guest must not override the kernel derivation (a patch/extraConfig forces an in-guest source compile instead of a cache substitution).";
+                assert builtins.all (assertion: assertion) (
+                  fabroVmIntegration.mkStateMountAssertions { guest = vm; }
+                );
+                assert builtins.all (assertion: assertion) (
+                  fabroVmIntegration.mkBootAssertions { guest = vm; }
+                );
                 assert pkgs.lib.assertMsg
                   (
                     vm.systemd.services.litellm.serviceConfig.EnvironmentFile == [
