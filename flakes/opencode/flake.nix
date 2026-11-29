@@ -101,6 +101,8 @@
         opencode-rtk = ./modules/opencode-rtk.nix;
         opencode-cost-diagnosis = ./modules/opencode-cost-diagnosis.nix;
         opencode-nono-audit = ./modules/opencode-nono-audit.nix;
+        session-compaction = ./modules/session-compaction.nix;
+        subagent-context-budget = ./modules/subagent-context-budget.nix;
       };
 
       nixosModules.opencode-web = ./modules/opencode-web.nix;

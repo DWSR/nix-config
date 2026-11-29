@@ -38,10 +38,10 @@
     inputs.area-opencode.homeManagerModules.opencode-nono-audit
     inputs.area-opencode.homeManagerModules.opencode-rtk
     inputs.area-opencode.homeManagerModules.opencode
+    inputs.area-opencode.homeManagerModules.session-compaction
+    inputs.area-opencode.homeManagerModules.subagent-context-budget
     inputs.area-pi.homeManagerModules.pi
-    ./session-compaction.nix
     inputs.area-sqlite-backup.homeManagerModules.sqlite-backup
-    ./subagent-context-budget.nix
     inputs.area-home-base.homeManagerModules.ssh
     inputs.area-home-base.homeManagerModules.starship
     ./stylix.nix

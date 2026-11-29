@@ -20,13 +20,14 @@ const featureTests = [
   'package-contract.test.js',
   'plugin-contract.test.js',
   'preflight.test.js',
+  'runbook-parity.test.js',
   'specialist-prompts.test.js',
   'status.test.js',
   'validation-suite.test.js',
 ];
 const integrationTests = [
-  'tests/session-compaction/integration/automatic-flow.test.ts',
-  'tests/session-compaction/integration/manual-flow.test.ts',
+  'flakes/opencode/tests/session-compaction/integration/automatic-flow.test.ts',
+  'flakes/opencode/tests/session-compaction/integration/manual-flow.test.ts',
 ];
 
 function detachedSource() {

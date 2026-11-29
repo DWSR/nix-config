@@ -411,6 +411,30 @@ let
     true;
 in
 {
+  session-compaction-tests =
+    pkgs.runCommand "session-compaction-tests"
+      {
+        nativeBuildInputs = [ pkgs.nodejs_22 ];
+      }
+      ''
+        export HOME=$(mktemp -d)
+        test -d ${root}/tests/session-compaction
+        node --experimental-strip-types --test ${root}/tests/session-compaction/*.test.ts ${root}/tests/session-compaction/integration/*.test.ts
+        touch $out
+      '';
+
+  subagent-context-budget-tests =
+    pkgs.runCommand "subagent-context-budget-tests"
+      {
+        nativeBuildInputs = [ pkgs.nodejs ];
+      }
+      ''
+        export HOME=$(mktemp -d)
+        test -d ${root}/tests/subagent-context-budget
+        node --test ${root}/tests/subagent-context-budget/
+        touch $out
+      '';
+
   opencode-turn-timestamps-tests =
     pkgs.runCommand "opencode-turn-timestamps-tests"
       {
