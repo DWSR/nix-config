@@ -39,6 +39,8 @@ OPENCODE_DARWIN_CHECKS = [
     "opencode-web-fixture",
     "rtk-opencode-fixture",
     "rtk-opencode-validate-check",
+    "session-compaction-tests",
+    "subagent-context-budget-tests",
 ]
 OPENCODE_X86_CHECKS = [
     "opencode-cost-diagnosis-tests",
@@ -48,6 +50,8 @@ OPENCODE_X86_CHECKS = [
     "opencode-web-fixture",
     "rtk-opencode-fixture",
     "rtk-opencode-validate-check",
+    "session-compaction-tests",
+    "subagent-context-budget-tests",
 ]
 OPENCODE_LINUX_CHECKS = [
     "opencode-cost-diagnosis-tests",
@@ -58,6 +62,8 @@ OPENCODE_LINUX_CHECKS = [
     "opencode-web-fixture",
     "rtk-opencode-fixture",
     "rtk-opencode-validate-check",
+    "session-compaction-tests",
+    "subagent-context-budget-tests",
 ]
 OPENCODE_CHECKS = {
     "aarch64-darwin": OPENCODE_DARWIN_CHECKS,
