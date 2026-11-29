@@ -86,8 +86,8 @@ test('the canonical flake check runs the complete suite with packaged runtimes',
 test('the feature gate runs native automatic and manual compaction flows', () => {
   const runner = fs.readFileSync(runnerPath, 'utf8');
 
-  assert.match(runner, /tests\/session-compaction\/integration\/automatic-flow\.test\.ts/);
-  assert.match(runner, /tests\/session-compaction\/integration\/manual-flow\.test\.ts/);
+  assert.match(runner, /flakes\/opencode\/tests\/session-compaction\/integration\/automatic-flow\.test\.ts/);
+  assert.match(runner, /flakes\/opencode\/tests\/session-compaction\/integration\/manual-flow\.test\.ts/);
 });
 
 test('the local feature runner detaches linked worktrees before resolving flakes', () => {

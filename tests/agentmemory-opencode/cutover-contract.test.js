@@ -16,10 +16,10 @@ const ACTIVE_PROMPT_FILES = Object.freeze([
 const ACTIVE_PROMPT_DIRS = Object.freeze([
   'flakes/opencode/assets/agents',
   'flakes/sdd/assets/agents',
-  'home-manager/common/commands',
+  'flakes/opencode/modules/commands',
   'flakes/opencode/assets',
   'flakes/pi/assets',
-  'home-manager/common/subagent-context-budget',
+  'flakes/opencode/modules/subagent-context-budget',
 ]);
 const ACTIVE_SKILL_DIRS = Object.freeze([
   'flakes/opencode/assets/skills',
@@ -274,10 +274,10 @@ function assertRenderedSkillInventory(host, config) {
 test('active prompt inventory excludes retired workflow and preserves AgentMemory mirrors', async () => {
   const artifacts = readActivePromptArtifacts();
   const plugin = await import(pathToFileURL(
-    path.join(repoRoot, 'home-manager/common/subagent-context-budget/plugin.ts'),
+    path.join(repoRoot, 'flakes/opencode/modules/subagent-context-budget/plugin.ts'),
   ).href);
   const memoryFragment = artifacts.get(
-    'home-manager/common/subagent-context-budget/instructions/memory-mcpproxy.md',
+    'flakes/opencode/modules/subagent-context-budget/instructions/memory-mcpproxy.md',
   );
   const pluginMemoryFragment = plugin.SubagentContextBudgetPlugin.instructionFragments['memory-mcpproxy'].text;
 
@@ -294,13 +294,13 @@ test('active prompt inventory excludes retired workflow and preserves AgentMemor
   assert.equal(pluginMemoryFragment, memoryFragment.trim(), 'plugin mirror must match the canonical fragment');
   assertAgentMemoryOperations('context-budget plugin memory fragment', pluginMemoryFragment);
 
-  const smokeCatalog = JSON.parse(readSource('home-manager/common/subagent-context-budget/smoke-catalog.json'));
+  const smokeCatalog = JSON.parse(readSource('flakes/opencode/modules/subagent-context-budget/smoke-catalog.json'));
   assert.equal(
     smokeCatalog.smokeDefinitions.some(({ agentName }) => RETIRED_PIPELINE_SURFACE.test(agentName)),
     false,
   );
   assert.doesNotMatch(
-    readSource('home-manager/common/subagent-context-budget/budgets.nix'),
+    readSource('flakes/opencode/modules/subagent-context-budget/budgets.nix'),
     RETIRED_PIPELINE_SURFACE,
   );
 

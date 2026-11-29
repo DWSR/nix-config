@@ -218,10 +218,11 @@
       inputs.packages.follows = "area-packages";
     };
 
-    # OpenCode area (spec flake-repository-layout, tasks 34 and 35): the
-    # pinned binary and patches, the OpenCode/nono/RTK/diagnostics Home
-    # Manager modules, the launcher/validation/audit tools, their local
-    # suites and the reusable guest web module live in `flakes/opencode/`.
+    # OpenCode area (spec flake-repository-layout, tasks 34-36): the
+    # pinned binary and patches, the OpenCode/nono/RTK/diagnostics/compaction
+    # and subagent-budget Home Manager modules, the launcher/validation/audit
+    # tools, their local suites and the reusable guest web module live in
+    # `flakes/opencode/`.
     # Root delegates the overlays and modules, aliases the published
     # app/check names, and keeps the real personal-host and guest wiring
     # assertions. External pins follow the root.
@@ -1369,26 +1370,6 @@
             # `checks/repo.nix`; keep the remaining block byte-identical until
             # task 47 extracts it.
             /*nixfmt:disable*/
-          subagent-context-budget-tests =
-            pkgs.runCommand "subagent-context-budget-tests"
-              {
-                nativeBuildInputs = [
-                  pkgs.nix
-                  pkgs.nodejs
-                ];
-                # Keep nested Home Manager evaluation offline for private Shopify-only sources.
-                GH_STACK_MCP_OFFLINE_HOST_RENDER = "1";
-              }
-              ''
-                export HOME=$(mktemp -d)
-                export NIX_CONFIG="experimental-features = nix-command flakes"
-                cp -R ${./.} source
-                chmod -R u+w source
-                cd source
-                node --test tests/subagent-context-budget/
-                touch $out
-              '';
-
           personal-tailscale-service =
             pkgs.runCommand "personal-tailscale-service"
               {
@@ -3916,6 +3897,8 @@
                           "opencode-web-fixture"
                           "rtk-opencode-fixture"
                           "rtk-opencode-validate-check"
+                          "session-compaction-tests"
+                          "subagent-context-budget-tests"
                         ];
                         x86_64-darwin = [
                           "opencode-cost-diagnosis-tests"
@@ -3925,6 +3908,8 @@
                           "opencode-web-fixture"
                           "rtk-opencode-fixture"
                           "rtk-opencode-validate-check"
+                          "session-compaction-tests"
+                          "subagent-context-budget-tests"
                         ];
                         aarch64-linux = [
                           "opencode-cost-diagnosis-tests"
@@ -3935,6 +3920,8 @@
                           "opencode-web-fixture"
                           "rtk-opencode-fixture"
                           "rtk-opencode-validate-check"
+                          "session-compaction-tests"
+                          "subagent-context-budget-tests"
                         ];
                       };
                     }
@@ -4347,10 +4334,11 @@
               ];
               source = inputs.area-fabro.checks.${system};
             };
-            # OpenCode patch/validate and diagnostics checks moved to the
-            # opencode area (spec flake-repository-layout, tasks 34 and 35;
-            # Requirements 2.2, 3.1, 3.3, 4.1, 4.3). The published root names
-            # select the area derivations in the root pin context.
+            # OpenCode patch/validate, diagnostics, compaction, and budget
+            # checks moved to the opencode area (spec flake-repository-layout,
+            # tasks 34-36; Requirements 2.2, 3.1, 3.3, 4.1, 4.3). The
+            # published root names select the area derivations in the root
+            # pin context.
             opencode = compat.reExport {
               origin = "opencode";
               names = [
@@ -4358,6 +4346,7 @@
                 "opencode-nono-audit-validate-check"
                 "opencode-turn-timestamps-tests"
                 "rtk-opencode-validate-check"
+                "subagent-context-budget-tests"
               ]
               ++ pkgs.lib.optional (system != "x86_64-darwin") "opencode-turn-timestamps-package"
               ++ pkgs.lib.optional (system == "aarch64-darwin") "opencode-nono-validate-check";

@@ -54,7 +54,7 @@ updates:
       - /flakes/opencode/tests/opencode-cost-diagnosis/integration
       - /flakes/opencode/tests/opencode-nono
       - /flakes/opencode/tests/opencode-nono-audit
-      - /tests/subagent-context-budget
+      - /flakes/opencode/tests/subagent-context-budget
     schedule:
       interval: weekly
     cooldown:

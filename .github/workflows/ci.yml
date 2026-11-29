@@ -465,7 +465,9 @@ jobs:
               "opencode-turn-timestamps-tests",
               "opencode-web-fixture",
               "rtk-opencode-fixture",
-              "rtk-opencode-validate-check"
+              "rtk-opencode-validate-check",
+              "session-compaction-tests",
+              "subagent-context-budget-tests"
             ],
             "x86_64-darwin": [
               "opencode-cost-diagnosis-tests",
@@ -474,7 +476,9 @@ jobs:
               "opencode-turn-timestamps-tests",
               "opencode-web-fixture",
               "rtk-opencode-fixture",
-              "rtk-opencode-validate-check"
+              "rtk-opencode-validate-check",
+              "session-compaction-tests",
+              "subagent-context-budget-tests"
             ],
             "aarch64-linux": [
               "opencode-cost-diagnosis-tests",
@@ -484,7 +488,9 @@ jobs:
               "opencode-turn-timestamps-tests",
               "opencode-web-fixture",
               "rtk-opencode-fixture",
-              "rtk-opencode-validate-check"
+              "rtk-opencode-validate-check",
+              "session-compaction-tests",
+              "subagent-context-budget-tests"
             ]
           },
           "agentmemory": {

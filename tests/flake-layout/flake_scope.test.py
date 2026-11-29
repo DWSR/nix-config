@@ -299,6 +299,8 @@ class FlakeScopeTests(unittest.TestCase):
             "opencode-web-fixture",
             "rtk-opencode-fixture",
             "rtk-opencode-validate-check",
+            "session-compaction-tests",
+            "subagent-context-budget-tests",
         ]
         opencode_x86 = [
             "opencode-cost-diagnosis-tests",
@@ -308,6 +310,8 @@ class FlakeScopeTests(unittest.TestCase):
             "opencode-web-fixture",
             "rtk-opencode-fixture",
             "rtk-opencode-validate-check",
+            "session-compaction-tests",
+            "subagent-context-budget-tests",
         ]
         opencode_linux = [
             "opencode-cost-diagnosis-tests",
@@ -318,6 +322,8 @@ class FlakeScopeTests(unittest.TestCase):
             "opencode-web-fixture",
             "rtk-opencode-fixture",
             "rtk-opencode-validate-check",
+            "session-compaction-tests",
+            "subagent-context-budget-tests",
         ]
         litellm_darwin = [
             "litellm-affinity-bridge-fixture",
