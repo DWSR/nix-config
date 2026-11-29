@@ -3,7 +3,7 @@
 /*
  * resolver.test.js — state-resolver behaviour assertions for the
  * opencode-nono-sandbox spec (Task 7.2). Builds stub launcher variants from
- * `scripts/opencode-nono-launcher.nix` (the resolver under test) via
+ * `flakes/opencode/scripts/opencode-nono-launcher.nix` (the resolver under test) via
  * `nix build --impure --expr`, then runs each variant's `bin/opencode`
  * under controlled env to enumerate EVERY state-resolver branch:
  *
@@ -26,7 +26,7 @@
  * (`OPENCODE eff=… args=…` / `NONO args=…`) instead of really launching
  * opencode or really sandboxing, so the assertions key on exec SHAPE and the
  * exported env contract — not real sandbox behaviour. `nix build` works inside
- * the `opencode-nono-tests` flake-check sandbox (macOS builds aren't fully
+ * the area/root flake-check sandbox (macOS builds aren't fully
  * isolated); the first build is slow, so the four stub variants are built once
  * and cached across scenarios.
  */
@@ -88,13 +88,7 @@ function launcherExpr({ defaultState, nonoExpr, grantJson }) {
   return `
     let
       flake = builtins.getFlake (toString ${repoRoot});
-      pkgs = import flake.inputs.nixpkgs {
-        system = "${SYSTEM}";
-        overlays = [
-          flake.outputs.overlays.unstable-packages
-          flake.outputs.overlays.custom-packages
-        ];
-      };
+      pkgs = flake.inputs.nixpkgs.legacyPackages.${SYSTEM};
     in
     pkgs.callPackage ${repoRoot}/scripts/opencode-nono-launcher.nix {
       basePackage = ${BASE_PACKAGE_EXPR};
@@ -108,7 +102,7 @@ function launcherExpr({ defaultState, nonoExpr, grantJson }) {
 
 function nixBuildExpr(expr) {
   return childProcess
-    .execFileSync('nix', ['build', '--no-link', '--print-out-paths', '--impure', '--expr', expr], {
+    .execFileSync('nix', ['build', '--no-link', '--print-out-paths', '--impure', '--option', 'builders', '', '--max-jobs', '4', '--expr', expr], {
       cwd: repoRoot,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -134,7 +128,14 @@ const variantExprs = Object.freeze({
 
 const variantCache = {};
 
+function suppliedLaunchers() {
+  if (!process.env.OPENCODE_NONO_LAUNCHERS) return null;
+  return JSON.parse(fs.readFileSync(process.env.OPENCODE_NONO_LAUNCHERS, 'utf8'));
+}
+
 function launcherBin(variant) {
+  const supplied = suppliedLaunchers();
+  if (supplied) return supplied[variant];
   if (!variantCache[variant]) {
     const outPath = nixBuildExpr(variantExprs[variant]);
     variantCache[variant] = path.join(outPath, 'bin/opencode');

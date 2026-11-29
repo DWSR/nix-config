@@ -52,7 +52,7 @@ updates:
       - /tests/mac-nix-remote-builder
       - /tests/opencode-cost-diagnosis
       - /tests/opencode-cost-diagnosis/integration
-      - /tests/opencode-nono
+      - /flakes/opencode/tests/opencode-nono
       - /tests/opencode-nono-audit
       - /tests/subagent-context-budget
     schedule:
@@ -74,6 +74,7 @@ updates:
       - /flakes/mcp
       - /flakes/nixvim
       - /flakes/omlx
+      - /flakes/opencode
       - /flakes/packages
       - /flakes/pi
       - /flakes/sdd

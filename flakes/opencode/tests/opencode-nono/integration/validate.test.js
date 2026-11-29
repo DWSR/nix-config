@@ -3,7 +3,7 @@
 /*
  * validate.test.js — profile-validation + launch-contract verifier behaviour
  * for the opencode-nono-sandbox spec (Task 7.3). Exercises
- * `scripts/opencode-nono-validate.nix` (the `opencode-nono-validate`
+ * `flakes/opencode/scripts/opencode-nono-validate.nix` (the `opencode-nono-validate`
  * writeShellApplication under test) end-to-end via `spawnSync` and asserts the
  * `[validate-failure: <label>]` / `[validate-ok]` contract (R6.2) for the happy
  * path plus every distinct failure label the script emits:
@@ -30,7 +30,7 @@
  * `nix build --impure --expr` (the resolver.test.js flake/overlay preamble) and
  * cached across tests; the three real profiles are rendered from the committed
  * host config via `nix eval --raw` (the hm-render.test.js pattern). `nix`
- * works inside the `opencode-nono-tests` flake-check sandbox (macOS builds
+ * works inside the area/root flake-check sandbox (macOS builds
  * aren't fully isolated) and `nono profile validate`/`profile schema` run
  * OFFLINE, so the in-sandbox real-nono run needs no network. Assertions key on
  * `result.status` + a `[validate-failure: <label>]` / `[validate-ok]` regex —
@@ -47,10 +47,8 @@ const path = require('node:path');
 
 const repoRoot = path.resolve(__dirname, '../../..');
 const NIX_BUILD_TIMEOUT_MS = 600_000;
-const NIX_EVAL_TIMEOUT_MS = 600_000;
 const RUN_TIMEOUT_MS = 120_000;
 const SYSTEM = 'aarch64-darwin';
-const HOST = 'Brandons-MacBook-Pro';
 
 // The committed catalog renders these three base profiles (R6.2 happy path).
 const PROFILE_NAMES = Object.freeze(['opencode-managed', 'opencode-audit', 'opencode-review']);
@@ -63,10 +61,7 @@ function pkgsPreamble() {
       flake = builtins.getFlake (toString ${repoRoot});
       pkgs = import flake.inputs.nixpkgs {
         system = "${SYSTEM}";
-        overlays = [
-          flake.outputs.overlays.unstable-packages
-          flake.outputs.overlays.custom-packages
-        ];
+        overlays = [ flake.outputs.overlays.opencode ];
       };
     in
   `;
@@ -90,7 +85,7 @@ const LAUNCHER_EXPR = `${pkgsPreamble()}
 
 function nixBuildExpr(expr) {
   return childProcess
-    .execFileSync('nix', ['build', '--no-link', '--print-out-paths', '--impure', '--expr', expr], {
+    .execFileSync('nix', ['build', '--no-link', '--print-out-paths', '--impure', '--option', 'builders', '', '--max-jobs', '4', '--expr', expr], {
       cwd: repoRoot,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -102,29 +97,22 @@ function nixBuildExpr(expr) {
     .pop();
 }
 
-// Read a rendered profile's JSON text straight off the committed host config
-// (xdg.configFile), so the PASS case validates the REAL catalog the host ships.
+// Read the rendered profile catalog supplied by the check environment. The
+// area check renders a neutral fixture; the root opencode-nono-tests check
+// renders the actual personal host configuration.
 function renderProfileText(name) {
-  const expr = `
-    let
-      flake = builtins.getFlake (toString ${repoRoot});
-      hm = flake.darwinConfigurations."${HOST}".config.home-manager.users.brandonmcnama;
-    in
-    hm.xdg.configFile."nono/profiles/${name}.json".text
-  `;
-  return childProcess.execFileSync('nix', ['eval', '--impure', '--raw', '--expr', expr], {
-    cwd: repoRoot,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-    timeout: NIX_EVAL_TIMEOUT_MS,
-    maxBuffer: 64 * 1024 * 1024,
-  });
+  const directory = process.env.OPENCODE_NONO_PROFILES_DIR;
+  if (!directory) {
+    throw new Error('OPENCODE_NONO_PROFILES_DIR must point at the rendered profile catalog');
+  }
+  return fs.readFileSync(path.join(directory, `${name}.json`), 'utf8');
 }
 
 // One-time-built, cached artifacts (the slow first build is amortized).
 const cache = {};
 
 function validateBin() {
+  if (process.env.OPENCODE_NONO_VALIDATE_BIN) return process.env.OPENCODE_NONO_VALIDATE_BIN;
   if (!cache.validate) {
     cache.validate = path.join(nixBuildExpr(VALIDATE_EXPR), 'bin/opencode-nono-validate');
   }
@@ -132,6 +120,7 @@ function validateBin() {
 }
 
 function realLauncherPath() {
+  if (process.env.OPENCODE_NONO_REAL_LAUNCHER) return process.env.OPENCODE_NONO_REAL_LAUNCHER;
   if (!cache.launcher) {
     cache.launcher = path.join(nixBuildExpr(LAUNCHER_EXPR), 'bin/opencode');
   }

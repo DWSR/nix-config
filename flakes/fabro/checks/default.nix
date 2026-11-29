@@ -47,8 +47,8 @@ let
     in
     {
       hasAgent = cfg.launchd.agents ? fabro;
-      agent = if cfg.launchd.agents ? fabro then cfg.launchd.agents.fabro else null;
-      activation = if cfg.home.activation ? fabroState then cfg.home.activation.fabroState else null;
+      agent = cfg.launchd.agents.fabro or null;
+      activation = cfg.home.activation.fabroState or null;
       sessionVariables = cfg.home.sessionVariables or { };
       wrapper = cfg.programs.fabro._wrapper;
       settingsPath = cfg.programs.fabro._settingsFile;

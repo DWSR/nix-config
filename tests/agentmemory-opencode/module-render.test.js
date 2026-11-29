@@ -49,7 +49,7 @@ function renderModule({ enable }) {
     extraSpecialArgs = { inherit (flake) inputs; };
     modules = [
        ${JSON.stringify(path.join(repoRoot, 'flakes/agentmemory/modules/agentmemory.nix'))}
-       ${JSON.stringify(path.join(repoRoot, 'home-manager/common/opencode.nix'))}
+       ${JSON.stringify(path.join(repoRoot, 'flakes/opencode/modules/opencode.nix'))}
        "\${flake.inputs.home-manager}/modules/programs/opencode.nix"
        {
         home.username = "brandonmcnama";
@@ -131,7 +131,7 @@ function renderStockMcpModule({ enable, addInventoryServer = false }) {
     extraSpecialArgs = { inherit (flake) inputs; };
     modules = [
        ${JSON.stringify(path.join(repoRoot, 'flakes/agentmemory/modules/agentmemory.nix'))}
-       ${JSON.stringify(path.join(repoRoot, 'home-manager/common/opencode.nix'))}
+       ${JSON.stringify(path.join(repoRoot, 'flakes/opencode/modules/opencode.nix'))}
        ${JSON.stringify(path.join(repoRoot, 'flakes/mcp/modules/mcp.nix'))}
       "\${flake.inputs.home-manager}/modules/programs/opencode.nix"
       {
@@ -238,8 +238,8 @@ test('obsolete vault pipelines are absent from active configuration', () => {
     path.join(repoRoot, 'scripts', `${retiredPipelineNames.vaultImporter}.js`),
     path.join(repoRoot, 'scripts', `${retiredPipelineNames.vaultImporter}.nix`),
     path.join(repoRoot, 'home-manager/common/cavemem.nix'),
-    path.join(repoRoot, 'home-manager/common/agents', `${retiredPipelineNames.curator}.md`),
-    path.join(repoRoot, 'home-manager/common/agents', `${retiredPipelineNames.synthesizer}.md`),
+    path.join(repoRoot, 'flakes/opencode/assets/agents', `${retiredPipelineNames.curator}.md`),
+    path.join(repoRoot, 'flakes/opencode/assets/agents', `${retiredPipelineNames.synthesizer}.md`),
   ];
 
   for (const file of retiredFiles) {

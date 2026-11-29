@@ -285,6 +285,37 @@
       },
       "parent": []
     },
+    "area-opencode": {
+      "inputs": {
+        "fenix": [
+          "fenix"
+        ],
+        "home-manager": [
+          "home-manager"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nixpkgs-unstable": [
+          "nixpkgs-unstable"
+        ],
+        "opencode": [
+          "opencode"
+        ],
+        "packages": [
+          "area-packages"
+        ]
+      },
+      "locked": {
+        "path": "./flakes/opencode",
+        "type": "path"
+      },
+      "original": {
+        "path": "./flakes/opencode",
+        "type": "path"
+      },
+      "parent": []
+    },
     "area-packages": {
       "inputs": {
         "nixpkgs": [
@@ -1528,6 +1559,7 @@
         "area-mcp": "area-mcp",
         "area-nixvim": "area-nixvim",
         "area-omlx": "area-omlx",
+        "area-opencode": "area-opencode",
         "area-packages": "area-packages",
         "area-pi": "area-pi",
         "area-sdd": "area-sdd",

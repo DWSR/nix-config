@@ -8,7 +8,7 @@ const path = require('node:path');
 const repoRoot = path.resolve(__dirname, '../..');
 const specialists = Object.freeze({
   'nix-pkg': {
-    file: path.join(repoRoot, 'home-manager/common/agents/nix-pkg.md'),
+    file: path.join(repoRoot, 'flakes/opencode/assets/agents/nix-pkg.md'),
     preserved: [
       /edit: allow/,
       /write: allow/,
@@ -26,7 +26,7 @@ const specialists = Object.freeze({
     ],
   },
   'nvim-tailor': {
-    file: path.join(repoRoot, 'home-manager/common/agents/nvim-tailor.md'),
+    file: path.join(repoRoot, 'flakes/opencode/assets/agents/nvim-tailor.md'),
     preserved: [
       /edit: allow/,
       /write: allow/,
@@ -44,7 +44,7 @@ const specialists = Object.freeze({
     ],
   },
   'security-auditor': {
-    file: path.join(repoRoot, 'home-manager/common/agents/security-auditor.md'),
+    file: path.join(repoRoot, 'flakes/opencode/assets/agents/security-auditor.md'),
     preserved: [
       /edit: deny/,
       /write: deny/,

@@ -1,5 +1,5 @@
 /*
-  scripts/opencode-nono-launcher.nix — the outer OpenCode launcher for the
+  flakes/opencode/scripts/opencode-nono-launcher.nix — the outer OpenCode launcher for the
   opencode-nono-sandbox spec (Task 4.1; Requirements 1.2, 1.4, 1.5, 3.2,
   3.3, 3.4, 5.4).
 

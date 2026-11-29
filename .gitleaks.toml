@@ -67,7 +67,7 @@ description = "Known fixtures, public material, and placeholder values"
 paths = [
   '''flakes/mcp/tests/git-mcp/fixtures/signing-tools\.nix''',
   '''flakes/mcp/tests/git-mcp/admin-contract\.test\.js''',
-  '''tests/opencode-nono/integration/hm-render\.test\.js''',
+  '''flakes/opencode/tests/opencode-nono/integration/hm-render\.test\.js''',
   '''tests/opencode-nono-audit/.*''',
   '''tests/pi-agent/.*''',
   '''tests/fly-app/.*\.test\.py''',

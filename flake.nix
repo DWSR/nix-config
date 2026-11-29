@@ -218,6 +218,22 @@
       inputs.packages.follows = "area-packages";
     };
 
+    # OpenCode area (spec flake-repository-layout, task 34): the pinned
+    # binary and patches, its overlay, the Home Manager client/nono modules,
+    # the launcher/validation tools, and the reusable guest web module live
+    # in `flakes/opencode/`. Root delegates the overlay and modules, aliases
+    # the patch/validate checks, and keeps the real personal-host and guest
+    # wiring assertions. External pins follow the root.
+    area-opencode = {
+      url = "path:./flakes/opencode";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
+      inputs.home-manager.follows = "home-manager";
+      inputs.packages.follows = "area-packages";
+      inputs.opencode.follows = "opencode";
+      inputs.fenix.follows = "fenix";
+    };
+
     # Sandbox image builder for the fabro Lima VM guest
     # (configurations/fabro-vm): the pinned pdtpartners/nix-snapshotter,
     # consumed through its `overlays.default` so the guest's
@@ -374,10 +390,10 @@
     };
 
     # OpenCode pinned to the anomalyco fork, consumed via that repo's own Nix
-    # packaging (its flake's `packages.<system>.opencode`). overlays/misc.nix
-    # layers the turn-timestamp patch, prompt-compression postPatch, and a
-    # build-only Bun override on top. Bumps: change the tag here, then `nix
-    # flake update opencode`.
+    # packaging (its flake's `packages.<system>.opencode`).
+    # flakes/opencode/overlays/opencode.nix layers the turn-timestamp patch,
+    # prompt-compression postPatch, and a build-only Bun override on top.
+    # Bumps: change the tag here, then `nix flake update opencode`.
     opencode = {
       url = "github:anomalyco/opencode/v1.19.0";
     };
@@ -584,12 +600,17 @@
             program = "${pkgs.callPackage ./scripts/opencode-nono-audit.nix { }}/bin/opencode-nono-audit";
           };
           # Profile-validation + launch-contract verifier (opencode-nono
-          # spec, Task 5.1). `pkgs.nono` is overlay-provided and auto-resolves
-          # into the script's `nono` callPackage param, so validation runs
-          # against the same pinned nono the host provisions (R7.5).
+          # spec, Task 5.1). The area owns the package; the root selector
+          # keeps its published name.
           opencode-nono-validate = {
             type = "app";
-            program = "${pkgs.callPackage ./scripts/opencode-nono-validate.nix { }}/bin/opencode-nono-validate";
+            program =
+              if system == "aarch64-darwin" then
+                "${inputs.area-opencode.packages.${system}.opencode-nono-validate}/bin/opencode-nono-validate"
+              else
+                "${
+                  pkgs.callPackage inputs.area-opencode.lib.mkOpencodeNonoValidate { }
+                }/bin/opencode-nono-validate";
           };
           mac-builder-deploy = {
             type = "app";
@@ -791,6 +812,87 @@
               basePackage = builtins.unsafeDiscardStringContext "${hmConfig.home.opencode.basePackage}";
             }
           ) opencodeTurnTimestampHosts;
+
+          # The root opencode-nono-tests check renders the actual personal
+          # host configuration and hands the projection to the area suite.
+          # The area check renders the same contract from a neutral fixture.
+          opencodeNonoFixtures = inputs.area-opencode.lib.mkOpencodeNonoFixtures { inherit pkgs; };
+
+          opencodeNonoRender =
+            let
+              hostName = "Brandons-MacBook-Pro";
+              hm = self.darwinConfigurations.${hostName}.config.home-manager.users.brandonmcnama;
+              nono = hm.programs.opencode-nono;
+              profileText = name: hm.xdg.configFile."nono/profiles/${name}.json".text;
+              render = {
+                profileTexts = {
+                  "opencode-managed" = profileText nono.managedProfile;
+                  "opencode-audit" = profileText nono.auditProfile;
+                  "opencode-review" = profileText nono.reviewProfile;
+                };
+                metadataText = hm.xdg.configFile."opencode/opencode-nono/metadata.json".text;
+                guideText = hm.xdg.configFile."opencode/opencode-nono/README.md".text;
+                nonoPackageName = nono.package.name;
+                launcherPackageName = hm.programs.opencode.package.name;
+                nonoInHomePackages = builtins.elem nono.package hm.home.packages;
+                assertions = map (a: { inherit (a) assertion message; }) hm.assertions;
+                permission = hm.programs.opencode.settings.permission or null;
+                mcp = hm.programs.opencode.settings.mcp or null;
+              };
+              overriddenHm =
+                (self.darwinConfigurations.${hostName}.extendModules {
+                  modules = [
+                    {
+                      home-manager.users.brandonmcnama.programs.opencode-nono.package = pkgs.hello;
+                    }
+                  ];
+                }).config.home-manager.users.brandonmcnama;
+              disabledHm =
+                (self.darwinConfigurations.${hostName}.extendModules {
+                  modules = [
+                    {
+                      home-manager.users.brandonmcnama.programs.opencode-nono.enable = pkgs.lib.mkForce false;
+                    }
+                  ];
+                }).config.home-manager.users.brandonmcnama;
+              peerHm =
+                (self.darwinConfigurations.${hostName}.extendModules {
+                  modules = [
+                    {
+                      home-manager.users.brandonmcnama.programs.opencode.enable = pkgs.lib.mkForce false;
+                    }
+                  ];
+                }).config.home-manager.users.brandonmcnama;
+            in
+            {
+              render = pkgs.writeText "opencode-nono-render.json" (
+                builtins.toJSON {
+                  hosts.personal = render;
+                  overridden = {
+                    metadataText = overriddenHm.xdg.configFile."opencode/opencode-nono/metadata.json".text;
+                    packageName = overriddenHm.programs.opencode-nono.package.name;
+                    packageVersion = overriddenHm.programs.opencode-nono.package.version;
+                  };
+                  disabledSettings = {
+                    permission = disabledHm.programs.opencode.settings.permission or null;
+                    mcp = disabledHm.programs.opencode.settings.mcp or null;
+                  };
+                  peerAssertions = map (a: { inherit (a) assertion message; }) peerHm.assertions;
+                }
+              );
+              profilesDir = pkgs.runCommand "opencode-nono-profiles" { } ''
+                mkdir -p "$out"
+                ln -s ${
+                  pkgs.writeText "opencode-managed.json" render.profileTexts."opencode-managed"
+                } "$out/opencode-managed.json"
+                ln -s ${
+                  pkgs.writeText "opencode-audit.json" render.profileTexts."opencode-audit"
+                } "$out/opencode-audit.json"
+                ln -s ${
+                  pkgs.writeText "opencode-review.json" render.profileTexts."opencode-review"
+                } "$out/opencode-review.json"
+              '';
+            };
 
           # Nixvim checks (only available on aarch64-darwin where darwin configs
           # exist). The two OpenCode launcher checks are defined here with the
@@ -3084,7 +3186,8 @@
                     vm.systemd.services.iii-software-factory.path or [ ]
                   ))
                   "fabro-vm: iii-software-factory must put bash on PATH so Compose can run scripts.run through sh -c.";
-                # OpenCode v1 web console (configurations/fabro-vm/opencode.nix).
+                # OpenCode v1 web console (flakes/opencode/modules/opencode-web.nix,
+                # bound by configurations/fabro-vm/opencode.nix).
                 assert pkgs.lib.assertMsg (
                   vm.systemd.services ? opencode
                 ) "fabro-vm: systemd.services.opencode must be defined (the web console).";
@@ -3413,32 +3516,6 @@
                 touch $out
               '';
 
-          opencode-turn-timestamps-tests =
-            pkgs.runCommand "opencode-turn-timestamps-tests"
-              {
-                nativeBuildInputs = [
-                  pkgs.nodejs
-                ];
-              }
-              ''
-                export HOME=$(mktemp -d)
-                cp -R ${./.} source
-                chmod -R u+w source
-                cd source
-                node --test tests/opencode-turn-timestamps/patch-contract.test.js
-                touch $out
-              '';
-
-          opencode-turn-timestamps-package = pkgs.runCommand "opencode-turn-timestamps-package" { } ''
-            export HOME=$(mktemp -d)
-            export XDG_CACHE_HOME="$HOME/.cache"
-            export XDG_CONFIG_HOME="$HOME/.config"
-            export XDG_DATA_HOME="$HOME/.local/share"
-            ${pkgs.opencode-pinned}/bin/opencode --version > version.txt
-            test -s version.txt
-            touch $out
-          '';
-
           # Phase B operator validator builds + `--help` is non-empty
           # (rtk-install spec task 6.1). The script's full end-to-end
           # path requires a switched host (real metadata.json, real
@@ -3487,32 +3564,6 @@
               ${cli}/bin/opencode-nono-audit --version > version.txt
               read -r version < version.txt
               test "$version" = "0.0.0"
-              touch $out
-            '';
-
-          # Builds the opencode-nono-validate CLI (Task 5.1) and exercises
-          # its `--help`/`--version` short-circuits. Proves the
-          # writeShellApplication body passes shellcheck and the wrapper's
-          # help/version paths exit 0 without a switched host, rendered nono
-          # profiles, or a live launcher — both short-circuit before any
-          # profile/launcher discovery (R6.1, R7.5). The script writes usage
-          # and the version banner to stderr (mirroring its `fail()`
-          # diagnostic convention), so capture stderr to assert non-empty
-          # help output.
-          opencode-nono-validate-check =
-            let
-              validate = pkgs.callPackage ./scripts/opencode-nono-validate.nix { };
-            in
-            pkgs.runCommand "opencode-nono-validate-check" { } ''
-              export HOME=$(mktemp -d)
-              export XDG_CONFIG_HOME="$HOME/.config"
-              export XDG_CACHE_HOME="$HOME/.cache"
-              export XDG_DATA_HOME="$HOME/.local/share"
-              export XDG_STATE_HOME="$HOME/.local/state"
-
-              ${validate}/bin/opencode-nono-validate --help 2> help.txt
-              test -s help.txt
-              ${validate}/bin/opencode-nono-validate --version 2> /dev/null
               touch $out
             '';
 
@@ -3852,6 +3903,24 @@
                           "fabro-tailscale-reconcile"
                         ];
                       };
+                      opencode = {
+                        aarch64-darwin = [
+                          "opencode-nono-fixture"
+                          "opencode-nono-validate-check"
+                          "opencode-turn-timestamps-package"
+                          "opencode-turn-timestamps-tests"
+                          "opencode-web-fixture"
+                        ];
+                        x86_64-darwin = [
+                          "opencode-turn-timestamps-tests"
+                          "opencode-web-fixture"
+                        ];
+                        aarch64-linux = [
+                          "opencode-turn-timestamps-package"
+                          "opencode-turn-timestamps-tests"
+                          "opencode-web-fixture"
+                        ];
+                      };
                     }
                   );
                   dag = pkgs.writeText "flake-layout-dag.json" (
@@ -3860,6 +3929,7 @@
                       fly = [ ];
                       agentmemory = [ "packages" ];
                       fabro = [ "packages" ];
+                      opencode = [ "packages" ];
                       home-base = [ "packages" ];
                       litellm = [ "packages" ];
                       macos-desktop = [ ];
@@ -4033,7 +4103,12 @@
                   pkgs.nix
                   pkgs.nodejs
                 ];
-                OPENCODE_NONO_HOSTS = agentMemoryHostMatrix;
+                OPENCODE_NONO_RENDER = opencodeNonoRender.render;
+                OPENCODE_NONO_PROFILES_DIR = opencodeNonoRender.profilesDir;
+                OPENCODE_NONO_LAUNCHERS = opencodeNonoFixtures.launchersJson;
+                OPENCODE_NONO_VALIDATE_BIN = opencodeNonoFixtures.validateBin;
+                OPENCODE_NONO_REAL_LAUNCHER = opencodeNonoFixtures.realLauncherBin;
+                OPENCODE_NONO_EXPECT_FALSE_PEER = "1";
               }
               ''
                 export HOME=$(mktemp -d)
@@ -4041,7 +4116,7 @@
                 cp -R ${./.} source
                 chmod -R u+w source
                 cd source
-                node --test tests/opencode-nono/
+                node --test flakes/opencode/tests/opencode-nono/
                 touch $out
               '';
 
@@ -4256,6 +4331,62 @@
               ];
               source = inputs.area-fabro.checks.${system};
             };
+            # OpenCode patch/validate checks moved to the opencode area
+            # (spec flake-repository-layout, task 34; Requirements 2.2, 3.2,
+            # 4.1, 4.2). The published root names select the area derivations
+            # in the root pin context.
+            opencode = compat.reExport {
+              origin = "opencode";
+              names = [
+                "opencode-turn-timestamps-tests"
+              ]
+              ++ pkgs.lib.optional (system != "x86_64-darwin") "opencode-turn-timestamps-package"
+              ++ pkgs.lib.optional (system == "aarch64-darwin") "opencode-nono-validate-check";
+              source = inputs.area-opencode.checks.${system};
+            };
+            # The OpenCode proofs absent from the area on some systems stay
+            # published for compatibility as evaluate-only selectors: the
+            # x86_64-darwin package proof fails upstream platform support, and
+            # the non-Darwin nono validate proof has no area counterpart.
+            # aarch64-linux's package proof comes from the `opencode` origin
+            # above and is in the CI inventory.
+            opencode-evaluate-only = builtins.listToAttrs (
+              pkgs.lib.optionals (system == "x86_64-darwin") [
+                {
+                  name = "opencode-turn-timestamps-package";
+                  value = pkgs.runCommand "opencode-turn-timestamps-package" { } ''
+                    export HOME=$(mktemp -d)
+                    export XDG_CACHE_HOME="$HOME/.cache"
+                    export XDG_CONFIG_HOME="$HOME/.config"
+                    export XDG_DATA_HOME="$HOME/.local/share"
+                    ${pkgs.opencode-pinned}/bin/opencode --version > version.txt
+                    test -s version.txt
+                    touch $out
+                  '';
+                }
+              ]
+              ++ pkgs.lib.optionals (system != "aarch64-darwin") [
+                {
+                  name = "opencode-nono-validate-check";
+                  value =
+                    let
+                      validate = pkgs.callPackage inputs.area-opencode.lib.mkOpencodeNonoValidate { };
+                    in
+                    pkgs.runCommand "opencode-nono-validate-check" { } ''
+                      export HOME=$(mktemp -d)
+                      export XDG_CONFIG_HOME="$HOME/.config"
+                      export XDG_CACHE_HOME="$HOME/.cache"
+                      export XDG_DATA_HOME="$HOME/.local/share"
+                      export XDG_STATE_HOME="$HOME/.local/state"
+
+                      ${validate}/bin/opencode-nono-validate --help 2> help.txt
+                      test -s help.txt
+                      ${validate}/bin/opencode-nono-validate --version 2> /dev/null
+                      touch $out
+                    '';
+                }
+              ]
+            );
             linux = pkgs.lib.optionalAttrs (system == "aarch64-linux") {
             /*nixfmt:disable*/
           # Fly app checks (spec nix-module-for-fly-io-app, task 5.4;
@@ -4441,6 +4572,9 @@
           # `&host_fabro` recipient; private key at
           # /var/lib/sops-nix/key.txt in the guest).
           inputs.sops-nix.nixosModules.default
+          # Reusable OpenCode web-console service; root binds identity,
+          # credentials, catalog, and assets in configurations/fabro-vm/opencode.nix.
+          inputs.area-opencode.nixosModules.opencode-web
           {
             # The guest needs the repo's custom packages (opencode-pinned,
             # cc-sdd-skills, gh-stack's vendored deps) and the
@@ -4466,6 +4600,8 @@
           # Fabro area exports for the guest's Tailscale reconciler package
           # and the shared Fabro workflow skill copied into OpenCode.
           areaFabro = inputs.area-fabro;
+          # OpenCode area assets and reusable guest module.
+          areaOpencode = inputs.area-opencode;
           # LiteLLM area modules (gateway and database workload) plus the
           # catalog projections the guest Fabro and OpenCode modules consume.
           areaLitellm = inputs.area-litellm;
