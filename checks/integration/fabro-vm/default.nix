@@ -2,8 +2,8 @@
 # `nixosConfigurations.fabro-vm` configuration and the personal host's Lima
 # mount tags. `flake.nix` keeps the `fabro-vm-guest-eval` selector and
 # concatenates the families with the remaining legacy assertions in their
-# original order. Later slices add the Postgres, LiteLLM, `iii`, project,
-# and sandbox families here.
+# original order. Later slices add the LiteLLM, `iii`, project, and sandbox
+# families here.
 { pkgs }:
 let
   persistence = import ./persistence.nix { inherit pkgs; };
@@ -15,4 +15,5 @@ in
   inherit (persistence) mkStateShareAssertions mkStateMountAssertions;
   inherit (service) mkServiceAssertions mkSecretsAssertions;
   mkMaintenanceAssertions = import ./maintenance.nix { inherit pkgs; };
+  mkPostgresAssertions = import ./postgres.nix { inherit pkgs; };
 }

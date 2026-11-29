@@ -15,7 +15,8 @@
 # `flake.nix` passes the installed script and the guest's schema from
 # `self.nixosConfigurations.fabro-vm`, so a script, schema, view, or grant
 # change that leaves the guest fails this check. `run.sh` asserts, and
-# `postgres-scratch/cluster.sh` owns the shared initdb/pg_ctl/socket helpers.
+# `flakes/fabro-vm/tests/postgres-scratch/cluster.sh` owns the shared
+# initdb/pg_ctl/socket helpers.
 {
   pkgs,
   postgresql,
@@ -48,7 +49,7 @@ pkgs.runCommand "litellm-db-init"
     DECLARED_ROLES = pkgs.lib.concatStringsSep " " roleNames;
 
     PG_BINDIR = "${postgresql}/bin";
-    CLUSTER_SH = "${../postgres-scratch/cluster.sh}";
+    CLUSTER_SH = "${../../flakes/fabro-vm/tests/postgres-scratch/cluster.sh}";
   }
   ''
     if ! bash ${./run.sh}; then

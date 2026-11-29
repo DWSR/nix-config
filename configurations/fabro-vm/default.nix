@@ -61,8 +61,10 @@ in
     ./sandbox.nix
     ./darwin-dispatch.nix
     areaLitellm.nixosModules.litellm
-    # The `fabro.postgres` declaration surface for the shared cluster.
-    ./postgres.nix
+    # The reusable `fabro.postgres` declaration surface for the shared
+    # cluster, staged under the future VM area and imported here by ordinary
+    # path; the guest below enables it and the workload modules extend it.
+    ../../flakes/fabro-vm/postgres.nix
     # LiteLLM's `fabro.postgres` declarations and fixed system accounts.
     areaLitellm.nixosModules.litellm-db
     # The reusable podman-bridge API bridge implementation (staged under the
@@ -139,7 +141,8 @@ in
       githubAllowedUsernames = [ "DWSR" ];
     };
     # The single socket-only PostgreSQL 18.6 cluster and its declaration
-    # surface (./postgres.nix). Workload modules extend the declarations.
+    # surface (flakes/fabro-vm/postgres.nix). Workload modules extend the
+    # declarations.
     fabro.postgres.enable = true;
     # lima-init reconfigures the system from Lima's cidata userdata at boot
     # (user, SSH keys, mounts) and runs the lima-guestagent daemon as a
