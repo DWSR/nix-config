@@ -1,10 +1,10 @@
 # Fabro service and sops-secret assertions for the actual Fabro guest. The
 # functions take the evaluated `nixosConfigurations.fabro-vm.config` (and the
-# flake-level package set for the overlay check); `flake.nix` keeps the
-# `fabro-vm-guest-eval` selector and concatenates these segments with the
-# remaining legacy assertions in their original order. The service segment is
-# asserted before the state-share fileSystems entry; the secrets segment after
-# it (see persistence.nix).
+# flake-level package set for the overlay check); `default.nix` composes these
+# segments in the original assertion order and `flake.nix` keeps the
+# `fabro-vm-guest-eval` selector. The service segment is asserted before the
+# state-share fileSystems entry; the secrets segment after it (see
+# persistence.nix).
 { pkgs }:
 let
   inherit (pkgs) lib;

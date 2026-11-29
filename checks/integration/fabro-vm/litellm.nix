@@ -5,11 +5,10 @@
 # litellm-db-init -> postgres-grants -> litellm), the ChatGPT token helper,
 # and the gateway routing/model-list contract. The functions take the
 # evaluated `nixosConfigurations.fabro-vm.config`, its package set, and the
-# LiteLLM catalog projection; `flake.nix` keeps the `fabro-vm-guest-eval`
-# selector and composes the environment segment before the shared Postgres
-# family and the remaining assertions after it, preserving the original
-# assertion order. The project and sandbox families stay inline until their
-# slices extract them.
+# LiteLLM catalog projection; `default.nix` composes the environment segment
+# before the shared Postgres family and the remaining assertions after it,
+# preserving the original assertion order, and `flake.nix` keeps the
+# `fabro-vm-guest-eval` selector.
 { pkgs }:
 {
   mkLitellmEnvironmentAssertions =
