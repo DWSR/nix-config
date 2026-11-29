@@ -1919,56 +1919,12 @@
               # The generic PostgreSQL cluster, role, socket, and extension
               # assertions live in checks/integration/fabro-vm/postgres.nix;
               # the LiteLLM workload assertions live in
-              # checks/integration/fabro-vm/litellm.nix; the `iii` engine and
-              # Tailscale network families live in
-              # checks/integration/fabro-vm/{iii,network}.nix.
-              consoleExecStart = vm.systemd.services.iii-console.serviceConfig.ExecStart or "";
-              consoleCompose = vm.fabro.iiiConsole.composeConfig or { };
-              consoleContainer = consoleCompose.containers.ade or { };
-              consoleRun = consoleContainer.scripts.run or "";
-              expectedConsoleExecStart = pkgs.lib.escapeShellArgs [
-                (pkgs.lib.getExe vm.fabro.iii.package)
-                "compose"
-                "--engine"
-                vm.fabro.iiiConsole.engineUrl
-                "--namespace"
-                "console"
-                "--up"
-                "-f"
-                "/var/lib/iii-console/console/worker-compose.yaml"
-              ];
-              factoryExecStart = vm.systemd.services.iii-software-factory.serviceConfig.ExecStart or "";
-              factoryCompose = vm.fabro.iiiSoftwareFactory.composeConfig or { };
-              factoryContainers = factoryCompose.containers or { };
-              factoryRouter = factoryContainers.llm-router or { };
-              factoryProvider = factoryContainers.provider-openai or { };
-              factoryState = factoryContainers.state or { };
-              factoryCron = factoryContainers.cron or { };
-              factoryGithub = factoryContainers.github or { };
-              factoryJudge = factoryContainers.judge or { };
-              factoryJudgeOpenai = factoryContainers.judge-openai or { };
-              factoryRouterOverride = factoryRouter.config_override or { };
-              factoryRouterProviders = factoryRouterOverride.providers or { };
-              factoryRouterOpenai = factoryRouterProviders.openai or { };
-              factoryGithubOverride = factoryGithub.config_override or { };
-              factoryJudgeOverride = factoryJudge.config_override or { };
-              factoryJudgeOpenaiOverride = factoryJudgeOpenai.config_override or { };
-              factoryStateAdapter = factoryState.config_override.adapter or { };
-              expectedFactoryExecStart = pkgs.lib.escapeShellArgs [
-                (pkgs.lib.getExe vm.fabro.iii.package)
-                "compose"
-                "--engine"
-                vm.fabro.iiiSoftwareFactory.engineUrl
-                "--namespace"
-                "software-factory"
-                "--up"
-                "-f"
-                "/var/lib/iii-software-factory/software-factory/worker-compose.yaml"
-              ];
+              # checks/integration/fabro-vm/litellm.nix; the `iii` engine,
+              # Tailscale network, project, and OpenCode web families live in
+              # checks/integration/fabro-vm/{iii,network,projects,opencode}.nix.
               # Lima, maintenance, persistence, boot/platform, Fabro
-              # service/secrets, LiteLLM, `iii` engine, and Tailscale network
-              # assertion families live in checks/integration/fabro-vm/; the
-              # remaining legacy assertions stay inline for tasks 42-43.
+              # service/secrets, and the families above are composed below;
+              # the sandbox/image/load/prewarm assertions stay inline for task 43.
               guestReport =
                 assert builtins.all (assertion: assertion) (
                   fabroVmIntegration.mkLimaAssertions { guest = vm; }
@@ -2031,8 +1987,7 @@
                   && vm.sops.templates."litellm-env".restartUnits == [ "litellm.service" ]
                 ) "fabro-vm: sops templates must restart their consumers when the rendered values change.";
                 # The `iii` engine/supervisor and Tailscale network assertion
-                # families live in checks/integration/fabro-vm/{iii,network}.nix;
-                # the console and project families stay inline for task 42.
+                # families live in checks/integration/fabro-vm/{iii,network}.nix.
                 assert builtins.all (assertion: assertion) (
                   fabroVmIntegration.mkIiiAssertions { guest = vm; }
                 );
@@ -2040,297 +1995,19 @@
                   fabroVmIntegration.mkNetworkAssertions { guest = vm; }
                 );
 
-                # The console project unit (configurations/fabro-vm/
-                # iii-console.nix): one Compose project named `console` with the
-                # pinned ade worker, connected to the existing loopback engine
-                # and bound to loopback with state under /var/lib/iii-console.
-                assert pkgs.lib.assertMsg (
-                  vm.systemd.services ? iii-console
-                ) "fabro-vm: systemd.services.iii-console must be defined (the ADE console project).";
-                assert pkgs.lib.assertMsg
-                  (
-                    builtins.elem "iii.service" (vm.systemd.services.iii-console.requires or [ ])
-                    && builtins.elem "iii.service" (vm.systemd.services.iii-console.after or [ ])
-                    && builtins.elem "iii.service" (vm.systemd.services.iii-console.partOf or [ ])
-                  )
-                  "fabro-vm: iii-console.service must require, start after, and restart with iii.service (the engine it connects to).";
-                assert pkgs.lib.assertMsg (vm.systemd.services.iii-console.serviceConfig.DynamicUser or false
-                ) "fabro-vm: the iii-console service must run as a DynamicUser.";
-                assert pkgs.lib.assertMsg (
-                  vm.systemd.services.iii-console.serviceConfig.StateDirectory or [ ] == [ "iii-console" ]
-                ) "fabro-vm: the iii-console service must own /var/lib/iii-console via StateDirectory.";
-                assert pkgs.lib.assertMsg (consoleExecStart == expectedConsoleExecStart)
-                  "fabro-vm: iii-console ExecStart must run `iii compose --engine <loopback> --namespace console --up -f /var/lib/iii-console/console/worker-compose.yaml` against the existing engine, got '${consoleExecStart}'.";
-                assert pkgs.lib.assertMsg
-                  (pkgs.lib.hasInfix
-                    (builtins.unsafeDiscardStringContext "${vm.fabro.iiiConsole.projectDirectory}/console")
-                    (builtins.unsafeDiscardStringContext (vm.systemd.services.iii-console.preStart or ""))
-                  )
-                  "fabro-vm: iii-console must copy the generated project out of the read-only store before Compose writes its lock file.";
-                assert pkgs.lib.assertMsg ((vm.fabro.iiiConsole.host or "") == "127.0.0.1")
-                  "fabro-vm: fabro.iiiConsole.host must be the loopback address 127.0.0.1, got '${
-                    toString (vm.fabro.iiiConsole.host or null)
-                  }'.";
-                assert pkgs.lib.assertMsg ((vm.fabro.iiiConsole.port or null) == 3113)
-                  "fabro-vm: fabro.iiiConsole.port must be 3113, got '${
-                    toString (vm.fabro.iiiConsole.port or null)
-                  }'.";
-                assert pkgs.lib.assertMsg ((consoleCompose.namespace or "") == "console")
-                  "fabro-vm: the iii console Compose project must be named/namespace `console`, got '${
-                    toString (consoleCompose.namespace or null)
-                  }'.";
-                assert pkgs.lib.assertMsg (
-                  (consoleContainer.worker or "") == "path://."
-                  && (consoleContainer.required or false)
-                  && (consoleContainer.restart or "") == "always"
-                ) "fabro-vm: the console project must declare the ade path worker as required with restart=always.";
-                assert pkgs.lib.assertMsg
-                  (
-                    pkgs.lib.hasInfix "--http-host 127.0.0.1" consoleRun
-                    && pkgs.lib.hasInfix "--http-port 3113" consoleRun
-                    && pkgs.lib.hasInfix "--url ${vm.fabro.iiiConsole.engineUrl}" consoleRun
-                  )
-                  "fabro-vm: the ade worker must bind loopback 127.0.0.1:3113 and connect to ${vm.fabro.iiiConsole.engineUrl}, got '${consoleRun}'.";
-                assert pkgs.lib.assertMsg
-                  (
-                    toString vm.fabro.iiiConsole.package
-                    == toString self.nixosConfigurations.fabro-vm.pkgs.iii-workers.ade
-                  )
-                  "fabro-vm: fabro.iiiConsole.package must be the pinned pkgs.iii-workers.ade package, got '${toString vm.fabro.iiiConsole.package}'.";
-                assert pkgs.lib.assertMsg (pkgs.lib.hasInfix "III_COMPOSE_STATE_DIR=/var/lib/iii-console" (
-                  pkgs.lib.concatStringsSep " " (vm.systemd.services.iii-console.serviceConfig.Environment or [ ])
-                )) "fabro-vm: iii-console must keep Compose state under /var/lib/iii-console.";
-                assert pkgs.lib.assertMsg (builtins.any
-                  (package: pkgs.lib.hasPrefix "bash" (package.pname or package.name or ""))
-                  (vm.systemd.services.iii-console.path or [ ])
-                ) "fabro-vm: iii-console must put bash on PATH so Compose can run scripts.run through sh -c.";
-                # The software-factory Compose project (configurations/fabro-vm/
-                # iii-software-factory.nix): llm-router + provider-openai +
-                # state + cron + github + the judge pair, connected to the
-                # existing loopback engine and routed through the loopback
-                # LiteLLM proxy.
-                assert pkgs.lib.assertMsg (
-                  vm.systemd.services ? iii-software-factory
-                ) "fabro-vm: systemd.services.iii-software-factory must be defined (the llm-router project).";
-                assert pkgs.lib.assertMsg
-                  (
-                    builtins.elem "iii.service" (vm.systemd.services.iii-software-factory.requires or [ ])
-                    && builtins.elem "iii.service" (vm.systemd.services.iii-software-factory.after or [ ])
-                    && builtins.elem "iii.service" (vm.systemd.services.iii-software-factory.partOf or [ ])
-                  )
-                  "fabro-vm: iii-software-factory.service must require, start after, and restart with iii.service (the engine it connects to).";
-                assert pkgs.lib.assertMsg
-                  (
-                    builtins.elem "litellm.service" (vm.systemd.services.iii-software-factory.after or [ ])
-                    && builtins.elem "litellm.service" (vm.systemd.services.iii-software-factory.wants or [ ])
-                  )
-                  "fabro-vm: iii-software-factory.service must start after and want litellm.service (the gateway it routes to).";
-                assert pkgs.lib.assertMsg (vm.systemd.services.iii-software-factory.serviceConfig.DynamicUser
-                  or false
-                ) "fabro-vm: the iii-software-factory service must run as a DynamicUser.";
-                assert pkgs.lib.assertMsg
-                  (
-                    (vm.systemd.services.iii-software-factory.serviceConfig.StateDirectory or [ ])
-                    == [ "iii-software-factory" ]
-                  )
-                  "fabro-vm: the iii-software-factory service must own /var/lib/iii-software-factory via StateDirectory.";
-                assert pkgs.lib.assertMsg
-                  (
-                    vm.systemd.services.iii-software-factory.serviceConfig.EnvironmentFile
-                    == vm.sops.templates."iii-software-factory-env".path
-                  )
-                  "fabro-vm: iii-software-factory.service must consume the sops iii-software-factory-env template (OPENAI_API_KEY for provider-openai/judge-openai and GH_TOKEN for the github worker).";
-                assert pkgs.lib.assertMsg (factoryExecStart == expectedFactoryExecStart)
-                  "fabro-vm: iii-software-factory ExecStart must run `iii compose --engine <loopback> --namespace software-factory --up -f /var/lib/iii-software-factory/software-factory/worker-compose.yaml` against the existing engine, got '${factoryExecStart}'.";
-                assert pkgs.lib.assertMsg
-                  (pkgs.lib.hasInfix
-                    (builtins.unsafeDiscardStringContext "${vm.fabro.iiiSoftwareFactory.projectDirectory}/software-factory")
-                    (builtins.unsafeDiscardStringContext (vm.systemd.services.iii-software-factory.preStart or ""))
-                  )
-                  "fabro-vm: iii-software-factory must copy the generated project out of the read-only store before Compose writes its lock file.";
-                assert pkgs.lib.assertMsg ((factoryCompose.namespace or "") == "software-factory")
-                  "fabro-vm: the iii software-factory Compose project must be named/namespace `software-factory`, got '${
-                    toString (factoryCompose.namespace or null)
-                  }'.";
-                assert pkgs.lib.assertMsg ((factoryRouter.worker or "") == "path://./llm-router")
-                  "fabro-vm: the software-factory project must declare llm-router as the path worker path://./llm-router.";
-                assert pkgs.lib.assertMsg ((factoryProvider.worker or "") == "path://./provider-openai")
-                  "fabro-vm: the software-factory project must declare provider-openai as the path worker path://./provider-openai.";
-                assert pkgs.lib.assertMsg (
-                  (factoryState.worker or "") == "path://./state"
-                ) "fabro-vm: the software-factory project must declare state as the path worker path://./state.";
-                assert pkgs.lib.assertMsg (
-                  (factoryCron.worker or "") == "path://./cron"
-                ) "fabro-vm: the software-factory project must declare cron as the path worker path://./cron.";
-                assert pkgs.lib.assertMsg (
-                  (factoryGithub.worker or "") == "path://./github"
-                ) "fabro-vm: the software-factory project must declare github as the path worker path://./github.";
-                assert pkgs.lib.assertMsg (
-                  (factoryJudge.worker or "") == "path://./judge"
-                ) "fabro-vm: the software-factory project must declare judge as the path worker path://./judge.";
-                assert pkgs.lib.assertMsg ((factoryJudgeOpenai.worker or "") == "path://./judge-openai")
-                  "fabro-vm: the software-factory project must declare judge-openai as the path worker path://./judge-openai.";
-                assert pkgs.lib.assertMsg (
-                  (factoryRouter.required or false)
-                  && (factoryProvider.required or false)
-                  && (factoryState.required or false)
-                  && (factoryCron.required or false)
-                  && (factoryGithub.required or false)
-                  && (factoryJudge.required or false)
-                  && (factoryJudgeOpenai.required or false)
-                  && (factoryRouter.restart or "") == "always"
-                  && (factoryProvider.restart or "") == "always"
-                  && (factoryState.restart or "") == "always"
-                  && (factoryCron.restart or "") == "always"
-                  && (factoryGithub.restart or "") == "always"
-                  && (factoryJudge.restart or "") == "always"
-                  && (factoryJudgeOpenai.restart or "") == "always"
-                ) "fabro-vm: the software-factory workers must be required with restart=always.";
-                assert pkgs.lib.assertMsg ((factoryRouter.config_name or "") == "llm-router")
-                  "fabro-vm: the llm-router container must own the `llm-router` configuration entry (config_name), got '${
-                    toString (factoryRouter.config_name or null)
-                  }'.";
-                assert pkgs.lib.assertMsg ((factoryJudge.config_name or "") == "judge")
-                  "fabro-vm: the judge container must own the `judge` configuration entry (config_name), got '${
-                    toString (factoryJudge.config_name or null)
-                  }'.";
-                assert pkgs.lib.assertMsg ((factoryJudgeOpenai.config_name or "") == "judge-openai")
-                  "fabro-vm: the judge-openai container must own the `judge-openai` configuration entry (config_name), got '${
-                    toString (factoryJudgeOpenai.config_name or null)
-                  }'.";
-                assert pkgs.lib.assertMsg ((factoryGithub.config_name or "") == "github")
-                  "fabro-vm: the github container must own the `github` configuration entry (config_name), got '${
-                    toString (factoryGithub.config_name or null)
-                  }'.";
-                assert pkgs.lib.assertMsg
-                  (
-                    (factoryGithubOverride.gh_executable or "") == pkgs.lib.getExe vm.fabro.iiiSoftwareFactory.ghPackage
-                  )
-                  "fabro-vm: the github container must pin gh_executable to lib.getExe ghPackage, got '${
-                    toString (factoryGithubOverride.gh_executable or null)
-                  }'.";
-                assert pkgs.lib.assertMsg ((factoryRouterOverride.default_provider or "") == "openai")
-                  "fabro-vm: the llm-router entry override must default to the `openai` provider (provider-openai behind LiteLLM).";
-                assert pkgs.lib.assertMsg ((factoryJudgeOverride.provider or "") == "openai")
-                  "fabro-vm: the judge entry override must default to the `openai` provider (judge-openai behind LiteLLM).";
-                assert pkgs.lib.assertMsg ((factoryJudgeOpenaiOverride.model or "") == "gpt-6-luna-decisions")
-                  "fabro-vm: the judge-openai entry override must select the gateway-only gpt-6-luna-decisions model, got '${
-                    toString (factoryJudgeOpenaiOverride.model or null)
-                  }'.";
-                assert pkgs.lib.assertMsg
-                  ((vm.fabro.iiiSoftwareFactory.litellmDecisionsApiUrl or "") == "http://127.0.0.1:4000/v1/decisions")
-                  "fabro-vm: litellmDecisionsApiUrl must be LiteLLM's Decisions endpoint http://127.0.0.1:4000/v1/decisions, got '${
-                    toString (vm.fabro.iiiSoftwareFactory.litellmDecisionsApiUrl or null)
-                  }'.";
-                assert pkgs.lib.assertMsg
-                  ((factoryRouterOpenai.api_url or "") == "http://127.0.0.1:4000/v1/chat/completions")
-                  "fabro-vm: the llm-router openai provider slice must point at LiteLLM's Chat Completions endpoint http://127.0.0.1:4000/v1/chat/completions, got '${
-                    toString (factoryRouterOpenai.api_url or null)
-                  }'.";
-                assert pkgs.lib.assertMsg (!(factoryRouterOpenai ? api_key))
-                  "fabro-vm: the llm-router openai provider slice must not embed an api_key; the LiteLLM master key arrives as OPENAI_API_KEY from the sops template.";
-                assert pkgs.lib.assertMsg
-                  (
-                    (factoryStateAdapter.name or "") == "kv"
-                    && (factoryStateAdapter.config.store_method or "") == "file_based"
-                    && (factoryStateAdapter.config.file_path or "") == "/var/lib/iii-software-factory/state"
-                  )
-                  "fabro-vm: the state worker must persist its kv store at /var/lib/iii-software-factory/state (not the per-start project copy).";
-                assert pkgs.lib.assertMsg
-                  (
-                    toString vm.fabro.iiiSoftwareFactory.llmRouterPackage
-                    == toString self.nixosConfigurations.fabro-vm.pkgs.iii-workers.llm-router
-                    &&
-                      toString vm.fabro.iiiSoftwareFactory.providerOpenaiPackage
-                      == toString self.nixosConfigurations.fabro-vm.pkgs.iii-workers.provider-openai
-                    &&
-                      toString vm.fabro.iiiSoftwareFactory.statePackage
-                      == toString self.nixosConfigurations.fabro-vm.pkgs.iii-workers.state
-                    &&
-                      toString vm.fabro.iiiSoftwareFactory.cronPackage
-                      == toString self.nixosConfigurations.fabro-vm.pkgs.iii-workers.cron
-                    &&
-                      toString vm.fabro.iiiSoftwareFactory.githubPackage
-                      == toString self.nixosConfigurations.fabro-vm.pkgs.iii-workers.github
-                    &&
-                      toString vm.fabro.iiiSoftwareFactory.ghPackage == toString self.nixosConfigurations.fabro-vm.pkgs.gh
-                    &&
-                      toString vm.fabro.iiiSoftwareFactory.judgePackage
-                      == toString self.nixosConfigurations.fabro-vm.pkgs.iii-workers.judge
-                    &&
-                      toString vm.fabro.iiiSoftwareFactory.judgeOpenaiPackage
-                      == toString self.nixosConfigurations.fabro-vm.pkgs.judgeOpenAiLitellm
-                  )
-                  "fabro-vm: fabro.iiiSoftwareFactory must use the pinned pkgs.iii-workers.{llm-router,provider-openai,state,cron,github,judge} packages, pkgs.gh, and the source-built pkgs.judgeOpenAiLitellm.";
-                assert pkgs.lib.assertMsg
-                  (pkgs.lib.hasInfix "GH_TOKEN=" vm.sops.templates."iii-software-factory-env".content)
-                  "fabro-vm: the iii-software-factory-env template must export GH_TOKEN for the github worker's child gh processes.";
-                assert pkgs.lib.assertMsg (pkgs.lib.hasInfix "III_COMPOSE_STATE_DIR=/var/lib/iii-software-factory" (
-                  pkgs.lib.concatStringsSep " " (
-                    vm.systemd.services.iii-software-factory.serviceConfig.Environment or [ ]
-                  )
-                )) "fabro-vm: iii-software-factory must keep Compose state under /var/lib/iii-software-factory.";
-                assert pkgs.lib.assertMsg
-                  (builtins.any (package: pkgs.lib.hasPrefix "bash" (package.pname or package.name or "")) (
-                    vm.systemd.services.iii-software-factory.path or [ ]
-                  ))
-                  "fabro-vm: iii-software-factory must put bash on PATH so Compose can run scripts.run through sh -c.";
-                # OpenCode v1 web console (flakes/opencode/modules/opencode-web.nix,
-                # bound by configurations/fabro-vm/opencode.nix).
-                assert pkgs.lib.assertMsg (
-                  vm.systemd.services ? opencode
-                ) "fabro-vm: systemd.services.opencode must be defined (the web console).";
-                assert pkgs.lib.assertMsg (vm.systemd.services.opencode.serviceConfig.DynamicUser or false
-                ) "fabro-vm: the opencode service must run as a DynamicUser.";
-                assert pkgs.lib.assertMsg (builtins.elem "opencode" (
-                  vm.systemd.services.opencode.serviceConfig.StateDirectory or [ ]
-                )) "fabro-vm: the opencode service must own /var/lib/opencode via StateDirectory.";
-                assert pkgs.lib.assertMsg (
-                  vm.systemd.services.opencode.serviceConfig.EnvironmentFile == vm.sops.templates."opencode-env".path
-                ) "fabro-vm: the opencode service must consume the sops-rendered env file.";
-                assert pkgs.lib.assertMsg
-                  (builtins.all
-                    (name: builtins.any (p: (p.pname or p.name or "") == name) vm.systemd.services.opencode.path)
-                    [
-                      "git"
-                      "gh"
-                      "nix"
-                    ]
-                  )
-                  "fabro-vm: the opencode service PATH must provide git, gh, and nix (there is no git-mcp on the guest).";
-                assert pkgs.lib.assertMsg
-                  (pkgs.lib.hasInfix vm.sops.secrets."opencode-signing-key".path (
-                    vm.systemd.services.opencode.serviceConfig.LoadCredential or ""
-                  ))
-                  "fabro-vm: the opencode service must load the signing key from the sops store as a systemd credential.";
-                assert pkgs.lib.assertMsg
-                  (
-                    builtins.hasAttr "opencode-github-token" vm.sops.secrets
-                    && builtins.hasAttr "opencode-server-password" vm.sops.secrets
-                    && builtins.hasAttr "opencode-signing-key" vm.sops.secrets
-                  )
-                  "fabro-vm: sops.secrets must declare the opencode GitHub token, server password, and signing key.";
-                assert pkgs.lib.assertMsg
-                  (
-                    pkgs.lib.hasInfix "GITHUB_TOKEN=" vm.sops.templates."opencode-env".content
-                    && pkgs.lib.hasInfix "OPENCODE_SERVER_PASSWORD=" vm.sops.templates."opencode-env".content
-                    &&
-                      pkgs.lib.hasInfix vm.sops.placeholder."opencode-github-token"
-                        vm.sops.templates."opencode-env".content
-                    &&
-                      pkgs.lib.hasInfix vm.sops.placeholder."opencode-server-password"
-                        vm.sops.templates."opencode-env".content
-                  )
-                  "fabro-vm: the opencode env template must export the GitHub token and server password from the sops store.";
-                assert pkgs.lib.assertMsg (
-                  vm.sops.templates."opencode-env".restartUnits == [ "opencode.service" ]
-                ) "fabro-vm: the opencode env template must restart opencode when the rendered values change.";
-                assert pkgs.lib.assertMsg (
-                  !(vm.systemd.services ? mcpproxy)
-                ) "fabro-vm: no mcpproxy unit in the guest (the gateway is deliberately not installed).";
-                assert pkgs.lib.assertMsg (
-                  !builtins.any (p: (p.pname or p.name or "") == "mcpproxy-go") vm.environment.systemPackages
-                ) "fabro-vm: mcpproxy-go must not be in the guest systemPackages.";
+                # The project family covers the console and software-factory
+                # Compose projects; the OpenCode web family follows. Compose
+                # them in the original order, before the inline sandbox
+                # assertions.
+                assert builtins.all (assertion: assertion) (
+                  fabroVmIntegration.mkProjectAssertions {
+                    guest = vm;
+                    guestPkgs = self.nixosConfigurations.fabro-vm.pkgs;
+                  }
+                );
+                assert builtins.all (assertion: assertion) (
+                  fabroVmIntegration.mkOpencodeAssertions { guest = vm; }
+                );
                 # Sandbox image and its guest wiring (nix-built-container-for-
                 # default-fabro-environmen spec, task 7.2; design "Repository
                 # Checks → Implementation Notes"; requirements 6.1, 6.2). Each
