@@ -34,11 +34,14 @@
 # and only ever sends it on the loopback upstream call. Denials and
 # allowed requests are logged to the journal.
 #
-# The firewall rule below is the one narrow exception in the guest: TCP
-# 32276 from the podman bridge subnet to the bridge address. The service
-# binds the bridge gateway rather than 0.0.0.0 — the address only exists
-# once the podman network has been used, so the unit restart loop doubles
-# as the bind-retry for a cold boot.
+# This module is staged under the future `flakes/fabro-vm/` area and imported
+# by `configurations/fabro-vm/default.nix` with an ordinary path import. The
+# guest owns the deployed identity (the Lima cidata user and its podman
+# group), the sops declarations/templates, and the one narrow firewall
+# exception (TCP 32276 from the podman bridge subnet to the bridge address).
+# The service binds the bridge gateway rather than 0.0.0.0 — the address only
+# exists once the podman network has been used, so the unit restart loop
+# doubles as the bind-retry for a cold boot.
 {
   config,
   lib,
@@ -61,7 +64,6 @@ let
 
   listenAddress = "10.88.0.1";
   listenPort = 32276;
-  sandboxNetwork = "10.88.0.0/16";
 
   # ExecStartPost health gate (same contract as litellmHealthGate): the unit
   # only reaches "active" once /healthz answers, so "active" means the
@@ -141,9 +143,8 @@ in
 
         # Same identity as fabro.service (the state-share user that is in
         # the podman group); the bridge needs the podman socket and nothing
-        # else that user owns.
-        User = "brandonmcnama";
-        SupplementaryGroups = [ "podman" ];
+        # else that user owns. The guest binds both in
+        # configurations/fabro-vm/default.nix.
 
         Restart = "always";
         RestartSec = 2;
@@ -164,13 +165,5 @@ in
         ];
       };
     };
-
-    # The firewall rule the bridge relies on: sandbox containers hold
-    # 10.88.0.0/16 addresses on podman0 and one host-local destination
-    # (the bridge) for TCP 32276. Everything else from the bridge stays
-    # subject to nixos-fw's defaults.
-    networking.firewall.extraCommands = ''
-      iptables -w -A nixos-fw -p tcp -s ${sandboxNetwork} -d ${listenAddress} --dport ${toString listenPort} -j nixos-fw-accept
-    '';
   };
 }

@@ -32,7 +32,7 @@ function clientCatalog() {
 
 const clientFiles = [
   `${repoRoot}/configurations/fabro-vm/opencode.nix`,
-  `${repoRoot}/configurations/fabro-vm/fabro.nix`,
+  `${repoRoot}/flakes/fabro-vm/fabro.nix`,
 ];
 
 // A provider-scoped literal starts with one of the removed provider prefixes;
@@ -195,7 +195,7 @@ test('the real client configuration contains no legacy ids', () => {
 });
 
 test('a reintroduced provider-scoped api_model is reported with the file and id', () => {
-  const filePath = 'configurations/fabro-vm/fabro.nix';
+  const filePath = 'flakes/fabro-vm/fabro.nix';
   const source = [
     'llm.providers.litellm.models = {',
     '  deepseek-v4.1-flash.api_model = "opencode-go/deepseek-v4.1-flash";',
@@ -227,7 +227,7 @@ test('every removed provider prefix is reported with the whole scoped id', () =>
 });
 
 test('each old Fabro record key is reported with its line', () => {
-  const filePath = 'configurations/fabro-vm/fabro.nix';
+  const filePath = 'flakes/fabro-vm/fabro.nix';
   const source = [
     'models = {',
     '  go-gpt-6-luna = { };',
@@ -251,11 +251,11 @@ test('a source with only provider-free catalog ids produces no findings', () => 
     '};',
   ].join('\n');
 
-  assert.deepEqual(scanLegacyIds('configurations/fabro-vm/fabro.nix', source), []);
+  assert.deepEqual(scanLegacyIds('flakes/fabro-vm/fabro.nix', source), []);
 });
 
 test('a finding fails the check with the file and matched string named', () => {
-  const filePath = 'configurations/fabro-vm/fabro.nix';
+  const filePath = 'flakes/fabro-vm/fabro.nix';
   const source = 'api_model = "opencode-go/deepseek-v4.1-flash";\n';
 
   assert.throws(

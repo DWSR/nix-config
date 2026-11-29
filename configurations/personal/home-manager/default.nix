@@ -209,7 +209,7 @@ in
     # are host files that survive VM recreation and get covered by the
     # usual backups of ~/.local. VZ maps the whole share to the Lima
     # cidata user (brandonmcnama), so the guest's fabro service runs as
-    # that identity (configurations/fabro-vm/fabro.nix). CLI-era files
+    # that identity (flakes/fabro-vm/fabro.nix). CLI-era files
     # at the top level of ~/.local/state/fabro stay CLI-owned; the guest
     # owns only the home/ and storage/ subdirectories. Applies at
     # (re)create of the instance — the running instance's lima.yaml is
