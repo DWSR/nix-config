@@ -50,8 +50,10 @@ in
     # `system.build.qcow-efi` for packages.aarch64-linux.fabro-vm-image
     # (grows the root partition into the Lima-assigned disk size).
     ./image.nix
-    # The host's application services; Podman is enabled below.
-    ./fabro.nix
+    # The reusable Fabro server service module, staged under the future VM
+    # area and imported here by ordinary path; the guest below binds its
+    # identity, sops references, and container-engine dependencies.
+    ../../flakes/fabro-vm/fabro.nix
     # The repo-owned sandbox image (fabro.sandboxImage: the nix-snapshotter
     # OCI archive) that becomes Fabro's `default` environment image, plus
     # the loader unit that publishes it into the local Podman store.
@@ -63,10 +65,12 @@ in
     ./postgres.nix
     # LiteLLM's `fabro.postgres` declarations and fixed system accounts.
     areaLitellm.nixosModules.litellm-db
-    # The podman-bridge API bridge that lets dispatch workflow sandboxes
-    # create and start (and the bridge transparently approves) child runs
-    # without a Fabro credential in any sandbox environment.
-    ./api-bridge.nix
+    # The reusable podman-bridge API bridge implementation (staged under the
+    # future VM area): lets dispatch workflow sandboxes create and start
+    # (and the bridge transparently approves) child runs without a Fabro
+    # credential in any sandbox environment. The guest owns its identity and
+    # the firewall binding below.
+    ../../flakes/fabro-vm/api-bridge.nix
     # The OpenCode v1 web console (DynamicUser service; svc:opencode).
     ./opencode.nix
     # The loopback-only iii engine: the `fabro.iii` configuration
@@ -107,8 +111,33 @@ in
     '';
   };
 
+  # Deployment-owned Fabro server values for the reusable module under
+  # flakes/fabro-vm/: the public web URL the server redirects the UI to and
+  # the GitHub accounts allowed to sign in through it. Root keeps the
+  # deployed identities and network names; a future area fixture supplies
+  # its own values.
+  options.fabro.server = {
+    webUrl = lib.mkOption {
+      type = lib.types.str;
+      description = "Public URL the Fabro web UI redirects to (the tailnet service endpoint).";
+    };
+
+    githubAllowedUsernames = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      description = "GitHub usernames allowed to sign in to the Fabro web UI.";
+    };
+  };
+
   config = {
     fabro.darwinBuilder.enable = true;
+    # Deployed public endpoint and sign-in identity for the reusable Fabro
+    # server module (flakes/fabro-vm/fabro.nix). The tailnet service name is
+    # advertised by tailscale.nix; only this guest's account may sign in
+    # through the web UI.
+    fabro.server = {
+      webUrl = "https://fabro.tuxedo-musical.ts.net";
+      githubAllowedUsernames = [ "DWSR" ];
+    };
     # The single socket-only PostgreSQL 18.7 cluster and its declaration
     # surface (./postgres.nix). Workload modules extend the declarations.
     fabro.postgres.enable = true;
@@ -116,6 +145,23 @@ in
     # (user, SSH keys, mounts) and runs the lima-guestagent daemon as a
     # systemd service.
     services.lima.enable = true;
+
+    # Deployed identities for the reusable service modules under
+    # flakes/fabro-vm/: both run as the Lima cidata user that owns the VZ
+    # state share and holds the podman group for the Docker-compatible
+    # socket. The state root /var/lib/fabro is a virtiofs share of the
+    # host's ~/.local/state/fabro; VZ maps the whole share to the cidata
+    # user, so any other identity (a DynamicUser above all) fails EPERM
+    # against even a chown of the state dirs. The modules keep the unit
+    # behavior; only the guest binds who the units run as.
+    systemd.services.fabro.serviceConfig = {
+      User = "brandonmcnama";
+      SupplementaryGroups = [ "podman" ];
+    };
+    systemd.services.fabro-api-bridge.serviceConfig = {
+      User = "brandonmcnama";
+      SupplementaryGroups = [ "podman" ];
+    };
 
     fabro.onePasswordSecrets = {
       "fabro-session-secret" = "op://Private/Fabro/Session Secret";
@@ -243,7 +289,7 @@ in
         # the fabro-env template below as GITHUB_TOKEN, which is ALSO the
         # rendered source for the server-vault GITHUB_TOKEN the
         # token-strategy GitHub integration actually reads
-        # (fabro.nix: server.integrations.github.strategy = "token").
+        # (flakes/fabro-vm/fabro.nix: server.integrations.github.strategy = "token").
         # Verified 2026-10-13: with GITHUB_TOKEN present in both the
         # rendered env file and the server process environment,
         # /api/v1/system/integrations still reported
@@ -276,9 +322,9 @@ in
         opencode-signing-key = { };
       };
 
-      # systemd EnvironmentFiles the services consume (fabro.nix,
-      # litellm.nix, and opencode.nix reference
-      # config.sops.templates.<name>.path):
+      # systemd EnvironmentFiles the services consume
+      # (flakes/fabro-vm/fabro.nix, flakes/litellm/litellm.nix, and
+      # opencode.nix reference config.sops.templates.<name>.path):
       #   * fabro-env — the dev-token auth pair fabro REQUIRES (dev-token
       #     start refuses to run without SESSION_SECRET + FABRO_DEV_TOKEN),
       #     plus GITHUB_TOKEN (the GitHub PAT: the token-strategy
@@ -389,12 +435,12 @@ in
     };
 
     # Serve the Fabro API to sandbox containers on the podman bridge, with
-    # per-container identity checks (see api-bridge.nix). The allowed
-    # slugs are the workflows whose running instances may use the API:
-    # dispatch and kiro-impl create children, and oneshot lists live runs
-    # to avoid duplicate work for the same issue. The allowed version
-    # variables are the pinned child workflow-version ids the bridge
-    # accepts in a create request.
+    # per-container identity checks (see flakes/fabro-vm/api-bridge.nix).
+    # The allowed slugs are the workflows whose running instances may use
+    # the API: dispatch and kiro-impl create children, and oneshot lists
+    # live runs to avoid duplicate work for the same issue. The allowed
+    # version variables are the pinned child workflow-version ids the
+    # bridge accepts in a create request.
     services.fabro-api-bridge = {
       enable = true;
       allowedWorkflowSlugs = [
@@ -411,6 +457,16 @@ in
         "security_remediation_workflow_version"
       ];
     };
+
+    # The firewall rule the bridge relies on: sandbox containers hold
+    # 10.88.0.0/16 addresses on podman0 and one host-local destination (the
+    # bridge) for TCP 32276. Everything else from the bridge stays subject
+    # to nixos-fw's defaults. The binding stays at root with the rest of the
+    # guest's network configuration; the reusable bridge module only owns
+    # the listener.
+    networking.firewall.extraCommands = lib.optionalString config.services.fabro-api-bridge.enable ''
+      iptables -w -A nixos-fw -p tcp -s 10.88.0.0/16 -d 10.88.0.1 --dport 32276 -j nixos-fw-accept
+    '';
 
     # ssh
     services.openssh.enable = true;
@@ -592,7 +648,8 @@ in
     environment.systemPackages = with pkgs; [
       # Packages installed with the pivot off macOS (the mac-side launchd
       # services were removed with it; the systemd services live in
-      # fabro.nix and litellm.nix). `fabro` and `litellm-db-unstable` come
+      # flakes/fabro-vm/fabro.nix and flakes/litellm/litellm.nix).
+      # `fabro` and `litellm-db-unstable` come
       # from the repo's overlay (applied in flake.nix): the latter is the
       # offline LiteLLM 1.108 proxy build (nixpkgs-unstable) with the
       # generated Prisma client, not nixpkgs' stable litellm.

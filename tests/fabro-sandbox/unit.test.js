@@ -7,7 +7,7 @@ const path = require('node:path');
 
 const repoRoot = path.resolve(__dirname, '../..');
 const sandboxPath = path.join(repoRoot, 'configurations/fabro-vm/sandbox.nix');
-const fabroPath = path.join(repoRoot, 'configurations/fabro-vm/fabro.nix');
+const fabroPath = path.join(repoRoot, 'flakes/fabro-vm/fabro.nix');
 
 // The loader unit lives in sandbox.nix; read the module text so the
 // assertions do not depend on a Linux builder or a full NixOS evaluation

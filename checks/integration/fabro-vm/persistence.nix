@@ -9,8 +9,8 @@ let
   inherit (pkgs) lib;
 in
 {
-  # Called where the guest's fileSystems entry is asserted (before the Fabro
-  # service/secrets family).
+  # Called where the guest's fileSystems entry is asserted (after the Fabro
+  # service segment and before the secrets segment).
   mkStateShareAssertions =
     { guest, hostMountTags }:
     let
@@ -42,7 +42,7 @@ in
     ];
 
   # Called where the Fabro unit's mount wiring is asserted (after the
-  # service/secrets family).
+  # secrets segment).
   mkStateMountAssertions =
     { guest }:
     [

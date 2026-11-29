@@ -5,7 +5,8 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 WORKFLOW_DIR = ROOT / ".fabro" / "workflows"
-FABRO_NIX = ROOT / "configurations" / "fabro-vm" / "fabro.nix"
+FABRO_NIX = ROOT / "flakes" / "fabro-vm" / "fabro.nix"
+GUEST_NIX = ROOT / "configurations" / "fabro-vm" / "default.nix"
 CATALOG_NIX = ROOT / "flakes" / "litellm" / "catalog.nix"
 OPENCODE_NIX = ROOT / "configurations" / "fabro-vm" / "opencode.nix"
 ONESHOT_GRAPH = WORKFLOW_DIR / "oneshot" / "workflow.fabro"
@@ -193,8 +194,13 @@ class ModelFallbackTests(unittest.TestCase):
 
     def test_fabro_server_sets_a_non_empty_github_auth_allowlist(self):
         fabro = FABRO_NIX.read_text()
+        guest = GUEST_NIX.read_text()
 
-        self.assertIn('github.allowed_usernames = [ "DWSR" ];', fabro)
+        self.assertIn(
+            "github.allowed_usernames = config.fabro.server.githubAllowedUsernames;",
+            fabro,
+        )
+        self.assertIn('githubAllowedUsernames = [ "DWSR" ];', guest)
 
     def test_oneshot_has_stage_timeouts_below_its_stall_watchdog(self):
         graph = ONESHOT_GRAPH.read_text()
