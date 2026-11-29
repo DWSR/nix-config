@@ -1,11 +1,11 @@
 { inputs, ... }:
 let
   mcpServers = inputs.area-mcp.overlays.mcp;
-  transitionalDeps = import ./transitional-deps.nix;
   zellijPlugins = inputs.area-home-base.overlays.zellij-plugins;
   editor = inputs.area-nixvim.overlays.editor;
   misc = import ./misc.nix { inherit inputs; };
   opencode = inputs.area-opencode.overlays.opencode;
+  diagnostics = inputs.area-opencode.overlays.diagnostics;
   sdd = inputs.area-sdd.overlays.sdd;
   macosDesktop = inputs.area-macos-desktop.overlays.hammerspoon;
   litestream = inputs.area-sqlite-backup.overlays.litestream;
@@ -29,10 +29,10 @@ in
   custom-packages =
     final: prev:
     (mcpServers final prev)
-    // (transitionalDeps final prev)
     // (zellijPlugins final prev)
     // (misc final prev)
     // (opencode final prev)
+    // (diagnostics final prev)
     // (sdd final prev)
     // (macosDesktop final prev)
     // (editor final prev)

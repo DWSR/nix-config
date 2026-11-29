@@ -218,12 +218,13 @@
       inputs.packages.follows = "area-packages";
     };
 
-    # OpenCode area (spec flake-repository-layout, task 34): the pinned
-    # binary and patches, its overlay, the Home Manager client/nono modules,
-    # the launcher/validation tools, and the reusable guest web module live
-    # in `flakes/opencode/`. Root delegates the overlay and modules, aliases
-    # the patch/validate checks, and keeps the real personal-host and guest
-    # wiring assertions. External pins follow the root.
+    # OpenCode area (spec flake-repository-layout, tasks 34 and 35): the
+    # pinned binary and patches, the OpenCode/nono/RTK/diagnostics Home
+    # Manager modules, the launcher/validation/audit tools, their local
+    # suites and the reusable guest web module live in `flakes/opencode/`.
+    # Root delegates the overlays and modules, aliases the published
+    # app/check names, and keeps the real personal-host and guest wiring
+    # assertions. External pins follow the root.
     area-opencode = {
       url = "path:./flakes/opencode";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -523,9 +524,9 @@
           # this package set. Some depend on unfree tools (`_1password-cli`,
           # ...), so flake-app context opts in explicitly; the
           # darwinConfigurations do the same through their `nixpkgs.config`
-          # block. Custom overlays are applied so `pkgs.rtk` (defined in
-          # overlays/misc.nix and consumed by the rtk-opencode-validate
-          # script + Home Manager modules) is reachable from app bindings.
+          # block. Custom overlays are applied so the OpenCode diagnostics
+          # packages from the area overlay (consumed by the Home Manager
+          # modules and script wrappers) stay reachable from app bindings.
           pkgs = import nixpkgs {
             inherit system;
             config.allowUnfree = true;
@@ -573,31 +574,24 @@
           # The script discovers the rendered RTK metadata + plugin under
           # XDG_CONFIG_HOME, runs the smoke verifier, and drives a before/
           # after opencode-cost-report comparison for the Bash-tool
-          # attribution measurement. See scripts/rtk-opencode-validate.nix
-          # for the subcommand contract.
-          #
-          # `pkgs.rtk` is overlay-provided; the two script derivations are
-          # invoked via callPackage from this build (mirrors the Home
-          # Manager modules at `home-manager/common/opencode-rtk.nix:92`
-          # and `home-manager/common/opencode-cost-diagnosis.nix:60`).
+          # attribution measurement. See
+          # flakes/opencode/scripts/rtk-opencode-validate.nix for the
+          # subcommand contract. The area owns the package and its
+          # diagnostics overlay (`pkgs.rtk` +
+          # `pkgs.opencode-cost-diagnosis-deps`); the root app keeps its
+          # published name.
           rtk-opencode-validate = {
             type = "app";
             program = "${
-              pkgs.callPackage ./scripts/rtk-opencode-validate.nix {
-                rtk-opencode-smoke-test = pkgs.callPackage ./scripts/rtk-opencode-smoke-test.nix { };
-                opencode-cost-report = pkgs.callPackage ./scripts/opencode-cost-report.nix { };
-              }
+              inputs.area-opencode.packages.${system}.rtk-opencode-validate
             }/bin/rtk-opencode-validate";
           };
           # Read-only OpenCode tool-usage audit CLI (opencode-nono-audit
-          # spec). `pkgs` here carries the custom-packages overlay, which
-          # provides `opencode-cost-diagnosis-deps` (the NODE_PATH tree the
-          # wrapper resolves better-sqlite3 against) via callPackage
-          # auto-resolution — mirrors rtk-opencode-validate above and the
-          # HM module at home-manager/common/opencode-nono-audit.nix.
+          # spec). The area owns the wrapper and the diagnostics dependency
+          # tree; the root selector keeps its published name.
           opencode-nono-audit = {
             type = "app";
-            program = "${pkgs.callPackage ./scripts/opencode-nono-audit.nix { }}/bin/opencode-nono-audit";
+            program = "${inputs.area-opencode.packages.${system}.opencode-nono-audit}/bin/opencode-nono-audit";
           };
           # Profile-validation + launch-contract verifier (opencode-nono
           # spec, Task 5.1). The area owns the package; the root selector
@@ -893,6 +887,74 @@
                 } "$out/opencode-review.json"
               '';
             };
+
+          # Real personal-host RTK render projection for `rtk-opencode-tests`.
+          # Building the projection at evaluation time keeps the check free of
+          # a nested evaluator in the build sandbox; the Node test still
+          # asserts the actual host metadata, plugin, wrapper and package gates.
+          rtkHostRender =
+            let
+              hostName = "Brandons-MacBook-Pro";
+              summarize =
+                hm:
+                let
+                  rtk = hm.programs.opencode-rtk;
+                  files = hm.xdg.configFile;
+                  metadataFile = files.${rtk.metadataPath};
+                  rtkWrappers = builtins.filter (
+                    snippet: builtins.match ".*opencode_rtk_default.*" snippet != null
+                  ) hm.home.opencode.wrapperCommands;
+                in
+                {
+                  enabled = rtk.enable;
+                  inherit (rtk) defaultEnabled usageTag;
+                  packageName = rtk.package.pname or rtk.package.name;
+                  pluginFilePresent = builtins.hasAttr "opencode/plugins/rtk.ts" files;
+                  pluginSource = toString files."opencode/plugins/rtk.ts".source;
+                  metadataTextPresent = metadataFile ? text;
+                  metadata = builtins.fromJSON metadataFile.text;
+                  operatorGuidePresent = builtins.hasAttr "opencode/rtk/README.md" files;
+                  operatorGuideText = files."opencode/rtk/README.md".text;
+                  packageInHomePackages = builtins.elem rtk.package hm.home.packages;
+                  smokeTestPackageName = rtk.smokeTestPackage.name;
+                  smokeTestPackageInHomePackages = builtins.elem rtk.smokeTestPackage hm.home.packages;
+                  rtkWrapperCount = builtins.length rtkWrappers;
+                  rtkWrapper = builtins.head rtkWrappers;
+                };
+              personalHm = self.darwinConfigurations.${hostName}.config.home-manager.users.brandonmcnama;
+              disabledHm =
+                (self.darwinConfigurations.${hostName}.extendModules {
+                  modules = [
+                    {
+                      home-manager.users.brandonmcnama.programs.opencode-rtk.defaultEnabled = pkgs.lib.mkForce false;
+                    }
+                  ];
+                }).config.home-manager.users.brandonmcnama;
+              peerHm =
+                (self.darwinConfigurations.${hostName}.extendModules {
+                  modules = [
+                    {
+                      home-manager.users.brandonmcnama.programs.opencode.enable = pkgs.lib.mkForce false;
+                      home-manager.users.brandonmcnama.programs.opencode-rtk.enable = pkgs.lib.mkForce true;
+                    }
+                  ];
+                }).config.home-manager.users.brandonmcnama;
+            in
+            pkgs.writeText "rtk-opencode-host-render.json" (
+              builtins.toJSON {
+                personal = summarize personalHm;
+                personalDefaultDisabled = summarize disabledHm;
+                peerAssertions = map (a: { inherit (a) assertion message; }) (
+                  builtins.filter (
+                    assertion:
+                    !assertion.assertion
+                    &&
+                      builtins.match ".*programs.opencode-rtk.enable requires programs.opencode.enable.*" assertion.message
+                      != null
+                  ) peerHm.assertions
+                );
+              }
+            );
 
           # Nixvim checks (only available on aarch64-darwin where darwin configs
           # exist). The two OpenCode launcher checks are defined here with the
@@ -3440,43 +3502,21 @@
                 touch $out
               '';
 
+          # RTK's local smoke/validate/plugin checks live in the opencode
+          # area as `rtk-opencode-fixture`. Root keeps the real personal-host
+          # render assertions and the host package gates here.
           rtk-opencode-tests =
             pkgs.runCommand "rtk-opencode-tests"
               {
-                nativeBuildInputs = [
-                  pkgs.nix
-                  pkgs.nodejs
-                ];
+                nativeBuildInputs = [ pkgs.nodejs ];
+                RTK_OPENCODE_HOST_RENDER = rtkHostRender;
               }
               ''
                 export HOME=$(mktemp -d)
-                export NIX_CONFIG="experimental-features = nix-command flakes"
                 cp -R ${./.} source
                 chmod -R u+w source
                 cd source
-                node --experimental-strip-types --test tests/rtk-opencode/*.test.js tests/rtk-opencode/*.test.ts
-                touch $out
-              '';
-
-          opencode-nono-audit-tests =
-            pkgs.runCommand "opencode-nono-audit-tests"
-              {
-                nativeBuildInputs = [
-                  pkgs.nodejs_22
-                ];
-              }
-              ''
-                export HOME=$(mktemp -d)
-                # Resolve `require('better-sqlite3')` (and the SqliteReader
-                # reused from scripts/opencode-cost-report.js) against the
-                # vendored deps tree. The cost-report library is required
-                # via its relative path from the copied source, so only
-                # NODE_PATH is needed here.
-                export NODE_PATH=${pkgs.opencode-cost-diagnosis-deps}/lib/node_modules
-                cp -R ${./.} source
-                chmod -R u+w source
-                cd source
-                node --test tests/opencode-nono-audit/
+                node --test tests/rtk-opencode/hm-render.test.js
                 touch $out
               '';
 
@@ -3519,53 +3559,14 @@
           # Phase B operator validator builds + `--help` is non-empty
           # (rtk-install spec task 6.1). The script's full end-to-end
           # path requires a switched host (real metadata.json, real
-          # plugin file, real opencode-stable.db); this check proves
-          # that on the build host the derivation evaluates, the
-          # shellcheck pass embedded in writeShellApplication accepts
-          # the body, and `--help` short-circuits before any
-          # discovery, exiting 0 with a non-empty usage block.
-          rtk-opencode-validate-check =
-            let
-              validate = pkgs.callPackage ./scripts/rtk-opencode-validate.nix {
-                rtk-opencode-smoke-test = pkgs.callPackage ./scripts/rtk-opencode-smoke-test.nix { };
-                opencode-cost-report = pkgs.callPackage ./scripts/opencode-cost-report.nix { };
-              };
-            in
-            pkgs.runCommand "rtk-opencode-validate-check" { } ''
-              # Exit 0 + non-empty stdout proves the help short-circuit
-              # works without touching $HOME, $XDG_CONFIG_HOME, or the
-              # cost-report subprocess — the contract the operator
-              # relies on when running the script unsure-of-state.
-              ${validate}/bin/rtk-opencode-validate --help > help.txt
-              test -s help.txt
-              ${validate}/bin/rtk-opencode-validate --version > /dev/null
-              touch $out
-            '';
-
-          # Builds the opencode-nono-audit CLI wrapper (Task 1.2) and
-          # exercises its `--help`/`--version` short-circuits. Proves the
-          # writeShellApplication body passes shellcheck and the wrapper
-          # resolves its NODE_PATH/library env without a switched host or
-          # live audit sources.
-          opencode-nono-audit-validate-check =
-            let
-              cli = pkgs.callPackage ./scripts/opencode-nono-audit.nix { };
-            in
-            pkgs.runCommand "opencode-nono-audit-validate-check" { } ''
-              export HOME=$(mktemp -d)
-              export XDG_CACHE_HOME="$HOME/.cache"
-              export XDG_CONFIG_HOME="$HOME/.config"
-              export XDG_DATA_HOME="$HOME/.local/share"
-              export XDG_STATE_HOME="$HOME/.local/state"
-
-              ${cli}/bin/opencode-nono-audit --help > help.txt
-              test -s help.txt
-
-              ${cli}/bin/opencode-nono-audit --version > version.txt
-              read -r version < version.txt
-              test "$version" = "0.0.0"
-              touch $out
-            '';
+          # plugin file, real opencode-stable.db); the area check proves
+          # the derivation evaluates, the shellcheck pass embedded in
+          # writeShellApplication accepts the body, and `--help`
+          # short-circuits before any discovery. The root published name
+          # aliases the area derivation in the opencode origin.
+          #
+          # The opencode-nono-audit CLI wrapper's `--help`/`--version`
+          # gate moved with the audit suite.
 
           # Pre-migration compatibility baseline (spec
           # flake-repository-layout, task 1; Requirements 3.1, 3.2, 3.5, 4.1,
@@ -3905,20 +3906,35 @@
                       };
                       opencode = {
                         aarch64-darwin = [
+                          "opencode-cost-diagnosis-tests"
+                          "opencode-nono-audit-tests"
+                          "opencode-nono-audit-validate-check"
                           "opencode-nono-fixture"
                           "opencode-nono-validate-check"
                           "opencode-turn-timestamps-package"
                           "opencode-turn-timestamps-tests"
                           "opencode-web-fixture"
+                          "rtk-opencode-fixture"
+                          "rtk-opencode-validate-check"
                         ];
                         x86_64-darwin = [
+                          "opencode-cost-diagnosis-tests"
+                          "opencode-nono-audit-tests"
+                          "opencode-nono-audit-validate-check"
                           "opencode-turn-timestamps-tests"
                           "opencode-web-fixture"
+                          "rtk-opencode-fixture"
+                          "rtk-opencode-validate-check"
                         ];
                         aarch64-linux = [
+                          "opencode-cost-diagnosis-tests"
+                          "opencode-nono-audit-tests"
+                          "opencode-nono-audit-validate-check"
                           "opencode-turn-timestamps-package"
                           "opencode-turn-timestamps-tests"
                           "opencode-web-fixture"
+                          "rtk-opencode-fixture"
+                          "rtk-opencode-validate-check"
                         ];
                       };
                     }
@@ -4331,14 +4347,17 @@
               ];
               source = inputs.area-fabro.checks.${system};
             };
-            # OpenCode patch/validate checks moved to the opencode area
-            # (spec flake-repository-layout, task 34; Requirements 2.2, 3.2,
-            # 4.1, 4.2). The published root names select the area derivations
-            # in the root pin context.
+            # OpenCode patch/validate and diagnostics checks moved to the
+            # opencode area (spec flake-repository-layout, tasks 34 and 35;
+            # Requirements 2.2, 3.1, 3.3, 4.1, 4.3). The published root names
+            # select the area derivations in the root pin context.
             opencode = compat.reExport {
               origin = "opencode";
               names = [
+                "opencode-nono-audit-tests"
+                "opencode-nono-audit-validate-check"
                 "opencode-turn-timestamps-tests"
+                "rtk-opencode-validate-check"
               ]
               ++ pkgs.lib.optional (system != "x86_64-darwin") "opencode-turn-timestamps-package"
               ++ pkgs.lib.optional (system == "aarch64-darwin") "opencode-nono-validate-check";
