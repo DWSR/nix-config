@@ -15,7 +15,7 @@ direct `path:./flakes/<area>` copies only the subdirectory and breaks its
 | `agentmemory` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder) | `agentmemory-importer-fixture`, `agentmemory-module-fixture`, `agentmemory-package-fixture` | `nix build --no-link 'path:.?dir=flakes/agentmemory#checks.<system>.<check>'` |
 | `builders` | `aarch64-darwin`; `aarch64-linux` | `builder-roles-fixture`, `lima-vm-fixture` | `nix build --no-link 'path:.?dir=flakes/builders#checks.<system>.<check>'` |
 | `fabro` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `fabro-service`, `fabro-tailscale-reconcile` | `nix build --no-link 'path:.?dir=flakes/fabro#checks.<system>.<check>'` |
-| `fabro-vm` | `aarch64-darwin`; `aarch64-linux` (the iii engine publishes no x86 artifacts) | `fabro-service-fixture`, `iii-packages` | `nix build --no-link 'path:.?dir=flakes/fabro-vm#checks.<system>.<check>'` |
+| `fabro-vm` | `aarch64-darwin`; `aarch64-linux` (the iii engine publishes no x86 artifacts) | `boot-image-fixture`, `fabro-service-fixture`, `iii-packages` | `nix build --no-link 'path:.?dir=flakes/fabro-vm#checks.<system>.<check>'` |
 | `pi` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `pi-module-fixture`, `pi-packages-fixture` | `nix build --no-link 'path:.?dir=flakes/pi#checks.<system>.<check>'` |
 | `litellm` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `litellm-affinity-bridge-fixture`, `litellm-catalog-fixture`, `litellm-gateway-fixture`; `litellm-home-manager-fixture` is omitted on x86_64-darwin and `litellm-package-provenance` is Linux-only | `nix build --no-link 'path:.?dir=flakes/litellm#checks.<system>.<check>'` |
 | `opencode` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `opencode-cost-diagnosis-tests`, `opencode-nono-audit-tests`, `opencode-nono-audit-validate-check`, `opencode-turn-timestamps-tests`, `opencode-web-fixture`, `rtk-opencode-fixture`, `rtk-opencode-validate-check`, `session-compaction-tests`, `subagent-context-budget-tests` on all systems; `opencode-turn-timestamps-package` where the upstream artifact evaluates; `opencode-nono-fixture`, `opencode-nono-validate-check` on aarch64-darwin | `nix build --no-link 'path:.?dir=flakes/opencode#checks.<system>.<check>'` |
@@ -30,6 +30,10 @@ evaluates the portable operator packages without credentials.
 aarch64 systems alias the area derivation; `x86_64-darwin` evaluates the same
 area assertion builder in the root pin context because the iii engine publishes
 no Intel artifacts and the area intentionally declares no x86 lane. The
+`boot-image-fixture` instantiates the exported `boot`/`image` modules with a
+neutral kernel package and mount tag; the real guest still supplies the
+stationary `nixpkgs-image` rev, the host-derived Lima tags, and the guest-only
+`fabro-vm-image` selector from root. The
 `fabro-service-fixture` area check instantiates the exported Fabro server
 module with neutral catalog, sops, and host identity values, so its option
 schema cannot hide in the root guest.

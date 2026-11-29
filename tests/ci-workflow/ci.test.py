@@ -28,7 +28,7 @@ BUILDERS_CHECKS = ["builder-roles-fixture", "lima-vm-fixture"]
 BUILDERS_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
 FABRO_CHECKS = ["fabro-service", "fabro-tailscale-reconcile"]
 FABRO_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
-FABRO_VM_CHECKS = ["fabro-service-fixture", "iii-packages"]
+FABRO_VM_CHECKS = ["boot-image-fixture", "fabro-service-fixture", "iii-packages"]
 FABRO_VM_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
 OPENCODE_DARWIN_CHECKS = [
     "opencode-cost-diagnosis-tests",

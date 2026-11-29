@@ -222,9 +222,11 @@
     # `iii` engine/worker catalog overlay, Fabro service, shared Postgres
     # module, API bridge, and iii console/software-factory modules live in
     # `flakes/fabro-vm/`. Root delegates the overlay and imports the named
-    # modules with the guest package set; boot/image/sandbox modules stay
-    # root-owned until their later slices. Every external pin follows the
-    # root so standalone and composed package contexts stay identical.
+    # modules with the guest package set; the area also exports the reusable
+    # boot/image wiring (`nixosModules.boot`/`image`), while the sandbox
+    # modules stay root-owned until their later slices. Every external pin
+    # follows the root so standalone and composed package contexts stay
+    # identical.
     area-fabro-vm = {
       url = "path:./flakes/fabro-vm";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -444,7 +446,8 @@
       inputs.nixpkgs-unstable.follows = "nixpkgs";
     };
 
-    # Stationary fabro-vm kernel pin (configurations/fabro-vm). The released
+    # Stationary fabro-vm kernel input; `flakes/fabro-vm/boot.nix` selects
+    # linuxPackages_latest from this pin. The released
     # nixos-lima v0.2.2 image was built from this nixpkgs rev (verified as
     # 26.05.20261008.7c8764b in the booted image) with upstream's own kernel
     # choice (lima.nix's linuxPackages_latest — NOT the 26.05 branch default
@@ -2276,10 +2279,12 @@
                       };
                       fabro-vm = {
                         aarch64-darwin = [
+                          "boot-image-fixture"
                           "fabro-service-fixture"
                           "iii-packages"
                         ];
                         aarch64-linux = [
+                          "boot-image-fixture"
                           "fabro-service-fixture"
                           "iii-packages"
                         ];
@@ -3058,7 +3063,7 @@
           # Stationary kernel: imported (overlays-free) from the nixpkgs rev
           # the booted release image was built from, so the eval's kernel drv
           # hash equals the one baked into the image. See the boot comment in
-          # configurations/fabro-vm/default.nix.
+          # flakes/fabro-vm/boot.nix.
           imageNixpkgs = import inputs.nixpkgs-image { system = "aarch64-linux"; };
           # Lima virtiofs mount tags, computed by the HOST's lima-vm module
           # from its declared mounts (see {option}`_mountTags`). The guest's
