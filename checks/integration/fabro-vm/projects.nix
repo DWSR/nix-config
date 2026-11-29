@@ -4,10 +4,9 @@
 # cron, github, and the judge pair routed through the loopback LiteLLM proxy),
 # with the evaluated project values they compare against. The function takes
 # the evaluated `nixosConfigurations.fabro-vm.config` and its package set;
-# `flake.nix` keeps the `fabro-vm-guest-eval` selector and composes this family
-# after the Tailscale network family and before the OpenCode web family,
-# preserving the original assertion order. The sandbox family stays inline
-# until its slice extracts it.
+# `default.nix` composes this family after the Tailscale network family and
+# before the OpenCode web and sandbox families, preserving the original
+# assertion order, and `flake.nix` keeps the `fabro-vm-guest-eval` selector.
 { pkgs }:
 {
   guest,

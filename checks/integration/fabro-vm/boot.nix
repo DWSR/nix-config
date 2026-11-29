@@ -1,8 +1,7 @@
 # Boot and platform assertions for the actual Fabro guest. The function takes
 # the evaluated `nixosConfigurations.fabro-vm.config` and reads its stationary
-# kernel package; `flake.nix` keeps the `fabro-vm-guest-eval` selector and
-# concatenates this family with the remaining legacy assertions in its original
-# order.
+# kernel package; `default.nix` composes this family in the original assertion
+# order and `flake.nix` keeps the `fabro-vm-guest-eval` selector.
 { pkgs }:
 { guest }:
 let

@@ -2,11 +2,10 @@
 # installed engine package, the supervised unit's identity, state, restart and
 # hardening fields, the notify/watchdog supervisor contract, and the rendered
 # loopback engine configuration. The function takes the evaluated
-# `nixosConfigurations.fabro-vm.config`; `flake.nix` keeps the
-# `fabro-vm-guest-eval` selector and composes this family before the Tailscale
-# network family and the remaining legacy assertions, preserving the original
-# assertion order. The console and project families stay inline until their
-# slices extract them.
+# `nixosConfigurations.fabro-vm.config`; `default.nix` composes this family
+# before the Tailscale network, project, OpenCode, and sandbox families,
+# preserving the original assertion order, and `flake.nix` keeps the
+# `fabro-vm-guest-eval` selector.
 { pkgs }:
 { guest }:
 let
