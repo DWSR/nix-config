@@ -2,7 +2,8 @@
 # `nixosConfigurations.fabro-vm` configuration and the personal host's Lima
 # mount tags. `flake.nix` keeps the `fabro-vm-guest-eval` selector and
 # concatenates the families with the remaining legacy assertions in their
-# original order. Later slices add the `iii`, project, and sandbox families
+# original order. The `iii` engine and Tailscale network families live in
+# iii.nix and network.nix; later slices add the project and sandbox families
 # here.
 { pkgs }:
 let
@@ -18,4 +19,6 @@ in
   inherit (service) mkServiceAssertions mkSecretsAssertions;
   mkMaintenanceAssertions = import ./maintenance.nix { inherit pkgs; };
   mkPostgresAssertions = import ./postgres.nix { inherit pkgs; };
+  mkIiiAssertions = import ./iii.nix { inherit pkgs; };
+  mkNetworkAssertions = import ./network.nix { inherit pkgs; };
 }

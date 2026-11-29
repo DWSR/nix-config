@@ -1919,30 +1919,9 @@
               # The generic PostgreSQL cluster, role, socket, and extension
               # assertions live in checks/integration/fabro-vm/postgres.nix;
               # the LiteLLM workload assertions live in
-              # checks/integration/fabro-vm/litellm.nix.
-
-              # Evaluated (not rendered) engine configuration and Serve handler
-              # list for the task 4.5 assertions below: the values come from
-              # the guest module evaluation, so the check never reads the
-              # generated YAML derivation.
-              iiiConfigWorkers = vm.fabro.iii.config.workers or [ ];
-              iiiConfigWorker = builtins.head iiiConfigWorkers;
-              iiiConfigSerialized = builtins.toJSON vm.fabro.iii.config;
-              iiiConfigNameCount =
-                builtins.length (
-                  builtins.filter builtins.isString (builtins.split "iii-worker-manager" iiiConfigSerialized)
-                )
-                - 1;
-              serveExecStart = vm.systemd.services.tailscale-serve.serviceConfig.ExecStart or [ ];
-              serveText = builtins.concatStringsSep " " serveExecStart;
-              serveEnginePortCount =
-                builtins.length (builtins.filter builtins.isString (builtins.split "49134" serveText)) - 1;
-              serveConsolePortCount =
-                builtins.length (builtins.filter builtins.isString (builtins.split "3113" serveText)) - 1;
-              reconcileUnit = vm.systemd.services.tailscale-reconcile or { };
-              reconcileTimer = vm.systemd.timers.tailscale-reconcile or { };
-              reconcileExec = toString ((reconcileUnit.serviceConfig or { }).ExecStart or "");
-              reconcileTimerConfig = reconcileTimer.timerConfig or { };
+              # checks/integration/fabro-vm/litellm.nix; the `iii` engine and
+              # Tailscale network families live in
+              # checks/integration/fabro-vm/{iii,network}.nix.
               consoleExecStart = vm.systemd.services.iii-console.serviceConfig.ExecStart or "";
               consoleCompose = vm.fabro.iiiConsole.composeConfig or { };
               consoleContainer = consoleCompose.containers.ade or { };
@@ -1987,9 +1966,9 @@
                 "/var/lib/iii-software-factory/software-factory/worker-compose.yaml"
               ];
               # Lima, maintenance, persistence, boot/platform, Fabro
-              # service/secrets, and LiteLLM assertion families live in
-              # checks/integration/fabro-vm/; the remaining legacy assertions
-              # stay inline for tasks 41-43.
+              # service/secrets, LiteLLM, `iii` engine, and Tailscale network
+              # assertion families live in checks/integration/fabro-vm/; the
+              # remaining legacy assertions stay inline for tasks 42-43.
               guestReport =
                 assert builtins.all (assertion: assertion) (
                   fabroVmIntegration.mkLimaAssertions { guest = vm; }
@@ -2051,233 +2030,16 @@
                   vm.sops.templates."fabro-env".restartUnits == [ "fabro.service" ]
                   && vm.sops.templates."litellm-env".restartUnits == [ "litellm.service" ]
                 ) "fabro-vm: sops templates must restart their consumers when the rendered values change.";
-                # iii engine (spec `iii-engine-on-the-fabro-host`, tasks 4.4,
-                # 6.2, 6.3; design C3 "Unit field contract" and C5 "Guest
-                # assertions"; requirements 4.1–4.19, 7.6–7.8, 7.16–7.18).
-                # Each assertion reads the evaluated guest configuration only:
-                # no `builtins.readFile` of the rendered config and no image
-                # build. Every message starts with `fabro-vm:` and names the
-                # missing unit or field so a regression fails evaluation with
-                # the element.
-                assert pkgs.lib.assertMsg
-                  (builtins.any (p: (p.pname or p.name or "") == "iii") vm.environment.systemPackages)
-                  "fabro-vm: environment.systemPackages must contain the iii engine package (pname \"iii\", requirement 4.1).";
-                assert pkgs.lib.assertMsg (
-                  vm.systemd.services ? iii
-                ) "fabro-vm: systemd.services.iii must be defined (the supervised engine unit, requirement 4.2).";
-                assert pkgs.lib.assertMsg (builtins.elem "multi-user.target" vm.systemd.services.iii.wantedBy)
-                  "fabro-vm: iii.service must be wantedBy multi-user.target (enabled across reboots, requirement 4.5).";
-                assert pkgs.lib.assertMsg
-                  (
-                    (vm.systemd.services.iii.serviceConfig.DynamicUser or false)
-                    && !(vm.systemd.services.iii.serviceConfig ? User)
-                    && !(vm.systemd.services.iii.serviceConfig ? Group)
-                  )
-                  "fabro-vm: iii.service must run as a DynamicUser with no static User or Group (requirements 4.7–4.8).";
-                assert pkgs.lib.assertMsg
-                  (
-                    builtins.elem "iii" (vm.systemd.services.iii.serviceConfig.StateDirectory or [ ])
-                    && (vm.systemd.services.iii.serviceConfig.WorkingDirectory or "") == "/var/lib/iii"
-                    && builtins.elem "HOME=/var/lib/iii" (vm.systemd.services.iii.serviceConfig.Environment or [ ])
-                    && builtins.elem "III_TELEMETRY_ENABLED=false" (
-                      vm.systemd.services.iii.serviceConfig.Environment or [ ]
-                    )
-                  )
-                  "fabro-vm: iii.service must keep state in /var/lib/iii (StateDirectory \"iii\", WorkingDirectory /var/lib/iii, Environment HOME=/var/lib/iii and III_TELEMETRY_ENABLED=false); requirements 4.10–4.11.";
-                assert pkgs.lib.assertMsg
-                  (
-                    (vm.systemd.services.iii.serviceConfig.Restart or "") == "always"
-                    && (vm.systemd.services.iii.serviceConfig.RestartSec or null) == 2
-                  )
-                  "fabro-vm: iii.service must restart on unexpected exit (Restart \"always\" and RestartSec 2, requirement 4.6).";
-                assert pkgs.lib.assertMsg
-                  (
-                    (vm.systemd.services.iii.unitConfig.StartLimitIntervalSec or null) == 120
-                    && (vm.systemd.services.iii.unitConfig.StartLimitBurst or null) == 5
-                  )
-                  "fabro-vm: iii.service must bound its start limit (StartLimitIntervalSec 120, StartLimitBurst 5) so a permanently broken start reaches failed instead of restarting forever at the RestartSec=2 boundary (requirement 4.14).";
-                assert pkgs.lib.assertMsg
-                  (
-                    (vm.systemd.services.iii.serviceConfig.NoNewPrivileges or false)
-                    && (vm.systemd.services.iii.serviceConfig.PrivateTmp or false)
-                    && (vm.systemd.services.iii.serviceConfig.ProtectSystem or "") == "strict"
-                    && (vm.systemd.services.iii.serviceConfig.ProtectHome or false)
-                    &&
-                      (vm.systemd.services.iii.serviceConfig.RestrictAddressFamilies or [ ]) == [
-                        "AF_UNIX"
-                        "AF_INET"
-                        "AF_INET6"
-                      ]
-                    && (vm.systemd.services.iii.serviceConfig.ReadWritePaths or [ ]) == [ "/var/lib/iii" ]
-                  )
-                  "fabro-vm: iii.service must carry the C3 hardening (NoNewPrivileges, PrivateTmp, ProtectSystem=strict, ProtectHome, RestrictAddressFamilies AF_UNIX/AF_INET/AF_INET6, ReadWritePaths=/var/lib/iii).";
-                # Notify/watchdog supervisor contract (requirements 4.15–4.19,
-                # 7.16–7.18). Each field is a separate assertion so a dropped
-                # field fails with its own name; the timeouts are derived from
-                # the module options (start/stop are twice the readiness/stop
-                # options so the supervisor's own timeouts win).
-                assert pkgs.lib.assertMsg (
-                  (vm.systemd.services.iii.serviceConfig.Type or "") == "notify"
-                ) "fabro-vm: iii.service Type must be \"notify\" (readiness is explicit; requirement 4.16).";
-                assert pkgs.lib.assertMsg ((vm.systemd.services.iii.serviceConfig.NotifyAccess or "") == "main")
-                  "fabro-vm: iii.service NotifyAccess must be \"main\" so only the supervisor notifies (requirements 4.15–4.16).";
-                assert pkgs.lib.assertMsg
-                  ((vm.systemd.services.iii.serviceConfig.WatchdogSec or null) == toString vm.fabro.iii.watchdogSec)
-                  "fabro-vm: iii.service WatchdogSec must equal fabro.iii.watchdogSec (${toString vm.fabro.iii.watchdogSec}s; requirements 4.16, 4.18).";
-                assert pkgs.lib.assertMsg
-                  (
-                    (vm.systemd.services.iii.serviceConfig.TimeoutStartSec or null)
-                    == toString (vm.fabro.iii.readinessTimeoutSec * 2)
-                  )
-                  "fabro-vm: iii.service TimeoutStartSec must be twice fabro.iii.readinessTimeoutSec (${
-                    toString (vm.fabro.iii.readinessTimeoutSec * 2)
-                  }s) so the supervisor's readiness timeout is the one that fails the start (requirement 4.14).";
-                assert pkgs.lib.assertMsg
-                  (
-                    (vm.systemd.services.iii.serviceConfig.TimeoutStopSec or null)
-                    == toString (vm.fabro.iii.stopTimeoutSec * 2)
-                  )
-                  "fabro-vm: iii.service TimeoutStopSec must be twice fabro.iii.stopTimeoutSec (${
-                    toString (vm.fabro.iii.stopTimeoutSec * 2)
-                  }s) so the supervisor's SIGTERM→SIGKILL escalation completes (requirement 4.19).";
-                assert pkgs.lib.assertMsg (!(vm.systemd.services.iii.serviceConfig ? NotifySocket))
-                  "fabro-vm: iii.service must not configure a NotifySocket; sd-notify uses systemd's default filesystem notify socket (requirement 7.18).";
-                assert pkgs.lib.assertMsg ((vm.fabro.iii.supervisorPackage.pname or "") == "iii-supervisor")
-                  "fabro-vm: fabro.iii.supervisorPackage must be the local iii-supervisor package (pname \"iii-supervisor\"; requirements 4.15, 7.16).";
-                assert pkgs.lib.assertMsg
-                  (
-                    (vm.systemd.services.iii.serviceConfig.ProtectProc or "default") != "invisible"
-                    && (vm.systemd.services.iii.serviceConfig.ProcSubset or "all") != "pid"
-                  )
-                  "fabro-vm: iii.service must keep ProtectProc and ProcSubset at their defaults so the readiness gate can read /proc/<child>/fd and /proc/net/tcp{,6} (design C3 implementation notes).";
-                assert pkgs.lib.assertMsg
-                  (
-                    let
-                      configFile = builtins.unsafeDiscardStringContext (toString vm.fabro.iii.configFile);
-                      expectedExecStart = pkgs.lib.escapeShellArgs [
-                        (pkgs.lib.getExe vm.fabro.iii.supervisorPackage)
-                        "--listen"
-                        "${vm.fabro.iii.host}:${toString vm.fabro.iii.port}"
-                        "--ready-timeout"
-                        (toString vm.fabro.iii.readinessTimeoutSec)
-                        "--stop-timeout"
-                        (toString vm.fabro.iii.stopTimeoutSec)
-                        "--"
-                        (pkgs.lib.getExe vm.fabro.iii.package)
-                        "--config"
-                        configFile
-                        "--no-update-check"
-                      ];
-                    in
-                    vm.systemd.services.iii.serviceConfig.ExecStart == expectedExecStart
-                  )
-                  "fabro-vm: iii.service ExecStart must run the supervisor with `--listen <host>:<port>`, the readiness and stop timeouts, then the `iii` engine with `--config <fabro.iii.configFile>` and `--no-update-check` (requirements 4.4, 4.9, 4.12, 4.15, 4.17).";
-                assert pkgs.lib.assertMsg
-                  (pkgs.lib.hasPrefix "/nix/store/" (
-                    builtins.unsafeDiscardStringContext (toString vm.fabro.iii.configFile)
-                  ))
-                  "fabro-vm: fabro.iii.configFile must be a /nix/store path (the unit reads its engine configuration from a read-only store path, requirements 4.9 and 7.8).";
-                assert pkgs.lib.assertMsg (!(vm.systemd.services.iii.serviceConfig ? EnvironmentFile))
-                  "fabro-vm: iii.service must not declare an EnvironmentFile (the unit carries no secret material).";
-                # Rendered engine configuration (spec
-                # `iii-engine-on-the-fabro-host`, task 4.5; design C3
-                # "Rendered configuration" and C5 "Guest assertions";
-                # requirements 5.1, 5.3–5.7, 7.9–7.11). Reads the evaluated
-                # `fabro.iii.config` value only — never the rendered YAML — so
-                # the check stays pure and needs no Linux builder.
-                assert pkgs.lib.assertMsg (builtins.length iiiConfigWorkers == 1)
-                  "fabro-vm: fabro.iii.config.workers must declare exactly one engine-lifecycle entry (iii-worker-manager, no project worker), got ${toString (builtins.length iiiConfigWorkers)} entries (requirements 5.1, 5.7, 7.9).";
-                assert pkgs.lib.assertMsg ((iiiConfigWorker.name or "") == "iii-worker-manager")
-                  "fabro-vm: fabro.iii.config.workers[0].name must be \"iii-worker-manager\", got \"${
-                    toString (iiiConfigWorker.name or null)
-                  }\" (requirements 5.1, 5.7).";
-                assert pkgs.lib.assertMsg ((iiiConfigWorker.config.host or "") == "127.0.0.1")
-                  "fabro-vm: fabro.iii.config.workers[0].config.host must be the loopback address \"127.0.0.1\", got \"${
-                    toString (iiiConfigWorker.config.host or null)
-                  }\" (requirements 5.3–5.5, 7.10).";
-                assert pkgs.lib.assertMsg ((iiiConfigWorker.config.port or null) == 49134)
-                  "fabro-vm: fabro.iii.config.workers[0].config.port must be 49134, got ${
-                    toString (iiiConfigWorker.config.port or null)
-                  } (requirements 5.3–5.4, 7.10).";
-                assert pkgs.lib.assertMsg (builtins.attrNames vm.fabro.iii.config == [ "workers" ])
-                  "fabro-vm: fabro.iii.config must declare only the `workers` key (no iii-stream, http-functions, sandbox, or module entry), got [ ${pkgs.lib.concatStringsSep " " (builtins.attrNames vm.fabro.iii.config)} ] (requirements 5.1, 5.6–5.7).";
-                assert pkgs.lib.assertMsg (iiiConfigNameCount == 1)
-                  "fabro-vm: the serialized fabro.iii.config must name iii-worker-manager exactly once (no added project worker), got ${toString iiiConfigNameCount} occurrences (requirements 5.1, 7.9).";
-                assert pkgs.lib.assertMsg (
-                  !(pkgs.lib.hasInfix "0.0.0.0" iiiConfigSerialized)
-                ) "fabro-vm: the serialized fabro.iii.config must not bind 0.0.0.0 (requirement 5.5).";
-                assert pkgs.lib.assertMsg (!(pkgs.lib.hasInfix ".ts.net" iiiConfigSerialized))
-                  "fabro-vm: the serialized fabro.iii.config must not bind a tailnet (.ts.net) address (requirements 5.4–5.5, 7.11).";
-                assert pkgs.lib.assertMsg (!(pkgs.lib.hasInfix "3112" iiiConfigSerialized))
-                  "fabro-vm: the serialized fabro.iii.config must not reference a non-engine port (3112) (requirements 5.4, 7.10).";
-                assert pkgs.lib.assertMsg vm.services.tailscale.enable
-                  "fabro-vm: services.tailscale must be enabled (tailnet node + service host).";
-                assert pkgs.lib.assertMsg (
-                  builtins.hasAttr "tailscale-oauth-secret" vm.sops.secrets
-                  && vm.services.tailscale.authKeyFile == vm.sops.secrets."tailscale-oauth-secret".path
-                ) "fabro-vm: the tailscale auth key must come from the sops store (tailscale-oauth-secret).";
-                assert pkgs.lib.assertMsg ((vm.services.tailscale.authKeyParameters.ephemeral or false) == true)
-                  "fabro-vm: tailscale must register the guest as an ephemeral node (a disconnected guest must not leave a stale tailnet record).";
-                assert pkgs.lib.assertMsg (
-                  vm.services.tailscale.extraUpFlags == [ "--advertise-tags=tag:fabro" ]
-                ) "fabro-vm: tailscale must register the guest as tag:fabro (the OAuth client's granted tag).";
-                assert pkgs.lib.assertMsg (
-                  builtins.elem "tailscaled-autoconnect.service" vm.systemd.services.tailscale-serve.after
-                  && builtins.elem "tailscaled-autoconnect.service" vm.systemd.services.tailscale-serve.requires
-                ) "fabro-vm: tailscale-serve must run after tailscaled registration completes.";
-                assert pkgs.lib.assertMsg
-                  (
-                    (vm.systemd.services.tailscale-serve.serviceConfig.Type or "") == "oneshot"
-                    && builtins.elem "multi-user.target" vm.systemd.services.tailscale-serve.wantedBy
-                  )
-                  "fabro-vm: tailscale-serve must stay a boot-enabled oneshot so the five handlers re-apply and converge on every boot (requirement 6.3).";
-                assert pkgs.lib.assertMsg (builtins.length serveExecStart == 5)
-                  "fabro-vm: tailscale-serve ExecStart must carry five serve entries (svc:fabro, svc:litellm, svc:opencode, svc:iii, then svc:iii-console), got ${toString (builtins.length serveExecStart)} (requirements 6.1, 6.4, 7.13).";
-                assert pkgs.lib.assertMsg
-                  (pkgs.lib.hasInfix "--service=svc:fabro --https=443 http://127.0.0.1:32276" serveText)
-                  "fabro-vm: tailscale-serve must keep the svc:fabro handler verbatim (--service=svc:fabro --https=443 http://127.0.0.1:32276; requirement 6.4).";
-                assert pkgs.lib.assertMsg
-                  (pkgs.lib.hasInfix "--service=svc:litellm --https=443 http://127.0.0.1:4000" serveText)
-                  "fabro-vm: tailscale-serve must keep the svc:litellm handler verbatim (--service=svc:litellm --https=443 http://127.0.0.1:4000; requirement 6.4).";
-                assert pkgs.lib.assertMsg
-                  (pkgs.lib.hasInfix "--service=svc:opencode --https=443 http://127.0.0.1:4096" serveText)
-                  "fabro-vm: tailscale-serve must keep the svc:opencode handler verbatim (--service=svc:opencode --https=443 http://127.0.0.1:4096; requirement 6.4).";
-                assert pkgs.lib.assertMsg
-                  (pkgs.lib.hasInfix "--service=svc:iii --https=443 http://127.0.0.1:49134" serveText)
-                  "fabro-vm: tailscale-serve must advertise the svc:iii handler at --https=443 http://127.0.0.1:49134 (requirements 6.1, 6.2, 6.8, 7.12).";
-                assert pkgs.lib.assertMsg
-                  (pkgs.lib.hasInfix "--service=svc:iii-console --https=443 http://127.0.0.1:3113" serveText)
-                  "fabro-vm: tailscale-serve must advertise the svc:iii-console handler at --https=443 http://127.0.0.1:3113.";
-                assert pkgs.lib.assertMsg
-                  (pkgs.lib.hasInfix "--service=svc:iii-console" (pkgs.lib.last serveExecStart))
-                  "fabro-vm: the svc:iii-console serve entry must be the last tailscale-serve ExecStart entry, after svc:fabro, svc:litellm, svc:opencode, and svc:iii.";
-                assert pkgs.lib.assertMsg (serveEnginePortCount == 1)
-                  "fabro-vm: tailscale-serve ExecStart must reference port 49134 exactly once (the svc:iii handler), got ${toString serveEnginePortCount} (requirements 6.1, 6.8, 7.12).";
-                assert pkgs.lib.assertMsg (serveConsolePortCount == 1)
-                  "fabro-vm: tailscale-serve ExecStart must reference port 3113 exactly once (the svc:iii-console handler), got ${toString serveConsolePortCount}.";
-                assert pkgs.lib.assertMsg
-                  (vm.systemd.services ? tailscale-reconcile && vm.systemd.timers ? tailscale-reconcile)
-                  "fabro-vm: tailscale-reconcile must define both the oneshot service and its timer (the ephemeral node can be reaped while the guest stays up).";
-                assert pkgs.lib.assertMsg
-                  (
-                    (reconcileUnit.serviceConfig.Type or "") == "oneshot"
-                    && builtins.elem "tailscaled.service" (reconcileUnit.after or [ ])
-                    && builtins.elem "tailscaled.service" (reconcileUnit.wants or [ ])
-                  )
-                  "fabro-vm: tailscale-reconcile.service must be a oneshot that starts after and wants tailscaled.service.";
-                assert pkgs.lib.assertMsg (pkgs.lib.hasInfix "fabro-tailscale-reconcile" reconcileExec)
-                  "fabro-vm: tailscale-reconcile.service must run the fabro-tailscale-reconcile script.";
-                assert pkgs.lib.assertMsg (
-                  pkgs.lib.hasInfix "--auth-key-file ${vm.sops.secrets."tailscale-oauth-secret".path}" reconcileExec
-                  && pkgs.lib.hasInfix "--tag tag:fabro" reconcileExec
-                ) "fabro-vm: tailscale-reconcile.service must re-register with the sops OAuth key and tag:fabro.";
-                assert pkgs.lib.assertMsg (
-                  (reconcileTimerConfig.Unit or "") == "tailscale-reconcile.service"
-                  && (reconcileTimerConfig.OnBootSec or "") == "2min"
-                  && (reconcileTimerConfig.OnUnitInactiveSec or "") == "2min"
-                  && (reconcileTimerConfig.AccuracySec or "") == "30s"
-                  && builtins.elem "timers.target" (reconcileTimer.wantedBy or [ ])
-                ) "fabro-vm: tailscale-reconcile.timer must run at boot and every two minutes from timers.target.";
+                # The `iii` engine/supervisor and Tailscale network assertion
+                # families live in checks/integration/fabro-vm/{iii,network}.nix;
+                # the console and project families stay inline for task 42.
+                assert builtins.all (assertion: assertion) (
+                  fabroVmIntegration.mkIiiAssertions { guest = vm; }
+                );
+                assert builtins.all (assertion: assertion) (
+                  fabroVmIntegration.mkNetworkAssertions { guest = vm; }
+                );
+
                 # The console project unit (configurations/fabro-vm/
                 # iii-console.nix): one Compose project named `console` with the
                 # pinned ade worker, connected to the existing loopback engine
