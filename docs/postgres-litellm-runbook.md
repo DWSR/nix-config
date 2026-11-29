@@ -16,11 +16,11 @@ their expected observations.
 | Cluster data directory (`PGDATA`) | `/var/lib/postgresql/18` | Owned by the `postgres` account. A switch reuses it, so databases, roles, and rows survive; nothing in this configuration drops an object. |
 | Socket directory (`unix_socket_directories`) | `/run/postgresql` | The cluster's only endpoint. `/run/postgresql/.s.PGSQL.5432` exists while the server runs; the directory is tmpfs and recreated at boot. `listen_addresses` is the empty string, so port 5432 is configured but never bound. |
 | LiteLLM state directory (`services.litellm.stateDir`) | `/var/lib/litellm` | The proxy's `HOME`, `StateDirectory=litellm`, and the parent of `ui/` (admin UI runtime files), `tiktoken-cache/`, and `chatgpt/auth.json` (the operator's ChatGPT OAuth credential). It persists across switches and reboots. |
-| Declaration surface | `config.fabro.postgres` | The only source of workload databases, roles, extensions, grants, and schema-init units. The option tree is declared in `configurations/fabro-vm/postgres.nix`. |
+| Declaration surface | `config.fabro.postgres` | The only source of workload databases, roles, extensions, grants, and schema-init units. The option tree is declared in `flakes/fabro-vm/postgres.nix`. |
 | Current LiteLLM declarations | `flakes/litellm/litellm-db.nix` | Declares the `litellm` database, `litellm_migrator` and `litellm_app`, the grants, and `litellm-db-init.service`. A future workload adds its own `fabro.postgres` fragment in its module. |
 
 `fabro.postgres` is one option tree, not one file: the interface lives in
-`configurations/fabro-vm/postgres.nix`, the guest's populated declaration
+`flakes/fabro-vm/postgres.nix`, the guest's populated declaration
 lives in `flakes/litellm/litellm-db.nix`, and a new workload adds
 its fragment to that workload's module. There is no second declaration
 source. `fabro.postgres` is projected into
