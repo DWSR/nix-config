@@ -49,7 +49,7 @@ pkgs.runCommand "litellm-db-init"
     DECLARED_ROLES = pkgs.lib.concatStringsSep " " roleNames;
 
     PG_BINDIR = "${postgresql}/bin";
-    CLUSTER_SH = "${../../flakes/fabro-vm/tests/postgres-scratch/cluster.sh}";
+    CLUSTER_SH = "${../postgres-scratch/cluster.sh}";
   }
   ''
     if ! bash ${./run.sh}; then
