@@ -1,5 +1,5 @@
 # The `software-factory` iii Compose project on the fabro host: the first
-# project worker is the pinned `llm-router` binary (overlays/iii-workers.nix),
+# project worker is the pinned `llm-router` binary (flakes/fabro-vm/overlays/iii-workers.nix),
 # configured to route through the loopback LiteLLM proxy. LiteLLM is
 # OpenAI-compatible, so the provider is the pinned `provider-openai` worker
 # pointed at LiteLLM's Chat Completions endpoint (`/v1/chat/completions`; any
@@ -16,7 +16,7 @@
 #
 # The same project runs the evaluation pair: the pinned `judge` hub and a
 # source-built `judge-openai` provider whose fixed OpenAI Decisions endpoint
-# is patched to LiteLLM's `/v1/decisions` (overlays/iii.nix). judge-openai
+# is patched to LiteLLM's `/v1/decisions` (flakes/fabro-vm/overlays/iii.nix). judge-openai
 # authenticates to LiteLLM with the unit's `OPENAI_API_KEY` (the LiteLLM
 # master key); the gateway owns the upstream ChatGPT subscription token.
 # The hub's default provider is `openai`, so callers reach it through
@@ -169,7 +169,7 @@ let
 
       # `judge-openai` is built from the pinned 0.4.1 source with its fixed
       # OpenAI Decisions endpoint patched to LiteLLM's `/v1/decisions`
-      # (overlays/iii.nix). It authenticates to the loopback proxy with the
+      # (flakes/fabro-vm/overlays/iii.nix). It authenticates to the loopback proxy with the
       # LiteLLM master key from the unit's sops environment; LiteLLM owns
       # the upstream ChatGPT subscription token.
       judge-openai = {
@@ -272,7 +272,7 @@ in
       default = pkgs.judgeOpenAiLitellm;
       description = ''
         Source-built `judge-openai` provider whose fixed Decisions endpoint is
-        compiled as LiteLLM's `/v1/decisions` URL (overlays/iii.nix).
+        compiled as LiteLLM's `/v1/decisions` URL (flakes/fabro-vm/overlays/iii.nix).
       '';
     };
 

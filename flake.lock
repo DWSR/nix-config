@@ -1598,7 +1598,8 @@
         "sops-nix": "sops-nix",
         "stylix": "stylix",
         "treefmt-nix": "treefmt-nix_4",
-        "uv2nix": "uv2nix"
+        "uv2nix": "uv2nix",
+        "area-fabro-vm": "area-fabro-vm"
       }
     },
     "rsync34": {
@@ -1935,6 +1936,28 @@
         "repo": "uv2nix",
         "type": "github"
       }
+    },
+    "area-fabro-vm": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nixpkgs-unstable": [
+          "nixpkgs-unstable"
+        ],
+        "packages": [
+          "area-packages"
+        ]
+      },
+      "locked": {
+        "path": "./flakes/fabro-vm",
+        "type": "path"
+      },
+      "original": {
+        "path": "./flakes/fabro-vm",
+        "type": "path"
+      },
+      "parent": []
     }
   },
   "root": "root",

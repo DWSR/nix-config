@@ -10,7 +10,7 @@ let
   macosDesktop = inputs.area-macos-desktop.overlays.hammerspoon;
   litestream = inputs.area-sqlite-backup.overlays.litestream;
   agentmemory = inputs.area-agentmemory.overlays.agentmemory;
-  iii = import ./iii.nix { };
+  iii = inputs.area-fabro-vm.overlays.iii;
   omlx = inputs.area-omlx.overlays.omlx;
   fabro = inputs.area-fabro.overlays.fabro;
   litellmDb = inputs.area-litellm.overlays.litellm-db;

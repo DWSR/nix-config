@@ -288,6 +288,7 @@ class FlakeScopeTests(unittest.TestCase):
         pi_checks = ["pi-module-fixture", "pi-packages-fixture"]
         builders_checks = ["builder-roles-fixture", "lima-vm-fixture"]
         fabro_checks = ["fabro-service", "fabro-tailscale-reconcile"]
+        fabro_vm_checks = ["fabro-service-fixture", "iii-packages"]
         opencode_darwin = [
             "opencode-cost-diagnosis-tests",
             "opencode-nono-audit-tests",
@@ -353,6 +354,10 @@ class FlakeScopeTests(unittest.TestCase):
                     "aarch64-linux": fabro_checks,
                     "x86_64-darwin": fabro_checks,
                 },
+                "fabro-vm": {
+                    "aarch64-darwin": fabro_vm_checks,
+                    "aarch64-linux": fabro_vm_checks,
+                },
                 "opencode": {
                     "aarch64-darwin": opencode_darwin,
                     "aarch64-linux": opencode_linux,
@@ -414,6 +419,7 @@ class FlakeScopeTests(unittest.TestCase):
                 "agentmemory": ["packages"],
                 "builders": ["packages"],
                 "fabro": ["packages"],
+                "fabro-vm": ["packages"],
                 "fly": [],
                 "home-base": ["packages"],
                 "litellm": ["packages"],
@@ -441,11 +447,11 @@ class FlakeScopeTests(unittest.TestCase):
         report = json.loads(result.stdout)
         self.assertEqual(report["status"], "pass", report["failures"])
         self.assertEqual([area["id"] for area in report["areas"]],
-                         ["agentmemory", "builders", "fabro", "fly", "home-base", "litellm",
+                         ["agentmemory", "builders", "fabro", "fabro-vm", "fly", "home-base", "litellm",
                           "macos-desktop", "mcp", "nixvim", "omlx", "opencode", "packages", "pi",
                           "sdd", "sqlite-backup"])
-        self.assertEqual(report["checked"]["locks"], 15)
-        self.assertEqual(report["checked"]["manifests"], 15)
+        self.assertEqual(report["checked"]["locks"], 16)
+        self.assertEqual(report["checked"]["manifests"], 16)
         self.assertEqual(report["failures"], [])
 
     def test_cli_validate_fixture_fails_by_name_with_json_report(self):
