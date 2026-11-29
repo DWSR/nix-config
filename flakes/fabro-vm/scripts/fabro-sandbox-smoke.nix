@@ -2,9 +2,9 @@
 # fabro-sandbox-smoke: prove the repo-built sandbox image runs in the guest's
 # local Podman store and reaches the host Nix store and Nix daemon.
 #
-# The loader (scripts/fabro-sandbox-image-load.nix) loads the image and records
-# its content digest to /run/fabro-sandbox/digest; the reconciler
-# (scripts/fabro-sandbox-env-reconcile.nix) points Fabro's `default`
+# The loader (./fabro-sandbox-image-load.nix) loads the image and records its
+# content digest to /run/fabro-sandbox/digest; the reconciler
+# (./fabro-sandbox-env-reconcile.nix) points Fabro's `default`
 # environment at `<name>@<digest>`. This check is the runtime counterpart: it
 # runs the image by digest — proving the immutable reference resolves — and
 # probes the things the image and the host-store mounts must provide

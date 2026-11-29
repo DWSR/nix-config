@@ -51,9 +51,11 @@ in
     areaFabroVm.nixosModules.fabro
     # The repo-owned sandbox image (fabro.sandboxImage: the nix-snapshotter
     # OCI archive) that becomes Fabro's `default` environment image, plus
-    # the loader unit that publishes it into the local Podman store.
-    ./sandbox-image.nix
-    ./sandbox.nix
+    # the loader unit that publishes it into the local Podman store. Both are
+    # exported by the fabro-vm area; the guest below binds its sops template,
+    # prewarmed flake inputs, and Podman policy.
+    areaFabroVm.nixosModules.sandbox-image
+    areaFabroVm.nixosModules.sandbox
     ./darwin-dispatch.nix
     areaLitellm.nixosModules.litellm
     # The reusable `fabro.postgres` declaration surface exported by the

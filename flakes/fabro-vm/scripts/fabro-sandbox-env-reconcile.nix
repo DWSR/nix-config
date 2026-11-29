@@ -2,7 +2,7 @@
 # fabro-sandbox-env-reconcile: keep Fabro's persisted `default` environment
 # pointing at the sandbox image the guest just loaded.
 #
-# The loader (scripts/fabro-sandbox-image-load.nix) records the image's
+# The loader (./fabro-sandbox-image-load.nix) records the image's
 # content digest to /run/fabro-sandbox/digest. This script reads that digest,
 # forms the immutable reference `<name>@<digest>`, and reconciles Fabro's
 # `default` environment to it through the environments API:

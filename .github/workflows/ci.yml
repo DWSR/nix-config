@@ -455,8 +455,22 @@ jobs:
             ]
           },
           "fabro-vm": {
-            "aarch64-darwin": ["boot-image-fixture", "fabro-service-fixture", "iii-packages"],
-            "aarch64-linux": ["boot-image-fixture", "fabro-service-fixture", "iii-packages"]
+            "aarch64-darwin": [
+              "boot-image-fixture",
+              "fabro-service-fixture",
+              "iii-packages",
+              "sandbox-loader-fixture",
+              "sandbox-pin-fixture",
+              "sandbox-rules-fixture"
+            ],
+            "aarch64-linux": [
+              "boot-image-fixture",
+              "fabro-service-fixture",
+              "iii-packages",
+              "sandbox-loader-fixture",
+              "sandbox-pin-fixture",
+              "sandbox-rules-fixture"
+            ]
           },
           "opencode": {
             "aarch64-darwin": [

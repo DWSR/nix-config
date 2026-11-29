@@ -607,8 +607,10 @@ The Linux package build needs a Linux builder:
 nix build .#packages.aarch64-linux.kiro-spec
 ```
 
-The sandbox image test runs the Node test directly:
+The sandbox tests run through the area flake checks:
 
 ```sh
-node --test tests/fabro-sandbox/image.test.js
+nix build --no-link 'path:.?dir=flakes/fabro-vm#checks.aarch64-darwin.sandbox-rules-fixture'
+nix build --no-link 'path:.?dir=flakes/fabro-vm#checks.aarch64-darwin.sandbox-loader-fixture'
+nix build --no-link 'path:.?dir=flakes/fabro-vm#checks.aarch64-darwin.sandbox-pin-fixture'
 ```

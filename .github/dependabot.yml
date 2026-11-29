@@ -43,7 +43,7 @@ updates:
       - /flakes/home-base/tests/git-clone-isolation
       - /flakes/omlx/tests/omlx-service
       - /tests/fabro-darwin-builds
-      - /tests/fabro-sandbox
+      - /flakes/fabro-vm/tests/sandbox
       - /flakes/fabro/tests/fabro-service
       - /flakes/fabro/tests/fabro-tailscale
       - /tests/lima-vm

@@ -245,8 +245,8 @@ test('sandbox wiring retains exactly the shared store, daemon socket, and tmpfs 
 
 test('sandbox image uses the host Nix daemon and contains no builder trust or tailnet wiring', () => {
   const { imageEnv, wiringText } = evaluateGuest();
-  const sandboxSource = fs.readFileSync(path.join(repoRoot, 'configurations/fabro-vm/sandbox.nix'), 'utf8');
-  const imageSource = fs.readFileSync(path.join(repoRoot, 'configurations/fabro-vm/sandbox-image.nix'), 'utf8');
+  const sandboxSource = fs.readFileSync(path.join(repoRoot, 'flakes/fabro-vm/sandbox.nix'), 'utf8');
+  const imageSource = fs.readFileSync(path.join(repoRoot, 'flakes/fabro-vm/sandbox-image.nix'), 'utf8');
 
   assert.ok(imageEnv.includes('NIX_REMOTE=daemon'));
   assertSandboxBoundary({ wiringText, sandboxSource, imageSource });

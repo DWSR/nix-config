@@ -2,8 +2,9 @@
 # environment (spec `nix-built-container-for-default-fabro-environmen`).
 #
 # `fabro.sandboxImage.archive` is the OCI archive built with the pinned
-# `nix-snapshotter` input (the overlay applied in flake.nix supplies
-# `pkgs.nix-snapshotter`). The archive is a store-path *manifest*: its layers
+# `nix-snapshotter` input (root's guest package set applies its overlay to
+# supply `pkgs.nix-snapshotter`; the area fixture supplies a neutral stand-in
+# for wiring checks). The archive is a store-path *manifest*: its layers
 # hold empty `/nix/store/<path>` mountpoints plus rootfs symlinks, and the
 # real content is supplied by the host `/nix/store` bind mount declared in
 # ./sandbox.nix. It is `aarch64-linux` and therefore built on the guest; the
