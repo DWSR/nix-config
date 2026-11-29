@@ -33,10 +33,10 @@
     inputs.area-builders.homeManagerModules.lima-vm
     inputs.area-builders.homeManagerModules.lima-linux-builder
     inputs.area-litellm.homeManagerModules.litellm
-    ./opencode-cost-diagnosis.nix
+    inputs.area-opencode.homeManagerModules.opencode-cost-diagnosis
     inputs.area-opencode.homeManagerModules.opencode-nono
-    ./opencode-nono-audit.nix
-    ./opencode-rtk.nix
+    inputs.area-opencode.homeManagerModules.opencode-nono-audit
+    inputs.area-opencode.homeManagerModules.opencode-rtk
     inputs.area-opencode.homeManagerModules.opencode
     inputs.area-pi.homeManagerModules.pi
     ./session-compaction.nix

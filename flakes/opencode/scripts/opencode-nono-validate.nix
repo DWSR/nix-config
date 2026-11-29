@@ -24,7 +24,7 @@
   /nix in a build sandbox) is a non-fatal `[validate-skip: ...]`, so the gate
   is host-effective without false-failing in constrained environments.
 
-  Structural template: scripts/rtk-opencode-smoke-test.nix (the `fail()`
+  Structural template: flakes/opencode/scripts/rtk-opencode-smoke-test.nix (the `fail()`
   idiom, `--help`/`--version` short-circuit, env-var inputs).
 
   The pinned `nono` is referenced via `runtimeInputs`, so `nono profile

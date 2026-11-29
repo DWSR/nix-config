@@ -34,7 +34,7 @@ and both Darwin iii-engine releases are covered by
 | `tests/agentmemory-opencode/backend-selection.test.js` | `index.js` exercised the retired backend selector and rollback mode. | Removed from the runner; matrix, host-render and preflight tests cover the sole AgentMemory path. |
 | `tests/session-compaction/cavemem-context-source.test.ts` | Tested the removed `fetchCavememContext` subprocess. | Removed; automatic/manual and threshold tests still cover native compaction. |
 | `tests/session-compaction/integration/augmentation-disabled.test.ts` | `index.js` ran the removed augmentation hook's disabled branch. | Replaced in the feature runner by native automatic and manual integration flows. |
-| `tests/opencode-nono-audit/fixtures/cavemem-data.db` | Optional `--cavemem-db` source tests and `make-fixtures.js` generation. | Fixture generation and optional-source assertions removed; audit-sources, capabilities, CLI, and end-to-end tests retain session-only coverage. |
+| `flakes/opencode/tests/opencode-nono-audit/fixtures/cavemem-data.db` | Optional `--cavemem-db` source tests and `make-fixtures.js` generation. | Fixture generation and optional-source assertions removed; audit-sources, capabilities, CLI, and end-to-end tests retain session-only coverage. |
 
 The nono audit still has its flake app, Home Manager package, OpenCode SQLite
 reader, partial-on-drift behavior, redaction, reports, and tests. The Obsidian

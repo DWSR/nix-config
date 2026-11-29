@@ -13,7 +13,7 @@
   (Tasks 2.1/2.2) actually lets opencode start under Seatbelt (R6.4). This is
   the authoritative startup check that the grant reconstruction works.
 
-  Structural template: scripts/rtk-opencode-smoke-test.nix (the `fail()`
+  Structural template: flakes/opencode/scripts/rtk-opencode-smoke-test.nix (the `fail()`
   idiom, `--help`/`--version` short-circuit, `one_line`, env-var inputs).
 
   The bare opencode binary — NOT the outer launcher — runs inside nono: nono
