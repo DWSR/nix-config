@@ -21,9 +21,9 @@ export SCRATCH_ROOT
 mkdir -p "$SCRATCH_ROOT"
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=../../flakes/fabro-vm/tests/postgres-scratch/cluster.sh
+# shellcheck source=../postgres-scratch/cluster.sh
 # shellcheck disable=SC1091
-. "${CLUSTER_SH:-$SCRIPT_DIR/../../flakes/fabro-vm/tests/postgres-scratch/cluster.sh}"
+. "${CLUSTER_SH:-$SCRIPT_DIR/../postgres-scratch/cluster.sh}"
 
 # The guest's declared identities and the pinned LiteLLM schema the check
 # expects the installed script to apply. The names below must appear in
