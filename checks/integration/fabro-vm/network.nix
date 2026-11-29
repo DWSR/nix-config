@@ -2,10 +2,10 @@
 # actual Fabro guest: the sops-backed ephemeral tag:fabro registration, the
 # boot oneshot that re-applies the five Serve handlers, and the two-minute
 # reconcile timer. The function takes the evaluated
-# `nixosConfigurations.fabro-vm.config`; `flake.nix` keeps the
-# `fabro-vm-guest-eval` selector and composes this family after the `iii`
-# engine family and before the remaining legacy assertions, preserving the
-# original assertion order.
+# `nixosConfigurations.fabro-vm.config`; `default.nix` composes this family
+# after the `iii` engine family and before the project, OpenCode, and sandbox
+# families, preserving the original assertion order, and `flake.nix` keeps the
+# `fabro-vm-guest-eval` selector.
 { pkgs }:
 { guest }:
 let

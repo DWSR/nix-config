@@ -1,9 +1,8 @@
 # Persistence assertions for the actual Fabro guest. The guest's
 # `/var/lib/fabro` entry must use the mount tag the personal host's Lima module
 # computes, and the Fabro service must get ReadWritePaths/RequiresMountsFor on
-# the same share. `flake.nix` keeps the `fabro-vm-guest-eval` selector and
-# concatenates these segments with the remaining legacy assertions in their
-# original order.
+# the same share. `default.nix` composes these segments in the original
+# assertion order and `flake.nix` keeps the `fabro-vm-guest-eval` selector.
 { pkgs }:
 let
   inherit (pkgs) lib;

@@ -2,10 +2,10 @@
 # `systemd.services.opencode` unit, its DynamicUser/StateDirectory and
 # PATH/credential wiring, the sops env and signing-key bindings, and the
 # deliberate absence of mcpproxy. The function takes the evaluated
-# `nixosConfigurations.fabro-vm.config`; `flake.nix` keeps the
-# `fabro-vm-guest-eval` selector and composes this family after the project
-# family and before the remaining inline sandbox assertions, preserving the
-# original assertion order.
+# `nixosConfigurations.fabro-vm.config`; `default.nix` composes this family
+# after the project family and before the sandbox family, preserving the
+# original assertion order, and `flake.nix` keeps the
+# `fabro-vm-guest-eval` selector.
 { pkgs }:
 { guest }:
 let

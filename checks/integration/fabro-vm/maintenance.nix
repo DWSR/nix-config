@@ -1,8 +1,8 @@
 # Store and container-store maintenance assertions for the actual Fabro guest:
 # the generated nix-gc/nix-optimise timers and the podman prune oneshot+timer,
 # including the engine enablement and flags those generated units depend on.
-# `flake.nix` keeps the `fabro-vm-guest-eval` selector and concatenates this
-# family with the remaining legacy assertions in its original order.
+# `default.nix` composes this family in the original assertion order and
+# `flake.nix` keeps the `fabro-vm-guest-eval` selector.
 { pkgs }:
 { guest }:
 let

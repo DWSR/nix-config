@@ -1,7 +1,7 @@
 # Lima access assertions for the actual Fabro guest. The function takes the
-# evaluated `nixosConfigurations.fabro-vm.config`; `flake.nix` keeps the
-# `fabro-vm-guest-eval` selector and concatenates this family with the
-# remaining legacy assertions in its original order.
+# evaluated `nixosConfigurations.fabro-vm.config`; `default.nix` composes this
+# family in the original assertion order and `flake.nix` keeps the
+# `fabro-vm-guest-eval` selector.
 { pkgs }:
 { guest }:
 let

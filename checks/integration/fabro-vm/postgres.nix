@@ -3,10 +3,10 @@
 # roles and databases, the peer-authentication rules, the pinned extensions,
 # and the absence of any TCP, firewall, or Tailscale Serve exposure. The
 # function takes the evaluated `nixosConfigurations.fabro-vm.config`;
-# `flake.nix` keeps the `fabro-vm-guest-eval` selector and concatenates this
-# family with the remaining legacy assertions in its original order. The
-# LiteLLM-specific database, schema-initialization, gateway, and routing
-# assertions live in checks/integration/fabro-vm/litellm.nix.
+# `default.nix` composes this family in the original assertion order and
+# `flake.nix` keeps the `fabro-vm-guest-eval` selector. The LiteLLM-specific
+# database, schema-initialization, gateway, and routing assertions live in
+# checks/integration/fabro-vm/litellm.nix.
 { pkgs }:
 { guest }:
 let

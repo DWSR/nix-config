@@ -1916,192 +1916,19 @@
               limaMountTags =
                 self.darwinConfigurations."Brandons-MacBook-Pro".config.home-manager.users."brandonmcnama".virtualisation.limaVM._mountTags;
 
-              # The generic PostgreSQL cluster, role, socket, and extension
-              # assertions live in checks/integration/fabro-vm/postgres.nix;
-              # the LiteLLM workload assertions live in
-              # checks/integration/fabro-vm/litellm.nix; the `iii` engine,
-              # Tailscale network, project, and OpenCode web families live in
-              # checks/integration/fabro-vm/{iii,network,projects,opencode}.nix.
-              # Lima, maintenance, persistence, boot/platform, Fabro
-              # service/secrets, and the families above are composed below;
-              # the sandbox/image/load/prewarm assertions stay inline for task 43.
+              # Every assertion family lives in checks/integration/fabro-vm/
+              # and `mkGuestAssertions` composes them in the original order.
+              # This selector asserts that aggregate and writes the guest
+              # facts report; the report string below stays byte-identical.
               guestReport =
                 assert builtins.all (assertion: assertion) (
-                  fabroVmIntegration.mkLimaAssertions { guest = vm; }
-                );
-                assert pkgs.lib.assertMsg (builtins.elem "nix-command" (
-                  vm.nix.settings.experimental-features or [ ]
-                )) "fabro-vm: guest nix must enable the nix-command experimental feature.";
-                assert pkgs.lib.assertMsg (builtins.elem "flakes" (
-                  vm.nix.settings.experimental-features or [ ]
-                )) "fabro-vm: guest nix must enable the flakes experimental feature.";
-                assert builtins.all (assertion: assertion) (
-                  fabroVmIntegration.mkMaintenanceAssertions { guest = vm; }
-                );
-                assert builtins.all (assertion: assertion) (
-                  fabroVmIntegration.mkServiceAssertions {
+                  fabroVmIntegration.mkGuestAssertions {
                     guest = vm;
                     guestPkgs = self.nixosConfigurations.fabro-vm.pkgs;
-                  }
-                );
-                assert builtins.all (assertion: assertion) (
-                  fabroVmIntegration.mkStateShareAssertions {
-                    guest = vm;
                     hostMountTags = limaMountTags;
-                  }
-                );
-                assert builtins.all (assertion: assertion) (
-                  fabroVmIntegration.mkSecretsAssertions { guest = vm; }
-                );
-                assert builtins.all (assertion: assertion) (
-                  fabroVmIntegration.mkStateMountAssertions { guest = vm; }
-                );
-                assert builtins.all (assertion: assertion) (
-                  fabroVmIntegration.mkBootAssertions { guest = vm; }
-                );
-                assert builtins.all (assertion: assertion) (
-                  fabroVmIntegration.mkLitellmEnvironmentAssertions { guest = vm; }
-                );
-                # The shared PostgreSQL cluster, role, socket, and extension
-                # assertions live in checks/integration/fabro-vm/postgres.nix;
-                # the LiteLLM workload assertions follow in
-                # checks/integration/fabro-vm/litellm.nix.
-                assert builtins.all (assertion: assertion) (
-                  fabroVmIntegration.mkPostgresAssertions { guest = vm; }
-                );
-                assert builtins.all (assertion: assertion) (
-                  fabroVmIntegration.mkLitellmAssertions {
-                    guest = vm;
-                    guestPkgs = self.nixosConfigurations.fabro-vm.pkgs;
                     catalog = inputs.area-litellm.lib.catalog;
                   }
                 );
-                assert pkgs.lib.assertMsg
-                  (
-                    pkgs.lib.hasInfix "GITHUB_TOKEN=" vm.sops.templates."fabro-env".content
-                    && pkgs.lib.hasInfix vm.sops.placeholder."github-token" vm.sops.templates."fabro-env".content
-                  )
-                  "fabro-vm: the fabro env template must export GITHUB_TOKEN from the sops store (the token-strategy GitHub integration).";
-                assert pkgs.lib.assertMsg (
-                  vm.sops.templates."fabro-env".restartUnits == [ "fabro.service" ]
-                  && vm.sops.templates."litellm-env".restartUnits == [ "litellm.service" ]
-                ) "fabro-vm: sops templates must restart their consumers when the rendered values change.";
-                # The `iii` engine/supervisor and Tailscale network assertion
-                # families live in checks/integration/fabro-vm/{iii,network}.nix.
-                assert builtins.all (assertion: assertion) (
-                  fabroVmIntegration.mkIiiAssertions { guest = vm; }
-                );
-                assert builtins.all (assertion: assertion) (
-                  fabroVmIntegration.mkNetworkAssertions { guest = vm; }
-                );
-
-                # The project family covers the console and software-factory
-                # Compose projects; the OpenCode web family follows. Compose
-                # them in the original order, before the inline sandbox
-                # assertions.
-                assert builtins.all (assertion: assertion) (
-                  fabroVmIntegration.mkProjectAssertions {
-                    guest = vm;
-                    guestPkgs = self.nixosConfigurations.fabro-vm.pkgs;
-                  }
-                );
-                assert builtins.all (assertion: assertion) (
-                  fabroVmIntegration.mkOpencodeAssertions { guest = vm; }
-                );
-                # Sandbox image and its guest wiring (nix-built-container-for-
-                # default-fabro-environmen spec, task 7.2; design "Repository
-                # Checks → Implementation Notes"; requirements 6.1, 6.2). Each
-                # assertion names the missing or misconfigured element, so a
-                # regression fails evaluation with an actionable message.
-                assert pkgs.lib.assertMsg vm.fabro.sandboxImage.enable
-                  "fabro-vm: fabro.sandboxImage.enable must be true (the repo-owned sandbox image is the default environment image).";
-                assert pkgs.lib.assertMsg (vm.systemd.services ? "fabro-sandbox-image-load")
-                  "fabro-vm: systemd.services.\"fabro-sandbox-image-load\" must be defined (the sandbox image loader).";
-                assert pkgs.lib.assertMsg (
-                  vm.systemd.services."fabro-sandbox-image-load".serviceConfig.Type == "oneshot"
-                ) "fabro-vm: the sandbox image loader must be a oneshot unit.";
-                assert pkgs.lib.assertMsg
-                  (
-                    let
-                      execStart = toString vm.systemd.services."fabro-sandbox-image-load".serviceConfig.ExecStart;
-                      archive = builtins.unsafeDiscardStringContext (toString vm.fabro.sandboxImage.archive);
-                      digest = builtins.unsafeDiscardStringContext (toString vm.fabro.sandboxImage.digest);
-                    in
-                    pkgs.lib.hasInfix archive execStart && pkgs.lib.hasInfix digest execStart
-                  )
-                  "fabro-vm: the sandbox image loader's ExecStart must embed the archive and digest store paths (so a contents change reloads the image).";
-                assert pkgs.lib.assertMsg
-                  (builtins.elem "fabro-sandbox-image-load.service" vm.systemd.services.fabro.after)
-                  "fabro-vm: fabro.service must start after the sandbox image loader.";
-                assert pkgs.lib.assertMsg
-                  (builtins.elem "fabro-sandbox-image-load.service" vm.systemd.services.fabro.wants)
-                  "fabro-vm: fabro.service must want the sandbox image loader (the image is loaded before Fabro uses it).";
-                # The keeper container re-pins the loaded image against the
-                # hourly `podman system prune -af --volumes` reaper (autoPrune
-                # above): the image is only referenced transiently while Fabro
-                # creates sandbox containers, so without a running reference
-                # the reaper deletes it between runs and the next run's docker
-                # provider fails pulling `localhost/fabro-sandbox`.
-                assert pkgs.lib.assertMsg (vm.systemd.services ? "fabro-sandbox-image-keep")
-                  "fabro-vm: systemd.services.\"fabro-sandbox-image-keep\" must be defined (the keeper that pins the loaded sandbox image).";
-                assert pkgs.lib.assertMsg
-                  (
-                    vm.systemd.services."fabro-sandbox-image-keep".serviceConfig.Type == "simple"
-                    && vm.systemd.services."fabro-sandbox-image-keep".serviceConfig.Restart == "always"
-                  )
-                  "fabro-vm: the sandbox image keeper must be a restarting service (a running container pins the image against `podman system prune -a --volumes`).";
-                assert pkgs.lib.assertMsg (
-                  builtins.elem "fabro-sandbox-image-load.service"
-                    vm.systemd.services."fabro-sandbox-image-keep".after
-                  &&
-                    builtins.elem "fabro-sandbox-image-load.service"
-                      vm.systemd.services."fabro-sandbox-image-keep".requires
-                ) "fabro-vm: the sandbox image keeper must start after and require the sandbox image loader.";
-                assert pkgs.lib.assertMsg
-                  (
-                    let
-                      execStart = toString vm.systemd.services."fabro-sandbox-image-keep".serviceConfig.ExecStart;
-                      digest = builtins.unsafeDiscardStringContext (toString vm.fabro.sandboxImage.digest);
-                    in
-                    pkgs.lib.hasInfix digest execStart
-                  )
-                  "fabro-vm: the sandbox image keeper's ExecStart must embed the digest store path (so a contents change restarts the keeper on the new digest).";
-                assert pkgs.lib.assertMsg (vm.systemd.services ? "fabro-sandbox-env")
-                  "fabro-vm: systemd.services.\"fabro-sandbox-env\" must be defined (the default-environment reconciler).";
-                assert pkgs.lib.assertMsg (
-                  vm.systemd.services."fabro-sandbox-env".serviceConfig.Type == "oneshot"
-                ) "fabro-vm: the default-environment reconciler must be a oneshot unit.";
-                assert pkgs.lib.assertMsg
-                  (
-                    builtins.elem "fabro.service" vm.systemd.services."fabro-sandbox-env".after
-                    && builtins.elem "fabro-sandbox-image-load.service" vm.systemd.services."fabro-sandbox-env".after
-                  )
-                  "fabro-vm: the default-environment reconciler must start after fabro.service and the sandbox image loader.";
-                assert pkgs.lib.assertMsg
-                  (
-                    builtins.elem "fabro.service" vm.systemd.services."fabro-sandbox-env".requires
-                    && builtins.elem "fabro-sandbox-image-load.service" vm.systemd.services."fabro-sandbox-env".requires
-                  )
-                  "fabro-vm: the default-environment reconciler must require fabro.service and the sandbox image loader.";
-                assert pkgs.lib.assertMsg
-                  (
-                    vm.systemd.services."fabro-sandbox-env".serviceConfig.EnvironmentFile
-                    == vm.sops.templates."fabro-env".path
-                  )
-                  "fabro-vm: the default-environment reconciler must consume the sops fabro-env template (FABRO_DEV_TOKEN).";
-                assert pkgs.lib.assertMsg
-                  (
-                    let
-                      mounts = vm.virtualisation.containers.containersConf.settings.containers.mounts;
-                    in
-                    builtins.elem "type=bind,source=/nix/store,destination=/nix/store,ro" mounts
-                    && builtins.elem "type=bind,source=/nix/var/nix/daemon-socket,destination=/nix/var/nix/daemon-socket" mounts
-                    && builtins.elem "type=tmpfs,destination=/tmp" mounts
-                  )
-                  "fabro-vm: containers.conf mounts must bind the host /nix/store read-only, the Nix daemon socket, and mount a /tmp tmpfs into every container.";
-                assert pkgs.lib.assertMsg (pkgs.lib.hasInfix ''environment.id = "default"'' (
-                  builtins.readFile ./flakes/fabro-vm/fabro.nix
-                )) "fabro-vm: run.environment.id must be \"default\" (the sandbox image's Fabro environment).";
                 "fabro-vm (aarch64-linux): services.lima=true; openssh=true; podman=true (dockerSocket+dockerCompat; autoPrune hourly -a --volumes → generated podman-prune oneshot+timer reaps leaked sandbox containers/images/volumes); nix store maintenance via the nix-gc and nix-optimise daily timers (GC retains 7 days of generations); litellm+fabro+opencode systemd services with fabro→{litellm,podman.socket} requires+after; sops store secrets/fabro.fabro.yaml decrypted to /run/secrets via the guest age key (nine keys; fabro.onePasswordSecrets maps each to its 1Password source and drives fabro-sync-from-1password); fabro consumes sops.templates.\"fabro-env\", litellm LITELLM_MASTER_KEY via sops.templates.\"litellm-env\" (its state store is the shared cluster's litellm database: owner litellm_migrator, a separate litellm_app role with CONNECT/USAGE/table-DML/sequence-USAGE grants and no DDL, the proxy as the fixed litellm account with DynamicUser=false on litellm-db-unstable (LiteLLM 1.108.0) plus the generated Prisma 5.17.0 client, DATABASE_URL host=/run/postgresql with no password, DISABLE_SCHEMA_UPDATE=true, an hourly litellm-chatgpt-token-refresh timer materializing the ChatGPT OAuth token as /var/lib/litellm/openai.env for the Decisions deployment (litellm.service reads it as an optional EnvironmentFile), and the chain postgresql→postgresql-setup→postgres-bootstrap→litellm-db-init→postgres-grants→litellm with /var/lib/litellm/chatgpt re-owned 0700 litellm:litellm), opencode consumes sops.templates.\"opencode-env\" (GITHUB_TOKEN/GH_TOKEN + LITELLM_MASTER_KEY + OPENCODE_SERVER_PASSWORD) and the sops signing key via LoadCredential; opencode runs as a DynamicUser (StateDirectory /var/lib/opencode incl. workspace) with git/gh/nix on PATH; tailscale registered from the sops OAuth secret (tag:fabro, preauthorized, ephemeral) with svc:fabro tcp:443→127.0.0.1:32276, svc:litellm tcp:443→127.0.0.1:4000, and svc:opencode tcp:443→127.0.0.1:4096 advertised after registration; tailscale-reconcile re-runs tailscale up with the sops OAuth key on a two-minute timer whenever the ephemeral node is reaped (Self.Online=false, AuthURL set, or BackendState NeedsLogin/NeedsMachineAuth/Stopped); fabro state lives on the host via the VZ virtiofs share /var/lib/fabro←~/.local/state/fabro (stock kernel provides VIRTIO_FS=m, no kernel override); service runs as the Lima cidata user with ReadWritePaths+RequiresMountsFor; sudo.wheelNeedsPassword=false; mutableUsers=true; fabro-lima-user-manager enables linger and starts the cidata user manager for switch-to-configuration; nix experimental-features=[nix-command flakes]; systemPackages has fabro+litellm; overlays=[fabro unstable-packages custom-packages]; sandbox: fabro.sandboxImage enabled (pinned nix-snapshotter OCI archive + manifest-digest derivation); fabro-sandbox-image-load oneshot embeds the archive+digest store paths (fabro.service after+wants it); fabro-sandbox-image-keep restarting service runs a keeper container from the loaded image (pins it against the hourly prune -af --volumes); fabro-sandbox-env oneshot after+requires fabro.service+loader and consumes sops.templates.\"fabro-env\"; containers.conf mounts /nix/store read-only, the Nix daemon socket, and a /tmp tmpfs for every container; run.environment.id=default; iii engine: ${vm.fabro.iii.package.pname} ${vm.fabro.iii.package.version} installed as iii.service (DynamicUser, read-only rendered config with the single iii-worker-manager entry on loopback 127.0.0.1:49134 and no project worker), supervised by ${vm.fabro.iii.supervisorPackage.pname} (Type=notify/NotifyAccess=main, WatchdogSec ${toString vm.fabro.iii.watchdogSec}s, readiness gate ${toString vm.fabro.iii.readinessTimeoutSec}s on the engine-owned loopback listener, stop timeout ${toString vm.fabro.iii.stopTimeoutSec}s with SIGTERM→SIGKILL escalation); iii console: ${vm.fabro.iiiConsole.package.pname} ${vm.fabro.iiiConsole.package.version} installed as iii-console.service (DynamicUser, state in /var/lib/iii-console, generated console Compose project running the ade path worker on loopback 127.0.0.1:3113 and connected to ws://127.0.0.1:49134); iii software-factory: ${vm.fabro.iiiSoftwareFactory.llmRouterPackage.pname} ${vm.fabro.iiiSoftwareFactory.llmRouterPackage.version} + ${vm.fabro.iiiSoftwareFactory.providerOpenaiPackage.pname} ${vm.fabro.iiiSoftwareFactory.providerOpenaiPackage.version} + ${vm.fabro.iiiSoftwareFactory.statePackage.pname} ${vm.fabro.iiiSoftwareFactory.statePackage.version} + ${vm.fabro.iiiSoftwareFactory.cronPackage.pname} ${vm.fabro.iiiSoftwareFactory.cronPackage.version} + ${vm.fabro.iiiSoftwareFactory.githubPackage.pname} ${vm.fabro.iiiSoftwareFactory.githubPackage.version} (gh ${vm.fabro.iiiSoftwareFactory.ghPackage.version}) + ${vm.fabro.iiiSoftwareFactory.judgePackage.pname} ${vm.fabro.iiiSoftwareFactory.judgePackage.version} + ${vm.fabro.iiiSoftwareFactory.judgeOpenaiPackage.pname} ${vm.fabro.iiiSoftwareFactory.judgeOpenaiPackage.version} installed as iii-software-factory.service (DynamicUser, state in /var/lib/iii-software-factory incl. the file-backed state worker store, generated software-factory Compose project on ws://127.0.0.1:49134 with the llm-router entry pointed at LiteLLM's http://127.0.0.1:4000/v1/chat/completions, the github entry pinning gh and reading its GH_TOKEN credential from sops, the judge entry defaulting to the judge-openai provider compiled against LiteLLM's http://127.0.0.1:4000/v1/decisions and its gateway-only gpt-6-luna-decisions model, and the master key via sops OPENAI_API_KEY); tailscale-serve advertises svc:iii tcp:443→127.0.0.1:49134 and svc:iii-console tcp:443→127.0.0.1:3113 after the unchanged svc:fabro, svc:litellm, and svc:opencode handlers";
 
             in
