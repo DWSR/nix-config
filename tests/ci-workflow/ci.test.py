@@ -28,6 +28,8 @@ BUILDERS_CHECKS = ["builder-roles-fixture", "lima-vm-fixture"]
 BUILDERS_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
 FABRO_CHECKS = ["fabro-service", "fabro-tailscale-reconcile"]
 FABRO_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
+FABRO_VM_CHECKS = ["fabro-service-fixture", "iii-packages"]
+FABRO_VM_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
 OPENCODE_DARWIN_CHECKS = [
     "opencode-cost-diagnosis-tests",
     "opencode-nono-audit-tests",
@@ -403,6 +405,9 @@ class MatrixEntrypointTests(unittest.TestCase):
                         "fabro": {
                             system: FABRO_CHECKS for system in FABRO_SYSTEMS
                         },
+                        "fabro-vm": {
+                            system: FABRO_VM_CHECKS for system in FABRO_VM_SYSTEMS
+                        },
                         "opencode": OPENCODE_CHECKS,
                         "agentmemory": {
                             system: AGENTMEMORY_CHECKS for system in AGENTMEMORY_SYSTEMS
@@ -442,6 +447,7 @@ class MatrixEntrypointTests(unittest.TestCase):
                 "agentmemory": ["packages"],
                 "builders": ["packages"],
                 "fabro": ["packages"],
+                "fabro-vm": ["packages"],
                 "fly": [],
                 "home-base": ["packages"],
                 "opencode": ["packages"],
@@ -467,6 +473,7 @@ class MatrixEntrypointTests(unittest.TestCase):
             {("agentmemory", "aarch64-darwin"),
              ("builders", "aarch64-darwin"), ("builders", "aarch64-linux"),
              ("fabro", "aarch64-darwin"), ("fabro", "aarch64-linux"),
+             ("fabro-vm", "aarch64-darwin"), ("fabro-vm", "aarch64-linux"),
              ("fly", "aarch64-linux"),
              ("home-base", "aarch64-darwin"), ("home-base", "aarch64-linux"),
              ("litellm", "aarch64-darwin"), ("litellm", "aarch64-linux"),
@@ -494,6 +501,12 @@ class MatrixEntrypointTests(unittest.TestCase):
         )
         self.assertEqual(
             rows[("fabro", "aarch64-linux")]["checks"], FABRO_CHECKS
+        )
+        self.assertEqual(
+            rows[("fabro-vm", "aarch64-darwin")]["checks"], FABRO_VM_CHECKS
+        )
+        self.assertEqual(
+            rows[("fabro-vm", "aarch64-linux")]["checks"], FABRO_VM_CHECKS
         )
         self.assertEqual(
             rows[("opencode", "aarch64-darwin")]["checks"], OPENCODE_DARWIN_CHECKS
@@ -595,6 +608,9 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(checks["fabro"], {
             system: FABRO_CHECKS for system in FABRO_SYSTEMS
         })
+        self.assertEqual(checks["fabro-vm"], {
+            system: FABRO_VM_CHECKS for system in FABRO_VM_SYSTEMS
+        })
         self.assertEqual(checks["opencode"], OPENCODE_CHECKS)
         self.assertEqual(checks["agentmemory"], {
             system: AGENTMEMORY_CHECKS for system in AGENTMEMORY_SYSTEMS
@@ -627,6 +643,7 @@ class InventoryCrossCheckTests(unittest.TestCase):
             "agentmemory": ["packages"],
             "builders": ["packages"],
             "fabro": ["packages"],
+            "fabro-vm": ["packages"],
             "fly": [],
             "home-base": ["packages"],
             "litellm": ["packages"],
@@ -648,6 +665,10 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(
             flake_scope_inventory("fabro"),
             {system: FABRO_CHECKS for system in FABRO_SYSTEMS},
+        )
+        self.assertEqual(
+            flake_scope_inventory("fabro-vm"),
+            {system: FABRO_VM_CHECKS for system in FABRO_VM_SYSTEMS},
         )
         self.assertEqual(flake_scope_inventory("opencode"), OPENCODE_CHECKS)
         self.assertEqual(
@@ -704,6 +725,8 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(builders["systems"], BUILDERS_SYSTEMS)
         fabro = load(REPO / "flakes" / "fabro" / "area.json")
         self.assertEqual(fabro["systems"], FABRO_SYSTEMS)
+        fabro_vm = load(REPO / "flakes" / "fabro-vm" / "area.json")
+        self.assertEqual(fabro_vm["systems"], FABRO_VM_SYSTEMS)
         opencode = load(REPO / "flakes" / "opencode" / "area.json")
         self.assertEqual(opencode["systems"], OPENCODE_SYSTEMS)
         agentmemory = load(REPO / "flakes" / "agentmemory" / "area.json")
@@ -828,6 +851,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn('"fly": {', matrix)
         self.assertIn('"builders": {', matrix)
         self.assertIn('"fabro": {', matrix)
+        self.assertIn('"fabro-vm": {', matrix)
         self.assertIn('"opencode": {', matrix)
         self.assertIn('"agentmemory": {', matrix)
         self.assertIn('"packages": {', matrix)

@@ -5,12 +5,10 @@
 # provider) with hard `requires` semantics: stopping either stops fabro,
 # and both are up before fabro starts.
 #
-# This module is staged under the future `flakes/fabro-vm/` area and imported
-# by `configurations/fabro-vm/default.nix` with an ordinary path import. The
-# root host keeps the deployed identity (the Lima cidata user and its podman
-# group), the sops declarations/templates, and the network bindings; this
-# module only references the rendered sops env file and declares the unit
-# behavior.
+# This module is exported by `flakes/fabro-vm/`; the VM consumer imports it
+# and keeps the deployed identity (the Lima cidata user and its podman group),
+# the sops declarations/templates, and the network bindings; this module only
+# references the rendered sops env file and declares the unit behavior.
 #
 # The ported settings keep the runtime-verified values the mac agent
 # deployed (same fabro build channel), with the guest paths substituted:
@@ -21,7 +19,7 @@
 #     method, and dev-token start requires the SESSION_SECRET +
 #     FABRO_DEV_TOKEN pair). The pair is NOT in the Nix store: systemd
 #     loads it from the sops-nix-rendered env file
-#     (`sops.templates."fabro-env"` in configurations/fabro-vm/default.nix:
+#     (`sops.templates."fabro-env"` in the VM consumer:
 #     decrypted from secrets/fabro.fabro.yaml into /run/secrets at
 #     activation, then rendered as an EnvironmentFile). The template carries
 #     the 1Password Fabro pair, so switching to it invalidates web/CLI
@@ -32,10 +30,9 @@
 # host's ~/.local/state/fabro, so the fabro state physically lives on
 # the macOS host and survives VM recreation). VZ maps the whole share to
 # the Lima cidata user, so the guest binds that identity rather than a
-# DynamicUser in configurations/fabro-vm/default.nix; this module needs
+# DynamicUser in the VM consumer; this module needs
 # explicit ReadWritePaths under ProtectSystem=strict and waits for
-# lima-init's fstab-derived mount units; see the module comment in
-# configurations/personal/home-manager/default.nix). The install keeps
+# lima-init's fstab-derived mount units. The install keeps
 # the declarative-wins semantics: the generated settings.toml overwrites
 # runtime wizard edits on every start.
 {
@@ -176,6 +173,11 @@ let
   };
 in
 {
+  # Deployment-owned values consumed by the settings rendered below. The
+  # companion module owns the schema; this module reads the values, and the
+  # consumer (the root guest or the standalone fixture) supplies them.
+  imports = [ ./fabro-server-options.nix ];
+
   systemd.services.fabro = {
     description = "Fabro workflow engine server (API + web UI)";
     wantedBy = [ "multi-user.target" ];
@@ -266,8 +268,8 @@ in
 
       # The guest binds the deployed service identity (the Lima cidata user
       # that owns the state share) and the `podman` supplementary group in
-      # configurations/fabro-vm/default.nix. A reusable area module must not
-      # hardcode a host identity.
+      # the VM consumer. A reusable area module must not hardcode a host
+      # identity.
       Restart = "on-failure";
       RestartSec = 5;
       NoNewPrivileges = true;
