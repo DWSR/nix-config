@@ -3,7 +3,7 @@
   for the opencode session-compaction plugin (Task 1.3 of the
   `session-compaction` spec).
 
-  Mirrors `home-manager/common/opencode-cost-diagnosis.nix` exactly:
+  Mirrors `flakes/opencode/modules/opencode-cost-diagnosis.nix` exactly:
   options block at top, `config = lib.mkIf cfg.enable { … }` below,
   peer-module assertion in the same shape.
 
@@ -36,7 +36,7 @@
   evaluation time. Without it, the plugin file is dangling and the
   slash command points at nothing; the assertion fails the build
   instead. Mirrors the same assertion shape used by
-  `home-manager/common/opencode-cost-diagnosis.nix`.
+  `flakes/opencode/modules/opencode-cost-diagnosis.nix`.
 
   Supported opencode version range: the plugin probes for
   `client.session.summarize` and `client.session.get` at startup

@@ -29,20 +29,35 @@ BUILDERS_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
 FABRO_CHECKS = ["fabro-service", "fabro-tailscale-reconcile"]
 FABRO_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 OPENCODE_DARWIN_CHECKS = [
+    "opencode-cost-diagnosis-tests",
+    "opencode-nono-audit-tests",
+    "opencode-nono-audit-validate-check",
     "opencode-nono-fixture",
     "opencode-nono-validate-check",
     "opencode-turn-timestamps-package",
     "opencode-turn-timestamps-tests",
     "opencode-web-fixture",
+    "rtk-opencode-fixture",
+    "rtk-opencode-validate-check",
 ]
 OPENCODE_X86_CHECKS = [
+    "opencode-cost-diagnosis-tests",
+    "opencode-nono-audit-tests",
+    "opencode-nono-audit-validate-check",
     "opencode-turn-timestamps-tests",
     "opencode-web-fixture",
+    "rtk-opencode-fixture",
+    "rtk-opencode-validate-check",
 ]
 OPENCODE_LINUX_CHECKS = [
+    "opencode-cost-diagnosis-tests",
+    "opencode-nono-audit-tests",
+    "opencode-nono-audit-validate-check",
     "opencode-turn-timestamps-package",
     "opencode-turn-timestamps-tests",
     "opencode-web-fixture",
+    "rtk-opencode-fixture",
+    "rtk-opencode-validate-check",
 ]
 OPENCODE_CHECKS = {
     "aarch64-darwin": OPENCODE_DARWIN_CHECKS,

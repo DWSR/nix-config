@@ -41,6 +41,7 @@
 
       overlays = {
         opencode = import ./overlays/opencode.nix { inherit opencode fenix; };
+        diagnostics = import ./overlays/diagnostics.nix;
       };
 
       pkgsFor =
@@ -52,6 +53,7 @@
             packages.overlays.fixed-packages
             packages.overlays.unstable-packages
             overlays.opencode
+            overlays.diagnostics
           ];
         };
 
@@ -96,6 +98,9 @@
       homeManagerModules = {
         opencode = ./modules/opencode.nix;
         opencode-nono = ./modules/opencode-nono.nix;
+        opencode-rtk = ./modules/opencode-rtk.nix;
+        opencode-cost-diagnosis = ./modules/opencode-cost-diagnosis.nix;
+        opencode-nono-audit = ./modules/opencode-nono-audit.nix;
       };
 
       nixosModules.opencode-web = ./modules/opencode-web.nix;
@@ -105,7 +110,14 @@
         let
           pkgs = pkgsFor system;
         in
-        nixpkgs.lib.optionalAttrs (system != "x86_64-darwin") {
+        {
+          rtk-opencode-validate = pkgs.callPackage ./scripts/rtk-opencode-validate.nix {
+            rtk-opencode-smoke-test = pkgs.callPackage ./scripts/rtk-opencode-smoke-test.nix { };
+            opencode-cost-report = pkgs.callPackage ./scripts/opencode-cost-report.nix { };
+          };
+          opencode-nono-audit = pkgs.callPackage ./scripts/opencode-nono-audit.nix { };
+        }
+        // nixpkgs.lib.optionalAttrs (system != "x86_64-darwin") {
           inherit (pkgs) opencode-pinned;
         }
         // nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") {

@@ -32,6 +32,31 @@ function nixEvalJson(expr) {
   ));
 }
 
+let hostRender;
+
+// The root check supplies the personal-host projection from flake.nix so the
+// build sandbox never starts a nested evaluator. Manual runs fall back to
+// evaluating the actual darwinConfiguration.
+function loadHostRender() {
+  if (hostRender) {
+    return hostRender;
+  }
+
+  const renderPath = process.env.RTK_OPENCODE_HOST_RENDER;
+  if (renderPath) {
+    hostRender = JSON.parse(fs.readFileSync(renderPath, 'utf8'));
+    return hostRender;
+  }
+
+  const rendered = nixEvalJson(rtkHostRenderExpr());
+  hostRender = {
+    personal: rendered.personal,
+    personalDefaultDisabled: rendered.personalDefaultDisabled,
+    peerAssertions: nixEvalJson(rtkPeerAssertionExpr()),
+  };
+  return hostRender;
+}
+
 function rtkHostRenderExpr() {
   return `
     let
@@ -148,7 +173,7 @@ function runRtkResolver(script, override) {
 
 function assertNoRtkSessionHistoryWriters() {
   const files = [
-    'home-manager/common/opencode-rtk.nix',
+    'flakes/opencode/modules/opencode-rtk.nix',
   ];
   const forbidden = [
     /opencode-stable\.db/,
@@ -177,7 +202,7 @@ test('Task 5.2 requirement coverage is pinned to source requirement numbers', ()
 });
 
 test('personal host renders RTK package, plugin, metadata, wrapper env, guide, and smoke package', () => {
-  const rendered = nixEvalJson(rtkHostRenderExpr());
+  const rendered = loadHostRender();
 
   for (const [hostKey, host] of Object.entries({ personal: rendered.personal })) {
     assert.equal(host.enabled, true, `${hostKey} RTK module enabled`);
@@ -185,7 +210,7 @@ test('personal host renders RTK package, plugin, metadata, wrapper env, guide, a
     assert.equal(host.packageName, 'rtk');
     assert.equal(host.usageTag, '{env:OPENCODE_RTK_USAGE_TAG}');
     assert.equal(host.pluginFilePresent, true);
-    assert.equal(host.pluginSource.endsWith('/home-manager/common/opencode-plugins/rtk.ts'), true);
+    assert.equal(host.pluginSource.endsWith('/flakes/opencode/modules/opencode-plugins/rtk.ts'), true);
     assert.equal(host.metadataTextPresent, true);
     assert.equal(host.metadata.feature, 'rtk-install');
     assert.equal(host.metadata.packageName, 'rtk');
@@ -209,7 +234,7 @@ test('personal host renders RTK package, plugin, metadata, wrapper env, guide, a
 });
 
 test('OpenCode peer assertion rejects RTK when programs.opencode is disabled', () => {
-  const assertions = nixEvalJson(rtkPeerAssertionExpr());
+  const assertions = loadHostRender().peerAssertions;
 
   assert.equal(assertions.length, 1);
   assert.equal(assertions[0].assertion, false);
@@ -217,7 +242,7 @@ test('OpenCode peer assertion rejects RTK when programs.opencode is disabled', (
 });
 
 test('host default override keeps RTK installed and allows per-launch enable state', () => {
-  const rendered = nixEvalJson(rtkHostRenderExpr());
+  const rendered = loadHostRender();
   const disabledHost = rendered.personalDefaultDisabled;
 
   assert.equal(disabledHost.enabled, true);
@@ -243,7 +268,7 @@ test('host default override keeps RTK installed and allows per-launch enable sta
 });
 
 test('wrapper resolver emits RTK usage tags for default and per-launch override states', () => {
-  const rendered = nixEvalJson(rtkHostRenderExpr());
+  const rendered = loadHostRender();
   const enabledByDefault = extractRtkResolverScript(rendered.personal);
 
   assert.deepEqual(runRtkResolver(enabledByDefault), {

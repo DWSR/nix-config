@@ -36,7 +36,7 @@ updates:
       - /flakes/litellm/litellm-prisma
       - /flakes/mcp/pkgs/observability-mcp
       - /flakes/agentmemory/pkgs/obsidian-importer-deps
-      - /overlays/opencode-cost-diagnosis-deps
+      - /flakes/opencode/overlays/opencode-cost-diagnosis-deps
       - /flakes/mcp/pkgs/storage-mcp
       - /flakes/pi/pkgs/rpiv-todo
       - /flakes/home-base/tests/tailscale-serve
@@ -50,10 +50,10 @@ updates:
       - /tests/litellm-routing
       - /tests/litellm-service
       - /tests/mac-nix-remote-builder
-      - /tests/opencode-cost-diagnosis
-      - /tests/opencode-cost-diagnosis/integration
+      - /flakes/opencode/tests/opencode-cost-diagnosis
+      - /flakes/opencode/tests/opencode-cost-diagnosis/integration
       - /flakes/opencode/tests/opencode-nono
-      - /tests/opencode-nono-audit
+      - /flakes/opencode/tests/opencode-nono-audit
       - /tests/subagent-context-budget
     schedule:
       interval: weekly

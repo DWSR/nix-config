@@ -289,20 +289,35 @@ class FlakeScopeTests(unittest.TestCase):
         builders_checks = ["builder-roles-fixture", "lima-vm-fixture"]
         fabro_checks = ["fabro-service", "fabro-tailscale-reconcile"]
         opencode_darwin = [
+            "opencode-cost-diagnosis-tests",
+            "opencode-nono-audit-tests",
+            "opencode-nono-audit-validate-check",
             "opencode-nono-fixture",
             "opencode-nono-validate-check",
             "opencode-turn-timestamps-package",
             "opencode-turn-timestamps-tests",
             "opencode-web-fixture",
+            "rtk-opencode-fixture",
+            "rtk-opencode-validate-check",
         ]
         opencode_x86 = [
+            "opencode-cost-diagnosis-tests",
+            "opencode-nono-audit-tests",
+            "opencode-nono-audit-validate-check",
             "opencode-turn-timestamps-tests",
             "opencode-web-fixture",
+            "rtk-opencode-fixture",
+            "rtk-opencode-validate-check",
         ]
         opencode_linux = [
+            "opencode-cost-diagnosis-tests",
+            "opencode-nono-audit-tests",
+            "opencode-nono-audit-validate-check",
             "opencode-turn-timestamps-package",
             "opencode-turn-timestamps-tests",
             "opencode-web-fixture",
+            "rtk-opencode-fixture",
+            "rtk-opencode-validate-check",
         ]
         litellm_darwin = [
             "litellm-affinity-bridge-fixture",

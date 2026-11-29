@@ -76,9 +76,10 @@ Do not call AgentMemory REST endpoints directly or write memory data to files.
 { inputs, ... }:
 let
   mcpServers = inputs.area-mcp.overlays.mcp;
-  transitionalDeps = import ./transitional-deps.nix;
   zellijPlugins = inputs.area-home-base.overlays.zellij-plugins;
   misc = import ./misc.nix { inherit inputs; };
+  opencode = inputs.area-opencode.overlays.opencode;
+  diagnostics = inputs.area-opencode.overlays.diagnostics;
 in
 {
   unstable-packages = final: _prev: {
@@ -91,9 +92,10 @@ in
   custom-packages =
     final: prev:
     (mcpServers final prev)
-    // (transitionalDeps final prev)
     // (zellijPlugins final prev)
-    // (misc final prev);
+    // (misc final prev)
+    // (opencode final prev)
+    // (diagnostics final prev);
 
   shopify-packages = final: _prev: {
     opencode-shopify = ...; # wrapper around final.opencode-pinned

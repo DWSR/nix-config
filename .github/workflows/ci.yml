@@ -456,20 +456,35 @@ jobs:
           },
           "opencode": {
             "aarch64-darwin": [
+              "opencode-cost-diagnosis-tests",
+              "opencode-nono-audit-tests",
+              "opencode-nono-audit-validate-check",
               "opencode-nono-fixture",
               "opencode-nono-validate-check",
               "opencode-turn-timestamps-package",
               "opencode-turn-timestamps-tests",
-              "opencode-web-fixture"
+              "opencode-web-fixture",
+              "rtk-opencode-fixture",
+              "rtk-opencode-validate-check"
             ],
             "x86_64-darwin": [
+              "opencode-cost-diagnosis-tests",
+              "opencode-nono-audit-tests",
+              "opencode-nono-audit-validate-check",
               "opencode-turn-timestamps-tests",
-              "opencode-web-fixture"
+              "opencode-web-fixture",
+              "rtk-opencode-fixture",
+              "rtk-opencode-validate-check"
             ],
             "aarch64-linux": [
+              "opencode-cost-diagnosis-tests",
+              "opencode-nono-audit-tests",
+              "opencode-nono-audit-validate-check",
               "opencode-turn-timestamps-package",
               "opencode-turn-timestamps-tests",
-              "opencode-web-fixture"
+              "opencode-web-fixture",
+              "rtk-opencode-fixture",
+              "rtk-opencode-validate-check"
             ]
           },
           "agentmemory": {
