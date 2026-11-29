@@ -19,18 +19,20 @@ The root check composition uses `composeRoot`, which makes the incumbent
 inline block the named `legacy` origin and checks it against every area origin.
 A duplicate between `legacy` and an area fails with the selector and both
 origins; a root-shape fixture in `compat.test.py` exercises that merge, and a
-source assertion proves `flake.nix` passes the rec block as `legacy` through
-the merger instead of a raw `// rec` merge. Root composition does not pass
-`expected`: `flake-layout-baseline` is the missing-published-output gate, so a
-removed root selector still fails by name through the inventory comparison.
-The derivation-identity fixture proves `reExport` and `composeRoot` select the
-same `drvPath` as the source set. The `flake-layout-baseline` check runs this
-suite with the baseline inventory check.
+source assertion proves `flake/outputs.nix` passes the rec block as `legacy`
+through the merger instead of a raw `// rec` merge. The same suite pins the
+thin-root split: `flake.nix` is at most 1,000 lines, delegates to
+`flake/outputs.nix`, and contains no check composition. Root composition does
+not pass `expected`: `flake-layout-baseline` is the missing-published-output
+gate, so a removed root selector still fails by name through the inventory
+comparison. The derivation-identity fixture proves `reExport` and `composeRoot`
+select the same `drvPath` as the source set. The `flake-layout-baseline` check
+runs this suite with the baseline inventory check.
 
 ```sh
 python3 tests/flake-layout/compat.test.py
 python3 tests/flake-layout/compat.test.py --nix "$STOCK_NIX" \
-  --compat flake/compat.nix --flake flake.nix
+  --compat flake/compat.nix --flake flake/outputs.nix --root-flake flake.nix
 ```
 
 ## Evaluator probe

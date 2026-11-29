@@ -1,0 +1,2775 @@
+# Root composition entry: host, app, package, and check assembly for the
+# flake. `flake.nix` keeps the static input graph and delegates here (spec
+# flake-repository-layout, task 47). Relative paths are from `flake/`.
+{
+  self,
+  nixpkgs,
+  inputs,
+}:
+let
+  inherit (self) outputs;
+
+  # aarch64-linux is the fabro Lima guest/sandbox host. Its devShell
+  # supplies prek and the pinned fabro CLI (for `fabro validate`), and
+  # its check set is the platform-agnostic one; the Darwin-host checks
+  # are gated out below. The darwin systems remain first because every
+  # host configuration lives there.
+  systems = [
+    "aarch64-darwin"
+    "x86_64-darwin"
+    "aarch64-linux"
+  ];
+
+  # Systems with a pinned upstream fabro release artifact
+  # (flakes/fabro/overlays/fabro.nix): the dev shell CLI and `fabro validate` check.
+  fabroSystems = [
+    "aarch64-darwin"
+    "aarch64-linux"
+  ];
+
+  # macOS systems: hosts, Home Manager modules, and checks that depend on
+  # Darwin-only packages or the personal host configuration.
+  darwinSystems = [
+    "aarch64-darwin"
+    "x86_64-darwin"
+  ];
+
+  forAllSystems = nixpkgs.lib.genAttrs systems;
+
+  compat = import ./compat.nix;
+
+  treefmtEval = forAllSystems (
+    system:
+    inputs.treefmt-nix.lib.evalModule nixpkgs.legacyPackages.${system} {
+      projectRootFile = "flake.nix";
+      programs.nixfmt.enable = true;
+    }
+  );
+
+  # Source store paths of every flake input, walked recursively so
+  # transitive inputs that do NOT follow one of the root's inputs are
+  # included too (fenix's rust-analyzer-src, nix-snapshotter's
+  # flake-parts/globset, homebrew's brew-src, ...). The fabro guest roots
+  # this closure in its store (flakes/fabro-vm/sandbox.nix) so its sandbox
+  # containers, which bind-mount the guest `/nix/store`, resolve
+  # `nix flake metadata` / `nix flake check --no-build` inputs offline
+  # instead of re-fetching the pinned archives from GitHub. Local area
+  # inputs are traversed for their external dependencies but their
+  # checkout-derived sources are excluded; `self.outPath` identifies them.
+  # The walk is part of the fabro-vm area's sandbox/prewarm surface; root
+  # supplies its own input graph and checkout path.
+  flakeInputSources = (import "${inputs.area-fabro-vm}/scripts/fabro-flake-inputs.nix") {
+    inputs = builtins.removeAttrs inputs [ "self" ];
+    rootOutPath = self.outPath;
+  };
+
+  # The published sandbox artifacts and the shared real-guest/area fixture
+  # subject use the area's constructors, so the archive/digest identity
+  # contract and the smoke/verify executables have one implementation.
+  sandboxArtifacts = inputs.area-fabro-vm.lib.mkSandboxArtifacts {
+    pkgs = self.nixosConfigurations.fabro-vm.pkgs;
+    config = self.nixosConfigurations.fabro-vm.config;
+  };
+in
+{
+  formatter = forAllSystems (system: treefmtEval.${system}.config.build.wrapper);
+
+  # Public, reusable Fly app surface for consumer flakes (spec
+  # nix-module-for-fly-io-app): the declaration module, the named-app
+  # generator, and the derivation-image helper, re-exported from the Fly
+  # area. The Linux deployment runtime is exported separately as
+  # `packages.<system>.fly-app-deploy`, so a consumer passes the module's
+  # token-free app specifications to one `deploy-<app>` command per app
+  # without importing repository sources.
+  lib = {
+    inherit (inputs.area-fly.lib) flyAppModule mkFlyAppImage mkFlyApps;
+  };
+
+  apps = forAllSystems (
+    system:
+    let
+      # App-local CLI bindings that still import repository scripts use
+      # this package set. Some depend on unfree tools (`_1password-cli`,
+      # ...), so flake-app context opts in explicitly; the
+      # darwinConfigurations do the same through their `nixpkgs.config`
+      # block. Custom overlays are applied so the OpenCode diagnostics
+      # packages from the area overlay (consumed by the Home Manager
+      # modules and script wrappers) stay reachable from app bindings.
+      pkgs = import nixpkgs {
+        inherit system;
+        config.allowUnfree = true;
+        overlays = [ outputs.overlays.custom-packages ];
+      };
+      mcpPackages = inputs.area-mcp.packages.${system};
+    in
+    {
+      git-cache-clone = {
+        type = "app";
+        program = "${inputs.area-home-base.packages.${system}.git-cache-clone}/bin/git-cache-clone";
+      };
+      git-clone-isolation = {
+        type = "app";
+        program = "${inputs.area-home-base.packages.${system}.git-cache-clone}/bin/git-cache-clone";
+      };
+      mcp-sync-from-1password = {
+        type = "app";
+        program = "${mcpPackages.mcp-sync-from-1password}/bin/mcp-sync-from-1password";
+      };
+      mcp-verify-secrets = {
+        type = "app";
+        program = "${mcpPackages.mcp-verify-secrets}/bin/mcp-verify-secrets";
+      };
+      # fabro store sync (secrets/fabro.fabro.yaml); see
+      # flakes/fabro/scripts/fabro-sync-from-1password.nix and
+      # secrets/README.md. Root consumes the area package.
+      fabro-sync-from-1password = {
+        type = "app";
+        program = "${
+          inputs.area-fabro.packages.${system}.fabro-sync-from-1password
+        }/bin/fabro-sync-from-1password";
+      };
+      mac-builder-sync-from-1password = {
+        type = "app";
+        program = "${
+          inputs.area-builders.packages.${system}.mac-builder-sync-from-1password
+        }/bin/mac-builder-sync-from-1password";
+      };
+      git-mcp-secure-enclave-acceptance = {
+        type = "app";
+        program = "${mcpPackages.git-mcp-secure-enclave-acceptance}/bin/git-mcp-secure-enclave-acceptance";
+      };
+      # Phase B operator validator for the rtk-install spec (task 6.1).
+      # The script discovers the rendered RTK metadata + plugin under
+      # XDG_CONFIG_HOME, runs the smoke verifier, and drives a before/
+      # after opencode-cost-report comparison for the Bash-tool
+      # attribution measurement. See
+      # flakes/opencode/scripts/rtk-opencode-validate.nix for the
+      # subcommand contract. The area owns the package and its
+      # diagnostics overlay (`pkgs.rtk` +
+      # `pkgs.opencode-cost-diagnosis-deps`); the root app keeps its
+      # published name.
+      rtk-opencode-validate = {
+        type = "app";
+        program = "${
+          inputs.area-opencode.packages.${system}.rtk-opencode-validate
+        }/bin/rtk-opencode-validate";
+      };
+      # Read-only OpenCode tool-usage audit CLI (opencode-nono-audit
+      # spec). The area owns the wrapper and the diagnostics dependency
+      # tree; the root selector keeps its published name.
+      opencode-nono-audit = {
+        type = "app";
+        program = "${inputs.area-opencode.packages.${system}.opencode-nono-audit}/bin/opencode-nono-audit";
+      };
+      # Profile-validation + launch-contract verifier (opencode-nono
+      # spec, Task 5.1). The area owns the package; the root selector
+      # keeps its published name.
+      opencode-nono-validate = {
+        type = "app";
+        program =
+          if system == "aarch64-darwin" then
+            "${inputs.area-opencode.packages.${system}.opencode-nono-validate}/bin/opencode-nono-validate"
+          else
+            "${
+              pkgs.callPackage inputs.area-opencode.lib.mkOpencodeNonoValidate { }
+            }/bin/opencode-nono-validate";
+      };
+      mac-builder-deploy = {
+        type = "app";
+        program = "${inputs.area-builders.packages.${system}.mac-builder-deploy}/bin/mac-builder-deploy";
+      };
+      mac-builder-readiness = {
+        type = "app";
+        program = "${
+          inputs.area-builders.packages.${system}.mac-builder-readiness
+        }/bin/mac-builder-readiness";
+      };
+      fabro-darwin-live-validate = {
+        type = "app";
+        program = "${
+          pkgs.callPackage ../scripts/fabro-darwin-live-validate.nix { }
+        }/bin/fabro-darwin-live-validate";
+      };
+      fabro-darwin-live-failure-validate = {
+        type = "app";
+        program = "${
+          pkgs.callPackage ../scripts/fabro-darwin-live-failure-validate.nix { }
+        }/bin/fabro-darwin-live-failure-validate";
+      };
+    }
+    # Declared Fly apps (spec nix-module-for-fly-io-app): each entry in
+    # `fly-apps/` becomes a `deploy-<name>` flake app backed by the Linux
+    # deployment runtime. The generator asserts a Linux package set, so
+    # the apps stay absent on the Darwin systems.
+    // pkgs.lib.optionalAttrs (system == "aarch64-linux") (
+      outputs.lib.mkFlyApps {
+        inherit pkgs;
+        inherit (pkgs) lib;
+        appModules = import ../fly-apps;
+        deployProgram = self.packages.${system}.fly-app-deploy;
+      }
+    )
+  );
+
+  checks = forAllSystems (
+    system:
+    let
+      # Import nixpkgs WITH the overlay chain used by host configs so
+      # package-level checks can evaluate custom packages that depend on
+      # `pkgs.unstable` (for example `pkgs.opencode-pinned`) without a
+      # switched host.
+      pkgs = import nixpkgs {
+        inherit system;
+        config.allowUnfree = true;
+        overlays = [
+          outputs.overlays.unstable-packages
+          outputs.overlays.custom-packages
+        ];
+      };
+      agentMemoryPackage = pkgs.agentmemory;
+
+      # Root-only repository checks. The bodies live in
+      # `checks/repo.nix`; the sources, package set, treefmt eval, and
+      # Fabro flake data are supplied here so every moved check keeps
+      # its original inputs and platform gate.
+      repoChecks = import ../checks/repo.nix {
+        inherit pkgs system self;
+        src = ../.;
+        fabroSrc = ../.fabro;
+        treefmtEval = treefmtEval.${system};
+        gitHooks = inputs.git-hooks;
+        fabroOverlay = outputs.overlays.fabro;
+      };
+
+      desktopIntegration = import ../checks/integration/desktop.nix {
+        inherit pkgs;
+        renderHammerspoon = inputs.area-macos-desktop.lib.renderHammerspoon {
+          inherit (pkgs) lib;
+        };
+      };
+
+      deskflowIntegration = import ../checks/integration/deskflow.nix {
+        inherit pkgs;
+      };
+
+      buildersIntegration = import ../checks/integration/builders.nix {
+        inherit pkgs;
+      };
+
+      limaIntegration = import ../checks/integration/lima.nix {
+        inherit pkgs;
+      };
+
+      fabroVmIntegration = import ../checks/integration/fabro-vm {
+        inherit pkgs;
+      };
+
+      opencodeTurnTimestampHosts = [
+        "Brandons-MacBook-Pro"
+      ];
+
+      opencodeTurnTimestampHostReport =
+        let
+          expectedPackagePath = builtins.unsafeDiscardStringContext "${pkgs.opencode-pinned}";
+        in
+        pkgs.lib.concatMapStringsSep "\n" (
+          hostName:
+          let
+            hmConfig = self.darwinConfigurations.${hostName}.config.home-manager.users.brandonmcnama;
+            actualPackagePath = builtins.unsafeDiscardStringContext "${hmConfig.home.opencode.package}";
+            # Under the opencode-nono launcher topology,
+            # `programs.opencode.package` is the `opencode` launcher
+            # (a writeShellApplication), not a symlinkJoin — it has no
+            # `.paths`, and execs `${basePackage}/bin/opencode` by store
+            # path. So the pinned-opencode guarantee is verified via
+            # `home.opencode.basePackage` (the bare binary the launcher
+            # execs AND the disabled wrapper wraps), a topology-
+            # independent invariant that holds for both the launcher and
+            # the legacy symlinkJoin.
+            basePackagePath = builtins.unsafeDiscardStringContext "${hmConfig.home.opencode.basePackage}";
+            wiredPackageName = hmConfig.programs.opencode.package.name or "";
+          in
+          assert pkgs.lib.assertMsg (actualPackagePath == expectedPackagePath)
+            "opencode-turn-timestamps host package mismatch for ${hostName}: expected home.opencode.package to resolve to ${expectedPackagePath}, got ${actualPackagePath}";
+          assert pkgs.lib.assertMsg (basePackagePath == expectedPackagePath)
+            "opencode-turn-timestamps host base-package mismatch for ${hostName}: expected home.opencode.basePackage to resolve to ${expectedPackagePath}, got ${basePackagePath}";
+          "${hostName}: home.opencode.package=${actualPackagePath}; home.opencode.basePackage=${basePackagePath}; programs.opencode.package.name=${wiredPackageName}"
+        ) opencodeTurnTimestampHosts;
+
+      # Disabled-path equivalence gate (opencode-nono-sandbox spec, task
+      # 1.2 / requirement 1.3; design "Preflight Launcher Seam →
+      # Implementation Notes" and "Testing Strategy → Unit Tests"
+      # disabled-path equivalence bullet). The gate proves the seam
+      # DEFAULT (opencode-nono module DISABLED) is exactly today's
+      # `opencode-wrapped` wrapper. Since v1 now ships the module
+      # ENABLED (home-manager/common/default.nix), the live host config's
+      # `programs.opencode.package` is the launcher, not the wrapper — so
+      # the gate evaluates a module-DISABLED VARIANT via `extendModules`
+      # (`enable = mkForce false`) and asserts the structural invariant on
+      # that variant instead of the live config. Assert the STRUCTURAL
+      # invariant rather than a version-specific store hash (which would
+      # break on an opencode bump): the disabled-variant package is a
+      # `symlinkJoin` named `opencode-wrapped` whose single wrapped path
+      # is the unwrapped `home.opencode.basePackage`, and `basePackage`
+      # resolves to `pkgs.opencode-pinned`. Perturbing the wrapper
+      # (rename, extra path, divergent base) fails the per-host assertMsg.
+      opencodeNonoDisabledEquivReport =
+        let
+          expectedBasePath = builtins.unsafeDiscardStringContext "${pkgs.opencode-pinned}";
+        in
+        pkgs.lib.concatMapStringsSep "\n" (
+          hostName:
+          let
+            hmConfig =
+              (self.darwinConfigurations.${hostName}.extendModules {
+                modules = [
+                  {
+                    home-manager.users.brandonmcnama.programs.opencode-nono.enable = pkgs.lib.mkForce false;
+                  }
+                ];
+              }).config.home-manager.users.brandonmcnama;
+            finalPackage = hmConfig.programs.opencode.package;
+            finalName = finalPackage.name or "";
+            basePath = builtins.unsafeDiscardStringContext "${hmConfig.home.opencode.basePackage}";
+            wrappedPaths = map (pkg: builtins.unsafeDiscardStringContext "${pkg}") (finalPackage.paths or [ ]);
+          in
+          assert pkgs.lib.assertMsg (finalName == "opencode-wrapped")
+            "opencode-nono disabled-equiv name mismatch for ${hostName}: expected programs.opencode.package.name == \"opencode-wrapped\" (the canonical disabled wrapper), got \"${finalName}\"";
+          assert pkgs.lib.assertMsg (wrappedPaths == [ basePath ])
+            "opencode-nono disabled-equiv wrapped-paths mismatch for ${hostName}: expected programs.opencode.package.paths == [ home.opencode.basePackage (${basePath}) ], got [ ${pkgs.lib.concatStringsSep ", " wrappedPaths} ]";
+          assert pkgs.lib.assertMsg (basePath == expectedBasePath)
+            "opencode-nono disabled-equiv base mismatch for ${hostName}: expected home.opencode.basePackage to resolve to pkgs.opencode-pinned (${expectedBasePath}), got ${basePath}";
+          "${hostName}: programs.opencode.package=opencode-wrapped; paths=[ ${basePath} ]; basePackage==opencode-pinned"
+        ) opencodeTurnTimestampHosts;
+
+      # Enabled-disabled launch-path equivalence gate (opencode-nono-sandbox
+      # spec, task 7.4; requirements 1.3, 5.1, 5.3; design "Testing Strategy
+      # → Enabled-disabled launch path"). Distinct from the 1.2 disabled-
+      # equiv gate above, which tests the module-DISABLED variant. THIS gate
+      # tests the LIVE ENABLED config (v1: module enabled, defaultState =
+      # disabled), where `programs.opencode.package` is the `opencode`
+      # LAUNCHER (a writeShellApplication, not a symlinkJoin). It asserts the
+      # launcher's embedded script preserves the v1 launch contract:
+      #   - runs the host preflight host-side (R5.1) — the launcher embeds
+      #     `home.opencode.preflightScript` (joined wrapperCommands); the
+      #     OPENCODE_EXPERIMENTAL_LSP_TOOL + mcpproxy markers are common to
+      #     both hosts and only originate from that embedded preflight.
+      #   - suffixes `lspPath` onto PATH with SUFFIX ordering
+      #     `export PATH="$PATH:<lspPath>"` (R5.3) — the PREFIX form
+      #     `export PATH="<lspPath>:$PATH"` MUST be absent so project-local
+      #     bins keep winning.
+      #   - references the bare pinned `${basePackage}/bin/opencode`
+      #     (the disabled-branch exec target; R1.3).
+      # A Nix-level assertMsg per host enforces the ENABLED topology (the
+      # package is named "opencode", not "opencode-wrapped"); the wrong
+      # topology fails at eval before the build runs.
+      opencodeNonoLaunchEquivHosts = map (
+        hostName:
+        let
+          hmConfig = self.darwinConfigurations.${hostName}.config.home-manager.users.brandonmcnama;
+          launcher = hmConfig.programs.opencode.package;
+          launcherName = launcher.name or "";
+        in
+        assert pkgs.lib.assertMsg (launcherName == "opencode")
+          "opencode-nono launch-equiv topology mismatch for ${hostName}: expected the ENABLED launcher programs.opencode.package.name == \"opencode\", got \"${launcherName}\". The v1 config must ship the opencode-nono module enabled with defaultState=disabled.";
+        {
+          inherit hostName launcher;
+          inherit (hmConfig.home.opencode) lspPath;
+          basePackage = builtins.unsafeDiscardStringContext "${hmConfig.home.opencode.basePackage}";
+        }
+      ) opencodeTurnTimestampHosts;
+
+      # The root opencode-nono-tests check renders the actual personal
+      # host configuration and hands the projection to the area suite.
+      # The area check renders the same contract from a neutral fixture.
+      opencodeNonoFixtures = inputs.area-opencode.lib.mkOpencodeNonoFixtures { inherit pkgs; };
+
+      opencodeNonoRender =
+        let
+          hostName = "Brandons-MacBook-Pro";
+          hm = self.darwinConfigurations.${hostName}.config.home-manager.users.brandonmcnama;
+          nono = hm.programs.opencode-nono;
+          profileText = name: hm.xdg.configFile."nono/profiles/${name}.json".text;
+          render = {
+            profileTexts = {
+              "opencode-managed" = profileText nono.managedProfile;
+              "opencode-audit" = profileText nono.auditProfile;
+              "opencode-review" = profileText nono.reviewProfile;
+            };
+            metadataText = hm.xdg.configFile."opencode/opencode-nono/metadata.json".text;
+            guideText = hm.xdg.configFile."opencode/opencode-nono/README.md".text;
+            nonoPackageName = nono.package.name;
+            launcherPackageName = hm.programs.opencode.package.name;
+            nonoInHomePackages = builtins.elem nono.package hm.home.packages;
+            assertions = map (a: { inherit (a) assertion message; }) hm.assertions;
+            permission = hm.programs.opencode.settings.permission or null;
+            mcp = hm.programs.opencode.settings.mcp or null;
+          };
+          overriddenHm =
+            (self.darwinConfigurations.${hostName}.extendModules {
+              modules = [
+                {
+                  home-manager.users.brandonmcnama.programs.opencode-nono.package = pkgs.hello;
+                }
+              ];
+            }).config.home-manager.users.brandonmcnama;
+          disabledHm =
+            (self.darwinConfigurations.${hostName}.extendModules {
+              modules = [
+                {
+                  home-manager.users.brandonmcnama.programs.opencode-nono.enable = pkgs.lib.mkForce false;
+                }
+              ];
+            }).config.home-manager.users.brandonmcnama;
+          peerHm =
+            (self.darwinConfigurations.${hostName}.extendModules {
+              modules = [
+                {
+                  home-manager.users.brandonmcnama.programs.opencode.enable = pkgs.lib.mkForce false;
+                }
+              ];
+            }).config.home-manager.users.brandonmcnama;
+        in
+        {
+          render = pkgs.writeText "opencode-nono-render.json" (
+            builtins.toJSON {
+              hosts.personal = render;
+              overridden = {
+                metadataText = overriddenHm.xdg.configFile."opencode/opencode-nono/metadata.json".text;
+                packageName = overriddenHm.programs.opencode-nono.package.name;
+                packageVersion = overriddenHm.programs.opencode-nono.package.version;
+              };
+              disabledSettings = {
+                permission = disabledHm.programs.opencode.settings.permission or null;
+                mcp = disabledHm.programs.opencode.settings.mcp or null;
+              };
+              peerAssertions = map (a: { inherit (a) assertion message; }) peerHm.assertions;
+            }
+          );
+          profilesDir = pkgs.runCommand "opencode-nono-profiles" { } ''
+            mkdir -p "$out"
+            ln -s ${
+              pkgs.writeText "opencode-managed.json" render.profileTexts."opencode-managed"
+            } "$out/opencode-managed.json"
+            ln -s ${
+              pkgs.writeText "opencode-audit.json" render.profileTexts."opencode-audit"
+            } "$out/opencode-audit.json"
+            ln -s ${
+              pkgs.writeText "opencode-review.json" render.profileTexts."opencode-review"
+            } "$out/opencode-review.json"
+          '';
+        };
+
+      # Real personal-host RTK render projection for `rtk-opencode-tests`.
+      # Building the projection at evaluation time keeps the check free of
+      # a nested evaluator in the build sandbox; the Node test still
+      # asserts the actual host metadata, plugin, wrapper and package gates.
+      rtkHostRender =
+        let
+          hostName = "Brandons-MacBook-Pro";
+          summarize =
+            hm:
+            let
+              rtk = hm.programs.opencode-rtk;
+              files = hm.xdg.configFile;
+              metadataFile = files.${rtk.metadataPath};
+              rtkWrappers = builtins.filter (
+                snippet: builtins.match ".*opencode_rtk_default.*" snippet != null
+              ) hm.home.opencode.wrapperCommands;
+            in
+            {
+              enabled = rtk.enable;
+              inherit (rtk) defaultEnabled usageTag;
+              packageName = rtk.package.pname or rtk.package.name;
+              pluginFilePresent = builtins.hasAttr "opencode/plugins/rtk.ts" files;
+              pluginSource = toString files."opencode/plugins/rtk.ts".source;
+              metadataTextPresent = metadataFile ? text;
+              metadata = builtins.fromJSON metadataFile.text;
+              operatorGuidePresent = builtins.hasAttr "opencode/rtk/README.md" files;
+              operatorGuideText = files."opencode/rtk/README.md".text;
+              packageInHomePackages = builtins.elem rtk.package hm.home.packages;
+              smokeTestPackageName = rtk.smokeTestPackage.name;
+              smokeTestPackageInHomePackages = builtins.elem rtk.smokeTestPackage hm.home.packages;
+              rtkWrapperCount = builtins.length rtkWrappers;
+              rtkWrapper = builtins.head rtkWrappers;
+            };
+          personalHm = self.darwinConfigurations.${hostName}.config.home-manager.users.brandonmcnama;
+          disabledHm =
+            (self.darwinConfigurations.${hostName}.extendModules {
+              modules = [
+                {
+                  home-manager.users.brandonmcnama.programs.opencode-rtk.defaultEnabled = pkgs.lib.mkForce false;
+                }
+              ];
+            }).config.home-manager.users.brandonmcnama;
+          peerHm =
+            (self.darwinConfigurations.${hostName}.extendModules {
+              modules = [
+                {
+                  home-manager.users.brandonmcnama.programs.opencode.enable = pkgs.lib.mkForce false;
+                  home-manager.users.brandonmcnama.programs.opencode-rtk.enable = pkgs.lib.mkForce true;
+                }
+              ];
+            }).config.home-manager.users.brandonmcnama;
+        in
+        pkgs.writeText "rtk-opencode-host-render.json" (
+          builtins.toJSON {
+            personal = summarize personalHm;
+            personalDefaultDisabled = summarize disabledHm;
+            peerAssertions = map (a: { inherit (a) assertion message; }) (
+              builtins.filter (
+                assertion:
+                !assertion.assertion
+                &&
+                  builtins.match ".*programs.opencode-rtk.enable requires programs.opencode.enable.*" assertion.message
+                  != null
+              ) peerHm.assertions
+            );
+          }
+        );
+
+      # Nixvim checks (only available on aarch64-darwin where darwin configs
+      # exist). The two OpenCode launcher checks are defined here with the
+      # same tests and gate but are split out of the Nixvim origin below.
+      nixvimTests =
+        if system == "aarch64-darwin" then
+          let
+            hmConfig = self.darwinConfigurations."Brandons-MacBook-Pro".config.home-manager.users.brandonmcnama;
+            nvimPackage = hmConfig.programs.nixvim.build.package;
+            testDir = ../flakes/nixvim/tests;
+          in
+          {
+            # Byte-identical disabled-path equivalence gate (both hosts).
+            # Forces the per-host assertions above; the build only
+            # succeeds when every host's disabled wrapper matches the
+            # canonical `opencode-wrapped` structure.
+            opencode-nono-disabled-equiv =
+              pkgs.runCommand "opencode-nono-disabled-equiv"
+                {
+                  hostReport = opencodeNonoDisabledEquivReport;
+                }
+                ''
+                  printf '%s\n' "$hostReport" > $out
+                '';
+
+            # Enabled launch-path equivalence gate (task 7.4). Inspects each
+            # host's live ENABLED launcher script and asserts the v1 launch
+            # contract: preflight preserved (R5.1), LSP PATH suffix ordering
+            # (R5.3), and the bare-opencode disabled-branch exec target
+            # (R1.3). See `opencodeNonoLaunchEquivHosts` above for the
+            # per-host eval-time topology assertion.
+            opencode-nono-launch-equiv = pkgs.runCommand "opencode-nono-launch-equiv" { } (
+              pkgs.lib.concatMapStringsSep "\n" (host: ''
+                launcher_bin="${host.launcher}/bin/opencode"
+                echo "checking ${host.hostName}: $launcher_bin"
+
+                # R5.3: LSP PATH fragment is SUFFIXED (project-local bins win).
+                if ! grep -qF 'export PATH="$PATH:${host.lspPath}"' "$launcher_bin"; then
+                  echo "FAIL ${host.hostName}: launcher missing LSP PATH suffix 'export PATH=\"\$PATH:${host.lspPath}\"' (R5.3)." >&2
+                  exit 1
+                fi
+                # R5.3: the PREFIX form must be ABSENT — prepending would
+                # let pinned LSP bins shadow project-local ones.
+                if grep -qF 'export PATH="${host.lspPath}:$PATH"' "$launcher_bin"; then
+                  echo "FAIL ${host.hostName}: launcher uses PREFIX PATH ordering 'export PATH=\"${host.lspPath}:\$PATH\"'; expected suffix (R5.3)." >&2
+                  exit 1
+                fi
+
+                # R1.3: the disabled branch execs the bare pinned opencode.
+                if ! grep -qF '${host.basePackage}/bin/opencode' "$launcher_bin"; then
+                  echo "FAIL ${host.hostName}: launcher does not reference the bare disabled-branch exec target '${host.basePackage}/bin/opencode' (R1.3)." >&2
+                  exit 1
+                fi
+
+                # R5.1: host preflight is preserved (run host-side). These
+                # two markers come only from the embedded preflightScript
+                # (joined wrapperCommands) and are present on both hosts.
+                if ! grep -qF 'OPENCODE_EXPERIMENTAL_LSP_TOOL' "$launcher_bin"; then
+                  echo "FAIL ${host.hostName}: launcher missing preflight marker OPENCODE_EXPERIMENTAL_LSP_TOOL (R5.1)." >&2
+                  exit 1
+                fi
+                if ! grep -qF 'mcpproxy' "$launcher_bin"; then
+                  echo "FAIL ${host.hostName}: launcher missing preflight marker 'mcpproxy' (R5.1)." >&2
+                  exit 1
+                fi
+
+                # git-root cwd: the embedded preflight cds to the current
+                # repo top-level so the project root (and nono's --allow-cwd
+                # grant) spans the whole repo regardless of launch subdir.
+                if ! grep -qF 'rev-parse --show-toplevel' "$launcher_bin"; then
+                  echo "FAIL ${host.hostName}: launcher missing the git-root cwd 'git rev-parse --show-toplevel'." >&2
+                  exit 1
+                fi
+
+                printf '%s: launch path preserves preflight + LSP PATH suffix ordering + bare disabled exec\n' "${host.hostName}" >> "$out"
+              '') opencodeNonoLaunchEquivHosts
+            );
+
+            # Tier 1: Smoke test — does nvim start without errors?
+            nixvim-smoke = hmConfig.programs.nixvim.build.test;
+
+            # Nix-level regression guard for the nvim-treesitter-textobjects
+            # main-branch migration. A runtime keymap-existence test is not
+            # viable here — this config's `programs.nixvim.keymaps` do not
+            # register under `nvim --headless` — so assert at eval time that
+            # the textobject keymaps are declared in `programs.nixvim.keymaps`
+            # on both hosts. A regression to the inert
+            # `plugins.treesitter-textobjects.settings.{select,move}` form
+            # drops these entries (they land on a different option) and fails
+            # this check.
+            nixvim-textobjects-keymaps =
+              let
+                expectedKeys = [
+                  "af"
+                  "if"
+                  "ac"
+                  "ic"
+                  "aa"
+                  "ia"
+                  "]m"
+                  "]]"
+                  "[m"
+                  "[["
+                ];
+                checkHost =
+                  hostName:
+                  let
+                    keymaps =
+                      self.darwinConfigurations.${hostName}.config.home-manager.users.brandonmcnama.programs.nixvim.keymaps;
+                    missing = builtins.filter (key: !(builtins.any (k: (k.key or null) == key) keymaps)) expectedKeys;
+                  in
+                  pkgs.lib.assertMsg (missing == [ ])
+                    "treesitter-textobjects keymaps missing from programs.nixvim.keymaps on ${hostName}: ${pkgs.lib.concatStringsSep " " missing}. The main-branch keymap API regressed (likely back to the inert plugins.treesitter-textobjects.settings.{select,move} form).";
+              in
+              assert checkHost "Brandons-MacBook-Pro";
+              pkgs.runCommand "nixvim-textobjects-keymaps" { } ''
+                printf 'treesitter-textobjects keymaps declared on the personal host\n' > $out
+              '';
+
+            # Tier 2: Config assertions — plugins, keybindings, settings, LSP config
+            nixvim-config =
+              pkgs.runCommand "nixvim-config"
+                {
+                  nativeBuildInputs = [ nvimPackage ];
+                }
+                ''
+                  export HOME=$(mktemp -d)
+                  nvim --headless -c "luafile ${testDir}/run-tier2.lua" 2>&1
+                  touch $out
+                '';
+
+            # Tier 3: Integration tests — LSP attachment, format-on-save, diagnostics
+            nixvim-integration =
+              pkgs.runCommand "nixvim-integration"
+                {
+                  nativeBuildInputs = [
+                    nvimPackage
+                    pkgs.git
+                    pkgs.nixd
+                    pkgs.lua-language-server
+                    pkgs.bash-language-server
+                    pkgs.nixfmt
+                    pkgs.shfmt
+                    pkgs.stylua
+                  ];
+                }
+                ''
+                  export HOME=$(mktemp -d)
+                  mkdir -p $HOME/test && cd $HOME/test
+                  git init -q
+                  git config user.email "test@test.com"
+                  git config user.name "test"
+                  cp -r ${testDir}/fixtures/* .
+                  git add . && git commit -q -m "init"
+                  nvim --headless -c "luafile ${testDir}/run-tier3.lua" 2>&1
+                  touch $out
+                '';
+          }
+        else
+          { };
+
+      # Hammerspoon checks, gated to aarch64-darwin (the darwin app bundle
+      # is built there, mirroring nixvimTests). Established as its own
+      # binding so later verification tasks extend it with the renderer,
+      # semantic, and host-wiring checks. The package check builds the
+      # signed bundle and asserts the launchable binary + docs.json exist,
+      # with no host switch or Accessibility grant (Req 4.1, 4.4).
+      hammerspoonChecks = pkgs.lib.optionalAttrs (system == "aarch64-darwin") (
+        let
+          mkSemanticCheck = inputs.area-macos-desktop.lib.mkHammerspoonSemanticCheck {
+            inherit pkgs;
+            inherit (pkgs) lib;
+          };
+          areaChecks = inputs.area-macos-desktop.checks.${system};
+          deskflowProcessSnapshot = inputs.area-macos-desktop.lib.mkDeskflowProcessSnapshot pkgs;
+          timezoneMenubarTimezones = [
+            {
+              label = "Toronto";
+              timeZone = "America/Toronto";
+            }
+            {
+              label = "UTC";
+              timeZone = "Etc/UTC";
+            }
+            {
+              label = "Vancouver";
+              timeZone = "America/Vancouver";
+            }
+          ];
+          renderDeskflowWatchdog = inputs.area-macos-desktop.lib.renderDeskflowWatchdog {
+            trustedSnapshotHelper = deskflowProcessSnapshot;
+          };
+          watchdogIntegration = import ../checks/integration/watchdog.nix {
+            inherit pkgs;
+          };
+        in
+        {
+          # The fixture-only suites moved to the area; these published
+          # names alias the area checks in the root pin context and keep
+          # their original aarch64-darwin gate.
+          inherit (areaChecks)
+            hammerspoon-package
+            hammerspoon-deskflow-watchdog-tests
+            hammerspoon-deskflow-watchdog-render
+            hammerspoon-deskflow-watchdog-semantic
+            hammerspoon-config-semantic
+            hammerspoon-config-semantic-rejects-bogus
+            hammerspoon-caffeinate-semantic
+            hammerspoon-brightness-ac-semantic
+            hammerspoon-timezone-menubar-tests
+            hammerspoon-timezone-menubar-semantic
+            ;
+
+          # Live mic-mute semantic check — design "Components and Interfaces →
+          # Verification → #### Verification" `hammerspoon-mic-mute-semantic`
+          # bullet. Feeds the personal host `home.hammerspoon` cfg (now
+          # carrying the ⌃⌘⇧F12 binding + the mic-mute.lua extraConfig) through
+          # the framework's real `mkSemanticCheck` gate. Building it proves the
+          # mic-mute Lua references only existing `hs` symbols (Req 6.1);
+          # aarch64-gated and host-free, with no Hammerspoon install, run, or
+          # Accessibility grant (Req 6.3). The fixture-only checks live in
+          # the area.
+          hammerspoon-mic-mute-semantic = mkSemanticCheck {
+            inherit
+              (self.darwinConfigurations."Brandons-MacBook-Pro".config.home-manager.users.brandonmcnama.home.hammerspoon
+              )
+              keybindings
+              extraConfig
+              reloadOnConfigChange
+              ;
+          };
+
+          # Hammerspoon base and consumer host assertions live in the root
+          # integration helper; the real personal host declaration is the
+          # explicit subject and the selectors keep their aarch64-darwin
+          # gate.
+          hammerspoon-host-wiring = desktopIntegration.mkHammerspoonHostWiring {
+            hostName = "Brandons-MacBook-Pro";
+            personalHost = self.darwinConfigurations."Brandons-MacBook-Pro".config;
+          };
+
+          hammerspoon-mic-mute-wiring = desktopIntegration.mkHammerspoonMicMuteWiring {
+            hostName = "Brandons-MacBook-Pro";
+            personalHost = self.darwinConfigurations."Brandons-MacBook-Pro".config;
+          };
+
+          hammerspoon-caffeinate-wiring = desktopIntegration.mkHammerspoonCaffeinateWiring {
+            hostName = "Brandons-MacBook-Pro";
+            personalHost = self.darwinConfigurations."Brandons-MacBook-Pro".config;
+          };
+
+          hammerspoon-timezone-menubar-wiring = desktopIntegration.mkHammerspoonTimezoneMenubarWiring {
+            hostName = "Brandons-MacBook-Pro";
+            personalHost = self.darwinConfigurations."Brandons-MacBook-Pro".config;
+            expectedTimezones = timezoneMenubarTimezones;
+          };
+
+          hammerspoon-deskflow-watchdog-wiring = watchdogIntegration.mkHammerspoonDeskflowWatchdogWiring {
+            definitionSource = inputs.area-macos-desktop.homeManagerModules.hammerspoon-deskflow-watchdog;
+            inherit
+              deskflowProcessSnapshot
+              renderDeskflowWatchdog
+              self
+              ;
+          };
+        }
+      );
+
+      # Deskflow checks (deskflow-config spec tasks 4.1/4.2; design
+      # "#### flake.nix checks (aarch64-darwin)" and "## Testing
+      # Strategy"). `deskflow-render` is host-free: the fixture/render
+      # proof lives with the `macos-desktop` area and never reads a host
+      # configuration. `deskflow-host-wiring` consumes the actual
+      # personal host with its enabled path forced on, through the root
+      # integration helper. Both selectors keep their aarch64-darwin
+      # gate.
+      deskflowChecks = pkgs.lib.optionalAttrs (system == "aarch64-darwin") {
+        deskflow-render = inputs.area-macos-desktop.checks.${system}.deskflow-render;
+
+        deskflow-host-wiring = deskflowIntegration.mkDeskflowHostWiring {
+          hostName = "Brandons-MacBook-Pro";
+          personalHost =
+            (self.darwinConfigurations."Brandons-MacBook-Pro".extendModules {
+              modules = [
+                {
+                  home-manager.users.brandonmcnama.home.deskflow.enable = pkgs.lib.mkForce true;
+                }
+              ];
+            }).config;
+          expectedRole = "server";
+        };
+      };
+
+      agentMemoryHostMatrix = import ../tests/agentmemory-opencode/host-matrix.nix {
+        inherit pkgs self;
+      };
+
+      agentMemoryPersonalSecretValidation =
+        import ../tests/agentmemory-opencode/personal-secret-validation.nix
+          {
+            inherit pkgs self;
+          };
+
+      agentMemorySecretActivator = inputs.area-mcp.packages.${system}.mcp-secrets-activate;
+
+      agentMemoryMissingSecretActivation =
+        import ../tests/agentmemory-opencode/missing-secret-activation.nix
+          {
+            activator = agentMemorySecretActivator;
+            inherit pkgs;
+          };
+
+      agentMemoryObsidianImporter = pkgs.callPackage inputs.area-agentmemory.lib.mkObsidianImporter {
+        bearerReference = "fixture-bearer";
+        restEndpoint = "http://127.0.0.1:3111";
+      };
+
+      agentMemoryChecks = pkgs.lib.optionalAttrs (system == "aarch64-darwin") {
+        agentmemory-opencode-matrix =
+          pkgs.runCommand "agentmemory-opencode-matrix"
+            {
+              nativeBuildInputs = [
+                pkgs.git
+                pkgs.iii-engine
+                pkgs.nix
+                pkgs.nodejs
+                pkgs.nodejs_22
+                pkgs.lsof
+                pkgs.ps
+                # The AgentMemory CLI discovers the pinned iii binary via `which`.
+                pkgs.which
+              ];
+              inherit agentMemoryHostMatrix;
+              AGENTMEMORY_MISSING_SECRET_ACTIVATION_PROOF = agentMemoryMissingSecretActivation;
+              AGENTMEMORY_PERSONAL_SECRET_VALIDATION = agentMemoryPersonalSecretValidation;
+              AGENTMEMORY_OBSIDIAN_NODE_BIN = "${pkgs.nodejs_22}/bin/node";
+              AGENTMEMORY_OBSIDIAN_NODE_PATH = "${pkgs.obsidian-importer-deps}/lib/node_modules";
+              AGENTMEMORY_OBSIDIAN_IMPORTER_BIN = "${agentMemoryObsidianImporter}/bin/agentmemory-import-obsidian";
+              AGENTMEMORY_PACKAGE_PATH = agentMemoryPackage;
+              MCPPROXY_PACKAGE_PATH = pkgs.mcpproxy-go;
+            }
+            ''
+              export HOME=$(mktemp -d)
+              export NIX_CONFIG="experimental-features = nix-command flakes"
+              export AGENTMEMORY_MATRIX_HOSTS="$agentMemoryHostMatrix"
+              cp -R ${../.} source
+              chmod -R u+w source
+              cd source
+              node tests/agentmemory-opencode/index.js
+              touch $out
+            '';
+      };
+
+      # Offline gh-stack-mcp verification (tasks 3.4 and 5). The nested host
+      # evaluator disables unrelated Shopify-only skill and extension
+      # sources so it does not fetch private repositories. The package
+      # output remains a dependency, while the explicit vendored Go test
+      # covers all packages. Node renders both hosts, exercises proxy
+      # routing and failure isolation against local stdio fixtures, and
+      # checks the operator runbook without contacting live GitHub
+      # (Req 1.1, 1.6, 8.5-8.6, 9.7-9.9, 10.11-10.12, 11.1-11.4).
+      ghStackMcpChecks = pkgs.lib.optionalAttrs (system == "aarch64-darwin") {
+        gh-stack-mcp =
+          pkgs.runCommand "gh-stack-mcp"
+            {
+              nativeBuildInputs = [
+                pkgs.git
+                pkgs.go_1_26
+                pkgs.nix
+                pkgs.nodejs
+                pkgs.gh-stack-mcp
+                pkgs.mcpproxy-go
+              ];
+              goModules = pkgs.gh-stack-mcp.goModules;
+              GH_STACK_MCP_OFFLINE_HOST_RENDER = "1";
+              GH_STACK_MCP_PACKAGE_PATH = pkgs.gh-stack-mcp;
+              MCPPROXY_PACKAGE_PATH = pkgs.mcpproxy-go;
+            }
+            ''
+              export HOME="$(mktemp -d)"
+              export NIX_CONFIG="experimental-features = nix-command flakes"
+              export GOPROXY=off
+              export GOSUMDB=off
+              export GOTOOLCHAIN=local
+              cp -R ${../.} source
+              chmod -R u+w source
+              mkdir -p source/flakes/mcp/pkgs/gh-stack-mcp/vendor
+              cp -R "$goModules"/. source/flakes/mcp/pkgs/gh-stack-mcp/vendor/
+              chmod -R u+w source/flakes/mcp/pkgs/gh-stack-mcp/vendor
+              (
+                cd source/flakes/mcp/pkgs/gh-stack-mcp
+                go test -mod=vendor ./...
+              )
+              cd source
+              node --test \
+                tests/gh-stack-mcp/hm-render.test.js \
+                flakes/mcp/tests/gh-stack-mcp/proxy-contract.test.js \
+                tests/gh-stack-mcp/runbook.test.js
+              touch "$out"
+            '';
+      };
+    in
+    # Compose the root check set through the checked merger. The legacy
+    # inline block is origin `legacy` until task 47 extracts it, so a
+    # duplicate between it and an area origin fails with the selector and
+    # both origins instead of being silently shadowed. Missing published
+    # selectors are the separate `flake-layout-baseline` gate, not a
+    # composition-time `expected` list.
+    compat.composeRoot {
+      legacy = rec {
+        # Task 12 moved the root-only repository checks to
+        # `checks/repo.nix`; keep the remaining block byte-identical until
+        # task 47 extracts it.
+        /*nixfmt:disable*/
+      personal-tailscale-service =
+        pkgs.runCommand "personal-tailscale-service"
+          {
+            nativeBuildInputs = [
+              pkgs.nix
+              pkgs.nodejs
+            ];
+          }
+          ''
+            export HOME=$(mktemp -d)
+            export NIX_CONFIG="experimental-features = nix-command flakes"
+            cp -R ${../.} source
+            chmod -R u+w source
+            cd source
+            node --test tests/personal-tailscale-service/personal-host.test.js
+            touch $out
+          '';
+
+      # The Git isolation module moved to the home-base area, so its
+      # standalone suite renders an area-local fixture. This root check
+      # keeps the original production-wiring assertion against the actual
+      # personal host declaration (spec flake-repository-layout, task 15;
+      # Requirements 3.1, 4.1, 4.2).
+      git-clone-isolation-host =
+        let
+          hmConfig =
+            self.darwinConfigurations."Brandons-MacBook-Pro".config.home-manager.users.brandonmcnama;
+          gci = hmConfig.programs.git-clone-isolation;
+          packageNames = map (pkg: pkg.name or pkg.pname or "") hmConfig.home.packages;
+          report = ''
+            host=Brandons-MacBook-Pro
+            enabled=${pkgs.lib.boolToString gci.enable}
+            packageInHomePackages=${pkgs.lib.boolToString (builtins.elem "git-cache-clone" packageNames)}
+            cacheRoot=${gci.cacheRoot}
+            cloneRoot=${gci.cloneRoot}
+            defaultBranch=${gci.defaultBranch}
+          '';
+        in
+        assert pkgs.lib.assertMsg gci.enable
+          "git-clone-isolation-host: the personal profile must enable programs.git-clone-isolation";
+        assert pkgs.lib.assertMsg (builtins.elem "git-cache-clone" packageNames)
+          "git-clone-isolation-host: the personal profile must install the git-cache-clone wrapper";
+        assert pkgs.lib.assertMsg (gci.cacheRoot == "${hmConfig.xdg.stateHome}/git-clone-isolation")
+          "git-clone-isolation-host: cacheRoot must derive from xdg.stateHome";
+        assert pkgs.lib.assertMsg (gci.cloneRoot == "${hmConfig.home.homeDirectory}/scratch")
+          "git-clone-isolation-host: cloneRoot must derive from home.homeDirectory";
+        assert pkgs.lib.assertMsg (gci.defaultBranch == "main")
+          "git-clone-isolation-host: default branch must stay main";
+        pkgs.runCommand "git-clone-isolation-host" { inherit report; } ''
+          printf '%s\n' "$report" > $out
+        '';
+
+      # Personal-host Lima wiring and mount-tag assertions (task 29).
+      lima-vm-service =
+        let
+          hmConfig =
+            self.darwinConfigurations."Brandons-MacBook-Pro".config.home-manager.users.brandonmcnama;
+          lima = hmConfig.virtualisation.limaVM;
+          builder = hmConfig.virtualisation.limaLinuxBuilder;
+          macGuest = hmConfig.virtualisation.limaMacGuest;
+          agentName = "lima-${lima.name}";
+          agent =
+            if builtins.hasAttr agentName hmConfig.launchd.agents then
+              hmConfig.launchd.agents.${agentName}
+            else
+              null;
+          render = pkgs.writeText "lima-vm-service-render.json" (
+            builtins.toJSON {
+              macGuestPackage.drvPath = builtins.unsafeDiscardStringContext macGuest.package.drvPath;
+              deployNotNull = lima._deploy != null;
+              supervisorNotNull = lima._supervisor != null;
+              builder = {
+                inherit (builder)
+                  enable
+                  name
+                  guestSystem
+                  cpus
+                  memory
+                  disk
+                  ;
+                packageName = builder.package.name;
+                packageDrvPath = builtins.unsafeDiscardStringContext builder.package.drvPath;
+              };
+              fabro = {
+                inherit (lima)
+                  enable
+                  name
+                  hostname
+                  guestSystem
+                  cpus
+                  memory
+                  disk
+                  mounts
+                  _mountTags
+                  ;
+                packageName = lima.package.name;
+                packageDrvPath = builtins.unsafeDiscardStringContext lima.package.drvPath;
+                agent =
+                  if agent == null then
+                    null
+                  else
+                    {
+                      label = agent.config.Label;
+                      programArgument = builtins.unsafeDiscardStringContext "${builtins.head agent.config.ProgramArguments}";
+                      limaHome = agent.config.EnvironmentVariables.LIMA_HOME;
+                    };
+              };
+            }
+          );
+        in
+        pkgs.runCommand "lima-vm-service"
+          {
+            nativeBuildInputs = [ pkgs.nodejs ];
+            LIMA_PERSONAL_RENDER = render;
+          }
+          ''
+            node --test ${../tests/lima-vm}/personal-host.test.js
+            touch $out
+          '';
+
+      mac-nix-remote-builder =
+        pkgs.runCommand "mac-nix-remote-builder"
+          {
+            nativeBuildInputs = [
+              pkgs.nix
+              pkgs.nodejs
+            ];
+          }
+          ''
+            export HOME=$(mktemp -d)
+            export NIX_CONFIG="experimental-features = nix-command flakes"
+            cp -R ${../.} source
+            chmod -R u+w source
+            cd source
+            node --test tests/mac-nix-remote-builder/
+            touch $out
+          '';
+
+      # The combined Linux remote-builder assertions and the Darwin
+      # dispatch check live in the root integration helper; root supplies
+      # the live builder, personal, and guest subjects plus the typed
+      # negative fixtures under tests/linux-nix-remote-builder/.
+      linux-nix-remote-builder =
+        let
+          builderHost = self.nixosConfigurations.linux-builder;
+          personalHost = self.darwinConfigurations."Brandons-MacBook-Pro";
+          guestHost = self.nixosConfigurations.fabro-vm;
+          personalPinModule = {
+            nix-config.linuxBuilder.hostKeyPin = ../tests/linux-nix-remote-builder/fixtures/ssh_host_ed25519_key.pub;
+          };
+          extend =
+            host: module:
+            (host.extendModules {
+              modules = [ module ];
+            }).config;
+          personalConfig = (personalHost.extendModules { modules = [ personalPinModule ]; }).config;
+        in
+        buildersIntegration.mkLinuxNixRemoteBuilder {
+          builder = builderHost.config;
+          personal = personalConfig;
+          fabro = guestHost.config;
+          withBuilderFixture = extend builderHost;
+          withPersonalFixture =
+            module:
+            (personalHost.extendModules {
+              modules = [
+                personalPinModule
+                module
+              ];
+            }).config;
+          withFabroFixture = extend guestHost;
+          src = ../.;
+        };
+
+      fabro-darwin-builds =
+        let
+          guest = self.nixosConfigurations.fabro-vm.config;
+          builderHost = self.darwinConfigurations.mac-builder;
+        in
+        buildersIntegration.mkFabroDarwinBuilds {
+          inherit guest builderHost;
+        };
+
+      # Pure-evaluation isolation check keeping AgentMemory's pinned iii
+      # 0.11.5 runtime untouched (spec iii-engine-on-the-fabro-host, task
+      # 4.3; requirements 3.1–3.8, 7.5; design "C5: Verification" and
+      # "Testing Strategy → AgentMemory isolation check"). It instantiates
+      # the repository overlay chain for the two Darwin systems
+      # AgentMemory's overlay supports and asserts iii-engine's pname,
+      # version, and platform set are unchanged. On aarch64-darwin it also
+      # asserts agentmemory still carries its iiiVersion/iiiRevision
+      # passthru metadata, that pkgs.iii and pkgs.iii-workers are
+      # attributes and derivations distinct from pkgs.iii-engine, that no
+      # engine or worker source URL or output hash is shared with
+      # iii-engine, that neither new package leaks the AgentMemory
+      # iiiVersion/iiiRevision passthru keys, and that the
+      # agentmemory-opencode-matrix check is still declared. The
+      # x86_64-darwin package set is inspected for iii-engine metadata
+      # only: pkgs.iii and pkgs.iii-workers intentionally throw there. The
+      # report embeds plain metadata only, with store-path context
+      # discarded, so the runCommand depends on no derivation and nothing
+      # is built or fetched during evaluation.
+      iii-agentmemory-isolation =
+        let
+          inherit (pkgs) lib;
+          # Systems the area's iii-engine overlay supports (3.3).
+          engineSystems = [
+            "aarch64-darwin"
+            "x86_64-darwin"
+          ];
+          # The only system where the new iii packages evaluate; the
+          # overlay guard throws everywhere else (3.6).
+          newPackageSystem = "aarch64-darwin";
+          # Expected AgentMemory engine metadata (3.1–3.3). Keep this
+          # table next to the assertions: a bump must update it here.
+          expectedEngine = {
+            pname = "iii-engine";
+            version = "0.11.5";
+            platforms = [
+              "aarch64-darwin"
+              "x86_64-darwin"
+            ];
+          };
+          # Expected AgentMemory passthru metadata (3.8).
+          expectedPassthru = {
+            iiiVersion = "0.11.5";
+            iiiRevision = "iii/v0.11.5";
+          };
+          # Mirror the checks package set: the overlay chain host configs
+          # use, plus unfree packages.
+          mkSystemPkgs =
+            system:
+            import nixpkgs {
+              inherit system;
+              config.allowUnfree = true;
+              overlays = [
+                outputs.overlays.unstable-packages
+                outputs.overlays.custom-packages
+              ];
+            };
+          # Assert one cataloged worker is its own derivation with a
+          # source and output hash disjoint from iii-engine's and with no
+          # AgentMemory metadata. Every message names the worker and the
+          # system.
+          checkWorker =
+            system: packages: engineUrls: engineHash: engineOutPath: name:
+            let
+              workers = packages.iii-workers;
+              worker = workers.${name};
+              workerOutPath = builtins.unsafeDiscardStringContext "${worker}";
+              workerUrls = map builtins.unsafeDiscardStringContext (worker.src.urls or [ ]);
+              workerHash = builtins.unsafeDiscardStringContext (worker.src.outputHash or "");
+              workerPassthru = worker.passthru or { };
+              sharedUrls = builtins.filter (url: builtins.elem url engineUrls) workerUrls;
+            in
+            assert lib.assertMsg (workerOutPath != engineOutPath)
+              "iii-agentmemory-isolation: ${system} iii-workers.${name} must resolve to its own derivation, not iii-engine's (${engineOutPath}).";
+            assert lib.assertMsg (sharedUrls == [ ])
+              "iii-agentmemory-isolation: ${system} iii-workers.${name}.src.urls must not share a source with iii-engine; shared: [ ${lib.concatStringsSep " " sharedUrls} ].";
+            assert lib.assertMsg (workerHash != engineHash)
+              "iii-agentmemory-isolation: ${system} iii-workers.${name}.src.outputHash must differ from iii-engine's \"${engineHash}\".";
+            assert lib.assertMsg (!(builtins.hasAttr "iiiVersion" workerPassthru))
+              "iii-agentmemory-isolation: ${system} iii-workers.${name}.passthru must not carry AgentMemory's iiiVersion metadata.";
+            assert lib.assertMsg (!(builtins.hasAttr "iiiRevision" workerPassthru))
+              "iii-agentmemory-isolation: ${system} iii-workers.${name}.passthru must not carry AgentMemory's iiiRevision metadata.";
+            "${system} iii-workers.${name}: version=${worker.version or ""}; src=${lib.concatStringsSep " " workerUrls}; hash=${workerHash}; outPath=${workerOutPath}; passthru=[ ${lib.concatStringsSep " " (builtins.attrNames workerPassthru)} ]";
+          # Assert the AgentMemory passthru keys, the new packages'
+          # distinctness and source/hash disjointness, and the unchanged
+          # host-matrix check on aarch64-darwin (3.4–3.8).
+          checkNewPackages =
+            system: packages: engineUrls: engineHash: engineOutPath:
+            let
+              agentMemoryPackage = packages.agentmemory;
+              agentMemoryPassthru = agentMemoryPackage.passthru or { };
+              agentMemoryIiiVersion = agentMemoryPassthru.iiiVersion or "";
+              agentMemoryIiiRevision = agentMemoryPassthru.iiiRevision or "";
+              inherit (packages) iii;
+              iiiPname = iii.pname or "";
+              iiiVersion = iii.version or "";
+              iiiOutPath = builtins.unsafeDiscardStringContext "${iii}";
+              iiiUrls = map builtins.unsafeDiscardStringContext (iii.src.urls or [ ]);
+              iiiHash = builtins.unsafeDiscardStringContext (iii.src.outputHash or "");
+              iiiPassthru = iii.passthru or { };
+              workerNames = builtins.attrNames packages.iii-workers;
+              sharedUrls = builtins.filter (url: builtins.elem url engineUrls) iiiUrls;
+              hostMatrixChecks = self.checks.aarch64-darwin;
+            in
+            assert lib.assertMsg (builtins.hasAttr "iii" packages)
+              "iii-agentmemory-isolation: ${system} pkgs.iii must be provided by the repository overlay chain as an attribute distinct from pkgs.iii-engine.";
+            assert lib.assertMsg (builtins.hasAttr "iii-workers" packages)
+              "iii-agentmemory-isolation: ${system} pkgs.iii-workers must be provided by the repository overlay chain as an attribute distinct from pkgs.iii-engine.";
+            assert lib.assertMsg (agentMemoryIiiVersion == expectedPassthru.iiiVersion)
+              "iii-agentmemory-isolation: ${system} agentmemory.passthru.iiiVersion must be \"${expectedPassthru.iiiVersion}\", got \"${agentMemoryIiiVersion}\".";
+            assert lib.assertMsg (agentMemoryIiiRevision == expectedPassthru.iiiRevision)
+              "iii-agentmemory-isolation: ${system} agentmemory.passthru.iiiRevision must be \"${expectedPassthru.iiiRevision}\", got \"${agentMemoryIiiRevision}\".";
+            assert lib.assertMsg (iiiPname == "iii")
+              "iii-agentmemory-isolation: ${system} pkgs.iii.pname must be \"iii\" (distinct from iii-engine), got \"${iiiPname}\".";
+            assert lib.assertMsg (iiiOutPath != engineOutPath)
+              "iii-agentmemory-isolation: ${system} pkgs.iii must resolve to its own derivation, not iii-engine's (${engineOutPath}).";
+            assert lib.assertMsg (sharedUrls == [ ])
+              "iii-agentmemory-isolation: ${system} iii.src.urls must not share a source with iii-engine; shared: [ ${lib.concatStringsSep " " sharedUrls} ].";
+            assert lib.assertMsg (iiiHash != engineHash)
+              "iii-agentmemory-isolation: ${system} iii.src.outputHash must differ from iii-engine's \"${engineHash}\".";
+            assert lib.assertMsg (!(builtins.hasAttr "iiiVersion" iiiPassthru))
+              "iii-agentmemory-isolation: ${system} iii.passthru must not carry AgentMemory's iiiVersion metadata.";
+            assert lib.assertMsg (!(builtins.hasAttr "iiiRevision" iiiPassthru))
+              "iii-agentmemory-isolation: ${system} iii.passthru must not carry AgentMemory's iiiRevision metadata.";
+            assert lib.assertMsg (builtins.hasAttr "agentmemory-opencode-matrix" hostMatrixChecks)
+              "iii-agentmemory-isolation: aarch64-darwin self.checks must still declare agentmemory-opencode-matrix; the unchanged AgentMemory host-matrix check is the consumer-resolution proof.";
+            [
+              "${system} agentmemory: iiiVersion=${agentMemoryIiiVersion}; iiiRevision=${agentMemoryIiiRevision}"
+              "${system} iii: pname=${iiiPname}; version=${iiiVersion}; src=${lib.concatStringsSep " " iiiUrls}; hash=${iiiHash}; outPath=${iiiOutPath}; passthru=[ ${lib.concatStringsSep " " (builtins.attrNames iiiPassthru)} ]; workers=${toString (builtins.length workerNames)}"
+            ]
+            ++ map (checkWorker system packages engineUrls engineHash engineOutPath) workerNames;
+          # Assert iii-engine's unchanged metadata on its two supported
+          # systems; force the new packages only where they exist.
+          checkSystem =
+            system:
+            let
+              packages = mkSystemPkgs system;
+              engine = packages.iii-engine;
+              enginePname = engine.pname or "";
+              engineVersion = engine.version or "";
+              enginePlatforms = lib.sort (a: b: a < b) (engine.meta.platforms or [ ]);
+              engineUrls = map builtins.unsafeDiscardStringContext (engine.src.urls or [ ]);
+              engineHash = builtins.unsafeDiscardStringContext (engine.src.outputHash or "");
+              engineOutPath = builtins.unsafeDiscardStringContext "${engine}";
+              newPackageReport =
+                if system == newPackageSystem then
+                  checkNewPackages system packages engineUrls engineHash engineOutPath
+                else
+                  [ ];
+            in
+            assert lib.assertMsg (builtins.hasAttr "iii-engine" packages)
+              "iii-agentmemory-isolation: ${system} pkgs.iii-engine must be provided by the AgentMemory overlay.";
+            assert lib.assertMsg (enginePname == expectedEngine.pname)
+              "iii-agentmemory-isolation: ${system} iii-engine.pname must be \"${expectedEngine.pname}\", got \"${enginePname}\".";
+            assert lib.assertMsg (engineVersion == expectedEngine.version)
+              "iii-agentmemory-isolation: ${system} iii-engine.version must be \"${expectedEngine.version}\", got \"${engineVersion}\".";
+            assert lib.assertMsg (enginePlatforms == expectedEngine.platforms)
+              "iii-agentmemory-isolation: ${system} iii-engine.meta.platforms must be exactly [ ${lib.concatStringsSep " " expectedEngine.platforms} ], got [ ${lib.concatStringsSep " " enginePlatforms} ].";
+            [
+              "${system}: iii-engine pname=${enginePname}; version=${engineVersion}; platforms=[ ${lib.concatStringsSep " " enginePlatforms} ]; src=${lib.concatStringsSep " " engineUrls}; hash=${engineHash}; outPath=${engineOutPath}"
+            ]
+            ++ newPackageReport;
+        in
+        pkgs.runCommand "iii-agentmemory-isolation"
+          {
+            iiiAgentMemoryIsolationReport = lib.concatStringsSep "\n" (lib.concatMap checkSystem engineSystems);
+          }
+          ''
+            printf '%s\n' "$iiiAgentMemoryIsolationReport" > "$out"
+          '';
+
+      # Eval assertions for the fabro NixOS guest (pure eval over
+      # nixosConfigurations.fabro-vm + trivial runCommand; no Linux
+      # builder needed — building packages.aarch64-linux.fabro-vm-image
+      # does).
+      fabro-vm-guest-eval =
+        let
+          vm = self.nixosConfigurations.fabro-vm.config;
+          # Mount tags computed by the HOST's lima-vm module from its
+          # declared mounts (see {option}`_mountTags`). The persistence
+          # family checks the guest's /var/lib/fabro entry against these.
+          limaMountTags =
+            self.darwinConfigurations."Brandons-MacBook-Pro".config.home-manager.users."brandonmcnama".virtualisation.limaVM._mountTags;
+
+          # Every assertion family lives in checks/integration/fabro-vm/
+          # and `mkGuestAssertions` composes them in the original order.
+          # This selector asserts that aggregate and writes the guest
+          # facts report; the report string below stays byte-identical.
+          guestReport =
+            assert builtins.all (assertion: assertion) (
+              fabroVmIntegration.mkGuestAssertions {
+                guest = vm;
+                guestPkgs = self.nixosConfigurations.fabro-vm.pkgs;
+                hostMountTags = limaMountTags;
+                catalog = inputs.area-litellm.lib.catalog;
+              }
+            );
+            "fabro-vm (aarch64-linux): services.lima=true; openssh=true; podman=true (dockerSocket+dockerCompat; autoPrune hourly -a --volumes → generated podman-prune oneshot+timer reaps leaked sandbox containers/images/volumes); nix store maintenance via the nix-gc and nix-optimise daily timers (GC retains 7 days of generations); litellm+fabro+opencode systemd services with fabro→{litellm,podman.socket} requires+after; sops store secrets/fabro.fabro.yaml decrypted to /run/secrets via the guest age key (nine keys; fabro.onePasswordSecrets maps each to its 1Password source and drives fabro-sync-from-1password); fabro consumes sops.templates.\"fabro-env\", litellm LITELLM_MASTER_KEY via sops.templates.\"litellm-env\" (its state store is the shared cluster's litellm database: owner litellm_migrator, a separate litellm_app role with CONNECT/USAGE/table-DML/sequence-USAGE grants and no DDL, the proxy as the fixed litellm account with DynamicUser=false on litellm-db-unstable (LiteLLM 1.108.0) plus the generated Prisma 5.17.0 client, DATABASE_URL host=/run/postgresql with no password, DISABLE_SCHEMA_UPDATE=true, an hourly litellm-chatgpt-token-refresh timer materializing the ChatGPT OAuth token as /var/lib/litellm/openai.env for the Decisions deployment (litellm.service reads it as an optional EnvironmentFile), and the chain postgresql→postgresql-setup→postgres-bootstrap→litellm-db-init→postgres-grants→litellm with /var/lib/litellm/chatgpt re-owned 0700 litellm:litellm), opencode consumes sops.templates.\"opencode-env\" (GITHUB_TOKEN/GH_TOKEN + LITELLM_MASTER_KEY + OPENCODE_SERVER_PASSWORD) and the sops signing key via LoadCredential; opencode runs as a DynamicUser (StateDirectory /var/lib/opencode incl. workspace) with git/gh/nix on PATH; tailscale registered from the sops OAuth secret (tag:fabro, preauthorized, ephemeral) with svc:fabro tcp:443→127.0.0.1:32276, svc:litellm tcp:443→127.0.0.1:4000, and svc:opencode tcp:443→127.0.0.1:4096 advertised after registration; tailscale-reconcile re-runs tailscale up with the sops OAuth key on a two-minute timer whenever the ephemeral node is reaped (Self.Online=false, AuthURL set, or BackendState NeedsLogin/NeedsMachineAuth/Stopped); fabro state lives on the host via the VZ virtiofs share /var/lib/fabro←~/.local/state/fabro (stock kernel provides VIRTIO_FS=m, no kernel override); service runs as the Lima cidata user with ReadWritePaths+RequiresMountsFor; sudo.wheelNeedsPassword=false; mutableUsers=true; fabro-lima-user-manager enables linger and starts the cidata user manager for switch-to-configuration; nix experimental-features=[nix-command flakes]; systemPackages has fabro+litellm; overlays=[fabro unstable-packages custom-packages]; sandbox: fabro.sandboxImage enabled (pinned nix-snapshotter OCI archive + manifest-digest derivation); fabro-sandbox-image-load oneshot embeds the archive+digest store paths (fabro.service after+wants it); fabro-sandbox-image-keep restarting service runs a keeper container from the loaded image (pins it against the hourly prune -af --volumes); fabro-sandbox-env oneshot after+requires fabro.service+loader and consumes sops.templates.\"fabro-env\"; containers.conf mounts /nix/store read-only, the Nix daemon socket, and a /tmp tmpfs for every container; run.environment.id=default; iii engine: ${vm.fabro.iii.package.pname} ${vm.fabro.iii.package.version} installed as iii.service (DynamicUser, read-only rendered config with the single iii-worker-manager entry on loopback 127.0.0.1:49134 and no project worker), supervised by ${vm.fabro.iii.supervisorPackage.pname} (Type=notify/NotifyAccess=main, WatchdogSec ${toString vm.fabro.iii.watchdogSec}s, readiness gate ${toString vm.fabro.iii.readinessTimeoutSec}s on the engine-owned loopback listener, stop timeout ${toString vm.fabro.iii.stopTimeoutSec}s with SIGTERM→SIGKILL escalation); iii console: ${vm.fabro.iiiConsole.package.pname} ${vm.fabro.iiiConsole.package.version} installed as iii-console.service (DynamicUser, state in /var/lib/iii-console, generated console Compose project running the ade path worker on loopback 127.0.0.1:3113 and connected to ws://127.0.0.1:49134); iii software-factory: ${vm.fabro.iiiSoftwareFactory.llmRouterPackage.pname} ${vm.fabro.iiiSoftwareFactory.llmRouterPackage.version} + ${vm.fabro.iiiSoftwareFactory.providerOpenaiPackage.pname} ${vm.fabro.iiiSoftwareFactory.providerOpenaiPackage.version} + ${vm.fabro.iiiSoftwareFactory.statePackage.pname} ${vm.fabro.iiiSoftwareFactory.statePackage.version} + ${vm.fabro.iiiSoftwareFactory.cronPackage.pname} ${vm.fabro.iiiSoftwareFactory.cronPackage.version} + ${vm.fabro.iiiSoftwareFactory.githubPackage.pname} ${vm.fabro.iiiSoftwareFactory.githubPackage.version} (gh ${vm.fabro.iiiSoftwareFactory.ghPackage.version}) + ${vm.fabro.iiiSoftwareFactory.judgePackage.pname} ${vm.fabro.iiiSoftwareFactory.judgePackage.version} + ${vm.fabro.iiiSoftwareFactory.judgeOpenaiPackage.pname} ${vm.fabro.iiiSoftwareFactory.judgeOpenaiPackage.version} installed as iii-software-factory.service (DynamicUser, state in /var/lib/iii-software-factory incl. the file-backed state worker store, generated software-factory Compose project on ws://127.0.0.1:49134 with the llm-router entry pointed at LiteLLM's http://127.0.0.1:4000/v1/chat/completions, the github entry pinning gh and reading its GH_TOKEN credential from sops, the judge entry defaulting to the judge-openai provider compiled against LiteLLM's http://127.0.0.1:4000/v1/decisions and its gateway-only gpt-6-luna-decisions model, and the master key via sops OPENAI_API_KEY); tailscale-serve advertises svc:iii tcp:443→127.0.0.1:49134 and svc:iii-console tcp:443→127.0.0.1:3113 after the unchanged svc:fabro, svc:litellm, and svc:opencode handlers";
+
+        in
+        pkgs.runCommand "fabro-vm-guest-eval"
+          {
+            inherit guestReport;
+          }
+          ''
+            printf '%s\n' "$guestReport" > "$out"
+          '';
+
+      # Pinned-input check for the sandbox image (nix-built-container-for-
+      # default-fabro-environmen spec, task 7.1; design "Repository Checks
+      # → Implementation Notes"; requirements 2.2, 2.3, 6.1, 6.2). The
+      # check reads flake.lock and fails evaluation unless the root
+      # `nix-snapshotter` input edge resolves to a node carrying
+      # locked.rev + locked.narHash, so an unpinned image input cannot
+      # ship. The area owns the script and the pure graph function; the
+      # area pin fixture exercises the negative locks through the same
+      # implementation.
+      fabro-sandbox-pinned = import "${inputs.area-fabro-vm}/scripts/fabro-sandbox-pinned.nix" {
+        inherit pkgs;
+        lockFile = ../flake.lock;
+      };
+
+      # Real-guest sandbox check (nix-built-container-for-default-fabro-
+      # environmen spec, task 7.3; design "Repository Checks → Implementation
+      # Notes" and "Testing Strategy"; requirements 6.1, 6.2). The area now
+      # owns the rules/loader/pin assertion suite; this check builds the
+      # subject report from the actual `fabro-vm` guest and runs those same
+      # assertions against it. The report is evaluated outside the build
+      # sandbox (no nested `builtins.getFlake`), so a regression fails the
+      # check with a named assertion instead of a daemon error.
+      fabro-sandbox-tests =
+        let
+          vm = self.nixosConfigurations.fabro-vm;
+          area = inputs.area-fabro-vm;
+          pinsFor = lockFile: import "${area}/lib/sandbox-pins.nix" { inherit lockFile; };
+          fixtureLock = name: "${area}/tests/sandbox/fixtures/${name}";
+          subject = area.lib.mkSandboxSubject {
+            inherit (vm) pkgs config;
+            pins = {
+              real = pinsFor ../flake.lock;
+              renamed = pinsFor (fixtureLock "flake.lock.renamed");
+              follows = pinsFor (fixtureLock "flake.lock.follows");
+              unpinned = pinsFor (fixtureLock "flake.lock.unpinned");
+              missing = pinsFor (fixtureLock "flake.lock.missing");
+              dangling = pinsFor (fixtureLock "flake.lock.dangling");
+            };
+            prewarm = {
+              sources = flakeInputSources;
+              rootOutPath = self.outPath;
+              count = builtins.length flakeInputSources;
+              unique =
+                builtins.length flakeInputSources
+                == builtins.length (pkgs.lib.unique flakeInputSources);
+              containsRoot = builtins.elem self.outPath flakeInputSources;
+            };
+            packages = {
+              image = builtins.unsafeDiscardStringContext (
+                toString self.packages.aarch64-linux.fabro-sandbox-image
+              );
+              imageSystem = self.packages.aarch64-linux.fabro-sandbox-image.system;
+              digest = builtins.unsafeDiscardStringContext (
+                toString self.packages.aarch64-linux.fabro-sandbox-image-digest
+              );
+              digestSystem = self.packages.aarch64-linux.fabro-sandbox-image-digest.system;
+              smoke = builtins.unsafeDiscardStringContext (
+                toString self.packages.aarch64-linux.fabro-sandbox-smoke
+              );
+              smokeSystem = self.packages.aarch64-linux.fabro-sandbox-smoke.system;
+              verify = builtins.unsafeDiscardStringContext (
+                toString self.packages.aarch64-linux.fabro-sandbox-verify
+              );
+              verifySystem = self.packages.aarch64-linux.fabro-sandbox-verify.system;
+              verifyDrvPath = builtins.unsafeDiscardStringContext self.packages.aarch64-linux.fabro-sandbox-verify.drvPath;
+            };
+          };
+          report = pkgs.writeText "fabro-sandbox-subject.json" (builtins.toJSON subject);
+          verify = area.lib.mkSandboxVerifyFixture { inherit pkgs; };
+        in
+        pkgs.runCommand "fabro-sandbox-tests"
+          {
+            nativeBuildInputs = [ pkgs.nodejs ];
+            SANDBOX_REPORT = report;
+            SANDBOX_AREA_ROOT = "${area}";
+            SANDBOX_VERIFY_BIN = "${verify}/bin/fabro-sandbox-verify";
+          }
+          ''
+            cp -R ${area}/tests/sandbox tests
+            chmod -R u+w tests
+            node --test tests/rules.test.js tests/loader.test.js tests/pin.test.js
+            touch $out
+          '';
+
+      litellm-service =
+        pkgs.runCommand "litellm-service"
+          {
+            nativeBuildInputs = [
+              pkgs.nix
+              pkgs.nodejs
+            ];
+          }
+          ''
+            export HOME=$(mktemp -d)
+            export NIX_CONFIG="experimental-features = nix-command flakes"
+            cp -R ${../.} source
+            chmod -R u+w source
+            cd source
+            node --test tests/litellm-service/
+            touch $out
+          '';
+
+      litellm-routing =
+        pkgs.runCommand "litellm-routing"
+          {
+            nativeBuildInputs = [
+              pkgs.nix
+              pkgs.nodejs
+            ];
+          }
+          ''
+            export HOME=$(mktemp -d)
+            export NIX_CONFIG="experimental-features = nix-command flakes"
+            cp -R ${../.} source
+            chmod -R u+w source
+            cd source
+            node --test tests/litellm-routing/
+            touch $out
+          '';
+
+      litellm-affinity-bridge =
+        pkgs.runCommand "litellm-affinity-bridge"
+          {
+            nativeBuildInputs = [ pkgs.python3 ];
+          }
+          ''
+            cp -R ${../.} source
+            chmod -R u+w source
+            cd source
+            export PYTHONPATH=flakes/litellm
+            export PYTHONDONTWRITEBYTECODE=1
+            python3 -m unittest discover -s flakes/litellm/tests/affinity-bridge
+            touch $out
+          '';
+
+      # RTK's local smoke/validate/plugin checks live in the opencode
+      # area as `rtk-opencode-fixture`. Root keeps the real personal-host
+      # render assertions and the host package gates here.
+      rtk-opencode-tests =
+        pkgs.runCommand "rtk-opencode-tests"
+          {
+            nativeBuildInputs = [ pkgs.nodejs ];
+            RTK_OPENCODE_HOST_RENDER = rtkHostRender;
+          }
+          ''
+            export HOME=$(mktemp -d)
+            cp -R ${../.} source
+            chmod -R u+w source
+            cd source
+            node --test tests/rtk-opencode/hm-render.test.js
+            touch $out
+          '';
+
+      grep-app-mcp =
+        pkgs.runCommand "grep-app-mcp"
+          {
+            nativeBuildInputs = [
+              pkgs.nix
+              pkgs.nodejs
+            ];
+          }
+          ''
+            export HOME=$(mktemp -d)
+            export NIX_CONFIG="experimental-features = nix-command flakes"
+            cp -R ${../.} source
+            chmod -R u+w source
+            cd source
+            node --test tests/grep-app-mcp/
+            touch $out
+          '';
+
+      ast-grep-mcp =
+        pkgs.runCommand "ast-grep-mcp"
+          {
+            nativeBuildInputs = [
+              pkgs.nix
+              pkgs.nodejs
+            ];
+          }
+          ''
+            export HOME=$(mktemp -d)
+            export NIX_CONFIG="experimental-features = nix-command flakes"
+            cp -R ${../.} source
+            chmod -R u+w source
+            cd source
+            node --test tests/ast-grep-mcp/
+            touch $out
+          '';
+
+      # Phase B operator validator builds + `--help` is non-empty
+      # (rtk-install spec task 6.1). The script's full end-to-end
+      # path requires a switched host (real metadata.json, real
+      # plugin file, real opencode-stable.db); the area check proves
+      # the derivation evaluates, the shellcheck pass embedded in
+      # writeShellApplication accepts the body, and `--help`
+      # short-circuits before any discovery. The root published name
+      # aliases the area derivation in the opencode origin.
+      #
+      # The opencode-nono-audit CLI wrapper's `--help`/`--version`
+      # gate moved with the audit suite.
+
+      # Pre-migration compatibility baseline (spec
+      # flake-repository-layout, task 1; Requirements 3.1, 3.2, 3.5, 4.1,
+      # 4.4, 6.5). The committed baseline records the pre-split selectors,
+      # personal-host registry/search-path aliases, representative pins,
+      # CI lanes, and known runner blockers. This check fails by name when
+      # a recorded selector disappears; blockers are reported separately
+      # and never count as a pass. It runs offline without a switched host.
+      # The engine block (task 3; Requirements 1.1, 1.3, 3.2) records the
+      # personal host's stock Nix package and proves it is the exact
+      # derivation from the pinned nix-stock source, not Lix. The
+      # compatibility merger fixture (task 4; Requirements 2.3, 3.1, 3.3,
+      # 3.4) runs here too, so no test-only selector is added to the
+      # public inventory.
+      flake-layout-baseline =
+        let
+          inventory = {
+            inherit system;
+            selectors = {
+              checks = builtins.attrNames self.checks.${system};
+              apps = builtins.attrNames self.apps.${system};
+              devShells = builtins.attrNames self.devShells.${system};
+              packages =
+                if builtins.hasAttr system self.packages then builtins.attrNames self.packages.${system} else [ ];
+              formatter = builtins.hasAttr system self.formatter;
+              overlays = builtins.attrNames outputs.overlays;
+              lib = builtins.attrNames outputs.lib;
+            };
+            hosts = {
+              darwinConfigurations = builtins.attrNames self.darwinConfigurations;
+              nixosConfigurations = builtins.attrNames self.nixosConfigurations;
+            };
+          }
+          // pkgs.lib.optionalAttrs (system == "aarch64-darwin") (
+            let
+              host = self.darwinConfigurations."Brandons-MacBook-Pro".config;
+              stock = import inputs.nix-stock { inherit system; };
+              stockEngine = stock.nixVersions.nix_2_36;
+              stockLock = (builtins.fromJSON (builtins.readFile ../flake.lock)).nodes.nix-stock.locked;
+            in
+            {
+              hostWiring = {
+                system = "aarch64-darwin";
+                host = "Brandons-MacBook-Pro";
+                hostPlatform = host.nixpkgs.hostPlatform.system;
+                primaryUser = host.system.primaryUser;
+                stateVersion = host.system.stateVersion;
+                nixPath = host.nix.nixPath;
+                registryAliases = builtins.attrNames host.nix.registry;
+                searchPathAliases = builtins.filter (pkgs.lib.hasPrefix "nix/path/") (
+                  builtins.attrNames host.environment.etc
+                );
+                nixSettings = {
+                  builders = builtins.substring 0 1 host.nix.settings.builders;
+                  buildersUseSubstitutes = host.nix.settings.builders-use-substitutes;
+                  buildUsersGroup = host.nix.settings.build-users-group;
+                  experimentalFeatures = host.nix.settings.experimental-features;
+                  extraSubstituters = host.nix.settings.extra-substituters;
+                  extraTrustedPublicKeys = host.nix.settings.extra-trusted-public-keys;
+                  maxJobs = host.nix.settings.max-jobs;
+                  sandbox = host.nix.settings.sandbox;
+                  trustedUsers = host.nix.settings.trusted-users;
+                };
+              };
+              engine = {
+                system = "aarch64-darwin";
+                host = "Brandons-MacBook-Pro";
+                packageName = host.nix.package.name;
+                packageVersion = host.nix.package.version;
+                packageIsLix = pkgs.lib.hasPrefix "lix-" host.nix.package.name;
+                packageMatchesPinnedSource = host.nix.package.drvPath == stockEngine.drvPath;
+                pinnedSourceName = stockEngine.name;
+                pinnedSourceVersion = stockEngine.version;
+                pinnedSourceAttr = "nixVersions.nix_2_36";
+                lockedSourceRev = stockLock.rev;
+              };
+            }
+          );
+        in
+        pkgs.runCommand "flake-layout-baseline-${system}"
+          {
+            nativeBuildInputs = [
+              pkgs.nix
+              pkgs.python3
+            ];
+            inventory = pkgs.writeText "flake-layout-inventory-${system}.json" (builtins.toJSON inventory);
+            compat = ./compat.nix;
+            composition = ./outputs.nix;
+            rootFlake = ../flake.nix;
+          }
+          ''
+            cp -R ${../tests/flake-layout} tests
+            chmod -R u+w tests
+            export PYTHONDONTWRITEBYTECODE=1
+            python3 tests/baseline.test.py
+            python3 tests/compat.test.py \
+              --nix ${pkgs.nix}/bin/nix \
+              --compat "$compat" \
+              --flake "$composition" \
+              --root-flake "$rootFlake"
+            python3 tests/baseline_check.py check \
+              --baseline tests/baseline.json \
+              --inventory "$inventory" \
+              --output "$out"
+          '';
+
+        /*nixfmt:enable*/
+      };
+      origins = {
+        # Root-only repository checks extracted to `checks/repo.nix`.
+        # `fabro-workflows-validate` keeps its artifact gate in the
+        # `fabro` origin below; the remaining selectors stay available on
+        # every system, as before.
+        repo = builtins.removeAttrs repoChecks [ "fabro-workflows-validate" ];
+        # Area scope/lock gate (tasks 5 and 9; Requirements 2.4, 2.5, 5.1,
+        # 5.2, 5.4, 6.5). Named origin so nixfmt and duplicate-origin
+        # detection cover it. Every registered area supplies its check and
+        # sibling-DAG inventories so the validator compares the manifest's
+        # supported systems with the actual area checks.
+        layout = {
+          flake-layout-scope =
+            let
+              checks = pkgs.writeText "flake-layout-checks.json" (
+                builtins.toJSON {
+                  fly = {
+                    aarch64-linux = [
+                      "fly-app-consumer"
+                      "fly-app-image"
+                      "fly-app-module"
+                    ];
+                  };
+                  agentmemory = {
+                    aarch64-darwin = [
+                      "agentmemory-importer-fixture"
+                      "agentmemory-module-fixture"
+                      "agentmemory-package-fixture"
+                    ];
+                    x86_64-darwin = [
+                      "agentmemory-importer-fixture"
+                      "agentmemory-module-fixture"
+                      "agentmemory-package-fixture"
+                    ];
+                  };
+                  home-base = {
+                    aarch64-darwin = [
+                      "git-cache-clone"
+                      "git-cache-clone-package"
+                      "git-clone-isolation"
+                      "git-clone-isolation-package"
+                      "shell-render"
+                      "tailscale-serve-render"
+                    ];
+                    x86_64-darwin = [
+                      "git-cache-clone"
+                      "git-cache-clone-package"
+                      "git-clone-isolation"
+                      "git-clone-isolation-package"
+                      "shell-render"
+                      "tailscale-serve-render"
+                    ];
+                    aarch64-linux = [
+                      "git-cache-clone"
+                      "git-cache-clone-package"
+                      "git-clone-isolation"
+                      "git-clone-isolation-package"
+                      "shell-render"
+                      "tailscale-serve-render"
+                    ];
+                  };
+                  packages = {
+                    aarch64-darwin = [ "overlay-metadata" ];
+                    x86_64-darwin = [ "overlay-metadata" ];
+                    aarch64-linux = [ "overlay-metadata" ];
+                  };
+                  nixvim = {
+                    aarch64-darwin = [
+                      "nixvim-config-fixture"
+                      "nixvim-integration-fixture"
+                      "nixvim-smoke-fixture"
+                      "nixvim-textobjects-keymaps-fixture"
+                    ];
+                    x86_64-darwin = [
+                      "nixvim-config-fixture"
+                      "nixvim-integration-fixture"
+                      "nixvim-smoke-fixture"
+                      "nixvim-textobjects-keymaps-fixture"
+                    ];
+                    aarch64-linux = [
+                      "nixvim-config-fixture"
+                      "nixvim-integration-fixture"
+                      "nixvim-smoke-fixture"
+                      "nixvim-textobjects-keymaps-fixture"
+                    ];
+                  };
+                  macos-desktop = {
+                    aarch64-darwin = [
+                      "deskflow-render"
+                      "hammerspoon-annotations"
+                      "hammerspoon-brightness-ac-semantic"
+                      "hammerspoon-caffeinate-semantic"
+                      "hammerspoon-config-semantic"
+                      "hammerspoon-config-semantic-rejects-bogus"
+                      "hammerspoon-deskflow-watchdog-render"
+                      "hammerspoon-deskflow-watchdog-semantic"
+                      "hammerspoon-deskflow-watchdog-tests"
+                      "hammerspoon-keybindings"
+                      "hammerspoon-package"
+                      "hammerspoon-timezone-menubar-semantic"
+                      "hammerspoon-timezone-menubar-tests"
+                    ];
+                    x86_64-darwin = [
+                      "deskflow-render"
+                      "hammerspoon-annotations"
+                      "hammerspoon-keybindings"
+                      "hammerspoon-package"
+                    ];
+                    aarch64-linux = [
+                      "deskflow-render"
+                      "hammerspoon-keybindings"
+                    ];
+                  };
+                  sqlite-backup = {
+                    aarch64-darwin = [
+                      "litestream-runtime-pin"
+                      "sqlite-backup-cli"
+                      "sqlite-backup-tests"
+                    ];
+                    x86_64-darwin = [
+                      "sqlite-backup-cli"
+                      "sqlite-backup-tests"
+                    ];
+                    aarch64-linux = [
+                      "litestream-runtime-pin"
+                      "sqlite-backup-cli"
+                    ];
+                  };
+                  omlx = {
+                    aarch64-darwin = [
+                      "omlx-package"
+                      "omlx-service"
+                    ];
+                    x86_64-darwin = [ "omlx-service" ];
+                    aarch64-linux = [ "omlx-service" ];
+                  };
+                  mcp = {
+                    aarch64-darwin = [
+                      "github-mcp-server"
+                      "mcp-packages"
+                      "git-mcp-fixture"
+                      "gh-stack-mcp-fixture"
+                      "grep-app-mcp-fixture"
+                      "ast-grep-mcp-fixture"
+                    ];
+                    x86_64-darwin = [
+                      "github-mcp-server"
+                      "mcp-packages"
+                      "git-mcp-fixture"
+                      "grep-app-mcp-fixture"
+                      "ast-grep-mcp-fixture"
+                    ];
+                    aarch64-linux = [
+                      "github-mcp-server"
+                      "mcp-packages"
+                      "grep-app-mcp-fixture"
+                      "ast-grep-mcp-fixture"
+                    ];
+                  };
+                  sdd = {
+                    aarch64-darwin = [
+                      "kiro-spec-cli"
+                      "sdd-packages"
+                    ];
+                    x86_64-darwin = [
+                      "kiro-spec-cli"
+                      "sdd-packages"
+                    ];
+                    aarch64-linux = [
+                      "kiro-spec-cli"
+                      "sdd-packages"
+                    ];
+                  };
+                  pi = {
+                    aarch64-darwin = [
+                      "pi-module-fixture"
+                      "pi-packages-fixture"
+                    ];
+                    x86_64-darwin = [
+                      "pi-module-fixture"
+                      "pi-packages-fixture"
+                    ];
+                    aarch64-linux = [
+                      "pi-module-fixture"
+                      "pi-packages-fixture"
+                    ];
+                  };
+                  litellm = {
+                    aarch64-darwin = [
+                      "litellm-affinity-bridge-fixture"
+                      "litellm-catalog-fixture"
+                      "litellm-gateway-fixture"
+                      "litellm-home-manager-fixture"
+                    ];
+                    x86_64-darwin = [
+                      "litellm-affinity-bridge-fixture"
+                      "litellm-catalog-fixture"
+                      "litellm-gateway-fixture"
+                    ];
+                    aarch64-linux = [
+                      "litellm-affinity-bridge-fixture"
+                      "litellm-catalog-fixture"
+                      "litellm-gateway-fixture"
+                      "litellm-home-manager-fixture"
+                      "litellm-package-provenance"
+                    ];
+                  };
+                  builders = {
+                    aarch64-darwin = [
+                      "builder-roles-fixture"
+                      "lima-vm-fixture"
+                    ];
+                    aarch64-linux = [
+                      "builder-roles-fixture"
+                      "lima-vm-fixture"
+                    ];
+                  };
+                  fabro = {
+                    aarch64-darwin = [
+                      "fabro-service"
+                      "fabro-tailscale-reconcile"
+                    ];
+                    x86_64-darwin = [
+                      "fabro-service"
+                      "fabro-tailscale-reconcile"
+                    ];
+                    aarch64-linux = [
+                      "fabro-service"
+                      "fabro-tailscale-reconcile"
+                    ];
+                  };
+                  fabro-vm = {
+                    aarch64-darwin = [
+                      "boot-image-fixture"
+                      "fabro-service-fixture"
+                      "iii-packages"
+                      "sandbox-loader-fixture"
+                      "sandbox-pin-fixture"
+                      "sandbox-rules-fixture"
+                    ];
+                    aarch64-linux = [
+                      "boot-image-fixture"
+                      "fabro-service-fixture"
+                      "iii-packages"
+                      "sandbox-loader-fixture"
+                      "sandbox-pin-fixture"
+                      "sandbox-rules-fixture"
+                    ];
+                  };
+                  opencode = {
+                    aarch64-darwin = [
+                      "opencode-cost-diagnosis-tests"
+                      "opencode-nono-audit-tests"
+                      "opencode-nono-audit-validate-check"
+                      "opencode-nono-fixture"
+                      "opencode-nono-validate-check"
+                      "opencode-turn-timestamps-package"
+                      "opencode-turn-timestamps-tests"
+                      "opencode-web-fixture"
+                      "rtk-opencode-fixture"
+                      "rtk-opencode-validate-check"
+                      "session-compaction-tests"
+                      "subagent-context-budget-tests"
+                    ];
+                    x86_64-darwin = [
+                      "opencode-cost-diagnosis-tests"
+                      "opencode-nono-audit-tests"
+                      "opencode-nono-audit-validate-check"
+                      "opencode-turn-timestamps-tests"
+                      "opencode-web-fixture"
+                      "rtk-opencode-fixture"
+                      "rtk-opencode-validate-check"
+                      "session-compaction-tests"
+                      "subagent-context-budget-tests"
+                    ];
+                    aarch64-linux = [
+                      "opencode-cost-diagnosis-tests"
+                      "opencode-nono-audit-tests"
+                      "opencode-nono-audit-validate-check"
+                      "opencode-turn-timestamps-package"
+                      "opencode-turn-timestamps-tests"
+                      "opencode-web-fixture"
+                      "rtk-opencode-fixture"
+                      "rtk-opencode-validate-check"
+                      "session-compaction-tests"
+                      "subagent-context-budget-tests"
+                    ];
+                  };
+                }
+              );
+              dag = pkgs.writeText "flake-layout-dag.json" (
+                builtins.toJSON {
+                  builders = [ "packages" ];
+                  fly = [ ];
+                  agentmemory = [ "packages" ];
+                  fabro = [ "packages" ];
+                  fabro-vm = [ "packages" ];
+                  opencode = [ "packages" ];
+                  home-base = [ "packages" ];
+                  litellm = [ "packages" ];
+                  macos-desktop = [ ];
+                  mcp = [ "packages" ];
+                  nixvim = [ "packages" ];
+                  omlx = [ "packages" ];
+                  packages = [ ];
+                  pi = [
+                    "packages"
+                    "sdd"
+                  ];
+                  sdd = [ "packages" ];
+                  sqlite-backup = [ "packages" ];
+                }
+              );
+            in
+            pkgs.runCommand "flake-layout-scope-${system}"
+              {
+                nativeBuildInputs = [ pkgs.python3 ];
+              }
+              ''
+                export HOME=$(mktemp -d)
+                export PYTHONDONTWRITEBYTECODE=1
+                cp -R ${../.} source
+                chmod -R u+w source
+                cd source
+                python3 tests/flake-layout/flake_scope.test.py
+                python3 scripts/flake-scope.py validate --root . --checks ${checks} --dag ${dag} --output "$out"
+              '';
+        };
+        # OpenCode launcher checks moved out of the Nixvim origin without
+        # changing their definitions, names, tests, or aarch64-darwin gate.
+        nixvim = builtins.removeAttrs nixvimTests [
+          "opencode-nono-disabled-equiv"
+          "opencode-nono-launch-equiv"
+        ];
+        launchers = builtins.removeAttrs nixvimTests [
+          "nixvim-config"
+          "nixvim-integration"
+          "nixvim-smoke"
+          "nixvim-textobjects-keymaps"
+        ];
+        hammerspoon = hammerspoonChecks;
+        deskflow = deskflowChecks;
+        # The host-free keybinding renderer/syntax suite moved to the
+        # macos-desktop area; this published name aliases the area check in
+        # the root pin context on every supported system.
+        macos-desktop = compat.reExport {
+          origin = "macos-desktop";
+          names = [ "hammerspoon-keybindings" ];
+          source = inputs.area-macos-desktop.checks.${system};
+        };
+        agentmemory = agentMemoryChecks;
+        gh-stack = ghStackMcpChecks;
+        # Git isolation moved to the home-base area (spec
+        # flake-repository-layout, task 15; Requirements 2.2, 3.1, 3.3,
+        # 4.1). These published names alias the area checks in the root
+        # pin context; the apps above use the same area package.
+        home-base = compat.reExport {
+          origin = "home-base";
+          names = [
+            "git-cache-clone"
+            "git-cache-clone-package"
+            "git-clone-isolation"
+            "git-clone-isolation-package"
+          ];
+          source = inputs.area-home-base.checks.${system};
+        };
+        # The SQLite backup pipeline moved to the sqlite-backup area
+        # (spec flake-repository-layout, task 22; Requirements 2.2, 3.2,
+        # 4.1, 4.3). The published selector keeps its original Darwin-only
+        # gate and aliases the area check in the root pin context; the
+        # new area-only runtime/CLI checks are not re-exported.
+        sqlite-backup = pkgs.lib.optionalAttrs (builtins.elem system darwinSystems) (
+          compat.reExport {
+            origin = "sqlite-backup";
+            names = [ "sqlite-backup-tests" ];
+            source = inputs.area-sqlite-backup.checks.${system};
+          }
+        );
+        # The oMLX launchd service moved to the omlx area (spec
+        # flake-repository-layout, task 23; Requirements 2.2, 3.2, 4.1,
+        # 5.2). The published selector keeps its original three-system
+        # gate and aliases the area check in the root pin context; the
+        # Darwin-gated package artifact proof is not re-exported.
+        omlx = compat.reExport {
+          origin = "omlx";
+          names = [ "omlx-service" ];
+          source = inputs.area-omlx.checks.${system};
+        };
+        # The MCP package surface moved to the mcp area (spec
+        # flake-repository-layout, task 24; Requirements 2.2, 3.2, 4.1,
+        # 5.4). The published package proof keeps its original
+        # three-system availability and aliases the area derivation in
+        # the root pin context; the new area-only metadata check is not
+        # re-exported.
+        mcp = compat.reExport {
+          origin = "mcp";
+          names = [ "github-mcp-server" ];
+          source = inputs.area-mcp.checks.${system};
+        };
+        # Trailing system-gated check groups are named origins too, so a
+        # name claimed by both a gated group and an area export fails
+        # duplicate detection instead of being silently shadowed.
+        darwin = pkgs.lib.optionalAttrs (builtins.elem system darwinSystems) {
+        /*nixfmt:disable*/
+      # Checks that cannot run on aarch64-linux: they need the macOS SDK,
+      # assert against the Darwin host's own package set, or exercise a
+      # Home Manager module whose implementation is Darwin-only. Their
+      # absence on Linux keeps `nix flake check` green on the fabro VM.
+      git-mcp =
+        pkgs.runCommand "git-mcp"
+          {
+            nativeBuildInputs = [
+              pkgs.nix
+              pkgs.nodejs
+              pkgs.go
+              pkgs.stdenv.cc
+              pkgs.apple-sdk
+              pkgs.git
+              pkgs.openssh
+              pkgs.mcpproxy-go
+              pkgs.coreutils
+            ];
+            NIXPKGS_PATH = nixpkgs.outPath;
+            GIT_MCP_CHECK_RUNTIME = "1";
+            GIT_MCP_FIXTURE_ENV_FILE =
+              (import ../flakes/mcp/tests/git-mcp/fixture-env.nix { inherit pkgs; }).environment;
+          }
+          ''
+            export HOME=$(mktemp -d)
+            export NIX_CONFIG="experimental-features = nix-command flakes"
+            export GIT_MCP_CHECK_RUNTIME=1
+            cp -R ${../.} source
+            chmod -R u+w source
+            cd source
+            go -C flakes/mcp/scripts/git-mcp-secure-enclave-signer test ./...
+            go -C flakes/mcp/tests/git-mcp/fixtures test ./...
+            # The signer suite owns a fixed real-time worker deadline, so
+            # run each contract suite in a fresh Node process.
+            node --test flakes/mcp/tests/git-mcp/fixtures/signing-tools.test.js
+            node --test flakes/mcp/tests/git-mcp/signer-adapter.test.js
+            node --test tests/git-mcp/hm-render.test.js
+            node --test flakes/mcp/tests/git-mcp/admin-contract.test.js
+            node --test flakes/mcp/tests/git-mcp/upstream-isolation.test.js
+            node --test flakes/mcp/tests/git-mcp/acceptance-client.test.js
+            touch $out
+          '';
+
+      # The host report resolves `pkgs.opencode-pinned` for the current
+      # system and compares it against the Darwin host config, so the
+      # store paths only line up on aarch64-darwin.
+      opencode-turn-timestamps-hosts =
+        pkgs.runCommand "opencode-turn-timestamps-hosts"
+          {
+            hostReport = opencodeTurnTimestampHostReport;
+          }
+          ''
+            printf '%s\n' "$hostReport" > $out
+          '';
+
+      # The opencode-nono render assertions evaluate
+      # `darwinConfigurations."Brandons-MacBook-Pro"` (launchd, /Users
+      # paths, and a Darwin nodejs derivation), so this check only builds
+      # where that host does. Running it on aarch64-linux failed with
+      # "platform mismatch / Required system: 'aarch64-darwin'".
+      opencode-nono-tests =
+        pkgs.runCommand "opencode-nono-tests"
+          {
+            nativeBuildInputs = [
+              pkgs.nix
+              pkgs.nodejs
+            ];
+            OPENCODE_NONO_RENDER = opencodeNonoRender.render;
+            OPENCODE_NONO_PROFILES_DIR = opencodeNonoRender.profilesDir;
+            OPENCODE_NONO_LAUNCHERS = opencodeNonoFixtures.launchersJson;
+            OPENCODE_NONO_VALIDATE_BIN = opencodeNonoFixtures.validateBin;
+            OPENCODE_NONO_REAL_LAUNCHER = opencodeNonoFixtures.realLauncherBin;
+            OPENCODE_NONO_EXPECT_FALSE_PEER = "1";
+          }
+          ''
+            export HOME=$(mktemp -d)
+            export NIX_CONFIG="experimental-features = nix-command flakes"
+            cp -R ${../.} source
+            chmod -R u+w source
+            cd source
+            node --test flakes/opencode/tests/opencode-nono/
+            touch $out
+          '';
+
+      # The personal host's rendered Lima YAML is the actual subject; the
+      # root integration helper keeps the limactl proof and its non-root
+      # runtime requirements. The config comes from an aarch64-darwin host
+      # configuration, so the selector stays Darwin-gated.
+      lima-vm-config-validate = limaIntegration.mkLimaVmConfigValidate {
+        limaConfigYaml =
+          self.darwinConfigurations."Brandons-MacBook-Pro".config.home-manager.users.brandonmcnama.virtualisation.limaVM._configYaml;
+      };
+
+      # kiro-spec package and corpus proofs (spec
+      # rust-based-cli-for-interacting-with-kiro-specs, task 9.4;
+      # requirements 11.5, 11.6, 11.8; design "Testing Strategy →
+      # Packaging and Nix Checks"). `kiro-spec` is the overlay package; its
+      # `doCheck` runs `cargo test` during this check's build. The corpus
+      # check is the flake-level proof: it runs the PACKAGED binary over a
+      # writable copy of the committed `.kiro` tree, requires repeated read
+      # output to be identical, and fails if the copied tree's hash
+      # changes. Neither check sets KIRO_SPEC_CORPUS or touches the
+      # network.
+      inherit (pkgs) kiro-spec;
+
+      kiro-spec-corpus =
+        pkgs.runCommand "kiro-spec-corpus"
+          {
+            nativeBuildInputs = [
+              pkgs.kiro-spec
+              pkgs.bash
+              pkgs.coreutils
+              pkgs.diffutils
+              pkgs.findutils
+              pkgs.gnugrep
+            ];
+          }
+          ''
+            set -euo pipefail
+            export LC_ALL=C
+
+            # Copy the committed corpus out of the store so the packaged
+            # binary reads `<root>/.kiro/specs/<name>` from a writable
+            # tree and the before/after hash comparison is meaningful.
+            root="$(mktemp -d)"
+            mkdir -p "$root/.kiro"
+            cp -R ${../.kiro}/. "$root/.kiro/"
+            chmod -R u+w "$root/.kiro"
+
+            work="$(mktemp -d)"
+            first_out="$work/first.out"
+            first_err="$work/first.err"
+            second_out="$work/second.out"
+            second_err="$work/second.err"
+
+            fail() {
+              printf 'kiro-spec-corpus: spec %s, command %s: %s\n' "$1" "$2" "$3" >&2
+              if [ -s "$first_err" ]; then
+                printf '%s\n' '--- stderr ---' >&2
+                cat "$first_err" >&2
+              fi
+              exit 1
+            }
+
+            # Relative paths plus contents, so any rewrite of the copied
+            # corpus changes the digest.
+            hash_corpus() {
+              (
+                cd "$root/.kiro/specs"
+                find . -type f -print0 | sort -z | xargs -0 -r sha256sum
+              )
+            }
+
+            run_read_twice() {
+              local spec="$1"
+              local command="$2"
+              local first_status=0
+              local second_status=0
+
+              kiro-spec --root "$root" --spec "$spec" "$command" \
+                >"$first_out" 2>"$first_err" || first_status=$?
+              kiro-spec --root "$root" --spec "$spec" "$command" \
+                >"$second_out" 2>"$second_err" || second_status=$?
+
+              if [ "$command" = validate ]; then
+                case "$first_status" in
+                  0|1) ;;
+                  *) fail "$spec" "$command" "first run exited $first_status (expected 0 or 1)" ;;
+                esac
+              elif [ "$first_status" -ne 0 ]; then
+                fail "$spec" "$command" "first run exited $first_status (expected 0)"
+              fi
+
+              [ -s "$first_out" ] || fail "$spec" "$command" "first run produced no stdout"
+              [ ! -s "$first_err" ] || fail "$spec" "$command" "first run wrote to stderr"
+              [ "$second_status" -eq "$first_status" ] || fail "$spec" "$command" "repeated runs disagree on exit status ($first_status vs $second_status)"
+              [ ! -s "$second_err" ] || fail "$spec" "$command" "second run wrote to stderr"
+              cmp -s "$first_out" "$second_out" || fail "$spec" "$command" "repeated runs disagree on stdout"
+            }
+
+            before="$(hash_corpus)"
+
+            specs=0
+            for spec_dir in "$root"/.kiro/specs/*/; do
+              [ -d "$spec_dir" ] || continue
+              spec="$(basename "$spec_dir")"
+              for command in tasks next status validate; do
+                run_read_twice "$spec" "$command"
+              done
+              specs=$((specs + 1))
+            done
+
+            if [ "$specs" -eq 0 ]; then
+              printf 'kiro-spec-corpus: no spec directories under %s\n' "$root/.kiro/specs" >&2
+              exit 1
+            fi
+
+            after="$(hash_corpus)"
+            if [ "$before" != "$after" ]; then
+              printf 'kiro-spec-corpus: read commands modified the copied corpus\n' >&2
+              printf '%s\n' '--- before ---' "$before" >&2
+              printf '%s\n' '--- after ---' "$after" >&2
+              exit 1
+            fi
+
+            printf 'kiro-spec-corpus: %s specs deterministic and unmodified\n' "$specs" > "$out"
+          '';
+
+      # Host and sandbox-image wiring proof (spec
+      # rust-based-cli-for-interacting-with-kiro-specs, task 9.5;
+      # requirements 1.1, 1.2, 1.3; design "Testing Strategy → Packaging
+      # and Nix Checks"). Every host that imports the common Home Manager
+      # tree must carry a `kiro-spec` package whose pname and version match
+      # the overlay crate, and the fabro-vm sandbox image `contents` must
+      # carry the same linux package, down to the derivation the
+      # `packages.aarch64-linux.kiro-spec` output exposes. Hosts without a
+      # Home Manager import (mac-builder, the build machine) are named
+      # exclusions in the report, never silent passes. Each assertion runs
+      # at eval time with the host/user or image name in the message, so
+      # `nix eval .#checks.aarch64-darwin.kiro-spec-wiring.drvPath` fails
+      # too.
+      kiro-spec-wiring =
+        let
+          expectedPname = pkgs.kiro-spec.pname;
+          expectedVersion = pkgs.kiro-spec.version;
+          hosts = builtins.attrNames self.darwinConfigurations;
+          hasHomeManager =
+            hostName: builtins.hasAttr "home-manager" self.darwinConfigurations.${hostName}.config;
+          hmHosts = builtins.filter hasHomeManager hosts;
+          excludedHosts = builtins.filter (hostName: !(hasHomeManager hostName)) hosts;
+
+          checkHost =
+            hostName:
+            let
+              hmUsers = self.darwinConfigurations.${hostName}.config.home-manager.users;
+              userNames = builtins.attrNames hmUsers;
+              checkUser =
+                userName:
+                let
+                  wired = builtins.filter (
+                    p: (p.pname or "") == expectedPname && (p.version or "") == expectedVersion
+                  ) hmUsers.${userName}.home.packages;
+                in
+                assert pkgs.lib.assertMsg (wired != [ ])
+                  "kiro-spec-wiring: host ${hostName} user ${userName} home.packages does not contain ${expectedPname}-${expectedVersion}; the common Home Manager kiro-spec import is missing or the package is not installed (Req 1.1).";
+                "${hostName}:${userName}=${expectedPname}-${expectedVersion}";
+            in
+            assert pkgs.lib.assertMsg (userNames != [ ])
+              "kiro-spec-wiring: host ${hostName} imports Home Manager but declares no home-manager.users, so its kiro-spec package cannot be verified (Req 1.1).";
+            pkgs.lib.concatMapStringsSep "," checkUser userNames;
+
+          hostReport = pkgs.lib.concatMapStringsSep "\n" checkHost hmHosts;
+
+          guestContents = self.nixosConfigurations.fabro-vm.config.fabro.sandboxImage.contents;
+          linuxPackage = self.packages.aarch64-linux.kiro-spec;
+          imageMatches = builtins.filter (
+            p: (p.pname or "") == expectedPname && (p.version or "") == expectedVersion
+          ) guestContents;
+
+          imageReport =
+            assert pkgs.lib.assertMsg (imageMatches != [ ])
+              "kiro-spec-wiring: fabro-vm sandbox image contents do not contain ${expectedPname}-${expectedVersion}; the sandbox-image contents entry is missing (Req 1.2).";
+            assert pkgs.lib.assertMsg (builtins.any (p: p.drvPath == linuxPackage.drvPath) imageMatches)
+              "kiro-spec-wiring: fabro-vm sandbox image contents contain ${expectedPname}-${expectedVersion} but not the packaged linux derivation (expected drvPath ${linuxPackage.drvPath}) (Req 1.2).";
+            "fabro-vm image contents=${expectedPname}-${expectedVersion}; drvPath=${builtins.unsafeDiscardStringContext linuxPackage.drvPath}";
+        in
+        pkgs.runCommand "kiro-spec-wiring"
+          {
+            inherit hostReport imageReport;
+            excludedHosts = pkgs.lib.concatStringsSep " " excludedHosts;
+          }
+          ''
+            printf 'kiro-spec-wiring: hosts=%s\n' "$hostReport" > "$out"
+            printf 'kiro-spec-wiring: excluded hosts without a Home Manager import=%s\n' "$excludedHosts" >> "$out"
+            printf 'kiro-spec-wiring: %s\n' "$imageReport" >> "$out"
+          '';
+        /*nixfmt:enable*/
+        };
+        # Root keeps validating its own `.fabro/` workflows on the
+        # systems with a pinned release artifact.
+        fabro = pkgs.lib.optionalAttrs (builtins.elem system fabroSystems) {
+          inherit (repoChecks) fabro-workflows-validate;
+        };
+        # Fabro's CLI/HM/skill checks moved to the fabro area (spec
+        # flake-repository-layout, task 33; Requirements 2.2, 3.2, 4.1,
+        # 4.2). The published selectors keep their original three-system
+        # gate and alias the area checks in the root pin context.
+        fabro-area = compat.reExport {
+          origin = "fabro";
+          names = [
+            "fabro-service"
+            "fabro-tailscale-reconcile"
+          ];
+          source = inputs.area-fabro.checks.${system};
+        };
+        # The pinned iii engine/worker catalog proof moved to the fabro-vm
+        # area (spec flake-repository-layout, task 44; Requirements 2.2,
+        # 2.4, 3.2, 4.1, 5.4). The published selector keeps its original
+        # three-system availability and aliases the area derivation in the
+        # root pin context on the area's supported systems. The area
+        # intentionally declares no x86_64-darwin lane (the engine only
+        # ships aarch64 artifacts), so that system keeps a root-context
+        # evaluation of the same area assertion builder instead of
+        # claiming an area pass; no VM host or AgentMemory engine is
+        # imported.
+        fabro-vm =
+          if system == "x86_64-darwin" then
+            {
+              iii-packages = inputs.area-fabro-vm.lib.mkIiiPackagesCheck {
+                inherit pkgs nixpkgs;
+                iiiOverlay = inputs.area-fabro-vm.overlays.iii;
+              };
+            }
+          else
+            compat.reExport {
+              origin = "fabro-vm";
+              names = [ "iii-packages" ];
+              source = inputs.area-fabro-vm.checks.${system};
+            };
+        # OpenCode patch/validate, diagnostics, compaction, and budget
+        # checks moved to the opencode area (spec flake-repository-layout,
+        # tasks 34-36; Requirements 2.2, 3.1, 3.3, 4.1, 4.3). The
+        # published root names select the area derivations in the root
+        # pin context.
+        opencode = compat.reExport {
+          origin = "opencode";
+          names = [
+            "opencode-nono-audit-tests"
+            "opencode-nono-audit-validate-check"
+            "opencode-turn-timestamps-tests"
+            "rtk-opencode-validate-check"
+            "subagent-context-budget-tests"
+          ]
+          ++ pkgs.lib.optional (system != "x86_64-darwin") "opencode-turn-timestamps-package"
+          ++ pkgs.lib.optional (system == "aarch64-darwin") "opencode-nono-validate-check";
+          source = inputs.area-opencode.checks.${system};
+        };
+        # The OpenCode proofs absent from the area on some systems stay
+        # published for compatibility as evaluate-only selectors: the
+        # x86_64-darwin package proof fails upstream platform support, and
+        # the non-Darwin nono validate proof has no area counterpart.
+        # aarch64-linux's package proof comes from the `opencode` origin
+        # above and is in the CI inventory.
+        opencode-evaluate-only = builtins.listToAttrs (
+          pkgs.lib.optionals (system == "x86_64-darwin") [
+            {
+              name = "opencode-turn-timestamps-package";
+              value = pkgs.runCommand "opencode-turn-timestamps-package" { } ''
+                export HOME=$(mktemp -d)
+                export XDG_CACHE_HOME="$HOME/.cache"
+                export XDG_CONFIG_HOME="$HOME/.config"
+                export XDG_DATA_HOME="$HOME/.local/share"
+                ${pkgs.opencode-pinned}/bin/opencode --version > version.txt
+                test -s version.txt
+                touch $out
+              '';
+            }
+          ]
+          ++ pkgs.lib.optionals (system != "aarch64-darwin") [
+            {
+              name = "opencode-nono-validate-check";
+              value =
+                let
+                  validate = pkgs.callPackage inputs.area-opencode.lib.mkOpencodeNonoValidate { };
+                in
+                pkgs.runCommand "opencode-nono-validate-check" { } ''
+                  export HOME=$(mktemp -d)
+                  export XDG_CONFIG_HOME="$HOME/.config"
+                  export XDG_CACHE_HOME="$HOME/.cache"
+                  export XDG_DATA_HOME="$HOME/.local/share"
+                  export XDG_STATE_HOME="$HOME/.local/state"
+
+                  ${validate}/bin/opencode-nono-validate --help 2> help.txt
+                  test -s help.txt
+                  ${validate}/bin/opencode-nono-validate --version 2> /dev/null
+                  touch $out
+                '';
+            }
+          ]
+        );
+        linux = pkgs.lib.optionalAttrs (system == "aarch64-linux") {
+        /*nixfmt:disable*/
+      # Fly app checks (spec nix-module-for-fly-io-app, task 5.4;
+      # Requirements 3.2, 4.1, 4.2, 4.4). The pinned nix-snapshotter
+      # builder and the deployment runtime only exist on Linux, so these
+      # checks stay absent on the Darwin systems instead of claiming a
+      # native Darwin publisher. The module and image entries alias the
+      # Fly area checks under the root pin context; the generator entry
+      # builds the consumer fixture and the deploy entry runs the
+      # deployment suite:
+      #   - module: declaration evaluation, option errors, serialization,
+      #     and token-free output isolation
+      #     (flakes/fly/tests/module.test.nix);
+      #   - image: self-contained OCI closure and the pinned publisher
+      #     interface (flakes/fly/tests/image.test.nix);
+      #   - generator: the consumer fixture's own check, which invokes each
+      #     generated `deploy-<app>` command and proves it selects only its
+      #     declared app (tests/fly-app/fixture/flake.nix) through the
+      #     shared assertion function in
+      #     flakes/fly/tests/consumer/assertions.nix;
+      #   - deploy: the deployment runtime suite, which exercises the real
+      #     deploy wrapper, publisher, and reconciler against in-process
+      #     registry, CLI, and Machines API stubs, including the caller
+      #     script that observes a Fly rejection as a nonzero status
+      #     (tests/fly-app/deploy.test.js).
+      fly-app-module = inputs.area-fly.checks.${system}.fly-app-module;
+
+      fly-app-image = inputs.area-fly.checks.${system}.fly-app-image;
+
+      # The consumer fixture consumes the repository's public `lib` and
+      # `packages.<system>.fly-app-deploy` outputs, exactly as an external
+      # flake would. Evaluating its `outputs` here keeps `nix flake check`
+      # pure (a `path:` flake reference is unlocked) while still building
+      # the fixture's two-app selection check.
+      fly-app-generator =
+        ((import ../tests/fly-app/fixture/flake.nix).outputs {
+          inherit self;
+          inherit (inputs) nixpkgs;
+          repo = self;
+        }).checks.${system}.fly-app-generator;
+
+      # Deployment runtime suite (spec nix-module-for-fly-io-app, Tasks
+      # 5.2/5.3 wired by task 5.4; Requirements 1.3, 1.4, 2.1-2.4, 3.1,
+      # 3.3-3.5, 3.8, 4.3, 4.4, 5.1-5.3, 6.1-6.3). The suite drives the
+      # real deploy wrapper, publisher, and reconciler against in-process
+      # registry/API stubs and builds its stub deployment packages with a
+      # nested `nix build`. The stub packages import the nixpkgs source
+      # supplied by this check instead of evaluating the consumer fixture's
+      # `path:` reference. Recursive Nix is unavailable in the flake-check
+      # sandbox: the nested build falls back to a chroot store whose
+      # builders cannot be executed, so a standard sandboxed
+      # `nix flake check` is environment-blocked here. An unsandboxed
+      # builder (or the devShell) runs the suite in full. It stays
+      # registered so the deployment suite is part of the repository check
+      # set rather than host-only evidence.
+      fly-app-deploy =
+        let
+          # The fixture's nixpkgs leaf is intentionally the same pin as the
+          # root input; the harness imports the explicit root source path
+          # rather than fetching the fixture directory. Keep the assertion
+          # so a future fixture pin divergence fails by name instead of
+          # silently substituting the root input.
+          fixtureLock = builtins.fromJSON (
+            builtins.readFile ../tests/fly-app/fixture/flake.lock
+          );
+          fixturePin = fixtureLock.nodes.nixpkgs.locked;
+          fixturePinMatches =
+            fixturePin.rev == inputs.nixpkgs.rev
+            && fixturePin.narHash == inputs.nixpkgs.narHash;
+        in
+        assert
+          pkgs.lib.assertMsg fixturePinMatches
+            "fly-app-deploy: tests/fly-app/fixture/flake.lock pins nixpkgs ${fixturePin.rev} (${fixturePin.narHash}) but inputs.nixpkgs is ${inputs.nixpkgs.rev} (${inputs.nixpkgs.narHash})";
+        pkgs.runCommand "fly-app-deploy"
+          {
+            nativeBuildInputs = [
+              pkgs.nix
+              pkgs.nodejs
+            ];
+            FLY_APP_FIXTURE_NIXPKGS = "${inputs.nixpkgs}";
+            FLY_APP_FIXTURE_NIXPKGS_REV = fixturePin.rev;
+            FLY_APP_FIXTURE_NIXPKGS_NARHASH = fixturePin.narHash;
+          }
+          ''
+            export HOME=$(mktemp -d)
+            export NIX_CONFIG="experimental-features = nix-command flakes"
+            cp -R ${../.} source
+            chmod -R u+w source
+            cd source
+            export FLY_APP_DEPLOY_SCRIPT="$PWD/flakes/fly/scripts/fly-app-deploy.nix"
+            export FLY_APP_PUBLISH_SCRIPT="$PWD/flakes/fly/scripts/fly-app-publish.nix"
+            export FLY_APP_RECONCILE_SCRIPT="$PWD/flakes/fly/scripts/fly-app-reconcile.nix"
+            node --test tests/fly-app/stub-inputs.test.js tests/fly-app/deploy.test.js
+            touch $out
+          '';
+
+      # Scratch-cluster contract check (spec
+      # postgres-cluster-on-the-fabro-host-for-litellm-a, task 5.3;
+      # Requirements 2.8, 3.3-3.4, 3.6, 4.6, 4.7, 8.10-8.15). It starts the
+      # guest's own `services.postgresql.finalPackage` (the pinned 18.7
+      # server with pg_textsearch, pgvector, and pg_uuidv7) on a temporary
+      # Unix socket directory and a non-default port, asserts socket-only
+      # reachability plus the extension contract, and applies the guest's
+      # generated `fabro.postgres` bootstrap and grant SQL twice against
+      # the declared fixture identities. Both the server and the SQL come
+      # from `nixosConfigurations.fabro-vm`, so an extension or declaration
+      # that leaves the guest fails here. The check builds on a Linux
+      # builder and stays absent elsewhere, where initdb cannot run.
+      postgres-scratch =
+        let
+          guest = self.nixosConfigurations.fabro-vm.config;
+        in
+        import ../flakes/fabro-vm/tests/postgres-scratch/default.nix {
+          inherit pkgs;
+          postgresql = guest.services.postgresql.finalPackage;
+          bootstrapSql = guest.fabro.postgres.bootstrapSqlFile;
+          objectGrantsSql = guest.fabro.postgres.objectGrantsSqlFile;
+          databaseNames = pkgs.lib.attrNames guest.fabro.postgres.databases;
+          roleNames = pkgs.lib.attrNames guest.fabro.postgres.roles;
+        };
+
+      # Schema-initialization contract check (spec
+      # postgres-cluster-on-the-fabro-host-for-litellm-a, task 5.4;
+      # Requirements 5.6-5.10, 7.4, 7.5, 7.8, 7.12, 8.15). It starts the
+      # same scratch cluster as `postgres-scratch`, creates the guest's
+      # declared `litellm` database and both roles, applies the guest's
+      # generated `fabro.postgres` bootstrap and grant SQL, and runs the
+      # installed `litellm-db-init` script twice. The script and the schema
+      # both come from `nixosConfigurations.fabro-vm`, so a script, schema,
+      # view, or grant change that leaves the guest fails here. The check
+      # builds on a Linux builder and stays absent elsewhere, where initdb
+      # cannot run.
+      litellm-db-init =
+        let
+          guest = self.nixosConfigurations.fabro-vm.config;
+          declaration = guest.fabro.postgres;
+        in
+        import ../flakes/fabro-vm/tests/litellm-db-init/default.nix {
+          inherit pkgs;
+          postgresql = guest.services.postgresql.finalPackage;
+          litellmDbInit = guest.systemd.services.litellm-db-init.serviceConfig.ExecStart;
+          litellmSchema = guest.services.litellm.package.passthru.schemaPath;
+          bootstrapSql = declaration.bootstrapSqlFile;
+          objectGrantsSql = declaration.objectGrantsSqlFile;
+          databaseNames = pkgs.lib.attrNames declaration.databases;
+          roleNames = pkgs.lib.attrNames declaration.roles;
+        };
+        /*nixfmt:enable*/
+        };
+      };
+    }
+  );
+
+  devShells = forAllSystems (
+    system:
+    import ./dev.nix {
+      inherit system fabroSystems;
+      pkgs = nixpkgs.legacyPackages.${system};
+      checks = self.checks.${system};
+      fabroOverlay = outputs.overlays.fabro;
+    }
+  );
+
+  overlays = import ../overlays { inherit inputs; };
+
+  # Host configurations. `Brandons-MacBook-Pro` runs nix-darwin; the
+  # fabro host is the NixOS guest of its Lima VM (branch: other top-level
+  # configurations would go here for e.g. a physical fabro box).
+  #
+  # fabro-vm uses the flake's nixpkgs, the stationary `nixpkgs-image`
+  # kernel pin, and nixos-lima's guest module.
+  # aarch64-linux only: the VZ driver requires a native-architecture
+  # guest and the Lima hosts here run Apple Silicon. Evaluable anywhere;
+  # building packages.aarch64-linux.fabro-vm-image needs a Linux
+  # builder. The fabro overlay applies so the guest gets the same
+  # release-binary package the mac had.
+  nixosConfigurations.fabro-vm = inputs.nixpkgs.lib.nixosSystem {
+    system = "aarch64-linux";
+    modules = [
+      inputs.nixos-lima.nixosModules.lima
+      # Encrypted store wiring: configurations/fabro-vm declares
+      # `sops.secrets` from secrets/fabro.fabro.yaml (guest owns the
+      # `&host_fabro` recipient; private key at
+      # /var/lib/sops-nix/key.txt in the guest).
+      inputs.sops-nix.nixosModules.default
+      # Reusable OpenCode web-console service; root binds identity,
+      # credentials, catalog, and assets in configurations/fabro-vm/opencode.nix.
+      inputs.area-opencode.nixosModules.opencode-web
+      {
+        # The guest needs the repo's custom packages (opencode-pinned,
+        # cc-sdd-skills, gh-stack's vendored deps) and the
+        # nixpkgs-unstable re-exports on top of the fabro overlay; all
+        # three are lazy, so nothing new is fetched unless referenced.
+        # Mirrors the darwin host's overlay set. The nix-snapshotter
+        # overlay supplies the guest's `pkgs.nix-snapshotter` (the
+        # sandbox image builder), replacing nixpkgs' package whose
+        # `buildImage` passthru is not wired up (see the input comment).
+        nixpkgs.overlays = [
+          outputs.overlays.fabro
+          outputs.overlays.unstable-packages
+          outputs.overlays.custom-packages
+          inputs.nix-snapshotter.overlays.default
+        ];
+      }
+      ../configurations/fabro-vm
+    ];
+    specialArgs = {
+      inherit (inputs) rsync34;
+      # Builders area exports for the guest dispatch renderer/smoke tools.
+      areaBuilders = inputs.area-builders;
+      # Fabro area exports for the guest's Tailscale reconciler package
+      # and the shared Fabro workflow skill copied into OpenCode.
+      areaFabro = inputs.area-fabro;
+      # Fabro VM area modules (Fabro service, Postgres, API bridge, and
+      # iii engine/console/software-factory). Root keeps the deployed
+      # identity, sops, firewall, and host bindings.
+      areaFabroVm = inputs.area-fabro-vm;
+      # OpenCode area assets and reusable guest module.
+      areaOpencode = inputs.area-opencode;
+      # LiteLLM area modules (gateway and database workload) plus the
+      # catalog projections the guest Fabro and OpenCode modules consume.
+      areaLitellm = inputs.area-litellm;
+      litellmFabroCatalog = inputs.area-litellm.lib.catalog.fabro;
+      litellmOpenCodeCatalog = inputs.area-litellm.lib.catalog.openCode;
+      # SDD area exports for the guest OpenCode config: the per-project
+      # cc-sdd bootstrap helper and the shared Kiro prompt assets.
+      areaSdd = inputs.area-sdd;
+      # Every locked flake input source, threaded through so the guest
+      # can root the repository's input closure in its store for the
+      # sandbox prewarm (flakes/fabro-vm/sandbox.nix).
+      inherit flakeInputSources;
+      # The pinned nix-snapshotter flake, threaded through so the guest
+      # modules can reference its `buildImage`/archive derivations
+      # without re-deriving them from nixpkgs (configurations/fabro-vm
+      # imports its overlay above).
+      nixSnapshotter = inputs.nix-snapshotter;
+      # Stationary kernel: imported (overlays-free) from the nixpkgs rev
+      # the booted release image was built from, so the eval's kernel drv
+      # hash equals the one baked into the image. See the boot comment in
+      # flakes/fabro-vm/boot.nix.
+      imageNixpkgs = import inputs.nixpkgs-image { system = "aarch64-linux"; };
+      # Lima virtiofs mount tags, computed by the HOST's lima-vm module
+      # from its declared mounts (see {option}`_mountTags`). The guest's
+      # fileSystems entry for /var/lib/fabro needs the same tag Lima
+      # assigns at share time, or the declared mount stops matching the
+      # share when lima-init re-derives its fstab block. Host config
+      # reference is lazy; the darwin eval does not depend on this guest.
+      limaVirtiofsTags =
+        self.darwinConfigurations."Brandons-MacBook-Pro".config.home-manager.users."brandonmcnama".virtualisation.limaVM._mountTags;
+    };
+  };
+
+  nixosConfigurations.linux-builder = inputs.nixpkgs.lib.nixosSystem {
+    system = "aarch64-linux";
+    modules = [
+      # This builder does not import the common overlay chain; apply the
+      # Tailscale pin directly (overlays/tailscale.nix).
+      { nixpkgs.overlays = [ outputs.overlays.tailscale ]; }
+      # Preserve Lima's guest initialization and guest-agent services when
+      # this system replaces the base nixos-lima image configuration.
+      inputs.nixos-lima.nixosModules.lima
+      inputs.sops-nix.nixosModules.default
+      ../configurations/linux-builder
+    ];
+    specialArgs = { inherit inputs; };
+  };
+
+  # qcow-efi boot image for the fabro Lima VM guest (`system.build.qcow-efi`
+  # on nixosConfigurations.fabro-vm), the same format nixos-lima builds its
+  # release images with. The personal host boots the pinned upstream
+  # RELEASE image by default (flakes/builders/modules/lima-vm.nix `image`
+  # default); switch that module's `image.location` to this output's
+  # `nixos.qcow2` store path (digest null) once the image can be built.
+  packages.aarch64-linux.fabro-vm-image =
+    self.nixosConfigurations.fabro-vm.config.system.build.qcow-efi;
+
+  # Sandbox image artifacts for the fabro-vm guest (spec
+  # nix-built-container-for-default-fabro-environmen, task 7.4;
+  # requirements 2.6, 6.3). Bound to the guest's own derivations so the
+  # flake exposes exactly what the guest loads and runs:
+  #   - fabro-sandbox-image: the pinned nix-snapshotter OCI archive
+  #     (fabro.sandboxImage.archive); aarch64-linux, built on the guest.
+  #   - fabro-sandbox-image-digest: the manifest-digest text file
+  #     (fabro.sandboxImage.digest) that identifies the archive contents.
+  #   - fabro-sandbox-smoke: the runtime smoke check, resolved through the
+  #     area's shared script constructor (same guest pkgs + image name) the
+  #     guest installs into environment.systemPackages, so both bind to one
+  #     derivation.
+  # `sandboxArtifacts` above calls the area's `mkSandboxArtifacts`, so the
+  # root selectors and the area fixtures share one implementation.
+  packages.aarch64-linux.fabro-sandbox-image = sandboxArtifacts.image;
+
+  packages.aarch64-linux.fabro-sandbox-image-digest = sandboxArtifacts.digest;
+
+  packages.aarch64-linux.fabro-sandbox-smoke = sandboxArtifacts.smoke;
+
+  # Operator-facing end-to-end verification harness (spec
+  # nix-built-container-for-default-fabro-environmen, task 7.5; Requirements
+  # 2.1, 3.1, 4.2, 6.3, 6.4). Bound to the guest's own archive, digest, and
+  # smoke derivations, so `nix run .#fabro-sandbox-verify -- all` on the
+  # guest rebuilds the exact image the loader loaded, confirms the persisted
+  # `default` environment references its digest, and runs the smoke check.
+  packages.aarch64-linux.fabro-sandbox-verify = sandboxArtifacts.verify;
+
+  # kiro-spec Linux build (spec rust-based-cli-for-interacting-with-kiro-
+  # specs, task 9.4; requirements 11.6; design "Testing Strategy →
+  # Packaging and Nix Checks"). Bound to the guest's overlay package so
+  # `nix build .#packages.aarch64-linux.kiro-spec` builds the Linux binary
+  # (and runs its `doCheck` cargo tests) without a `checks` entry; the
+  # design gates the flake checks to the darwin systems.
+  packages.aarch64-linux.kiro-spec = self.nixosConfigurations.fabro-vm.pkgs.kiro-spec;
+
+  # Per-app Fly deployment runtime (spec nix-module-for-fly-io-app).
+  # `lib.mkFlyApps` wraps this package as one `deploy-<app>` flake app per
+  # declared app; the wrapper fixes the selected app specification while
+  # this package reads the runtime `FLY_API_TOKEN` and orchestrates the
+  # publisher and reconciler. The Fly area owns the runtime; root re-exports
+  # the package so the app generator and downstream consumers keep their
+  # existing selector. The pinned nix-snapshotter overlay supplies the
+  # publisher's `nix2container`; no token is part of the derivation.
+  packages.aarch64-linux.fly-app-deploy = inputs.area-fly.packages.aarch64-linux.fly-app-deploy;
+
+  darwinConfigurations = {
+    "Brandons-MacBook-Pro" = inputs.darwin.lib.darwinSystem {
+      specialArgs = {
+        inherit inputs outputs;
+        username = "brandonmcnama";
+      };
+
+      modules = [
+        ../configurations/personal
+      ];
+    };
+
+    "mac-builder" = inputs.darwin.lib.darwinSystem {
+      specialArgs = {
+        inherit inputs outputs;
+        username = "nix-builder";
+      };
+
+      modules = [
+        # mac-builder does not import configurations/common-darwin, so
+        # apply the Tailscale pin directly (overlays/tailscale.nix).
+        { nixpkgs.overlays = [ outputs.overlays.tailscale ]; }
+        ../configurations/mac-builder
+      ];
+    };
+  };
+}

@@ -42,6 +42,7 @@ test('dependency manifest and lock retain the selected upstream package contract
 
 test('the effective AgentMemory package comes from the flake and retains its patches', () => {
   const flake = read('flake.nix');
+  const composition = read('flake/outputs.nix');
   const rootOverlays = read('overlays/default.nix');
   const overlay = read('flakes/agentmemory/pkgs/agentmemory.nix');
   const module = read('flakes/agentmemory/modules/agentmemory.nix');
@@ -84,7 +85,7 @@ test('the effective AgentMemory package comes from the flake and retains its pat
   assert.match(overlay, /npmDeps = final\.importNpmLock/);
   assert.match(overlay, /npmConfigHook = final\.importNpmLock\.npmConfigHook/);
   assert.match(overlay, /input\.name or ""\) != "npm-config-hook"/);
-  assert.match(flake, /agentMemoryPackage = pkgs\.agentmemory/);
+  assert.match(composition, /agentMemoryPackage = pkgs\.agentmemory/);
 });
 
 test('the separate iii-engine overlay pins both Darwin releases without a second AgentMemory definition', () => {

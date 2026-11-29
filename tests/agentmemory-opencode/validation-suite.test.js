@@ -7,7 +7,7 @@ const path = require('node:path');
 
 const repoRoot = path.resolve(__dirname, '../..');
 const runnerPath = path.join(__dirname, 'index.js');
-const flakePath = path.join(repoRoot, 'flake.nix');
+const compositionPath = path.join(repoRoot, 'flake', 'outputs.nix');
 const piCompatibilityTest = 'pi-compatibility.test.mjs';
 const cutoverAggregateTest = 'cutover-contract.test.js';
 
@@ -66,19 +66,19 @@ test('the suite validates personal evaluation and activation with missing bearer
 });
 
 test('the canonical flake check runs the complete suite with packaged runtimes', () => {
-  const flake = fs.readFileSync(flakePath, 'utf8');
+  const composition = fs.readFileSync(compositionPath, 'utf8');
 
-  assert.match(flake, /node tests\/agentmemory-opencode\/index\.js/);
-  assert.match(flake, /AGENTMEMORY_PACKAGE_PATH/);
-  assert.match(flake, /pkgs\.iii-engine/);
-  assert.match(flake, /pkgs\.which/);
-  assert.match(flake, /AGENTMEMORY_MISSING_SECRET_ACTIVATION_PROOF/);
-  assert.match(flake, /MCPPROXY_PACKAGE_PATH/);
-  assert.match(flake, /AGENTMEMORY_OBSIDIAN_NODE_BIN/);
-  assert.match(flake, /AGENTMEMORY_OBSIDIAN_NODE_PATH/);
-  assert.match(flake, /AGENTMEMORY_OBSIDIAN_IMPORTER_BIN/);
+  assert.match(composition, /node tests\/agentmemory-opencode\/index\.js/);
+  assert.match(composition, /AGENTMEMORY_PACKAGE_PATH/);
+  assert.match(composition, /pkgs\.iii-engine/);
+  assert.match(composition, /pkgs\.which/);
+  assert.match(composition, /AGENTMEMORY_MISSING_SECRET_ACTIVATION_PROOF/);
+  assert.match(composition, /MCPPROXY_PACKAGE_PATH/);
+  assert.match(composition, /AGENTMEMORY_OBSIDIAN_NODE_BIN/);
+  assert.match(composition, /AGENTMEMORY_OBSIDIAN_NODE_PATH/);
+  assert.match(composition, /AGENTMEMORY_OBSIDIAN_IMPORTER_BIN/);
   assert.doesNotMatch(
-    flake,
+    composition,
     /node --test tests\/agentmemory-opencode\/matrix\.test\.js/,
   );
 });
