@@ -1,5 +1,5 @@
 /*
-  scripts/opencode-nono-validate.nix — profile-validation + launch-contract
+  flakes/opencode/scripts/opencode-nono-validate.nix — profile-validation + launch-contract
   verifier for the opencode-nono-sandbox spec (Task 5.1; Requirements 2.4,
   6.1, 6.2, 7.5).
 

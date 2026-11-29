@@ -202,7 +202,7 @@ workspace/         service cwd; repos cloned here
 Persists across restarts and switches; **lost if the Lima instance is
 recreated** — GitHub is the source of truth.
 
-### opencode settings (`opencode.json`, adapted from `home-manager/common/opencode.nix`)
+### opencode settings (`opencode.json`, adapted from `flakes/opencode/modules/opencode.nix`)
 
 ```nix
 {
@@ -286,7 +286,8 @@ Add the model to `flakes/litellm/catalog.nix`. Both client
 surfaces are generated projections of the validated catalog: OpenCode reads
 `catalog.openCode.models` and Fabro reads `catalog.fabro.models`, so each
 client picks the model up on its next service restart. Do not add it to
-`configurations/fabro-vm/opencode.nix` or
+`configurations/fabro-vm/opencode.nix` (binding the reusable module in
+`flakes/opencode/modules/opencode-web.nix`) or
 `configurations/fabro-vm/fabro.nix` by hand, and do not update only one
 client: the two surfaces move together. The full catalog edit procedure is
 in `docs/litellm-routing-runbook.md`.
@@ -321,30 +322,31 @@ removed ids.
 ### `AGENTS.md` (server variant)
 
 Compose at eval time: a new server chunk (write it at
-`configurations/fabro-vm/opencode/AGENTS.md`) plus
+`flakes/opencode/assets/guest/AGENTS.md`) plus
 `flakes/sdd/assets/agents-cc-sdd.md` appended verbatim (verified to contain
 no nono/mcpproxy/AgentMemory references). The server chunk must state:
 
 - Git/gh/nix CLIs are available and are the correct tools here; there is no
   git-mcp, no mcpproxy, and no AgentMemory on this host.
 - Shell `date` is allowed (the time MCP does not exist here).
-- Commit conventions (copy from `home-manager/common/agents.md`): Conventional
+- Commit conventions (copy from `flakes/opencode/assets/agents.md`): Conventional
   Commits, concise subjects, why-not-what bodies, ~72-col wrap.
 - Workspace root is `/var/lib/opencode/workspace`.
 
 ### Subagents, skills, LSP
 
-- Agents (copy verbatim from `home-manager/common/agents/`, appending
-  `home-manager/common/opencode/caveman-lite.md` to each, matching the personal
+- Agents (copy verbatim from `flakes/opencode/assets/agents/`, appending
+  `flakes/opencode/assets/caveman-lite.md` to each, matching the personal
   host's `enableCaveman = true`): `nix-pkg.md`, `kiro-spec-orchestrator.md`,
   `nvim-tailor.md`, `security-auditor.md`.
 - Skills:
-  - `fabro-workflow` and `process-flow-diagram` from `home-manager/common/skills/`
-    (the latter sourced from the `Cocoon-AI/process-flow-diagram-generator`
-    fetch already pinned in `home-manager/common/opencode.nix`).
-  - `architecture-diagram` from the `Cocoon-AI/architecture-diagram-generator`
-    fetch pinned in `configurations/personal/home-manager/opencode.nix`
-    (rev `4b9087d55268c79a935105439dbcd37b630fc3f3`).
+  - `fabro-workflow` from the Fabro area (`flakes/fabro/skills/fabro-workflow`,
+    exported as the area's `lib.paths.fabroWorkflowSkill`); `process-flow-diagram`
+    and `architecture-diagram` from the OpenCode area's fetches in
+    `flakes/opencode/flake.nix` (exported as `lib.paths.processFlowDiagramSkill`
+    and `lib.paths.architectureDiagramSkill`; architecture rev
+    `4b9087d55268c79a935105439dbcd37b630fc3f3`). All three are bound in
+    `configurations/fabro-vm/opencode.nix`.
   - All 17 `kiro-*` skills from `pkgs.cc-sdd-skills/skills` (enumerate with
     `builtins.readDir`, mirroring `flakes/sdd/modules/cc-sdd.nix`).
   - **Exclude `github-native-stacks`** — its workflow depends on the MCP stack
@@ -462,14 +464,14 @@ second template is fine.
    (multi-line values are emitted as YAML double-quoted scalars). Carry-forward
    re-emits the exact scalar text, so a carried multi-line value round-trips.
 
-2. **`configurations/fabro-vm/opencode.nix` (new).** The service module per
+2. **`configurations/fabro-vm/opencode.nix` (binding) + `flakes/opencode/modules/opencode-web.nix`.** The service module per
    "Target design": unit, config tree assembly, gitconfig, health gate,
    credential handling. Build the config tree with `pkgs.runCommand`
    (`$out` contains `opencode.json`, `AGENTS.md`, `agents/*.md`, `skills/*`);
    generate `opencode.json` with `pkgs.formats.json`, `AGENTS.md` with
    `pkgs.writeText`, gitconfig with `pkgs.writeText`.
 
-3. **`configurations/fabro-vm/opencode/AGENTS.md` (new).** The server chunk
+3. **`flakes/opencode/assets/guest/AGENTS.md`.** The server chunk
    per "AGENTS.md" above.
 
 4. **`configurations/fabro-vm/default.nix`.**

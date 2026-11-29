@@ -34,10 +34,10 @@
     inputs.area-builders.homeManagerModules.lima-linux-builder
     inputs.area-litellm.homeManagerModules.litellm
     ./opencode-cost-diagnosis.nix
-    ./opencode-nono.nix
+    inputs.area-opencode.homeManagerModules.opencode-nono
     ./opencode-nono-audit.nix
     ./opencode-rtk.nix
-    ./opencode.nix
+    inputs.area-opencode.homeManagerModules.opencode
     inputs.area-pi.homeManagerModules.pi
     ./session-compaction.nix
     inputs.area-sqlite-backup.homeManagerModules.sqlite-backup
@@ -195,6 +195,12 @@
         timeZone = "America/Vancouver";
       }
     ];
+  };
+
+  home.opencode = {
+    agentsCcSdd = inputs.area-sdd.lib.paths.agentsCcSdd;
+    kiroSpecOrchestrator = inputs.area-sdd.lib.paths.kiroSpecOrchestrator;
+    fabroWorkflowSkill = inputs.area-fabro.lib.paths.fabroWorkflowSkill;
   };
 
   programs.cc-sdd.enable = true;

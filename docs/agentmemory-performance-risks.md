@@ -236,7 +236,7 @@ Measure each stream separately, then make expensive streams conditional:
 #### 13. Control repeated context injection
 
 Files: `flakes/agentmemory/patches/opencode-cache-stability.patch` and
-`home-manager/common/agents-agentmemory.md`.
+`flakes/opencode/assets/agents-agentmemory.md`.
 
 The current cache prevents repeated `/context` server calls, but the same
 startup context is appended to each model request. Add an explicit policy for:

@@ -231,7 +231,7 @@ in
         # zellij autolock trigger (flakes/home-base/modules/zellij.nix) still fires.
         # Guarded on a tty so a non-interactive `opencode run` in a pipe is left
         # untouched. Remove once the upstream teardown bug is fixed and
-        # opencode-pinned (overlays/misc.nix) is bumped past it.
+        # opencode-pinned (flakes/opencode/overlays/opencode.nix) is bumped past it.
         function opencode() {
           command opencode "$@"
           local _oc_status=$?

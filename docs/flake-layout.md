@@ -17,6 +17,7 @@ direct `path:./flakes/<area>` copies only the subdirectory and breaks its
 | `fabro` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `fabro-service`, `fabro-tailscale-reconcile` | `nix build --no-link 'path:.?dir=flakes/fabro#checks.<system>.<check>'` |
 | `pi` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `pi-module-fixture`, `pi-packages-fixture` | `nix build --no-link 'path:.?dir=flakes/pi#checks.<system>.<check>'` |
 | `litellm` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `litellm-affinity-bridge-fixture`, `litellm-catalog-fixture`, `litellm-gateway-fixture`; `litellm-home-manager-fixture` is omitted on x86_64-darwin and `litellm-package-provenance` is Linux-only | `nix build --no-link 'path:.?dir=flakes/litellm#checks.<system>.<check>'` |
+| `opencode` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `opencode-turn-timestamps-tests`, `opencode-web-fixture` on all systems; `opencode-turn-timestamps-package` where the upstream artifact evaluates; `opencode-nono-fixture`, `opencode-nono-validate-check` on aarch64-darwin | `nix build --no-link 'path:.?dir=flakes/opencode#checks.<system>.<check>'` |
 
 The `lima-vm-fixture` covers `limaVM` and `limaLinuxBuilder`; the mac-guest
 render proof stays in root `mac-nix-remote-builder` (`tests/mac-nix-remote-builder/personal-guest-render.test.js`), not `lima-vm-service`, which only records `macGuestPackage.drvPath`.

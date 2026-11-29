@@ -1,6 +1,6 @@
 /*
  * run.js — test-runner entry point for the opencode-nono-sandbox spec.
- * Supports Node's directory-mode `--test tests/opencode-nono/`
+ * Supports Node's directory-mode `--test flakes/opencode/tests/opencode-nono/`
  * invocation and standalone execution through this file.
  */
 'use strict';

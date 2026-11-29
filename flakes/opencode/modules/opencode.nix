@@ -2,7 +2,7 @@
   pkgs,
   lib,
   config,
-  inputs,
+  options,
   ...
 }:
 let
@@ -17,6 +17,31 @@ let
 in
 {
   options.home.opencode = {
+    agentsCcSdd = lib.mkOption {
+      type = lib.types.nullOr lib.types.path;
+      default = null;
+      description = ''
+        Path to the SDD AGENTS.md chunk appended to the global AGENTS.md.
+        Root supplies the SDD area export; area fixtures supply a neutral file.
+      '';
+    };
+    kiroSpecOrchestrator = lib.mkOption {
+      type = lib.types.nullOr (lib.types.either lib.types.path lib.types.lines);
+      default = null;
+      description = ''
+        Path or inline content for the `kiro-spec-orchestrator` subagent prompt.
+        Root supplies the SDD area export; area fixtures supply a neutral file.
+      '';
+    };
+    fabroWorkflowSkill = lib.mkOption {
+      type = lib.types.nullOr lib.types.path;
+      default = null;
+      description = ''
+        Path to the vendored Fabro workflow skill installed under
+        `opencode/skills/fabro-workflow`. Root supplies the Fabro area export;
+        a fixture may leave it unset.
+      '';
+    };
     package = lib.mkOption {
       type = lib.types.package;
       default = pkgs.opencode-pinned;
@@ -104,7 +129,7 @@ in
       default = false;
       description = ''
         Append the vendored caveman-lite output-style snippet
-        (./opencode/caveman-lite.md) to each subagent's system prompt.
+        (../assets/caveman-lite.md) to each subagent's system prompt.
         Reduces filler/hedging in subagent output. Auto-clarity rules in
         the snippet preserve full prose for security warnings,
         destructive-action confirmations, and multi-step sequences where
@@ -112,7 +137,7 @@ in
         do not inherit the style.
 
         Adapted from JuliusBrussee/caveman (MIT). See
-        ./opencode/caveman-lite.md for the snippet and attribution.
+        ../assets/caveman-lite.md for the snippet and attribution.
       '';
     };
     agentWithCaveman = lib.mkOption {
@@ -142,20 +167,16 @@ in
     # executes `gh stack`; narrowly targeted user-owned handoffs are reserved
     # for unavailable tools, unsupported operations, or explicit user
     # preference to run the CLI.
-    xdg.configFile."opencode/skills/github-native-stacks" = {
-      source = ./skills/github-native-stacks;
-    };
-
-    # Vendored upstream skill (andrewthetechie/andrew-skills) for authoring,
-    # validating, and debugging Fabro workflow packages. Copied from upstream
-    # main at cf7d897dba3e54216bfb52ab230ac9448c9ef22f.
-    xdg.configFile."opencode/skills/fabro-workflow" = {
-      source = inputs.area-fabro.lib.paths.fabroWorkflowSkill;
-    };
-
-    # Upstream skill for generating self-contained process flow diagrams.
-    xdg.configFile."opencode/skills/process-flow-diagram" = {
-      source = "${processFlowDiagramSkill}/process-flow-diagram";
+    xdg.configFile = {
+      "opencode/skills/github-native-stacks".source = ../assets/skills/github-native-stacks;
+      # Upstream skill for generating self-contained process flow diagrams.
+      "opencode/skills/process-flow-diagram".source = "${processFlowDiagramSkill}/process-flow-diagram";
+    }
+    // lib.optionalAttrs (config.home.opencode.fabroWorkflowSkill != null) {
+      # Vendored upstream skill (andrewthetechie/andrew-skills) for authoring,
+      # validating, and debugging Fabro workflow packages. Root supplies the
+      # Fabro area export; a fixture may leave it unset.
+      "opencode/skills/fabro-workflow".source = config.home.opencode.fabroWorkflowSkill;
     };
 
     # Define the agent-wrapping helper once (snippet is read once at
@@ -163,7 +184,7 @@ in
     # and any downstream host config that adds host-specific subagents.
     home.opencode.agentWithCaveman =
       let
-        cavemanSnippet = builtins.readFile ./opencode/caveman-lite.md;
+        cavemanSnippet = builtins.readFile ../assets/caveman-lite.md;
       in
       base:
       if config.home.opencode.enableCaveman then
@@ -179,7 +200,7 @@ in
       # `git rev-parse` fails and the existing cwd is kept unchanged. This runs
       # FIRST, host-side, in BOTH wrapper paths: the default preflight-inside
       # `wrapProgram --run` wrapper AND the opencode-nono launcher (which embeds
-      # this joined preflight at scripts/opencode-nono-launcher.nix before the
+      # this joined preflight at flakes/opencode/scripts/opencode-nono-launcher.nix before the
       # `nono run --allow-cwd` exec), so it covers bare opencode and the
       # audit/enforced nono launches alike. Side effect: `settings.skills.paths`
       # `[ ".claude/skills" ]` below is cwd-relative, so it now resolves to the
@@ -262,7 +283,7 @@ in
       # opencode off-switch and is intentionally left to be sandbox-denied
       # (harmless: the readdir is caught). Env name from opencode's
       # effect/runtime-flags; reaches sandboxed opencode via the nono profiles'
-      # allow_vars "OPENCODE_*" glob (home-manager/common/opencode-nono.nix).
+      # allow_vars "OPENCODE_*" glob (flakes/opencode/modules/opencode-nono.nix).
       ''
         export OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=true
       ''
@@ -304,9 +325,9 @@ in
       # with the outer launcher. See `home.opencode.finalPackage` above.
       package = config.home.opencode.finalPackage;
       # AGENTS.md is composed from three vendored chunks:
-      #   1. ./agents-agentmemory.md — stock AgentMemory rules
-      #   2. ./agents.md            — global non-memory rules + commit/time conventions
-      #   3. inputs.area-sdd.lib.paths.agentsCcSdd — SDD preamble +
+      #   1. ../assets/agents-agentmemory.md — stock AgentMemory rules
+      #   2. ../assets/agents.md            — global non-memory rules + commit/time conventions
+      #   3. home.opencode.agentsCcSdd — SDD preamble +
       #                               cc-sdd-init bootstrap + the kiro skills
       #                               catalog + workflow summary
       # The upstream cc-sdd quickstart (pkgs.cc-sdd-skills/agents-md) is
@@ -315,11 +336,15 @@ in
       # session start, and its "Skills Structure" block is now inlined
       # verbatim into the SDD area's agents-cc-sdd.md. See the AgentMemory
       # topic "agents md compression" for the rationale.
-      context = lib.concatStringsSep "\n\n" [
-        (builtins.readFile ./agents-agentmemory.md)
-        (builtins.readFile ./agents.md)
-        (builtins.readFile inputs.area-sdd.lib.paths.agentsCcSdd)
-      ];
+      context = lib.concatStringsSep "\n\n" (
+        [
+          (builtins.readFile ../assets/agents-agentmemory.md)
+          (builtins.readFile ../assets/agents.md)
+        ]
+        ++ lib.optional (config.home.opencode.agentsCcSdd != null) (
+          builtins.readFile config.home.opencode.agentsCcSdd
+        )
+      );
 
       # Subagent prompts. When `home.opencode.enableCaveman = true`, the
       # vendored caveman-lite snippet is appended to each subagent's system
@@ -330,10 +355,12 @@ in
       # string of inlined content; the helper returns one or the other
       # based on the toggle.
       agents = {
-        nix-pkg = config.home.opencode.agentWithCaveman ./agents/nix-pkg.md;
-        kiro-spec-orchestrator = config.home.opencode.agentWithCaveman inputs.area-sdd.lib.paths.kiroSpecOrchestrator;
-        nvim-tailor = config.home.opencode.agentWithCaveman ./agents/nvim-tailor.md;
-        security-auditor = config.home.opencode.agentWithCaveman ./agents/security-auditor.md;
+        nix-pkg = config.home.opencode.agentWithCaveman ../assets/agents/nix-pkg.md;
+        nvim-tailor = config.home.opencode.agentWithCaveman ../assets/agents/nvim-tailor.md;
+        security-auditor = config.home.opencode.agentWithCaveman ../assets/agents/security-auditor.md;
+      }
+      // lib.optionalAttrs (config.home.opencode.kiroSpecOrchestrator != null) {
+        kiro-spec-orchestrator = config.home.opencode.agentWithCaveman config.home.opencode.kiroSpecOrchestrator;
       };
 
       settings = {
@@ -455,6 +482,8 @@ in
       };
     };
 
+  }
+  // lib.optionalAttrs (options ? launchd) {
     # Pre-warm opencode at login: spawns one `opencode --version` against the
     # unwrapped binary so the bundled Bun runtime + node_modules graph land
     # in the macOS unified buffer cache before the user's first interactive

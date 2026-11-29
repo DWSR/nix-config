@@ -2,7 +2,7 @@
 
 Vendored caveman-lite compressions of opencode's bundled model-specific
 system prompts. Patched into the `opencode-pinned` Nix derivation via
-`postPatch` in `../misc.nix`.
+`postPatch` in `opencode.nix`.
 
 ## Source
 
@@ -22,7 +22,7 @@ AGENTS.md, plan-mode reminder, max-steps reminder).
 ## Compression style
 
 Caveman-lite, applied verbatim from
-`../../home-manager/common/opencode/caveman-lite.md`:
+`../../assets/caveman-lite.md`:
 
 - Keep articles and full sentences.
 - Drop filler, hedging, and pleasantries.
@@ -38,7 +38,7 @@ rule instead of five-plus).
 
 ## Refresh procedure on `opencode-pinned` version bump
 
-When you bump `opencode-pinned` to `vNext` in `../misc.nix`:
+When you bump `opencode-pinned` to `vNext` in `opencode.nix`:
 
 1. For each of the 8 files, fetch the upstream copy at the new tag and
    diff against the vendored compressed copy:
@@ -58,7 +58,7 @@ When you bump `opencode-pinned` to `vNext` in `../misc.nix`:
 
 If upstream adds a new model-family `.txt` (the selector in
 `system.ts` grows a new branch), add a vendored compressed copy AND
-extend the `postPatch` `cp` list in `../misc.nix`.
+extend the `postPatch` `cp` list in `opencode.nix`.
 
 If upstream renames a file, the `cp -f` in `postPatch` will fail loud
 at `darwin-rebuild build`. That is the canary — update the vendored

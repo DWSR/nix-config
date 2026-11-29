@@ -111,7 +111,10 @@ Three overlays are applied via `nixpkgs.overlays` in `configurations/common-darw
 - `python312` override (injects `kagiapi` Python dep).
 - `kagimcp` (buildPythonApplication).
 - `tokscale` (rustPlatform.buildRustPackage, the canonical case study below).
-- `opencode-pinned` (overrideAttrs on `final.unstable.opencode`, overrides `src` + `vendorHash` + `node_modules.outputHash`).
+
+`opencode-pinned` lives in the OpenCode area overlay,
+`flakes/opencode/overlays/opencode.nix`, which `overlays/default.nix` composes
+alongside `misc.nix`.
 
 ### useGlobalPkgs chain
 
@@ -215,11 +218,11 @@ Use this explicitly at the start of every packaging task. Don't skip it.
      → Fields: src, npmDepsHash (start fakeHash), dontNpmBuild sometimes.
 5. Does an upstream nixpkgs package already exist but needs a minor tweak?
      → overrideAttrs (for simple version bumps with matching hash) or override (for features/deps)
-     → See opencode-pinned in overlays/misc.nix for multi-layer override (src + vendorHash + node_modules.outputHash).
+     → See `opencode-pinned` in `flakes/opencode/overlays/opencode.nix` for a pinned upstream-flake package override.
      → CAVEAT for Rust packages: if upstream uses `rustPlatform.buildRustPackage (finalAttrs: ...)` (the modern callable form — check `pkgs/by-name/<a>/<pkg>/package.nix`), `overrideAttrs` CANNOT change `cargoHash` because `cargoDeps` is constructed before the override runs. Symptom: hash-mismatch error shows the parent's old cargoHash on the `specified:` line. Fix: rewrite as a fresh `rustPlatform.buildRustPackage` call mirroring upstream verbatim except for version + hashes. See `zellij` in `overlays/misc.nix`.
 6. Does the user want to layer env/args onto an existing binary?
      → symlinkJoin { name = "x-wrapped"; paths = [ base ]; nativeBuildInputs = [ makeWrapper ]; postBuild = ''wrapProgram $out/bin/X --run '...' ''; }
-     → See opencode-shopify in overlays/default.nix (shopify-packages) and the wrapped-opencode in home-manager/common/opencode.nix for stacked wrappers.
+     → See opencode-shopify in overlays/default.nix (shopify-packages) and the wrapped-opencode in flakes/opencode/modules/opencode.nix for stacked wrappers.
 7. Is it a homebrew tap that's SHOPIFY-PRIVATE?
      → builtins.fetchGit inside configurations/shopify/default.nix ONLY.
      → Do NOT add as a flake input. See the private-repo memory for why.
@@ -257,7 +260,7 @@ Use this explicitly at the start of every packaging task. Don't skip it.
 | Works on ShopifyLaptop but fails on Brandons-MacBook-Pro | Used `final.opencode-shopify` or another Shopify-only overlay attr in common code | Use the common `final.opencode-pinned` or gate the reference behind a host check |
 | `pre-commit-check` fails: "No builtins.fetchGit/fetchTarball" | Used `builtins.fetchGit` outside `configurations/shopify/default.nix` | Switch to `pkgs.fetchFromGitHub` / flake input, or move the code into that file |
 | `nix flake check` fails on formatting | Forgot `nix fmt` | Run it, re-stage, re-check |
-| Build succeeds but binary exits with "mcpproxy unreachable" | You wrapped a tool the HM module also wraps | Check `home-manager/common/opencode.nix` for existing stacked wrappers. If your new tool doesn't need the mcpproxy preflight, expose via a different attribute |
+| Build succeeds but binary exits with "mcpproxy unreachable" | You wrapped a tool the HM module also wraps | Check `flakes/opencode/modules/opencode.nix` for existing stacked wrappers. If your new tool doesn't need the mcpproxy preflight, expose via a different attribute |
 | Rust build fails with "failed to run custom build command for openssl-sys" | Cargo.toml uses `openssl` without `vendored` or `native-tls-vendored` feature | Add `pkg-config` + `openssl` to `nativeBuildInputs` / `buildInputs`, or see if the crate exposes a vendored feature |
 | Rust build fails to find system libraries on darwin (`error: framework not found ...`) | Deps pull in objc2/core-foundation/Cocoa | Ensure `apple-sdk` is in `home.packages` at common level (already is); rustPlatform handles the link automatically in recent nixpkgs |
 | `prev.<pkg>.overrideAttrs` with new `cargoHash` is silently ignored; build still uses parent's old cargoHash, hash-mismatch error shows the parent's hash on the `specified:` line | Package uses the modern `rustPlatform.buildRustPackage (finalAttrs: { ... })` callable form. `cargoDeps` is constructed by `buildRustPackage` BEFORE `overrideAttrs` runs against the resulting derivation, so `cargoHash` overrides never reach the vendor fetcher | Rewrite as a fresh `rustPlatform.buildRustPackage` call mirroring upstream's `pkgs/by-name/<a>/<pkg>/package.nix` with new `version` + `src.hash` + `cargoHash`. See `zellij` in `overlays/misc.nix` for the canonical example. The `prev.fzf.overrideAttrs` pattern in the same file works only because fzf is Go (`vendorHash` is on the parent attrs, not a separate `cargoDeps`) |

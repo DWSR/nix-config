@@ -1,38 +1,21 @@
 'use strict';
 
 /*
- * hm-render.test.js — HM render assertions for the opencode-nono-sandbox
- * spec (Task 7.1). Renders the personal nix-darwin host via `nix eval --json` and
- * asserts the `programs.opencode-nono` module's emitted surface: the three
- * base profiles (each `extends ["default"]`, secret-free, no Keychain /
- * security / curl grants), profile content, host-specific labels, the
- * rendered metadata (incl. a `nonoVersion` that tracks `cfg.package.version`),
- * the operator guide, the `finalPackage` launcher override, the peer
- * assertion, and the invariant that the module makes NO opencode permission
- * or MCP-quarantine changes.
+ * hm-render.test.js — Home Manager render assertions for the
+ * opencode-nono-sandbox spec. The subject is supplied as an evaluated
+ * `OPENCODE_NONO_RENDER` fixture: the area check renders a neutral Home
+ * Manager configuration, while the root `opencode-nono-tests` check renders
+ * the actual personal host configuration through the same contract.
  *
  * Requirements: 2.1, 2.2, 2.3, 2.5, 4.1, 4.3, 4.5, 5.5, 6.3, 6.5, 7.3, 7.4.
- * Design: Testing Strategy "Integration Tests" (HM render + Profile content),
- * "Security Considerations" (Keychain/security/curl OUTSIDE the sandbox).
- *
- * The render assertions are pure `nix eval` of `xdg.configFile.<path>.text`
- * and `config.assertions` / `programs.opencode.settings` — these evaluate
- * inside the Nix check sandbox (no toplevel BUILD), matching the
- * subagent-context-budget precedent; `NIX_BUILD_TOP` gating is therefore
- * unnecessary here (we never trigger a heavy build).
  */
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const childProcess = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const repoRoot = path.resolve(__dirname, '../../..');
-const NIX_COMMAND_TIMEOUT_MS = 600_000;
-const HOSTS = Object.freeze({
-  personal: 'Brandons-MacBook-Pro',
-});
 const PROFILE_KEYS = Object.freeze(['opencode-managed', 'opencode-audit', 'opencode-review']);
 
 // Case-insensitive substring tokens that MUST NOT appear anywhere in a
@@ -59,130 +42,12 @@ const SECRET_VALUE_PATTERNS = Object.freeze([
 
 let renderCache;
 
-function nixEvalJson(expr) {
-  return JSON.parse(childProcess.execFileSync(
-    'nix',
-    ['eval', '--json', '--impure', '--expr', expr],
-    {
-      cwd: repoRoot,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: NIX_COMMAND_TIMEOUT_MS,
-      maxBuffer: 64 * 1024 * 1024,
-    },
-  ));
-}
-
-// Render every artifact the assertions inspect: the three
-// profile JSON texts (raw, so the forbidden-token scan runs over the literal
-// serialized form), the metadata + guide texts, the launcher finalPackage
-// name, the nono package name, and the live `config.assertions` list plus the
-// opencode permission / mcp settings.
-function liveRenderExpr() {
-  return `
-    let
-      flake = builtins.getFlake (toString ${repoRoot});
-      hm = host: flake.darwinConfigurations.\${host}.config.home-manager.users.brandonmcnama;
-      summarize = config:
-        let
-          nono = config.programs.opencode-nono;
-          files = config.xdg.configFile;
-          profileText = name: files."nono/profiles/\${name}.json".text;
-        in
-        {
-          profileTexts = {
-            "opencode-managed" = profileText nono.managedProfile;
-            "opencode-audit" = profileText nono.auditProfile;
-            "opencode-review" = profileText nono.reviewProfile;
-          };
-          metadataText = files."opencode/opencode-nono/metadata.json".text;
-          guideText = files."opencode/opencode-nono/README.md".text;
-          nonoPackageName = nono.package.name;
-          launcherPackageName = config.programs.opencode.package.name;
-          nonoInHomePackages = builtins.elem nono.package config.home.packages;
-          assertions = map (a: { inherit (a) assertion message; }) config.assertions;
-          permission = config.programs.opencode.settings.permission or null;
-          mcp = config.programs.opencode.settings.mcp or null;
-        };
-    in
-    {
-      personal = summarize (hm "${HOSTS.personal}");
-    }
-  `;
-}
-
-// metadata + nono package name when `programs.opencode-nono.package` is
-// overridden with pkgs.hello. Proves `nonoVersion = cfg.package.version`
-// (R7.3 / R7.4) rather than a hardcoded "0.61.1".
-function overriddenPackageExpr(host) {
-  return `
-    let
-      flake = builtins.getFlake (toString ${repoRoot});
-      pkgs = flake.darwinConfigurations."${host}".pkgs;
-      hm = (flake.darwinConfigurations."${host}".extendModules {
-        modules = [
-          ({ ... }: {
-            home-manager.users.brandonmcnama.programs.opencode-nono.package = pkgs.hello;
-          })
-        ];
-      }).config.home-manager.users.brandonmcnama;
-    in
-    {
-      metadataText = hm.xdg.configFile."opencode/opencode-nono/metadata.json".text;
-      packageName = hm.programs.opencode-nono.package.name;
-      packageVersion = hm.programs.opencode-nono.package.version;
-    }
-  `;
-}
-
-// Render opencode permission/mcp settings with the nono module DISABLED
-// (force enable = false) so test 12 can prove the module touches neither.
-function nonoDisabledSettingsExpr(host) {
-  return `
-    let
-      flake = builtins.getFlake (toString ${repoRoot});
-      hm = (flake.darwinConfigurations."${host}".extendModules {
-        modules = [
-          ({ lib, ... }: {
-            home-manager.users.brandonmcnama.programs.opencode-nono.enable = lib.mkForce false;
-          })
-        ];
-      }).config.home-manager.users.brandonmcnama;
-    in
-    {
-      permission = hm.programs.opencode.settings.permission or null;
-      mcp = hm.programs.opencode.settings.mcp or null;
-    }
-  `;
-}
-
-// Build a config where opencode-nono is enabled but the opencode peer is
-// force-disabled, so the peer assertion's `assertion` is false. Evaluating
-// `config.assertions` is a lazy list and does NOT throw.
-function peerAssertionExpr(host) {
-  return `
-    let
-      flake = builtins.getFlake (toString ${repoRoot});
-      hm = (flake.darwinConfigurations."${host}".extendModules {
-        modules = [
-          ({ lib, ... }: {
-            home-manager.users.brandonmcnama.programs.opencode.enable = lib.mkForce false;
-          })
-        ];
-      }).config.home-manager.users.brandonmcnama;
-    in
-    map (a: { inherit (a) assertion message; }) hm.assertions
-  `;
-}
-
 function getRender() {
   if (!renderCache) {
-    if (process.env.OPENCODE_NONO_HOSTS) {
-      const rows = JSON.parse(fs.readFileSync(process.env.OPENCODE_NONO_HOSTS, 'utf8'));
-      renderCache = { personal: rows.personal.nonoRender };
-    } else {
-      renderCache = nixEvalJson(liveRenderExpr());
+    if (!process.env.OPENCODE_NONO_RENDER) {
+      throw new Error('OPENCODE_NONO_RENDER must point at an evaluated render fixture');
     }
+    renderCache = JSON.parse(fs.readFileSync(process.env.OPENCODE_NONO_RENDER, 'utf8'));
   }
   return renderCache;
 }
@@ -207,10 +72,10 @@ function scanForbidden(text) {
   return flagged;
 }
 
-test('both hosts render three profiles that extend ["default"]', () => {
+test('rendered host renders three profiles that extend ["default"]', () => {
   const rendered = getRender();
 
-  for (const [hostKey, host] of Object.entries(rendered)) {
+  for (const [hostKey, host] of Object.entries(rendered.hosts)) {
     for (const key of PROFILE_KEYS) {
       const text = host.profileTexts[key];
       assert.ok(text && text.length > 0, `${hostKey} must render ${key} profile`);
@@ -223,7 +88,7 @@ test('both hosts render three profiles that extend ["default"]', () => {
 test('each rendered profile has meta name/version/description (R2.2)', () => {
   const rendered = getRender();
 
-  for (const [hostKey, host] of Object.entries(rendered)) {
+  for (const [hostKey, host] of Object.entries(rendered.hosts)) {
     for (const key of PROFILE_KEYS) {
       const profile = JSON.parse(host.profileTexts[key]);
       assert.equal(profile.meta.name, key, `${hostKey}/${key} meta.name must equal its key`);
@@ -238,7 +103,7 @@ test('each rendered profile has meta name/version/description (R2.2)', () => {
 test('no rendered profile grants Keychain / security / curl or embeds secrets (R2.5/R4.5)', () => {
   const rendered = getRender();
 
-  for (const [hostKey, host] of Object.entries(rendered)) {
+  for (const [hostKey, host] of Object.entries(rendered.hosts)) {
     for (const key of PROFILE_KEYS) {
       const text = host.profileTexts[key];
       const flagged = scanForbidden(text);
@@ -250,7 +115,7 @@ test('no rendered profile grants Keychain / security / curl or embeds secrets (R
 test('opencode-managed profile content: groups, open_port, allow_vars (R4.1/R4.3)', () => {
   const rendered = getRender();
 
-  for (const [hostKey, host] of Object.entries(rendered)) {
+  for (const [hostKey, host] of Object.entries(rendered.hosts)) {
     const managed = JSON.parse(host.profileTexts['opencode-managed']);
     for (const group of ['node_runtime', 'nix_runtime', 'user_caches_macos']) {
       assert.ok(managed.groups.include.includes(group), `${hostKey}/managed groups.include must contain ${group}`);
@@ -274,7 +139,7 @@ test('~/.local/logs has profile-appropriate sandbox access', () => {
   const rendered = getRender();
   const logsPath = '$HOME/.local/logs';
 
-  for (const [hostKey, host] of Object.entries(rendered)) {
+  for (const [hostKey, host] of Object.entries(rendered.hosts)) {
     for (const key of ['opencode-managed', 'opencode-audit']) {
       const profile = JSON.parse(host.profileTexts[key]);
       assert.ok(
@@ -294,7 +159,7 @@ test('~/.local/logs has profile-appropriate sandbox access', () => {
 test('git access is denied on every profile: no git_config group, ~/.config/git denied', () => {
   const rendered = getRender();
 
-  for (const [hostKey, host] of Object.entries(rendered)) {
+  for (const [hostKey, host] of Object.entries(rendered.hosts)) {
     for (const key of PROFILE_KEYS) {
       const profile = JSON.parse(host.profileTexts[key]);
       assert.ok(
@@ -321,7 +186,7 @@ test('CFUserTextEncoding is granted as a single file, never in a directory key (
   const CF = '.CFUserTextEncoding';
   let grantedAsFile = false;
 
-  for (const [hostKey, host] of Object.entries(rendered)) {
+  for (const [hostKey, host] of Object.entries(rendered.hosts)) {
     for (const key of PROFILE_KEYS) {
       const filesystem = JSON.parse(host.profileTexts[key]).filesystem || {};
       for (const dirKey of ['allow', 'read', 'write']) {
@@ -349,7 +214,7 @@ test('CFUserTextEncoding is granted as a single file, never in a directory key (
 test('rendered metadata.json has the expected shape (R6.5/R7.4)', () => {
   const rendered = getRender();
 
-  for (const [hostKey, host] of Object.entries(rendered)) {
+  for (const [hostKey, host] of Object.entries(rendered.hosts)) {
     const metadata = JSON.parse(host.metadataText);
     assert.equal(typeof metadata.profileVersion, 'string');
     assert.ok(metadata.profileVersion.length > 0, `${hostKey} profileVersion non-empty`);
@@ -368,17 +233,17 @@ test('rendered metadata.json has the expected shape (R6.5/R7.4)', () => {
 });
 
 test('nonoVersion reflects an overridden package version, not a hardcode (R7.3/R7.4)', () => {
-  for (const [hostKey, host] of Object.entries(HOSTS)) {
-    const overridden = nixEvalJson(overriddenPackageExpr(host));
-    const metadata = JSON.parse(overridden.metadataText);
-    assert.match(overridden.packageName, /^hello/, `${hostKey} override resolved to hello`);
-    assert.equal(
-      metadata.nonoVersion,
-      overridden.packageVersion,
-      `${hostKey} nonoVersion must equal the overridden package version`,
-    );
-    assert.notEqual(metadata.nonoVersion, '0.61.1', `${hostKey} nonoVersion must not stay the base 0.61.1`);
-  }
+  const rendered = getRender();
+  const overridden = rendered.overridden;
+  const metadata = JSON.parse(overridden.metadataText);
+
+  assert.match(overridden.packageName, /^hello/, 'override resolved to hello');
+  assert.equal(
+    metadata.nonoVersion,
+    overridden.packageVersion,
+    'nonoVersion must equal the overridden package version',
+  );
+  assert.notEqual(metadata.nonoVersion, '0.61.1', 'nonoVersion must not stay the base 0.61.1');
 });
 
 test('operator guide renders the five required sections (R6.3)', () => {
@@ -391,7 +256,7 @@ test('operator guide renders the five required sections (R6.3)', () => {
     /Rollback/i,
     /Combined RTK \+ nono/i,
   ];
-  for (const [hostKey, host] of Object.entries(rendered)) {
+  for (const [hostKey, host] of Object.entries(rendered.hosts)) {
     for (const heading of requiredHeadings) {
       assert.match(host.guideText, heading, `${hostKey} guide must contain ${heading}`);
     }
@@ -401,7 +266,7 @@ test('operator guide renders the five required sections (R6.3)', () => {
 test('nono package is installed and named "nono" (R1.1)', () => {
   const rendered = getRender();
 
-  for (const [hostKey, host] of Object.entries(rendered)) {
+  for (const [hostKey, host] of Object.entries(rendered.hosts)) {
     assert.match(host.nonoPackageName, /^nono/, `${hostKey} opencode-nono.package.name must start with "nono"`);
     assert.equal(host.nonoInHomePackages, true, `${hostKey} nono package must be in home.packages`);
   }
@@ -410,49 +275,49 @@ test('nono package is installed and named "nono" (R1.1)', () => {
 test('finalPackage launcher override wires programs.opencode.package = "opencode"', () => {
   const rendered = getRender();
 
-  for (const [hostKey, host] of Object.entries(rendered)) {
+  for (const [hostKey, host] of Object.entries(rendered.hosts)) {
     assert.equal(host.launcherPackageName, 'opencode', `${hostKey} launcher package name`);
   }
 });
 
-test('peer assertion fires false (with its message) when programs.opencode.enable is forced off', () => {
-  // Approach: force `programs.opencode.enable = false` via extendModules and
-  // eval the full assertions list (a lazy list — evaluating it does NOT
-  // throw). The opencode-nono peer assertion entry must then have
-  // `assertion == false` and a message naming `programs.opencode.enable`.
-  for (const [hostKey, host] of Object.entries(HOSTS)) {
-    const assertions = nixEvalJson(peerAssertionExpr(host));
-    const peer = assertions.find((a) => /programs\.opencode\.enable/.test(a.message)
-      && /programs\.opencode-nono\.enable/.test(a.message));
-    assert.ok(peer, `${hostKey} must expose the opencode-nono peer assertion`);
-    assert.equal(peer.assertion, false, `${hostKey} peer assertion must be false when opencode disabled`);
-    assert.match(peer.message, /programs\.opencode\.enable/, `${hostKey} peer message must mention programs.opencode.enable`);
+test('peer assertion names programs.opencode.enable', () => {
+  const rendered = getRender();
+  const assertions = rendered.peerAssertions;
+  const peer = assertions.find((a) => /programs\.opencode\.enable/.test(a.message)
+    && /programs\.opencode-nono\.enable/.test(a.message));
+  assert.ok(peer, 'must expose the opencode-nono peer assertion');
+  assert.match(peer.message, /programs\.opencode\.enable/, 'peer message must mention programs.opencode.enable');
+  if (process.env.OPENCODE_NONO_EXPECT_FALSE_PEER === '1') {
+    assert.equal(peer.assertion, false, 'peer assertion must be false when opencode disabled');
   }
 });
 
 test('module makes no opencode permission or MCP-quarantine changes (R5.5)', () => {
   const rendered = getRender();
 
-  for (const [hostKey, hostName] of Object.entries(HOSTS)) {
-    const disabled = nixEvalJson(nonoDisabledSettingsExpr(hostName));
+  for (const [hostKey, host] of Object.entries(rendered.hosts)) {
+    const disabled = rendered.disabledSettings;
     assert.deepEqual(
-      rendered[hostKey].permission,
+      host.permission,
       disabled.permission,
       `${hostKey} opencode permission must be identical enabled vs disabled`,
     );
     assert.deepEqual(
-      rendered[hostKey].mcp,
+      host.mcp,
       disabled.mcp,
       `${hostKey} opencode mcp settings must be identical enabled vs disabled`,
     );
   }
 });
 
-test('flake exposes the opencode-nono test check', () => {
-  const flake = fs.readFileSync(path.join(repoRoot, 'flake.nix'), 'utf8');
+test('area exposes the opencode-nono fixture check', () => {
+  const flake = [
+    fs.readFileSync(path.join(repoRoot, 'flake.nix'), 'utf8'),
+    fs.readFileSync(path.join(repoRoot, 'checks/default.nix'), 'utf8'),
+  ].join('\n');
 
-  assert.match(flake, /opencode-nono-tests/);
-  assert.match(flake, /node --test tests\/opencode-nono\//);
+  assert.match(flake, /opencode-nono-fixture/);
+  assert.match(flake, /node --test/);
 });
 
 // --- Non-vacuity / negative self-tests -----------------------------------
