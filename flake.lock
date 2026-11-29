@@ -98,6 +98,28 @@
       },
       "parent": []
     },
+    "area-fabro-vm": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nixpkgs-unstable": [
+          "nixpkgs-unstable"
+        ],
+        "packages": [
+          "area-packages"
+        ]
+      },
+      "locked": {
+        "path": "./flakes/fabro-vm",
+        "type": "path"
+      },
+      "original": {
+        "path": "./flakes/fabro-vm",
+        "type": "path"
+      },
+      "parent": []
+    },
     "area-fly": {
       "inputs": {
         "nix-snapshotter": [
@@ -194,6 +216,9 @@
         "home-manager": [
           "home-manager"
         ],
+        "nix-darwin": [
+          "darwin"
+        ],
         "nixpkgs": [
           "nixpkgs"
         ],
@@ -202,6 +227,9 @@
         ],
         "packages": [
           "area-packages"
+        ],
+        "sops-nix": [
+          "sops-nix"
         ]
       },
       "locked": {
@@ -1552,6 +1580,7 @@
         "area-agentmemory": "area-agentmemory",
         "area-builders": "area-builders",
         "area-fabro": "area-fabro",
+        "area-fabro-vm": "area-fabro-vm",
         "area-fly": "area-fly",
         "area-home-base": "area-home-base",
         "area-litellm": "area-litellm",
@@ -1936,28 +1965,6 @@
         "repo": "uv2nix",
         "type": "github"
       }
-    },
-    "area-fabro-vm": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ],
-        "nixpkgs-unstable": [
-          "nixpkgs-unstable"
-        ],
-        "packages": [
-          "area-packages"
-        ]
-      },
-      "locked": {
-        "path": "./flakes/fabro-vm",
-        "type": "path"
-      },
-      "original": {
-        "path": "./flakes/fabro-vm",
-        "type": "path"
-      },
-      "parent": []
     }
   },
   "root": "root",

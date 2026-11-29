@@ -2,7 +2,7 @@
   pkgs,
   lib,
   config,
-  inputs,
+  sopsNix,
   username,
   ...
 }:
@@ -12,8 +12,9 @@
 #
 # This module OWNS the sops-nix import. Per design D3, per-host
 # `configurations/personal/default.nix` imports ONLY
-# this bridge module — they MUST NOT separately import
-# `inputs.sops-nix.darwinModules.default`. Owning the import keeps
+# this bridge module — it MUST NOT separately import sops-nix's darwin
+# module. The module receives the area's `sops-nix` input as `sopsNix`
+# from root composition rather than reading root `inputs`. Owning the import keeps
 # sops-nix's option declarations (`sops.*`) on the merged-config
 # graph before this module's `config = { sops = ...; }` block reads
 # them, which is the half of the ordering story handled by import
@@ -126,7 +127,7 @@ let
   );
 in
 {
-  imports = [ inputs.sops-nix.darwinModules.default ];
+  imports = [ sopsNix.darwinModules.default ];
 
   config = {
     sops = {

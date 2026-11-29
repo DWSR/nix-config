@@ -3,6 +3,8 @@
 {
   pkgs,
   home-manager,
+  nix-darwin,
+  sops-nix,
   system,
 }:
 let
@@ -124,6 +126,18 @@ let
   render = import ../tests/mcp-render.nix {
     inherit pkgs home-manager;
     isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
+  };
+
+  sopsBridgeFixture = lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+    mcp-sops-bridge-fixture = import ../tests/mcp-sops-bridge.nix {
+      inherit
+        pkgs
+        lib
+        system
+        nix-darwin
+        sops-nix
+        ;
+    };
   };
 
   servers = builtins.listToAttrs (
@@ -281,3 +295,4 @@ assert lib.assertMsg (renderProblems == [ ]) (
 }
 // gitMcpFixture
 // ghStackMcpFixture
+// sopsBridgeFixture

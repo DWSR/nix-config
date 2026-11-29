@@ -64,7 +64,6 @@ OPENCODE_X86_CHECKS = [
 ]
 OPENCODE_LINUX_CHECKS = [
     "opencode-cost-diagnosis-tests",
-    "opencode-nono-audit-tests",
     "opencode-nono-audit-validate-check",
     "opencode-turn-timestamps-package",
     "opencode-turn-timestamps-tests",
@@ -154,6 +153,7 @@ MCP_DARWIN_CHECKS = [
     "gh-stack-mcp-fixture",
     "grep-app-mcp-fixture",
     "ast-grep-mcp-fixture",
+    "mcp-sops-bridge-fixture",
 ]
 MCP_X86_CHECKS = [
     "github-mcp-server",
@@ -161,6 +161,7 @@ MCP_X86_CHECKS = [
     "git-mcp-fixture",
     "grep-app-mcp-fixture",
     "ast-grep-mcp-fixture",
+    "mcp-sops-bridge-fixture",
 ]
 MCP_LINUX_CHECKS = [
     "github-mcp-server",
@@ -861,7 +862,7 @@ class WorkflowContractTests(unittest.TestCase):
             self.assertRegex(self.text, r"(?m)^  " + re.escape(job))
         self.assertIn("prek run --all-files", self.text)
         self.assertIn("gitleaks/gitleaks-action@v3.0.0", self.text)
-        self.assertIn("github/codeql-action/analyze@v4.39.3", self.text)
+        self.assertIn("github/codeql-action/analyze@v4.39.4", self.text)
         self.assertIn("if: github.event_name == 'push'", self.text)
         self.assertIn("nix flake check --no-build --show-trace --keep-going", self.text)
         self.assertIn(
@@ -883,9 +884,10 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("matrix: ${{ fromJSON(needs.scope-matrix.outputs.matrix) }}", area)
         self.assertIn("runs-on: ${{ matrix.runner }}", area)
         self.assertIn("Run builds as the runner user", area)
-        self.assertIn("if: runner.os == 'macOS'", area)
+        self.assertIn('if [[ "${{ runner.os }}" == "macOS" ]]', area)
         self.assertIn("build-users-group =", area)
         self.assertIn("launchctl kickstart -k system/org.nixos.nix-daemon", area)
+        self.assertIn("systemctl restart nix-daemon", area)
         self.assertIn('nix build --no-link "path:.?dir=flakes/${AREA}#checks.${SYSTEM}.${check}"', area)
         self.assertIn("nix eval --raw --impure --expr builtins.currentSystem", area)
         self.assertIn("lane` and `flake` matrix fields are informational", area)

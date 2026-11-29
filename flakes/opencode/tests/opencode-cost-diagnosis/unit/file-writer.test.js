@@ -540,7 +540,7 @@ test('FileWriter: outputOverride with unknown extension is rejected', () => {
   }
 });
 
-test('FileWriter: I/O write error (EACCES) throws a typed error naming path + operation (R6.AC5)', () => {
+test('FileWriter: I/O write error (EACCES) throws a typed error naming path + operation (R6.AC5)', { skip: process.getuid?.() === 0 }, () => {
   // Simulate a non-ENOENT write failure by making the reports dir
   // read-only so the open(2) inside fs.writeFileSync fails with
   // EACCES. The thrown error must carry both the affected path

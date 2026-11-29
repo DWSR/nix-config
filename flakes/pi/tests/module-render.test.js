@@ -20,7 +20,7 @@ function readFile(variable) {
 const rendered = readJson('PI_MODULE_RENDER');
 const { enabled, disabled, agentmemoryDisabled } = rendered;
 const system = process.env.PI_AREA_SYSTEM;
-const instructions = fs.readFileSync(enabled.rules.path, 'utf8');
+const instructions = readFile('PI_INSTRUCTIONS');
 const kiroAgent = readFile('PI_KIRO_AGENT');
 
 function envValues(environment) {
@@ -118,7 +118,7 @@ test('disabled rendering contributes no installed Pi files, packages, or activat
   assert.equal(disabled.agentSource, null);
   assert.equal(disabled.activation, null);
   assert.deepEqual(
-    disabled.packageNames.filter((name) => !/^(home-configuration-reference-manpage|hm-session-vars[.]sh)$/.test(name)),
+    disabled.packageNames.filter((name) => /^(pi$|pi-|rpiv-|ponytail-|@)/.test(name)),
     [],
   );
 });

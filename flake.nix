@@ -135,6 +135,8 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
       inputs.home-manager.follows = "home-manager";
+      inputs.nix-darwin.follows = "darwin";
+      inputs.sops-nix.follows = "sops-nix";
       inputs.packages.follows = "area-packages";
     };
 

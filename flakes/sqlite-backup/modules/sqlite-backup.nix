@@ -608,40 +608,6 @@ in
       # ProgramArguments and the PATH binary cannot diverge.
       home.sqliteBackup._cliBinary = cliBinary;
 
-      # Two `home.mcp.keychainSecrets` entries that route the SQLite
-      # backup pipeline's two passphrases through the existing sops →
-      # 1Password → macOS Keychain bridge (R7.1, R7.2, R7.3 and design.md
-      # §"HM Module → Implementation Notes"):
-      #
-      #   * `archivePassphraseSecret` (default
-      #     `sqlite-backup-archive-passphrase`) — the symmetric
-      #     passphrase restic uses to encrypt every snapshot in both the
-      #     local and the off-host repository.
-      #   * `rcloneConfigPassphraseSecret` (default
-      #     `sqlite-backup-rclone-config-passphrase`) — the passphrase
-      #     rclone uses to decrypt the operator-managed
-      #     `~/.config/rclone/rclone.conf` at activation-time
-      #     verification (R17) and at every off-host shipment.
-      #
-      # The keys deliberately reference `cfg.archivePassphraseSecret` /
-      # `cfg.rcloneConfigPassphraseSecret` rather than hardcoded strings
-      # so per-host scaffolds that override the secret service name
-      # (e.g., to scope multiple hosts under distinct Keychain entries)
-      # stay in sync without a parallel edit here.
-      #
-      # The 1Password URIs below are the operator workflow defaults
-      # documented in design.md §"Recovery and Operations Workflow"
-      # phase 3. Per-host scaffolds can override either entry by adding
-      # a `home.mcp.keychainSecrets.<service-name> = "op://...";` line
-      # of their own — Nix attrset merging means the scaffold value
-      # wins. Operators on hosts that source secrets from a different
-      # 1Password vault (e.g., `op://Employee/...` on Shopify-managed
-      # hosts) should override here in their per-host scaffold.
-      home.mcp.keychainSecrets = {
-        ${cfg.archivePassphraseSecret} = lib.mkDefault "op://Private/sqlite-backup-archive/passphrase";
-        ${cfg.rcloneConfigPassphraseSecret} =
-          lib.mkDefault "op://Private/sqlite-backup-rclone-config/passphrase";
-      };
     }
   );
 }
