@@ -15,7 +15,7 @@ direct `path:./flakes/<area>` copies only the subdirectory and breaks its
 | `agentmemory` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder) | `agentmemory-importer-fixture`, `agentmemory-module-fixture`, `agentmemory-package-fixture` | `nix build --no-link 'path:.?dir=flakes/agentmemory#checks.<system>.<check>'` |
 | `builders` | `aarch64-darwin`; `aarch64-linux` | `builder-roles-fixture`, `lima-vm-fixture` | `nix build --no-link 'path:.?dir=flakes/builders#checks.<system>.<check>'` |
 | `fabro` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `fabro-service`, `fabro-tailscale-reconcile` | `nix build --no-link 'path:.?dir=flakes/fabro#checks.<system>.<check>'` |
-| `fabro-vm` | `aarch64-darwin`; `aarch64-linux` (the iii engine publishes no x86 artifacts) | `boot-image-fixture`, `fabro-service-fixture`, `iii-packages` | `nix build --no-link 'path:.?dir=flakes/fabro-vm#checks.<system>.<check>'` |
+| `fabro-vm` | `aarch64-darwin`; `aarch64-linux` (the iii engine publishes no x86 artifacts) | `boot-image-fixture`, `fabro-service-fixture`, `iii-packages`, `sandbox-loader-fixture`, `sandbox-pin-fixture`, `sandbox-rules-fixture` | `nix build --no-link 'path:.?dir=flakes/fabro-vm#checks.<system>.<check>'` |
 | `pi` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `pi-module-fixture`, `pi-packages-fixture` | `nix build --no-link 'path:.?dir=flakes/pi#checks.<system>.<check>'` |
 | `litellm` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `litellm-affinity-bridge-fixture`, `litellm-catalog-fixture`, `litellm-gateway-fixture`; `litellm-home-manager-fixture` is omitted on x86_64-darwin and `litellm-package-provenance` is Linux-only | `nix build --no-link 'path:.?dir=flakes/litellm#checks.<system>.<check>'` |
 | `opencode` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `opencode-cost-diagnosis-tests`, `opencode-nono-audit-tests`, `opencode-nono-audit-validate-check`, `opencode-turn-timestamps-tests`, `opencode-web-fixture`, `rtk-opencode-fixture`, `rtk-opencode-validate-check`, `session-compaction-tests`, `subagent-context-budget-tests` on all systems; `opencode-turn-timestamps-package` where the upstream artifact evaluates; `opencode-nono-fixture`, `opencode-nono-validate-check` on aarch64-darwin | `nix build --no-link 'path:.?dir=flakes/opencode#checks.<system>.<check>'` |
@@ -37,6 +37,20 @@ stationary `nixpkgs-image` rev, the host-derived Lima tags, and the guest-only
 `fabro-service-fixture` area check instantiates the exported Fabro server
 module with neutral catalog, sops, and host identity values, so its option
 schema cannot hide in the root guest.
+
+The three sandbox fixture subjects instantiate the exported
+`sandbox`/`sandbox-image` modules with neutral values; `sandbox-rules-fixture`
+covers the loader/keeper/reconciler units, container mounts, installed
+tools, image option tree, and prewarm binding, `sandbox-loader-fixture` covers
+the loader/keep/reconcile/smoke bodies and the verify subcommand contract with
+faked host tools, and `sandbox-pin-fixture` covers lock-edge resolution, the
+negative lock fixtures, the recursive prewarm walk graph, and the manifest
+derivation. Root keeps the real-guest `fabro-sandbox-tests` (which evaluates
+the actual `fabro-vm` guest subject) and `fabro-sandbox-pinned` (root
+`flake.lock`), plus the guest-derived
+`packages.aarch64-linux.fabro-sandbox-{image,image-digest,smoke,verify}`
+selectors; the four selectors and the fixture checks use the area's shared
+artifact constructors.
 
 ### AgentMemory matrix status
 

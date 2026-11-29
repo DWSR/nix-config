@@ -3,7 +3,7 @@
 # transitive inputs that are not followed into one of the root's inputs are
 # included too (fenix's rust-analyzer-src, nix-snapshotter's globset,
 # homebrew's brew-src, ...). The fabro guest roots this closure in its store
-# (configurations/fabro-vm/sandbox.nix) so sandbox containers, which bind-mount
+# (flakes/fabro-vm/sandbox.nix) so sandbox containers, which bind-mount
 # the guest `/nix/store`, resolve `nix flake metadata` / `nix flake check
 # --no-build` inputs offline instead of re-fetching the pinned archives from
 # GitHub.
@@ -32,9 +32,10 @@
 # speculatively: external `path:`/tarball inputs also lack a `rev` and would
 # be misclassified as local.
 #
-# Kept as a standalone function so tests/fabro-sandbox/prewarm.test.js can
-# exercise the walk against a fixture graph without evaluating the repository
-# flake (which would fetch every locked source inside the test build).
+# Kept as a standalone function so tests/sandbox/pin.test.js can exercise the
+# walk against a fixture graph without evaluating the repository flake (which
+# would fetch every locked source inside the test build); root supplies its
+# own `inputs` and `self.outPath` binding.
 { inputs, rootOutPath }:
 let
   inherit (builtins)

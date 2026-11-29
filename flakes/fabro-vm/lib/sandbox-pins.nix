@@ -1,30 +1,26 @@
-# Pinned-input check for the sandbox image (nix-built-container-for-default-
-# fabro-environmen spec, task 7.1; design "Repository Checks → Implementation
-# Notes"; requirements 2.2, 2.3, 6.1, 6.2).
+# Pure lock-graph resolution for the pinned sandbox image builder input
+# (nix-built-container-for-default-fabro-environmen spec, task 7.1; design
+# "Repository Checks → Implementation Notes"; requirements 2.2, 2.3, 6.1,
+# 6.2).
 #
 # The sandbox image is only reproducible if its build inputs are pinned. The
-# `nix-snapshotter` flake input is the image builder, so this check reads
-# `flake.lock` and fails evaluation unless the node the input resolves to
+# `nix-snapshotter` flake input is the image builder, so this resolves the
+# lock's `root.inputs.nix-snapshotter` edge and reports whether the node
 # carries both a locked `rev` and a locked `narHash`. A missing root edge, a
-# dangling edge, or an unpinned (path / git-without-lock) node aborts with a
-# named message rather than letting an unpinned image build.
+# dangling edge, or an unpinned (path / git-without-lock) node produces a
+# named `error` instead of letting an unpinned image build.
 #
-# The input is resolved from the lock graph edge (`root.inputs.nix-snapshotter`),
-# not from a hard-coded node label: re-locking can suffix every node label
-# (`nix-snapshotter_2`, ...), and the edge is what the flake actually consumes.
-# The edge is either a direct node label (string) or a `follows` path (a list
-# of input names rooted at the lock root); both forms resolve to a node.
+# The input is resolved from the lock graph edge, not from a hard-coded node
+# label: re-locking can suffix every node label (`nix-snapshotter_2`, ...),
+# and the edge is what the flake actually consumes. The edge is either a
+# direct node label (string) or a `follows` path (a list of input names
+# rooted at the lock root); both forms resolve to a node.
 #
-# `lockFile` is a parameter (defaulting to this repository's `flake.lock`) so
-# the same function can be evaluated against fixture locks; see
-# tests/fabro-sandbox/pinned.test.js.
-{
-  pkgs,
-  lockFile ? ../flake.lock,
-}:
+# The pure result is shared by the root `fabro-sandbox-pinned` derivation
+# (scripts/fabro-sandbox-pinned.nix), the area pin fixture, and the real
+# guest report so every caller interprets the same graph.
+{ lockFile }:
 let
-  inherit (pkgs) lib;
-
   inputName = "nix-snapshotter";
   edgeLabel = "root.inputs.${inputName}";
 
@@ -87,20 +83,25 @@ let
   locked = if node == null then null else node.locked or null;
   rev = if locked == null then null else locked.rev or null;
   narHash = if locked == null then null else locked.narHash or null;
+
+  error =
+    if edge == null then
+      "fabro-sandbox-pinned: flake.lock has no ${edgeLabel} edge; the pinned sandbox image input is missing."
+    else if nodeName == null then
+      "fabro-sandbox-pinned: flake.lock ${edgeLabel} edge is dangling (${builtins.toJSON edge}); the sandbox image input does not resolve to a lock node."
+    else if rev == null || narHash == null then
+      "fabro-sandbox-pinned: the node '${nodeName}' resolved from flake.lock ${edgeLabel} is unpinned (missing locked.rev and/or locked.narHash); the sandbox image would not be reproducible."
+    else
+      null;
 in
-assert lib.assertMsg (edge != null)
-  "fabro-sandbox-pinned: flake.lock has no ${edgeLabel} edge; the pinned sandbox image input is missing.";
-assert lib.assertMsg (nodeName != null)
-  "fabro-sandbox-pinned: flake.lock ${edgeLabel} edge is dangling (${builtins.toJSON edge}); the sandbox image input does not resolve to a lock node.";
-assert lib.assertMsg (rev != null && narHash != null)
-  "fabro-sandbox-pinned: the node '${nodeName}' resolved from flake.lock ${edgeLabel} is unpinned (missing locked.rev and/or locked.narHash); the sandbox image would not be reproducible.";
-pkgs.runCommand "fabro-sandbox-pinned"
-  {
-    inherit rev narHash;
-    passthru = {
-      node = nodeName;
-    };
-  }
-  ''
-    printf 'nix-snapshotter pinned from %s: node=%s rev=%s narHash=%s\n' '${edgeLabel}' '${nodeName}' "$rev" "$narHash" > "$out"
-  ''
+{
+  inherit
+    edge
+    edgeLabel
+    inputName
+    narHash
+    nodeName
+    rev
+    error
+    ;
+}
