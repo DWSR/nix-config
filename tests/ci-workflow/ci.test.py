@@ -28,6 +28,28 @@ BUILDERS_CHECKS = ["builder-roles-fixture", "lima-vm-fixture"]
 BUILDERS_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
 FABRO_CHECKS = ["fabro-service", "fabro-tailscale-reconcile"]
 FABRO_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
+OPENCODE_DARWIN_CHECKS = [
+    "opencode-nono-fixture",
+    "opencode-nono-validate-check",
+    "opencode-turn-timestamps-package",
+    "opencode-turn-timestamps-tests",
+    "opencode-web-fixture",
+]
+OPENCODE_X86_CHECKS = [
+    "opencode-turn-timestamps-tests",
+    "opencode-web-fixture",
+]
+OPENCODE_LINUX_CHECKS = [
+    "opencode-turn-timestamps-package",
+    "opencode-turn-timestamps-tests",
+    "opencode-web-fixture",
+]
+OPENCODE_CHECKS = {
+    "aarch64-darwin": OPENCODE_DARWIN_CHECKS,
+    "x86_64-darwin": OPENCODE_X86_CHECKS,
+    "aarch64-linux": OPENCODE_LINUX_CHECKS,
+}
+OPENCODE_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 AGENTMEMORY_CHECKS = [
     "agentmemory-importer-fixture",
     "agentmemory-module-fixture",
@@ -360,6 +382,7 @@ class MatrixEntrypointTests(unittest.TestCase):
                         "fabro": {
                             system: FABRO_CHECKS for system in FABRO_SYSTEMS
                         },
+                        "opencode": OPENCODE_CHECKS,
                         "agentmemory": {
                             system: AGENTMEMORY_CHECKS for system in AGENTMEMORY_SYSTEMS
                         },
@@ -400,6 +423,7 @@ class MatrixEntrypointTests(unittest.TestCase):
                 "fabro": ["packages"],
                 "fly": [],
                 "home-base": ["packages"],
+                "opencode": ["packages"],
                 "litellm": ["packages"],
                 "macos-desktop": [],
                 "nixvim": ["packages"],
@@ -429,6 +453,7 @@ class MatrixEntrypointTests(unittest.TestCase):
              ("nixvim", "aarch64-darwin"), ("nixvim", "aarch64-linux"),
              ("mcp", "aarch64-darwin"), ("mcp", "aarch64-linux"),
              ("omlx", "aarch64-darwin"), ("omlx", "aarch64-linux"),
+             ("opencode", "aarch64-darwin"), ("opencode", "aarch64-linux"),
              ("packages", "aarch64-darwin"), ("packages", "aarch64-linux"),
              ("pi", "aarch64-darwin"), ("pi", "aarch64-linux"),
              ("sdd", "aarch64-darwin"), ("sdd", "aarch64-linux"),
@@ -448,6 +473,12 @@ class MatrixEntrypointTests(unittest.TestCase):
         )
         self.assertEqual(
             rows[("fabro", "aarch64-linux")]["checks"], FABRO_CHECKS
+        )
+        self.assertEqual(
+            rows[("opencode", "aarch64-darwin")]["checks"], OPENCODE_DARWIN_CHECKS
+        )
+        self.assertEqual(
+            rows[("opencode", "aarch64-linux")]["checks"], OPENCODE_LINUX_CHECKS
         )
         self.assertEqual(rows[("builders", "aarch64-linux")]["runner"], "ubuntu-24.04-arm")
         self.assertEqual(
@@ -543,6 +574,7 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(checks["fabro"], {
             system: FABRO_CHECKS for system in FABRO_SYSTEMS
         })
+        self.assertEqual(checks["opencode"], OPENCODE_CHECKS)
         self.assertEqual(checks["agentmemory"], {
             system: AGENTMEMORY_CHECKS for system in AGENTMEMORY_SYSTEMS
         })
@@ -581,6 +613,7 @@ class InventoryCrossCheckTests(unittest.TestCase):
             "nixvim": ["packages"],
             "mcp": ["packages"],
             "omlx": ["packages"],
+            "opencode": ["packages"],
             "packages": [],
             "pi": ["packages", "sdd"],
             "sdd": ["packages"],
@@ -595,6 +628,7 @@ class InventoryCrossCheckTests(unittest.TestCase):
             flake_scope_inventory("fabro"),
             {system: FABRO_CHECKS for system in FABRO_SYSTEMS},
         )
+        self.assertEqual(flake_scope_inventory("opencode"), OPENCODE_CHECKS)
         self.assertEqual(
             flake_scope_inventory("agentmemory"),
             {system: AGENTMEMORY_CHECKS for system in AGENTMEMORY_SYSTEMS},
@@ -649,6 +683,8 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(builders["systems"], BUILDERS_SYSTEMS)
         fabro = load(REPO / "flakes" / "fabro" / "area.json")
         self.assertEqual(fabro["systems"], FABRO_SYSTEMS)
+        opencode = load(REPO / "flakes" / "opencode" / "area.json")
+        self.assertEqual(opencode["systems"], OPENCODE_SYSTEMS)
         agentmemory = load(REPO / "flakes" / "agentmemory" / "area.json")
         self.assertEqual(agentmemory["systems"], AGENTMEMORY_SYSTEMS)
         home_base = load(REPO / "flakes" / "home-base" / "area.json")
@@ -771,6 +807,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn('"fly": {', matrix)
         self.assertIn('"builders": {', matrix)
         self.assertIn('"fabro": {', matrix)
+        self.assertIn('"opencode": {', matrix)
         self.assertIn('"agentmemory": {', matrix)
         self.assertIn('"packages": {', matrix)
         self.assertIn('"nixvim": {', matrix)

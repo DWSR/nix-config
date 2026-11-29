@@ -454,6 +454,24 @@ jobs:
               "fabro-tailscale-reconcile"
             ]
           },
+          "opencode": {
+            "aarch64-darwin": [
+              "opencode-nono-fixture",
+              "opencode-nono-validate-check",
+              "opencode-turn-timestamps-package",
+              "opencode-turn-timestamps-tests",
+              "opencode-web-fixture"
+            ],
+            "x86_64-darwin": [
+              "opencode-turn-timestamps-tests",
+              "opencode-web-fixture"
+            ],
+            "aarch64-linux": [
+              "opencode-turn-timestamps-package",
+              "opencode-turn-timestamps-tests",
+              "opencode-web-fixture"
+            ]
+          },
           "agentmemory": {
             "aarch64-darwin": [
               "agentmemory-importer-fixture",
@@ -650,7 +668,7 @@ jobs:
           }
         }
       AREA_DAG: |
-        {"agentmemory": ["packages"], "builders": ["packages"], "fabro": ["packages"], "fly": [], "home-base": ["packages"], "litellm": ["packages"], "macos-desktop": [], "mcp": ["packages"], "nixvim": ["packages"], "omlx": ["packages"], "packages": [], "pi": ["packages", "sdd"], "sdd": ["packages"], "sqlite-backup": ["packages"]}
+        {"agentmemory": ["packages"], "builders": ["packages"], "fabro": ["packages"], "fly": [], "home-base": ["packages"], "litellm": ["packages"], "macos-desktop": [], "mcp": ["packages"], "nixvim": ["packages"], "omlx": ["packages"], "opencode": ["packages"], "packages": [], "pi": ["packages", "sdd"], "sdd": ["packages"], "sqlite-backup": ["packages"]}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1

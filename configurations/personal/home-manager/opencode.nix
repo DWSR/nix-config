@@ -2,20 +2,13 @@
   pkgs,
   lib,
   config,
+  inputs,
   ...
 }:
-let
-  architectureDiagramSkill = pkgs.fetchFromGitHub {
-    owner = "Cocoon-AI";
-    repo = "architecture-diagram-generator";
-    rev = "4b9087d55268c79a935105439dbcd37b630fc3f3";
-    hash = "sha256-r1ABUPDqT1SEe9QSEsA/GcN2J5PQmhuxlXMl4EBi9Ro=";
-  };
-in
 {
   # Personal-only skill for generating self-contained architecture diagrams.
   xdg.configFile."opencode/skills/architecture-diagram" = {
-    source = "${architectureDiagramSkill}/architecture-diagram";
+    source = inputs.area-opencode.lib.paths.architectureDiagramSkill;
   };
 
   # Enable caveman-lite output style on personal-host opencode subagents.
@@ -23,9 +16,9 @@ in
   # vault-curator output. Off on Shopify hosts (kept verbose for
   # production-work clarity).
   #
-  # See home-manager/common/opencode/caveman-lite.md for the snippet that
-  # gets appended to each subagent's system prompt when this is enabled,
-  # and home-manager/common/opencode.nix for the option definition and
+  # See flakes/opencode/assets/caveman-lite.md for the snippet that gets
+  # appended to each subagent's system prompt when this is enabled, and
+  # flakes/opencode/modules/opencode.nix for the option definition and
   # wiring.
   home.opencode.enableCaveman = true;
 
@@ -96,11 +89,11 @@ in
   ];
 
   # opencode-nono sandbox rollout posture for this host (R3.1). The module
-  # (home-manager/common/opencode-nono.nix) is enabled by the common
+  # (flakes/opencode/modules/opencode-nono.nix) is enabled by the common
   # default.nix; here we set the personal host's rollout intent.
   programs.opencode-nono = {
     # Rollout state `audit`: the outer launcher
-    # (scripts/opencode-nono-launcher.nix) relocates the mcpproxy preflight
+    # (flakes/opencode/scripts/opencode-nono-launcher.nix) relocates the mcpproxy preflight
     # host-side OUTSIDE nono, then execs
     # `nono run --profile opencode-audit --allow-cwd -- opencode`. The audit
     # profile is permissive (network unblocked, mcpproxy loopback :8080, broad

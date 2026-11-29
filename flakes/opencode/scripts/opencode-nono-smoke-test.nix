@@ -1,5 +1,5 @@
 /*
-  scripts/opencode-nono-smoke-test.nix — host-run end-to-end smoke test for
+  flakes/opencode/scripts/opencode-nono-smoke-test.nix — host-run end-to-end smoke test for
   the opencode-nono-sandbox spec (Task 5.2; Requirement 6.4).
 
   A `writeShellApplication` named `opencode-nono-smoke-test`. It launches the

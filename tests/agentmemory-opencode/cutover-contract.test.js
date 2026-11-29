@@ -9,23 +9,23 @@ const { pathToFileURL } = require('node:url');
 
 const repoRoot = path.resolve(__dirname, '../..');
 const ACTIVE_PROMPT_FILES = Object.freeze([
-  'home-manager/common/agents.md',
-  'home-manager/common/agents-agentmemory.md',
+  'flakes/opencode/assets/agents.md',
+  'flakes/opencode/assets/agents-agentmemory.md',
   'flakes/sdd/assets/agents-cc-sdd.md',
 ]);
 const ACTIVE_PROMPT_DIRS = Object.freeze([
-  'home-manager/common/agents',
+  'flakes/opencode/assets/agents',
   'flakes/sdd/assets/agents',
   'home-manager/common/commands',
-  'home-manager/common/opencode',
+  'flakes/opencode/assets',
   'flakes/pi/assets',
   'home-manager/common/subagent-context-budget',
 ]);
 const ACTIVE_SKILL_DIRS = Object.freeze([
-  'home-manager/common/skills',
+  'flakes/opencode/assets/skills',
 ]);
 const ACTIVE_SKILL_FILES = Object.freeze([
-  'home-manager/common/skills/github-native-stacks/SKILL.md',
+  'flakes/opencode/assets/skills/github-native-stacks/SKILL.md',
 ]);
 const COMMON_MEMORY_PRODUCERS = Object.freeze(['nix-pkg', 'nvim-tailor', 'security-auditor']);
 const REPO_OWNED_RENDERED_SKILLS = Object.freeze({
@@ -286,7 +286,7 @@ test('active prompt inventory excludes retired workflow and preserves AgentMemor
     assertNoRetiredMemoryWorkflow(relativePath, content);
   }
 
-  assertAgentMemoryWorkflow('global AgentMemory instructions', artifacts.get('home-manager/common/agents-agentmemory.md'));
+  assertAgentMemoryWorkflow('global AgentMemory instructions', artifacts.get('flakes/opencode/assets/agents-agentmemory.md'));
   assert.match(artifacts.get('flakes/pi/assets/instructions.md'), /AgentMemory/);
   assert.match(artifacts.get('flakes/pi/assets/instructions.md'), /memory_(?:recall|smart_search)/);
   assert.match(artifacts.get('flakes/pi/assets/instructions.md'), /memory_(?:save|lesson_save)/);
@@ -305,7 +305,7 @@ test('active prompt inventory excludes retired workflow and preserves AgentMemor
   );
 
   for (const name of COMMON_MEMORY_PRODUCERS) {
-    const content = artifacts.get(`home-manager/common/agents/${name}.md`);
+    const content = artifacts.get(`flakes/opencode/assets/agents/${name}.md`);
     assertAgentMemoryWorkflow(`common/${name}`, content);
     assertMemoryProducer(`common/${name}`, content);
   }

@@ -1,5 +1,5 @@
 /*
-  home-manager/common/opencode-nono.nix — the `programs.opencode-nono`
+  flakes/opencode/modules/opencode-nono.nix — the `programs.opencode-nono`
   Home Manager module (opencode-nono-sandbox spec, Tasks 3.1 + 3.2;
   Requirements 1.1, 2.1, 2.2, 2.3, 2.5, 3.1, 4.1, 4.3, 4.5, 5.3, 7.1,
   7.2, 7.3).
@@ -344,10 +344,10 @@ in
       defaultText = lib.literalExpression "pkgs.nono";
       description = ''
         The nono package made available to the OpenCode integration. The
-        repository overlay (overlays/misc.nix) provides the latest
-        upstream-published nono (0.61.1) because nixpkgs does not package
-        that version (Requirements 7.1, 7.2). Override this option to pin
-        or supply a different nono version (Requirement 7.3).
+        OpenCode area overlay (flakes/opencode/overlays/opencode.nix)
+        provides the pinned nono because nixpkgs does not package that
+        version (Requirements 7.1, 7.2). Override this option to pin or
+        supply a different nono version (Requirement 7.3).
       '';
     };
 
@@ -594,7 +594,7 @@ in
   config = lib.mkIf cfg.enable {
     home.packages = [ cfg.package ];
 
-    # Override the launcher seam (home-manager/common/opencode.nix) with the
+    # Override the launcher seam (flakes/opencode/modules/opencode.nix) with the
     # outer preflight launcher. When this module is disabled the seam keeps its
     # `default` (the `opencode-wrapped` symlinkJoin that runs preflight INSIDE
     # the wrapper); enabling it swaps in the launcher that runs preflight
@@ -605,7 +605,7 @@ in
     # `cfg.package` (nono) and rollout-state options — NEVER on `finalPackage`
     # itself. The seam's `default` (which builds the symlinkJoin) is lazy and
     # goes unused once this override is set, so there is no eval-time recursion.
-    home.opencode.finalPackage = pkgs.callPackage ../../scripts/opencode-nono-launcher.nix {
+    home.opencode.finalPackage = pkgs.callPackage ../scripts/opencode-nono-launcher.nix {
       inherit (config.home.opencode) basePackage preflightScript lspPath;
       nono = cfg.package;
       inherit (cfg) defaultState managedProfile auditProfile;

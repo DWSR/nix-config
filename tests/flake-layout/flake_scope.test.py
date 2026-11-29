@@ -288,6 +288,22 @@ class FlakeScopeTests(unittest.TestCase):
         pi_checks = ["pi-module-fixture", "pi-packages-fixture"]
         builders_checks = ["builder-roles-fixture", "lima-vm-fixture"]
         fabro_checks = ["fabro-service", "fabro-tailscale-reconcile"]
+        opencode_darwin = [
+            "opencode-nono-fixture",
+            "opencode-nono-validate-check",
+            "opencode-turn-timestamps-package",
+            "opencode-turn-timestamps-tests",
+            "opencode-web-fixture",
+        ]
+        opencode_x86 = [
+            "opencode-turn-timestamps-tests",
+            "opencode-web-fixture",
+        ]
+        opencode_linux = [
+            "opencode-turn-timestamps-package",
+            "opencode-turn-timestamps-tests",
+            "opencode-web-fixture",
+        ]
         litellm_darwin = [
             "litellm-affinity-bridge-fixture",
             "litellm-catalog-fixture",
@@ -315,6 +331,11 @@ class FlakeScopeTests(unittest.TestCase):
                     "aarch64-darwin": fabro_checks,
                     "aarch64-linux": fabro_checks,
                     "x86_64-darwin": fabro_checks,
+                },
+                "opencode": {
+                    "aarch64-darwin": opencode_darwin,
+                    "aarch64-linux": opencode_linux,
+                    "x86_64-darwin": opencode_x86,
                 },
                 "fly": {"aarch64-linux": ["fly-app-image", "fly-app-module"]},
                 "home-base": {
@@ -379,6 +400,7 @@ class FlakeScopeTests(unittest.TestCase):
                 "nixvim": ["packages"],
                 "mcp": ["packages"],
                 "omlx": ["packages"],
+                "opencode": ["packages"],
                 "packages": [],
                 "pi": ["packages", "sdd"],
                 "sdd": ["packages"],
@@ -399,10 +421,10 @@ class FlakeScopeTests(unittest.TestCase):
         self.assertEqual(report["status"], "pass", report["failures"])
         self.assertEqual([area["id"] for area in report["areas"]],
                          ["agentmemory", "builders", "fabro", "fly", "home-base", "litellm",
-                          "macos-desktop", "mcp", "nixvim", "omlx", "packages", "pi",
+                          "macos-desktop", "mcp", "nixvim", "omlx", "opencode", "packages", "pi",
                           "sdd", "sqlite-backup"])
-        self.assertEqual(report["checked"]["locks"], 14)
-        self.assertEqual(report["checked"]["manifests"], 14)
+        self.assertEqual(report["checked"]["locks"], 15)
+        self.assertEqual(report["checked"]["manifests"], 15)
         self.assertEqual(report["failures"], [])
 
     def test_cli_validate_fixture_fails_by_name_with_json_report(self):

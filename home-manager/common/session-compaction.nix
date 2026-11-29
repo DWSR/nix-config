@@ -44,7 +44,7 @@
   type-shape mismatch the plugin self-disables for the session and
   logs the missing API to `app.log`. The HM module ships no version
   pin of its own — opencode is selected by the opencode HM module
-  at `home-manager/common/opencode.nix`.
+  at `flakes/opencode/modules/opencode.nix`.
 */
 {
   lib,
