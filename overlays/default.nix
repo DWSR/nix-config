@@ -1,6 +1,7 @@
 { inputs, ... }:
 let
   mcpServers = inputs.area-mcp.overlays.mcp;
+  zellij = inputs.area-home-base.overlays.zellij;
   zellijPlugins = inputs.area-home-base.overlays.zellij-plugins;
   editor = inputs.area-nixvim.overlays.editor;
   misc = import ./misc.nix { inherit inputs; };
@@ -30,6 +31,7 @@ in
     final: prev:
     (mcpServers final prev)
     // (zellijPlugins final prev)
+    // (zellij final prev)
     // (misc final prev)
     // (opencode final prev)
     // (diagnostics final prev)

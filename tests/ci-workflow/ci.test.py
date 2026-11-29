@@ -154,6 +154,7 @@ MCP_DARWIN_CHECKS = [
     "gh-stack-mcp-fixture",
     "grep-app-mcp-fixture",
     "ast-grep-mcp-fixture",
+    "mcp-sops-bridge-fixture",
 ]
 MCP_X86_CHECKS = [
     "github-mcp-server",
@@ -161,6 +162,7 @@ MCP_X86_CHECKS = [
     "git-mcp-fixture",
     "grep-app-mcp-fixture",
     "ast-grep-mcp-fixture",
+    "mcp-sops-bridge-fixture",
 ]
 MCP_LINUX_CHECKS = [
     "github-mcp-server",

@@ -115,13 +115,13 @@ in
 
     programs.zellij = {
       enable = true;
-      # Pinned to 0.44.1 via overlays/misc.nix (built from
-      # final.unstable.rustPlatform because stable rustc 1.91.1 < the
+      # Pinned to 0.44.1 via flakes/home-base/overlays/zellij.nix (built
+      # from final.unstable.rustPlatform because stable rustc 1.91.1 < the
       # 1.92 zellij 0.44.1 requires). Pinning gives reproducibility — the
       # previous `pkgs.unstable.zellij` reference picked up whatever
       # unstable happened to ship at evaluation time and silently advanced
       # 0.44.1 → 0.44.2 between channel bumps. To bump intentionally, edit
-      # overlays/misc.nix and re-run the hash discovery cycle there.
+      # the area overlay and re-run the hash discovery cycle there.
       # The zellij-plugins overlay (flakes/home-base/overlays/zellij-plugins.nix) builds
       # plugins against zellij-tile 0.44 — keep zellij on the 0.44.x line
       # to preserve plugin ABI compatibility.

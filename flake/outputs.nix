@@ -260,6 +260,14 @@ in
         inherit pkgs;
       };
 
+      sqliteBackupVerifyIntegration = import ../checks/integration/sqlite-backup-verify.nix {
+        inherit
+          pkgs
+          inputs
+          system
+          ;
+      };
+
       fabroVmIntegration = import ../checks/integration/fabro-vm {
         inherit pkgs;
       };
@@ -930,16 +938,15 @@ in
       };
     in
     # Compose the root check set through the checked merger. The legacy
-    # inline block is origin `legacy` until task 47 extracts it, so a
-    # duplicate between it and an area origin fails with the selector and
-    # both origins instead of being silently shadowed. Missing published
-    # selectors are the separate `flake-layout-baseline` gate, not a
-    # composition-time `expected` list.
+    # inline block remains the origin `legacy`, so a duplicate between it
+    # and an area origin fails with the selector and both origins instead
+    # of being silently shadowed. Missing published selectors are the
+    # separate `flake-layout-baseline` gate, not a composition-time
+    # `expected` list.
     compat.composeRoot {
       legacy = rec {
         # Task 12 moved the root-only repository checks to
-        # `checks/repo.nix`; keep the remaining block byte-identical until
-        # task 47 extracts it.
+        # `checks/repo.nix`; the remaining inline block stays root-owned.
         /*nixfmt:disable*/
       personal-tailscale-service =
         pkgs.runCommand "personal-tailscale-service"
@@ -1623,6 +1630,7 @@ in
                       "gh-stack-mcp-fixture"
                       "grep-app-mcp-fixture"
                       "ast-grep-mcp-fixture"
+                      "mcp-sops-bridge-fixture"
                     ];
                     x86_64-darwin = [
                       "github-mcp-server"
@@ -1630,6 +1638,7 @@ in
                       "git-mcp-fixture"
                       "grep-app-mcp-fixture"
                       "ast-grep-mcp-fixture"
+                      "mcp-sops-bridge-fixture"
                     ];
                     aarch64-linux = [
                       "github-mcp-server"
@@ -1883,6 +1892,10 @@ in
         # duplicate detection instead of being silently shadowed.
         darwin = pkgs.lib.optionalAttrs (builtins.elem system darwinSystems) {
         /*nixfmt:disable*/
+      # The root-only SQLite backup verifier integration: the backup area
+      # exports the script/package, while this module reads the evaluated
+      # Home Manager config and orders after the MCP SOPS bridge.
+      sqlite-backup-verify-wiring = sqliteBackupVerifyIntegration;
       # Checks that cannot run on aarch64-linux: they need the macOS SDK,
       # assert against the Darwin host's own package set, or exercise a
       # Home Manager module whose implementation is Darwin-only. Their
@@ -2590,6 +2603,9 @@ in
       specialArgs = {
         inherit inputs outputs;
         username = "brandonmcnama";
+        # The MCP area owns the SOPS bridge and its sops-nix input; root
+        # supplies the area's exact value as the module argument.
+        sopsNix = inputs.area-mcp.lib.sopsNix;
       };
 
       modules = [

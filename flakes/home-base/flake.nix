@@ -60,6 +60,7 @@
       );
 
       overlays = {
+        zellij = import ./overlays/zellij.nix;
         zellij-plugins = import ./overlays/zellij-plugins.nix {
           inputs = { inherit fenix; };
         };
@@ -84,6 +85,7 @@
               packages
               ;
             inherit homeManagerModules;
+            inherit (overlays) zellij;
             zellijPlugins = overlays.zellij-plugins;
           };
 

@@ -4,6 +4,7 @@
   home-manager,
   packages,
   homeManagerModules,
+  zellij,
   zellijPlugins,
 }:
 let
@@ -11,24 +12,29 @@ let
 
   # nixpkgs-unstable no longer carries x86_64-darwin. The fixture only renders
   # the module graph, so provide a neutral gh-stack stand-in there instead of
-  # importing the unsupported unstable package set. The supported systems use
+  # importing the unsupported unstable package set and reuse the stable
+  # rustPlatform for the evaluation-only zellij pin. The supported systems use
   # the shared packages area overlay, matching the host package context.
   unstableOverlay =
     if system == "x86_64-darwin" then
       final: _prev: {
         unstable = {
           gh-stack = final.runCommand "home-base-fixture-gh-stack" { } "touch $out";
+          inherit (final) rustPlatform;
         };
       }
     else
       packages.overlays.unstable-packages;
 
+  # Apply the same pinned zellij context the host composes from the area,
+  # rather than falling back to the bare nixpkgs package.
   pkgs = import nixpkgs {
     inherit system;
     config.allowUnfree = true;
     overlays = [
       unstableOverlay
       zellijPlugins
+      zellij
     ];
   };
 
@@ -155,6 +161,9 @@ assert lib.assertMsg cfg.programs.zellij.enable "home-base: zellij must render";
 assert lib.assertMsg (lib.hasInfix "zjstatus" cfg.home.zellij.statusBarPane)
   "home-base: zellij status bar must keep zjstatus";
 assert lib.assertMsg (
+  cfg.programs.zellij.package.version == "0.44.1"
+) "home-base: zellij must use the area-owned 0.44.1 pin";
+assert lib.assertMsg (
   cfg.home.tailscaleServe.enable == false
 ) "home-base: Tailscale Serve must stay dormant without a host declaration";
 assert lib.assertMsg (
@@ -181,6 +190,7 @@ pkgs.runCommand "home-base-shell-render-${system}"
     sshEnabled = lib.boolToString cfg.programs.ssh.enable;
     ghEnabled = lib.boolToString cfg.programs.gh.enable;
     zellijEnabled = lib.boolToString cfg.programs.zellij.enable;
+    zellijVersion = cfg.programs.zellij.package.version;
     tailscaleServeEnabled = lib.boolToString cfg.home.tailscaleServe.enable;
   }
   ''
@@ -193,6 +203,7 @@ pkgs.runCommand "home-base-shell-render-${system}"
     test "$sshEnabled" = "true"
     test "$ghEnabled" = "true"
     test "$zellijEnabled" = "true"
+    test "$zellijVersion" = "0.44.1"
     test "$tailscaleServeEnabled" = "false"
     touch $out
   ''

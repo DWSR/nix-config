@@ -50,8 +50,6 @@
 
       homeManagerModules.sqlite-backup = ./modules/sqlite-backup.nix;
 
-      darwinModules.sqlite-backup-verify = ./modules/sqlite-backup-verify.nix;
-
       lib = {
         mkCli = import ./scripts/sqlite-backup-cli.nix;
         mkVerifier = import ./scripts/sqlite-backup-verify.nix;
