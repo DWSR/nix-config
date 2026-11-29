@@ -20,7 +20,7 @@ const path = require('node:path');
 
 const repoRoot = path.resolve(__dirname, '../..');
 const deployTest = fs.readFileSync(path.join(__dirname, 'deploy.test.js'), 'utf8');
-const flakeNix = fs.readFileSync(path.join(repoRoot, 'flake.nix'), 'utf8');
+const outputsNix = fs.readFileSync(path.join(repoRoot, 'flake', 'outputs.nix'), 'utf8');
 
 function lockedNixpkgs(lockPath) {
   return JSON.parse(fs.readFileSync(lockPath, 'utf8')).nodes.nixpkgs.locked;
@@ -58,18 +58,18 @@ test('the fixture pin matches the root input exported by the check', () => {
   assert.equal(fixturePin.rev, rootPin.rev);
   assert.equal(fixturePin.narHash, rootPin.narHash);
   assert.match(
-    flakeNix,
+    outputsNix,
     /FLY_APP_FIXTURE_NIXPKGS\s*=\s*"\$\{inputs\.nixpkgs\}"/,
   );
-  assert.match(flakeNix, /FLY_APP_FIXTURE_NIXPKGS_REV/);
-  assert.match(flakeNix, /FLY_APP_FIXTURE_NIXPKGS_NARHASH/);
-  assert.match(flakeNix, /fixturePinMatches/);
-  assert.match(flakeNix, /tests\/fly-app\/fixture\/flake\.lock/);
+  assert.match(outputsNix, /FLY_APP_FIXTURE_NIXPKGS_REV/);
+  assert.match(outputsNix, /FLY_APP_FIXTURE_NIXPKGS_NARHASH/);
+  assert.match(outputsNix, /fixturePinMatches/);
+  assert.match(outputsNix, /tests\/fly-app\/fixture\/flake\.lock/);
 });
 
 test('script inputs are supplied explicitly by the check and test shell', () => {
   for (const name of SCRIPT_ENV) {
     assert.match(deployTest, new RegExp(name));
-    assert.match(flakeNix, new RegExp(name));
+    assert.match(outputsNix, new RegExp(name));
   }
 });

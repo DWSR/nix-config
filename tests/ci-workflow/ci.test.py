@@ -246,7 +246,7 @@ def workflow_area_inventory(text):
 
 def flake_scope_inventory(area):
     """Return the root scope check's ``{system: [check names]}`` for an area."""
-    text = (REPO / "flake.nix").read_text()
+    text = (REPO / "flake" / "outputs.nix").read_text()
     block = text.split('pkgs.writeText "flake-layout-checks.json"', 1)[1]
     block = block.split('pkgs.writeText "flake-layout-dag.json"', 1)[0]
     match = re.search(r"\n\s+%s = \{(.*?)\n\s+\};" % re.escape(area), block, re.S)

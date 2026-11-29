@@ -24,7 +24,8 @@ import baseline_check
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 DEFAULT_COMPAT = REPO / "flake" / "compat.nix"
-DEFAULT_FLAKE = REPO / "flake.nix"
+DEFAULT_OUTPUTS = REPO / "flake" / "outputs.nix"
+DEFAULT_ROOT_FLAKE = REPO / "flake.nix"
 NIX_TIMEOUT = 60
 
 
@@ -51,7 +52,8 @@ class CompatTests(unittest.TestCase):
     nix = "nix"
     compat_source = DEFAULT_COMPAT
     compat_path = DEFAULT_COMPAT
-    flake_source = DEFAULT_FLAKE
+    flake_source = DEFAULT_OUTPUTS
+    root_flake_source = DEFAULT_ROOT_FLAKE
     env = {}
     store = None
 
@@ -301,12 +303,59 @@ class CompatTests(unittest.TestCase):
         self.assertEqual(report["status"], "fail")
         self.assertIn("selectors.checks.aarch64-darwin.published-alias", report["failures"])
 
+    def test_root_flake_is_thin_composition_entry(self):
+        root = self.root_flake_source.read_text()
+        outputs = self.flake_source.read_text()
+        self.assertLessEqual(
+            len(root.splitlines()),
+            1000,
+            "flake.nix must stay at or under the 1,000-line root cap",
+        )
+        self.assertIn(
+            "import ./flake/outputs.nix",
+            root,
+            "flake.nix must delegate outputs to flake/outputs.nix",
+        )
+        self.assertNotIn(
+            "compat.composeRoot {",
+            root,
+            "host/app/package/check assembly must live in flake/outputs.nix",
+        )
+        self.assertNotIn(
+            "runCommand",
+            root,
+            "flake.nix must not contain inline test suites",
+        )
+        uncommented = re.sub(r"/\*.*?\*/", "", root, flags=re.DOTALL)
+        uncommented = re.sub(r"(?m)#.*$", "", uncommented)
+        assembly = re.search(
+            r"(?m)^[ \t]*(?:apps|checks|darwinConfigurations|devShells|"
+            r"homeConfigurations|nixosConfigurations|overlays|packages)[ \t]*=",
+            uncommented,
+        )
+        self.assertIsNone(
+            assembly,
+            "flake.nix must not assemble root outputs; "
+            "host, app, package, and check assembly belongs in flake/outputs.nix",
+        )
+        self.assertIn(
+            "compat.composeRoot {",
+            outputs,
+            "flake/outputs.nix must compose checks through composeRoot",
+        )
+
     def test_root_check_composition_wires_named_origins(self):
         source = self.flake_source.read_text()
-        self.assertTrue("compat.composeRoot {" in source, "flake.nix must compose checks through composeRoot")
-        self.assertTrue("legacy = rec {" in source, "flake.nix must pass legacy as a named rec origin")
+        self.assertTrue(
+            "compat.composeRoot {" in source,
+            "flake/outputs.nix must compose checks through composeRoot",
+        )
+        self.assertTrue(
+            "legacy = rec {" in source,
+            "flake/outputs.nix must pass legacy as a named rec origin",
+        )
         start = source.index("compat.composeRoot {")
-        end = source.index("\n      devShells = forAllSystems (", start)
+        end = source.index("\n  devShells = forAllSystems (", start)
         composition = source[start:end]
         # The frozen legacy body may contain internal `//` uses; every other
         # check-composition line after the composer must go through the merger,
@@ -325,7 +374,7 @@ class CompatTests(unittest.TestCase):
         self.assertEqual(
             raw_merges,
             [],
-            "flake.nix must not raw-merge check sets after compat.composeRoot",
+            "flake/outputs.nix must not raw-merge check sets after compat.composeRoot",
         )
         for origin, gate in (
             ("darwin", "builtins.elem system darwinSystems"),
@@ -496,11 +545,13 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--nix", default=os.environ.get("NIX", "nix"))
     parser.add_argument("--compat", default=str(DEFAULT_COMPAT))
-    parser.add_argument("--flake", default=str(DEFAULT_FLAKE))
+    parser.add_argument("--flake", default=str(DEFAULT_OUTPUTS))
+    parser.add_argument("--root-flake", default=str(DEFAULT_ROOT_FLAKE))
     args, remaining = parser.parse_known_args(argv)
     CompatTests.nix = args.nix
     CompatTests.compat_source = pathlib.Path(args.compat).resolve()
     CompatTests.flake_source = pathlib.Path(args.flake).resolve()
+    CompatTests.root_flake_source = pathlib.Path(args.root_flake).resolve()
     unittest.main(argv=[sys.argv[0]] + remaining)
 
 

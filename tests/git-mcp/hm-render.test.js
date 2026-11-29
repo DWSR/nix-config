@@ -24,7 +24,8 @@ const os = require('node:os');
 const path = require('node:path');
 
 const repoRoot = path.resolve(__dirname, '../..');
-const flakePath = path.join(repoRoot, 'flake.nix');
+const compositionPath = path.join(repoRoot, 'flake', 'outputs.nix');
+const GIT_MCP_BINDING = '      git-mcp =\n        pkgs.runCommand "git-mcp"';
 const signerPackagePath = path.join(repoRoot, 'flakes/mcp/scripts/git-mcp-secure-enclave-signer.nix');
 const adminPackagePath = path.join(repoRoot, 'flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix');
 const signingFixturePath = path.join(repoRoot, 'flakes/mcp/tests/git-mcp/fixtures/signing-tools.nix');
@@ -772,7 +773,7 @@ function definesDirectGitMcpCheck(tokens, start, end) {
   return false;
 }
 
-function gitMcpCheck(source = fs.readFileSync(flakePath, 'utf8')) {
+function gitMcpCheck(source = fs.readFileSync(compositionPath, 'utf8')) {
   const tokens = nixTokens(source);
   const resultAttrset = checksResultAttrset(tokens);
   const candidates = [];
@@ -871,7 +872,7 @@ function completeGitMcpCheckDecoy(marker) {
 }
 
 function insertBeforeGitMcpBinding(flake, prefix) {
-  const binding = '          git-mcp =\n            pkgs.runCommand "git-mcp"';
+  const binding = GIT_MCP_BINDING;
   const fixture = flake.replace(binding, `${prefix}\n${binding}`);
 
   assert.notEqual(fixture, flake, 'fixture inserts a preceding lexical decoy');
@@ -879,17 +880,17 @@ function insertBeforeGitMcpBinding(flake, prefix) {
 }
 
 test('git-mcp check extraction accepts a parenthesized terminal result attrset', () => {
-  const flake = fs.readFileSync(flakePath, 'utf8');
-  const start = flake.indexOf('        // rec {');
-  const terminator = '\n        }\n      );';
+  const flake = fs.readFileSync(compositionPath, 'utf8');
+  const start = flake.indexOf('    compat.composeRoot {');
+  const terminator = '\n    }\n  );';
   const end = flake.indexOf(terminator, start);
 
-  assert.notEqual(start, -1, 'fixture finds the terminal recursive check attrset');
+  assert.notEqual(start, -1, 'fixture finds the terminal composed check attrset');
   assert.notEqual(end, -1, 'fixture finds the checks binding terminator');
   const fixture = `${flake.slice(0, start)}${flake.slice(start, end).replace(
-    '        // rec {',
-    '        // (rec {',
-  )}\n        })\n      );${flake.slice(end + terminator.length)}`;
+    '    compat.composeRoot {',
+    '    (compat.composeRoot {',
+  )}\n    })\n  );${flake.slice(end + terminator.length)}`;
 
   assert.match(
     assertGitMcpCheckWiring(fixture),
@@ -898,23 +899,23 @@ test('git-mcp check extraction accepts a parenthesized terminal result attrset',
 });
 
 test('git-mcp check extraction requires commands in its executable shell body', () => {
-  const flake = fs.readFileSync(flakePath, 'utf8');
-  const binding = '          git-mcp =\n            pkgs.runCommand "git-mcp"';
-  const command = 'cp -R ${./.} source';
+  const flake = fs.readFileSync(compositionPath, 'utf8');
+  const binding = GIT_MCP_BINDING;
+  const command = 'cp -R ${../.} source';
   const checkStart = flake.indexOf(binding);
-  const commandText = `\n                ${command}\n`;
+  const commandText = `\n            ${command}\n`;
   const commandStart = flake.indexOf(commandText, checkStart);
 
   assert.notEqual(checkStart, -1, 'fixture finds the git-mcp check');
   assert.notEqual(commandStart, -1, 'fixture finds the shell command to remove');
   const withoutCommand = `${flake.slice(0, commandStart)}\n${flake.slice(commandStart + commandText.length)}`;
-  const attrsetEnd = withoutCommand.indexOf("\n              }\n              ''", checkStart);
+  const attrsetEnd = withoutCommand.indexOf("\n          }\n          ''", checkStart);
 
   assert.notEqual(attrsetEnd, -1, 'fixture finds the git-mcp runCommand attribute set');
   const fixture = `${withoutCommand.slice(0, attrsetEnd)}
-                passthru.inertCommand = ''
-                ${command}
-                '';
+            passthru.inertCommand = ''
+            ${command}
+            '';
 ${withoutCommand.slice(attrsetEnd)}`;
 
   assert.throws(
@@ -924,11 +925,11 @@ ${withoutCommand.slice(attrsetEnd)}`;
 });
 
 test('git-mcp check extraction rejects commands in heredoc data', () => {
-  const flake = fs.readFileSync(flakePath, 'utf8');
-  const binding = '          git-mcp =\n            pkgs.runCommand "git-mcp"';
+  const flake = fs.readFileSync(compositionPath, 'utf8');
+  const binding = GIT_MCP_BINDING;
   const command = 'go -C flakes/mcp/scripts/git-mcp-secure-enclave-signer test ./...';
   const checkStart = flake.indexOf(binding);
-  const commandText = `\n                ${command}\n`;
+  const commandText = `\n            ${command}\n`;
   const commandStart = flake.indexOf(commandText, checkStart);
 
   assert.notEqual(checkStart, -1, 'fixture finds the git-mcp check');
@@ -941,11 +942,11 @@ test('git-mcp check extraction rejects commands in heredoc data', () => {
 });
 
 test('git-mcp check extraction rejects commands after a space-indented heredoc delimiter', () => {
-  const flake = fs.readFileSync(flakePath, 'utf8');
-  const binding = '          git-mcp =\n            pkgs.runCommand "git-mcp"';
+  const flake = fs.readFileSync(compositionPath, 'utf8');
+  const binding = GIT_MCP_BINDING;
   const command = 'go -C flakes/mcp/scripts/git-mcp-secure-enclave-signer test ./...';
   const checkStart = flake.indexOf(binding);
-  const commandText = `\n                ${command}\n`;
+  const commandText = `\n            ${command}\n`;
   const commandStart = flake.indexOf(commandText, checkStart);
 
   assert.notEqual(checkStart, -1, 'fixture finds the git-mcp check');
@@ -970,8 +971,8 @@ test('git-mcp check extraction preserves <<- tab-only heredoc terminators', () =
 });
 
 test('git-mcp check extraction rejects continued no-op commands', () => {
-  const flake = fs.readFileSync(flakePath, 'utf8');
-  const binding = '          git-mcp =\n            pkgs.runCommand "git-mcp"';
+  const flake = fs.readFileSync(compositionPath, 'utf8');
+  const binding = GIT_MCP_BINDING;
   const checkStart = flake.indexOf(binding);
   const continuation = String.fromCharCode(92);
 
@@ -980,7 +981,7 @@ test('git-mcp check extraction rejects continued no-op commands', () => {
     'go -C flakes/mcp/scripts/git-mcp-secure-enclave-signer test ./...',
     'go -C flakes/mcp/tests/git-mcp/fixtures test ./...',
   ]) {
-    const commandText = `\n                ${command}\n`;
+    const commandText = `\n            ${command}\n`;
     const commandStart = flake.indexOf(commandText, checkStart);
 
     assert.notEqual(commandStart, -1, `fixture finds ${command}`);
@@ -994,11 +995,11 @@ test('git-mcp check extraction rejects continued no-op commands', () => {
 });
 
 test('git-mcp check extraction rejects carriage-return suffixed commands', () => {
-  const flake = fs.readFileSync(flakePath, 'utf8');
-  const binding = '          git-mcp =\n            pkgs.runCommand "git-mcp"';
+  const flake = fs.readFileSync(compositionPath, 'utf8');
+  const binding = GIT_MCP_BINDING;
   const command = 'go -C flakes/mcp/scripts/git-mcp-secure-enclave-signer test ./...';
   const checkStart = flake.indexOf(binding);
-  const commandText = `\n                ${command}\n`;
+  const commandText = `\n            ${command}\n`;
   const commandStart = flake.indexOf(commandText, checkStart);
   const carriageReturn = String.fromCharCode(13);
 
@@ -1013,8 +1014,8 @@ test('git-mcp check extraction rejects carriage-return suffixed commands', () =>
 });
 
 test('git-mcp check extraction requires direct native build inputs', () => {
-  const flake = fs.readFileSync(flakePath, 'utf8');
-  const binding = '          git-mcp =\n            pkgs.runCommand "git-mcp"';
+  const flake = fs.readFileSync(compositionPath, 'utf8');
+  const binding = GIT_MCP_BINDING;
   const checkStart = flake.indexOf(binding);
   const packages = [
     'pkgs.go',
@@ -1025,19 +1026,19 @@ test('git-mcp check extraction requires direct native build inputs', () => {
   assert.notEqual(checkStart, -1, 'fixture finds the git-mcp check');
   let fixture = flake;
   for (const packageName of packages) {
-    const packageText = `\n                  ${packageName}\n`;
+    const packageText = `\n              ${packageName}\n`;
     const packageStart = fixture.indexOf(packageText, checkStart);
 
     assert.notEqual(packageStart, -1, `fixture finds ${packageName}`);
     fixture = `${fixture.slice(0, packageStart)}\n${fixture.slice(packageStart + packageText.length)}`;
   }
 
-  const inputsStart = fixture.indexOf('\n                nativeBuildInputs = [', checkStart);
+  const inputsStart = fixture.indexOf('\n            nativeBuildInputs = [', checkStart);
   assert.notEqual(inputsStart, -1, 'fixture finds the git-mcp nativeBuildInputs declaration');
   fixture = `${fixture.slice(0, inputsStart)}
-                passthru.nativeBuildInputs = [
-                  ${packages.join('\n                  ')}
-                ];
+            passthru.nativeBuildInputs = [
+              ${packages.join('\n              ')}
+            ];
 ${fixture.slice(inputsStart)}`;
 
   assertNixExpressionParses(fixture, 'passthru nativeBuildInputs fixture');
@@ -1053,18 +1054,16 @@ for (const [context, wrap] of [
   ['indented-string interpolation', (decoy) => `          ignored = ''\n            literal ''\${not-an-interpolation} $\${not-an-interpolation} ''\\q\n            before \${let\n            # } ignored line-comment brace\n            /* { } ignored block-comment braces */\n${decoy}\n            in "ignored"}\n          '';`],
 ]) {
   test(`git-mcp check extraction ignores a complete ${context} decoy`, () => {
-    const flake = fs.readFileSync(flakePath, 'utf8');
+    const flake = fs.readFileSync(compositionPath, 'utf8');
     const marker = `git-mcp-check-decoy-${context.replaceAll(' ', '-')}`;
     const decoy = wrap(completeGitMcpCheckDecoy(marker));
     const fixture = insertBeforeGitMcpBinding(flake, decoy);
 
     assertNixFixtureParses(decoy, `${context} decoy`);
     const check = assertGitMcpCheckWiring(fixture);
-    const binding = '          git-mcp =\n            pkgs.runCommand "git-mcp"';
-    const decoyStart = fixture.indexOf(binding);
-    const actualStart = fixture.indexOf(binding, decoyStart + binding.length);
+    const actualStart = fixture.indexOf(GIT_MCP_BINDING);
 
-    assert.ok(decoyStart >= 0 && actualStart > decoyStart, 'fixture keeps a real binding after the decoy');
+    assert.ok(actualStart >= 0, 'fixture keeps a real binding after the decoy');
     assert.ok(fixture.indexOf(marker) < actualStart, 'fixture places the decoy before the real binding');
     assert.doesNotMatch(check, new RegExp(marker), `does not select the ${context} decoy`);
   });
@@ -1082,7 +1081,7 @@ ${completeGitMcpCheckDecoy(marker)}
               null;`],
 ]) {
   test(`git-mcp check extraction ignores a valid ${context} decoy`, () => {
-    const flake = fs.readFileSync(flakePath, 'utf8');
+    const flake = fs.readFileSync(compositionPath, 'utf8');
     const marker = `git-mcp-check-decoy-${context}`;
     const decoy = createDecoy(marker);
     const fixture = insertBeforeGitMcpBinding(flake, decoy);
@@ -1096,7 +1095,7 @@ ${completeGitMcpCheckDecoy(marker)}
 }
 
 test('git-mcp check extraction rejects duplicate direct candidates as ambiguous', () => {
-  const flake = fs.readFileSync(flakePath, 'utf8');
+  const flake = fs.readFileSync(compositionPath, 'utf8');
   const decoy = completeGitMcpCheckDecoy('git-mcp-check-decoy-duplicate-direct');
   const fixture = insertBeforeGitMcpBinding(flake, decoy);
 
@@ -1108,12 +1107,12 @@ test('git-mcp check extraction rejects duplicate direct candidates as ambiguous'
 });
 
 test('git-mcp check extraction rejects a missing local terminator', () => {
-  const flake = fs.readFileSync(flakePath, 'utf8');
-  const binding = '          git-mcp =\n            pkgs.runCommand "git-mcp"';
-  const terminator = "\n              '';";
+  const flake = fs.readFileSync(compositionPath, 'utf8');
+  const binding = GIT_MCP_BINDING;
+  const terminator = "\n          '';";
   const checkStart = flake.indexOf(binding);
   const terminatorStart = flake.indexOf(terminator, checkStart);
-  const fixture = `${flake.slice(0, terminatorStart)}\n              ''${flake.slice(terminatorStart + terminator.length)}`;
+  const fixture = `${flake.slice(0, terminatorStart)}\n          ''${flake.slice(terminatorStart + terminator.length)}`;
 
   assert.notEqual(checkStart, -1, 'fixture finds the real git-mcp binding');
   assert.notEqual(terminatorStart, -1, 'fixture removes the real git-mcp terminator');
@@ -1250,7 +1249,7 @@ function assertGitMcpCheckWiring(source) {
     'export HOME=$(mktemp -d)',
     'export NIX_CONFIG="experimental-features = nix-command flakes"',
     'export GIT_MCP_CHECK_RUNTIME=1',
-    'cp -R ${./.} source',
+    'cp -R ${../.} source',
     'chmod -R u+w source',
     'cd source',
     'go -C flakes/mcp/scripts/git-mcp-secure-enclave-signer test ./...',
@@ -1262,11 +1261,10 @@ function assertGitMcpCheckWiring(source) {
 }
 
 test('git-mcp check extraction accepts blank lines after the binding', () => {
-  const flake = fs.readFileSync(flakePath, 'utf8');
-  const binding = '          git-mcp =\n            pkgs.runCommand "git-mcp"';
+  const flake = fs.readFileSync(compositionPath, 'utf8');
   const fixture = flake.replace(
-    binding,
-    '          git-mcp =\n\n            \t\n            pkgs.runCommand "git-mcp"',
+    GIT_MCP_BINDING,
+    '      git-mcp =\n\n        \t\n        pkgs.runCommand "git-mcp"',
   );
 
   assert.notEqual(fixture, flake, 'fixture adds blank lines after the git-mcp binding');
@@ -1525,9 +1523,9 @@ test('enabled signing rejects unpadded partial SSH-SK Base64', () => {
 });
 
 test('git-mcp check extraction ignores unrelated following comments', () => {
-  const flake = fs.readFileSync(flakePath, 'utf8');
-  const followingComment = '\n\n          # The host report resolves `pkgs.opencode-pinned` for the current';
-  const rewordedComment = '\n\n          # An unrelated check follows this git-mcp contract';
+  const flake = fs.readFileSync(compositionPath, 'utf8');
+  const followingComment = '\n\n      # The host report resolves `pkgs.opencode-pinned` for the current';
+  const rewordedComment = '\n\n      # An unrelated check follows this git-mcp contract';
   const fixture = flake.replace(followingComment, rewordedComment);
 
   assert.notEqual(fixture, flake, 'fixture rewords the unrelated following comment');

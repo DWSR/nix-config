@@ -211,12 +211,12 @@ test('personal host renders one packaged gh-stack-mcp stdio upstream through mcp
 });
 
 test('root gh-stack-mcp check keeps the original area wiring', () => {
-  const flakeNix = fs.readFileSync(path.join(repoRoot, 'flake.nix'), 'utf8');
-  const blockStart = flakeNix.indexOf('ghStackMcpChecks =');
-  assert.notEqual(blockStart, -1, 'root flake declares ghStackMcpChecks');
-  const blockEnd = flakeNix.indexOf('\n        in\n', blockStart);
+  const compositionNix = fs.readFileSync(path.join(repoRoot, 'flake', 'outputs.nix'), 'utf8');
+  const blockStart = compositionNix.indexOf('ghStackMcpChecks =');
+  assert.notEqual(blockStart, -1, 'root composition declares ghStackMcpChecks');
+  const blockEnd = compositionNix.indexOf('\n    in\n', blockStart);
   assert.notEqual(blockEnd, -1, 'ghStackMcpChecks block terminates before the composed check set');
-  const block = flakeNix.slice(blockStart, blockEnd);
+  const block = compositionNix.slice(blockStart, blockEnd);
 
   assert.match(block, /system == "aarch64-darwin"/);
   assert.match(block, /pkgs\.gh-stack-mcp\.goModules/);
