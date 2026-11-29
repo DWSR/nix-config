@@ -2,7 +2,7 @@
   description = "Fly app declaration module, image helpers, and deployment runtime";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/57f1c8965649ce5bcac5118a0d2e41f1fbdc56e5";
+    nixpkgs.url = "github:NixOS/nixpkgs/f0b41a99f28c34ffeaff61d4b419afff0516a923";
     nix-snapshotter = {
       url = "github:pdtpartners/nix-snapshotter/8e875fb8eeb28947e2b4c3e7552f511d8d1f405a";
       inputs.nixpkgs.follows = "nixpkgs";
