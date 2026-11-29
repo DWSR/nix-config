@@ -77,7 +77,7 @@ in
       default = supervisorPackage;
       description = ''
         Read-only local `iii-supervisor` package built from
-        `configurations/fabro-vm/iii-supervisor/`. It is the main process of
+        `flakes/fabro-vm/iii-supervisor/`. It is the main process of
         `iii.service` and spawns {option}`fabro.iii.package`.
       '';
     };

@@ -34,11 +34,10 @@
 # and only ever sends it on the loopback upstream call. Denials and
 # allowed requests are logged to the journal.
 #
-# This module is staged under the future `flakes/fabro-vm/` area and imported
-# by `configurations/fabro-vm/default.nix` with an ordinary path import. The
-# guest owns the deployed identity (the Lima cidata user and its podman
-# group), the sops declarations/templates, and the one narrow firewall
-# exception (TCP 32276 from the podman bridge subnet to the bridge address).
+# This module is exported by `flakes/fabro-vm/`; the VM consumer owns the
+# deployed identity (the Lima cidata user and its podman group), the sops
+# declarations/templates, and the one narrow firewall exception (TCP 32276
+# from the podman bridge subnet to the bridge address).
 # The service binds the bridge gateway rather than 0.0.0.0 — the address only
 # exists once the podman network has been used, so the unit restart loop
 # doubles as the bind-retry for a cold boot.
@@ -143,8 +142,7 @@ in
 
         # Same identity as fabro.service (the state-share user that is in
         # the podman group); the bridge needs the podman socket and nothing
-        # else that user owns. The guest binds both in
-        # configurations/fabro-vm/default.nix.
+        # else that user owns. The VM consumer binds both.
 
         Restart = "always";
         RestartSec = 2;

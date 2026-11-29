@@ -3,7 +3,7 @@ updates:
   - package-ecosystem: cargo
     directories:
       - /flakes/fabro-vm/api-bridge
-      - /configurations/fabro-vm/iii-supervisor
+      - /flakes/fabro-vm/iii-supervisor
       - /flakes/sdd/scripts/kiro-spec
     schedule:
       interval: weekly
@@ -66,6 +66,7 @@ updates:
       - /flakes/agentmemory
       - /flakes/builders
       - /flakes/fabro
+      - /flakes/fabro-vm
       - /flakes/fly
       - /flakes/fly/tests/consumer
       - /flakes/home-base

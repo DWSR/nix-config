@@ -15,11 +15,12 @@
 # Podman with a Docker-compatible API socket (fabro's docker sandbox
 # provider) plus the fabro, LiteLLM, and OpenCode services (with their
 # secrets from sops-nix, `sops` block below), a loopback-only iii engine
-# (./iii.nix) with its ADE console project (./iii-console.nix) and the
-# `software-factory` llm-router project (./iii-software-factory.nix), and joins
-# the tailnet as a Tailscale Services host advertising the applications
-# (./tailscale.nix).
+# (flakes/fabro-vm/iii.nix) with its ADE console project
+# (flakes/fabro-vm/iii-console.nix) and the `software-factory` llm-router
+# project (flakes/fabro-vm/iii-software-factory.nix), and joins the tailnet as
+# a Tailscale Services host advertising the applications (./tailscale.nix).
 {
+  areaFabroVm,
   areaLitellm,
   rsync34,
   config,
@@ -50,10 +51,10 @@ in
     # `system.build.qcow-efi` for packages.aarch64-linux.fabro-vm-image
     # (grows the root partition into the Lima-assigned disk size).
     ./image.nix
-    # The reusable Fabro server service module, staged under the future VM
-    # area and imported here by ordinary path; the guest below binds its
-    # identity, sops references, and container-engine dependencies.
-    ../../flakes/fabro-vm/fabro.nix
+    # The reusable Fabro server service module exported by the fabro-vm area;
+    # the guest below binds its identity, sops references, and container-engine
+    # dependencies.
+    areaFabroVm.nixosModules.fabro
     # The repo-owned sandbox image (fabro.sandboxImage: the nix-snapshotter
     # OCI archive) that becomes Fabro's `default` environment image, plus
     # the loader unit that publishes it into the local Podman store.
@@ -61,33 +62,33 @@ in
     ./sandbox.nix
     ./darwin-dispatch.nix
     areaLitellm.nixosModules.litellm
-    # The reusable `fabro.postgres` declaration surface for the shared
-    # cluster, staged under the future VM area and imported here by ordinary
-    # path; the guest below enables it and the workload modules extend it.
-    ../../flakes/fabro-vm/postgres.nix
+    # The reusable `fabro.postgres` declaration surface exported by the
+    # fabro-vm area; the guest below enables it and the workload modules
+    # extend it.
+    areaFabroVm.nixosModules.postgres
     # LiteLLM's `fabro.postgres` declarations and fixed system accounts.
     areaLitellm.nixosModules.litellm-db
-    # The reusable podman-bridge API bridge implementation (staged under the
-    # future VM area): lets dispatch workflow sandboxes create and start
+    # The reusable podman-bridge API bridge implementation exported by the
+    # fabro-vm area: lets dispatch workflow sandboxes create and start
     # (and the bridge transparently approves) child runs without a Fabro
     # credential in any sandbox environment. The guest owns its identity and
     # the firewall binding below.
-    ../../flakes/fabro-vm/api-bridge.nix
+    areaFabroVm.nixosModules.fabro-api-bridge
     # The OpenCode v1 web console (DynamicUser service; svc:opencode).
     ./opencode.nix
     # The loopback-only iii engine: the `fabro.iii` configuration
     # rendered to a store path plus `iii.service` (DynamicUser, state in
     # /var/lib/iii) that executes the `iii` package installed below.
-    ./iii.nix
+    areaFabroVm.nixosModules.iii
     # The iii console: `iii-console.service` runs the pinned `ade` worker
     # inside a generated `console` Compose project against the loopback
     # engine, with its state in /var/lib/iii-console.
-    ./iii-console.nix
+    areaFabroVm.nixosModules.iii-console
     # The `software-factory` iii Compose project: the pinned `llm-router`,
     # `provider-openai`, `state`, `cron`, `github`, `judge`, and source-built
     # `judge-openai` workers, pointed at the loopback LiteLLM proxy, with its
     # state in /var/lib/iii-software-factory.
-    ./iii-software-factory.nix
+    areaFabroVm.nixosModules.iii-software-factory
     # Tailnet registration (OAuth credential auth key) and advertisement
     # of the fabro, litellm, opencode, iii, and iii-console services
     # (svc:fabro / svc:litellm / svc:opencode / svc:iii / svc:iii-console).
@@ -113,29 +114,12 @@ in
     '';
   };
 
-  # Deployment-owned Fabro server values for the reusable module under
-  # flakes/fabro-vm/: the public web URL the server redirects the UI to and
-  # the GitHub accounts allowed to sign in through it. Root keeps the
-  # deployed identities and network names; a future area fixture supplies
-  # its own values.
-  options.fabro.server = {
-    webUrl = lib.mkOption {
-      type = lib.types.str;
-      description = "Public URL the Fabro web UI redirects to (the tailnet service endpoint).";
-    };
-
-    githubAllowedUsernames = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      description = "GitHub usernames allowed to sign in to the Fabro web UI.";
-    };
-  };
-
   config = {
     fabro.darwinBuilder.enable = true;
     # Deployed public endpoint and sign-in identity for the reusable Fabro
-    # server module (flakes/fabro-vm/fabro.nix). The tailnet service name is
-    # advertised by tailscale.nix; only this guest's account may sign in
-    # through the web UI.
+    # server module (schema in flakes/fabro-vm/fabro-server-options.nix). The
+    # tailnet service name is advertised by tailscale.nix; only this guest's
+    # account may sign in through the web UI.
     fabro.server = {
       webUrl = "https://fabro.tuxedo-musical.ts.net";
       githubAllowedUsernames = [ "DWSR" ];
@@ -348,7 +332,7 @@ in
       #     authentication, carrying the LiteLLM master key so both workers
       #     authenticate to the loopback proxy; and GH_TOKEN, the GitHub PAT
       #     the github worker hands to its child gh processes
-      #     (iii-software-factory.nix).
+      #     (flakes/fabro-vm/iii-software-factory.nix).
       #
       # Each template restarts its consumer when the rendered value
       # changes: systemd does not track EnvironmentFile contents, so
@@ -658,8 +642,8 @@ in
       # generated Prisma client, not nixpkgs' stable litellm.
       fabro
       pkgs.litellm-db-unstable
-      # The pinned iii 0.26.0 engine (overlays/iii.nix) that iii.service
-      # (./iii.nix) executes with `lib.getExe`.
+      # The pinned iii 0.26.0 engine (flakes/fabro-vm/overlays/iii.nix) that
+      # iii.service (flakes/fabro-vm/iii.nix) executes with `lib.getExe`.
       iii
 
       btop

@@ -454,6 +454,10 @@ jobs:
               "fabro-tailscale-reconcile"
             ]
           },
+          "fabro-vm": {
+            "aarch64-darwin": ["fabro-service-fixture", "iii-packages"],
+            "aarch64-linux": ["fabro-service-fixture", "iii-packages"]
+          },
           "opencode": {
             "aarch64-darwin": [
               "opencode-cost-diagnosis-tests",
@@ -689,7 +693,7 @@ jobs:
           }
         }
       AREA_DAG: |
-        {"agentmemory": ["packages"], "builders": ["packages"], "fabro": ["packages"], "fly": [], "home-base": ["packages"], "litellm": ["packages"], "macos-desktop": [], "mcp": ["packages"], "nixvim": ["packages"], "omlx": ["packages"], "opencode": ["packages"], "packages": [], "pi": ["packages", "sdd"], "sdd": ["packages"], "sqlite-backup": ["packages"]}
+        {"agentmemory": ["packages"], "builders": ["packages"], "fabro": ["packages"], "fabro-vm": ["packages"], "fly": [], "home-base": ["packages"], "litellm": ["packages"], "macos-desktop": [], "mcp": ["packages"], "nixvim": ["packages"], "omlx": ["packages"], "opencode": ["packages"], "packages": [], "pi": ["packages", "sdd"], "sdd": ["packages"], "sqlite-backup": ["packages"]}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1

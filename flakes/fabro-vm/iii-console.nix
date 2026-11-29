@@ -1,5 +1,5 @@
 # iii console on the fabro host: an iii Compose project named `console` whose
-# single worker is the pinned `ade` binary (overlays/iii-workers.nix), the web
+# single worker is the pinned `ade` binary (flakes/fabro-vm/overlays/iii-workers.nix), the web
 # UI for the loopback-only engine started by `iii.service` (./iii.nix).
 #
 # The project is generated as `console/worker-compose.yaml`; the `ade` worker
@@ -12,7 +12,8 @@
 # ADE binds 127.0.0.1:3113 by default; the explicit `--http-host`/`--http-port`
 # flags keep that bind on loopback even if the stored `console` configuration
 # entry carries another value. The tailnet reaches the console only through the
-# `svc:iii-console` Tailscale Serve handler (./tailscale.nix).
+# `svc:iii-console` Tailscale Serve handler
+# (configurations/fabro-vm/tailscale.nix).
 #
 # Runtime state lives in the systemd state directory `/var/lib/iii-console`:
 # Compose's per-project state (`III_COMPOSE_STATE_DIR`), the copied `console`
