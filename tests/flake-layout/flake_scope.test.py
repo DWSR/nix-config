@@ -10,6 +10,7 @@ owner and dependency it detected.
 import importlib.util
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -21,6 +22,24 @@ REPO = HERE.parents[1]
 SCRIPT = REPO / "scripts" / "flake-scope.py"
 FIXTURES = HERE / "fixtures" / "scope"
 DISTINCT_PINS = ("nixpkgs-image", "rsync34", "nix-stock")
+FINAL_AREAS = (
+    "agentmemory",
+    "builders",
+    "fabro",
+    "fabro-vm",
+    "fly",
+    "home-base",
+    "litellm",
+    "macos-desktop",
+    "mcp",
+    "nixvim",
+    "omlx",
+    "opencode",
+    "packages",
+    "pi",
+    "sdd",
+    "sqlite-backup",
+)
 
 
 def load_module():
@@ -511,6 +530,207 @@ class FlakeScopeTests(unittest.TestCase):
         ))
         report = self.validate()
         self.assertEqual(report["status"], "pass", self.failures(report))
+
+
+def workflow_area_inventory():
+    """Return the reviewed ``AREA_CHECKS``/``AREA_DAG`` inventory from CI."""
+    text = (REPO / ".github" / "workflows" / "ci.yml").read_text()
+    checks = json.loads(text.split("      AREA_CHECKS: |\n", 1)[1].split("      AREA_DAG: |", 1)[0])
+    dag = json.loads(text.split("      AREA_DAG: |\n", 1)[1].split("\n    steps:", 1)[0])
+    return checks, dag
+
+
+def docs_area_rows():
+    """Return ``area -> [area, systems, checks, command]`` from the runbook."""
+    text = (REPO / "docs" / "flake-layout.md").read_text()
+    section = text.split("## Area commands", 1)[1].split("\n## ", 1)[0]
+    rows = {}
+    for line in section.splitlines():
+        if not line.startswith("| `"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) != 4:
+            continue
+        rows[cells[0].strip("`")] = cells
+    return rows
+
+
+class FinalRepositoryLayoutTests(unittest.TestCase):
+    """Enforce the final 16-area layout against the live checkout."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.checks, cls.dag = workflow_area_inventory()
+        cls.areas = list(FINAL_AREAS)
+        cls.manifests = {
+            area: load(REPO / "flakes" / area / "area.json") for area in cls.areas
+        }
+        cls.root_lock = load(REPO / "flake.lock")
+        cls.docs = (REPO / "docs" / "flake-layout.md").read_text()
+        cls.rows = docs_area_rows()
+        cls.baseline = load(REPO / "tests" / "flake-layout" / "baseline.json")
+
+    def test_all_flakes_directories_are_registered_areas(self):
+        directories = sorted(path.name for path in (REPO / "flakes").iterdir() if path.is_dir())
+        self.assertEqual(directories, self.areas)
+        registered, errors = SCOPE.registered_area_inputs(self.root_lock)
+        self.assertEqual(errors, [])
+        self.assertEqual(sorted(registered), self.areas)
+        root_inputs = SCOPE.direct_inputs(self.root_lock)
+        self.assertEqual(
+            {name for name in root_inputs if name.startswith(SCOPE.AREA_PREFIX)},
+            {"area-" + area for area in self.areas},
+        )
+        for area in self.areas:
+            with self.subTest(area=area):
+                info = registered[area]
+                self.assertEqual(info["input"], "area-" + area)
+                self.assertEqual(info["path"], "flakes/" + area)
+                self.assertEqual(self.manifests[area]["id"], area)
+                for name in ("area.json", "flake.nix", "flake.lock"):
+                    self.assertTrue((REPO / "flakes" / area / name).is_file(), name)
+
+    def test_manifest_systems_match_the_reviewed_check_inventory(self):
+        self.assertEqual(sorted(self.checks), self.areas)
+        self.assertEqual(sorted(self.dag), self.areas)
+        for area in self.areas:
+            manifest = self.manifests[area]
+            with self.subTest(area=area):
+                self.assertEqual(sorted(manifest["systems"]), sorted(self.checks[area]))
+                self.assertTrue(manifest["systems"])
+                for system in manifest["systems"]:
+                    self.assertTrue(self.checks[area][system], "%s %s" % (area, system))
+        report = SCOPE.validate_repo(REPO, checks=self.checks, dag=self.dag)
+        self.assertEqual(report["status"], "pass", "\n".join(report["failures"]))
+        self.assertEqual(
+            (
+                report["checked"]["areas"],
+                report["checked"]["registered"],
+                report["checked"]["manifests"],
+                report["checked"]["locks"],
+            ),
+            (16, 16, 16, 16),
+        )
+
+    def test_shared_pins_match_root_and_distinct_leaves_stay_exempt(self):
+        root_names = set(SCOPE.direct_inputs(self.root_lock))
+        self.assertEqual(set(DISTINCT_PINS), set(SCOPE.DISTINCT_PINS))
+        for area in self.areas:
+            area_lock = load(REPO / "flakes" / area / "flake.lock")
+            with self.subTest(area=area):
+                self.assertEqual(SCOPE.shared_pin_errors(area, area_lock, self.root_lock), [])
+                self.assertEqual(
+                    SCOPE.composed_shared_pin_errors(area, self.root_lock, "area-" + area), []
+                )
+                for name in SCOPE.direct_inputs(area_lock):
+                    if (
+                        not isinstance(name, str)
+                        or name.startswith(SCOPE.AREA_PREFIX)
+                        or name in SCOPE.DISTINCT_PINS
+                        or name not in root_names
+                    ):
+                        continue
+                    standalone = SCOPE.resolve_input(
+                        area_lock, area_lock.get("root", "root"), name
+                    )
+                    root_pin = SCOPE.resolve_input(
+                        self.root_lock, self.root_lock.get("root", "root"), name
+                    )
+                    if standalone.get("identity") and root_pin.get("identity"):
+                        self.assertEqual(standalone["identity"], root_pin["identity"], name)
+
+    def test_root_entrypoint_stays_within_the_line_cap_without_inline_suites(self):
+        root = (REPO / "flake.nix").read_text()
+        self.assertLessEqual(len(root.splitlines()), 1000)
+        self.assertIn("import ./flake/outputs.nix", root)
+        uncommented = re.sub(r"/\*.*?\*/", "", root, flags=re.DOTALL)
+        uncommented = re.sub(r"(?m)#.*$", "", uncommented)
+        for marker in (
+            "runCommand",
+            "writeShellApplication",
+            "stdenv.mkDerivation",
+            "builtins.derivation",
+        ):
+            self.assertNotIn(marker, uncommented, marker)
+        assembly = re.search(
+            r"(?m)^[ \t]*(?:apps|checks|darwinConfigurations|devShells|"
+            r"homeConfigurations|nixosConfigurations|overlays|packages)[ \t]*=",
+            uncommented,
+        )
+        self.assertIsNone(assembly)
+
+    def test_documented_area_command_map_matches_the_registered_areas(self):
+        self.assertEqual(sorted(self.rows), self.areas)
+        self.assertIn("nix flake check --no-build 'path:.?dir=flakes/<area>'", self.docs)
+        self.assertIn("nix flake check --no-build 'path:.'", self.docs)
+        for area in self.areas:
+            cells = self.rows[area]
+            systems_cell, checks_cell, command_cell = cells[1], cells[2], cells[3]
+            with self.subTest(area=area):
+                for system in self.manifests[area]["systems"]:
+                    self.assertIn("`%s`" % system, systems_cell)
+                    if system == "x86_64-darwin":
+                        self.assertIn("evaluate-only", systems_cell)
+                        self.assertIn("Intel builder", systems_cell)
+                self.assertEqual(
+                    set(re.findall(r"`([^`]+)`", checks_cell)),
+                    {name for names in self.checks[area].values() for name in names},
+                )
+                self.assertIn(
+                    "nix build --no-link 'path:.?dir=flakes/%s#checks.<system>.<check>'" % area,
+                    command_cell,
+                )
+
+    def test_docs_record_known_builder_blockers_without_claiming_passes(self):
+        for needle in (
+            "Known builder blockers",
+            "no Intel builder",
+            "evaluate-only",
+            "ubuntu-24.04-arm",
+            "linux-builder",
+            "agentmemory-opencode-matrix",
+            "fly-app-deploy",
+            "recursive-nix",
+            "native-arm-linux-runner",
+        ):
+            self.assertIn(needle, self.docs)
+
+    def test_baseline_records_representative_host_and_root_consumers(self):
+        hosts = self.baseline["hosts"]
+        for name in ("Brandons-MacBook-Pro", "mac-builder"):
+            self.assertIn(name, hosts["darwinConfigurations"])
+        for name in ("fabro-vm", "linux-builder"):
+            self.assertIn(name, hosts["nixosConfigurations"])
+        checks = self.baseline["selectors"]["checks"]
+        for name in (
+            "fabro-vm-guest-eval",
+            "linux-nix-remote-builder",
+            "mac-nix-remote-builder",
+            "fabro-darwin-builds",
+            "fly-app-generator",
+            "fly-app-deploy",
+        ):
+            with self.subTest(check=name):
+                self.assertTrue(any(name in names for names in checks.values()), name)
+        self.assertIn("deploy-moodist", self.baseline["selectors"]["apps"]["aarch64-linux"])
+        for name in (
+            "fabro-vm-image",
+            "fabro-sandbox-image",
+            "fabro-sandbox-image-digest",
+            "fabro-sandbox-smoke",
+            "fabro-sandbox-verify",
+        ):
+            self.assertIn(name, self.baseline["selectors"]["packages"]["aarch64-linux"])
+        for needle in (
+            "Brandons-MacBook-Pro",
+            "nixosConfigurations.fabro-vm",
+            "darwinConfigurations.mac-builder",
+            "nixosConfigurations.linux-builder",
+            "fly-app-generator",
+            "deploy-moodist",
+            "fabro-vm-image",
+        ):
+            self.assertIn(needle, self.docs)
 
 
 if __name__ == "__main__":

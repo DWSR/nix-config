@@ -244,6 +244,12 @@ def workflow_area_inventory(text):
     return json.loads(checks), json.loads(dag)
 
 
+def area_directories():
+    """Return the registered area directories under ``flakes/``."""
+    return sorted(path.name for path in (REPO / "flakes").iterdir()
+                  if path.is_dir() and (path / "area.json").is_file())
+
+
 def flake_scope_inventory(area):
     """Return the root scope check's ``{system: [check names]}`` for an area."""
     text = (REPO / "flake" / "outputs.nix").read_text()
@@ -606,6 +612,20 @@ class MatrixEntrypointTests(unittest.TestCase):
 
 
 class InventoryCrossCheckTests(unittest.TestCase):
+    def test_workflow_inventory_covers_the_final_sixteen_areas(self):
+        checks, dag = workflow_area_inventory(CI.read_text())
+        areas = area_directories()
+        self.assertEqual(len(areas), 16)
+        self.assertEqual(sorted(checks), areas)
+        self.assertEqual(sorted(dag), areas)
+        for area in areas:
+            with self.subTest(area=area):
+                manifest = load(REPO / "flakes" / area / "area.json")
+                self.assertEqual(sorted(manifest["systems"]), sorted(checks[area]))
+                self.assertEqual(manifest["id"], area)
+                for system, names in checks[area].items():
+                    self.assertTrue(names, "%s %s" % (area, system))
+
     def test_area_inventories_match_workflow_and_root_scope(self):
         checks, dag = workflow_area_inventory(CI.read_text())
         self.assertEqual(checks["fly"]["aarch64-linux"], FLY_CHECKS)
@@ -855,19 +875,10 @@ class WorkflowContractTests(unittest.TestCase):
     def test_area_jobs_use_the_matrix_and_native_platform_guard(self):
         matrix = self.text.split("\n  scope-matrix:\n", 1)[1].split("\n  area-checks:\n", 1)[0]
         self.assertIn("python3 scripts/flake-scope.py matrix", matrix)
-        self.assertIn('"fly": {', matrix)
-        self.assertIn('"builders": {', matrix)
-        self.assertIn('"fabro": {', matrix)
-        self.assertIn('"fabro-vm": {', matrix)
-        self.assertIn('"opencode": {', matrix)
-        self.assertIn('"agentmemory": {', matrix)
-        self.assertIn('"packages": {', matrix)
-        self.assertIn('"nixvim": {', matrix)
-        self.assertIn('"macos-desktop": {', matrix)
-        self.assertIn('"sqlite-backup": {', matrix)
-        self.assertIn('"omlx": {', matrix)
-        self.assertIn('"mcp": {', matrix)
-        self.assertIn('"pi": {', matrix)
+        checks, _ = workflow_area_inventory(self.text)
+        self.assertEqual(len(checks), 16)
+        for area in checks:
+            self.assertIn('"%s": {' % area, matrix)
         area = self.text.split("\n  area-checks:\n", 1)[1].split("\n  fly-shell:\n", 1)[0]
         self.assertIn("matrix: ${{ fromJSON(needs.scope-matrix.outputs.matrix) }}", area)
         self.assertIn("runs-on: ${{ matrix.runner }}", area)

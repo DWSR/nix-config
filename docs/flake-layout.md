@@ -2,13 +2,36 @@
 
 `tests/flake-layout/baseline_check.py` checks a live inventory against
 `baseline.json`; runner blockers are reported separately, never as a pass.
+`tests/flake-layout/flake_scope.test.py` enforces the final sixteen-area
+registration, manifest, lock/pin, root-line-cap, and command-map contracts.
 
 ## Area commands
 
-Areas with sibling `path:` inputs must be addressed through the full capture; a
-direct `path:./flakes/<area>` copies only the subdirectory and breaks its
+The final layout has sixteen registered areas. Each area owns `area.json`,
+`flake.nix`, and `flake.lock`; root registers it as `area-<id>` and the
+manifest `systems` must match the reviewed checks inventory. Areas with sibling
+`path:` inputs must be addressed through the full capture; a direct
+`path:./flakes/<area>` copies only the subdirectory and breaks its
 `path:../<sibling>` inputs. Use `path:.?dir=flakes/<area>` (the same pattern as
 `flakes/mcp`).
+
+Run one area check with the table command; run an area's whole check set with:
+
+```sh
+nix flake check --no-build 'path:.?dir=flakes/<area>'
+```
+
+`nix flake check` evaluates only the current system unless you pass
+`--system <system>` or `--all-systems`; run it on each declared system (or in
+native CI) to cover the whole area. Ownership follows the design's area table;
+shared pin/input updates are a single root-integrator change (`flake.lock` plus
+the affected area locks), never an area-local edit to a host configuration.
+
+The full root aggregate remains:
+
+```sh
+nix flake check --no-build 'path:.'
+```
 
 | Area | Systems | Checks | Command |
 | --- | --- | --- | --- |
@@ -16,9 +39,18 @@ direct `path:./flakes/<area>` copies only the subdirectory and breaks its
 | `builders` | `aarch64-darwin`; `aarch64-linux` | `builder-roles-fixture`, `lima-vm-fixture` | `nix build --no-link 'path:.?dir=flakes/builders#checks.<system>.<check>'` |
 | `fabro` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `fabro-service`, `fabro-tailscale-reconcile` | `nix build --no-link 'path:.?dir=flakes/fabro#checks.<system>.<check>'` |
 | `fabro-vm` | `aarch64-darwin`; `aarch64-linux` (the iii engine publishes no x86 artifacts) | `boot-image-fixture`, `fabro-service-fixture`, `iii-packages`, `sandbox-loader-fixture`, `sandbox-pin-fixture`, `sandbox-rules-fixture` | `nix build --no-link 'path:.?dir=flakes/fabro-vm#checks.<system>.<check>'` |
+| `fly` | `aarch64-linux` | `fly-app-consumer`, `fly-app-image`, `fly-app-module` | `nix build --no-link 'path:.?dir=flakes/fly#checks.<system>.<check>'` |
+| `home-base` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `git-cache-clone`, `git-cache-clone-package`, `git-clone-isolation`, `git-clone-isolation-package`, `shell-render`, `tailscale-serve-render` | `nix build --no-link 'path:.?dir=flakes/home-base#checks.<system>.<check>'` |
+| `litellm` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `litellm-affinity-bridge-fixture`, `litellm-catalog-fixture`, `litellm-gateway-fixture`, `litellm-home-manager-fixture`, `litellm-package-provenance` (the home-manager fixture is omitted on x86_64-darwin and the provenance check is Linux-only) | `nix build --no-link 'path:.?dir=flakes/litellm#checks.<system>.<check>'` |
+| `macos-desktop` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `deskflow-render`, `hammerspoon-annotations`, `hammerspoon-brightness-ac-semantic`, `hammerspoon-caffeinate-semantic`, `hammerspoon-config-semantic`, `hammerspoon-config-semantic-rejects-bogus`, `hammerspoon-deskflow-watchdog-render`, `hammerspoon-deskflow-watchdog-semantic`, `hammerspoon-deskflow-watchdog-tests`, `hammerspoon-keybindings`, `hammerspoon-package`, `hammerspoon-timezone-menubar-semantic`, `hammerspoon-timezone-menubar-tests` (the aarch64-darwin set is full; x86_64-darwin and aarch64-linux run subsets) | `nix build --no-link 'path:.?dir=flakes/macos-desktop#checks.<system>.<check>'` |
+| `mcp` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `github-mcp-server`, `mcp-packages`, `git-mcp-fixture`, `gh-stack-mcp-fixture`, `grep-app-mcp-fixture`, `ast-grep-mcp-fixture` (the gh-stack fixture is Darwin-only; Linux runs the portable subset) | `nix build --no-link 'path:.?dir=flakes/mcp#checks.<system>.<check>'` |
+| `nixvim` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `nixvim-config-fixture`, `nixvim-integration-fixture`, `nixvim-smoke-fixture`, `nixvim-textobjects-keymaps-fixture` | `nix build --no-link 'path:.?dir=flakes/nixvim#checks.<system>.<check>'` |
+| `omlx` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `omlx-package`, `omlx-service` (the package proof is aarch64-darwin-only) | `nix build --no-link 'path:.?dir=flakes/omlx#checks.<system>.<check>'` |
+| `opencode` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `opencode-cost-diagnosis-tests`, `opencode-nono-audit-tests`, `opencode-nono-audit-validate-check`, `opencode-nono-fixture`, `opencode-nono-validate-check`, `opencode-turn-timestamps-package`, `opencode-turn-timestamps-tests`, `opencode-web-fixture`, `rtk-opencode-fixture`, `rtk-opencode-validate-check`, `session-compaction-tests`, `subagent-context-budget-tests` (the nono fixture/validate checks are aarch64-darwin-only and the turn-timestamp package runs where the upstream artifact evaluates) | `nix build --no-link 'path:.?dir=flakes/opencode#checks.<system>.<check>'` |
+| `packages` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `overlay-metadata` | `nix build --no-link 'path:.?dir=flakes/packages#checks.<system>.<check>'` |
 | `pi` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `pi-module-fixture`, `pi-packages-fixture` | `nix build --no-link 'path:.?dir=flakes/pi#checks.<system>.<check>'` |
-| `litellm` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `litellm-affinity-bridge-fixture`, `litellm-catalog-fixture`, `litellm-gateway-fixture`; `litellm-home-manager-fixture` is omitted on x86_64-darwin and `litellm-package-provenance` is Linux-only | `nix build --no-link 'path:.?dir=flakes/litellm#checks.<system>.<check>'` |
-| `opencode` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `opencode-cost-diagnosis-tests`, `opencode-nono-audit-tests`, `opencode-nono-audit-validate-check`, `opencode-turn-timestamps-tests`, `opencode-web-fixture`, `rtk-opencode-fixture`, `rtk-opencode-validate-check`, `session-compaction-tests`, `subagent-context-budget-tests` on all systems; `opencode-turn-timestamps-package` where the upstream artifact evaluates; `opencode-nono-fixture`, `opencode-nono-validate-check` on aarch64-darwin | `nix build --no-link 'path:.?dir=flakes/opencode#checks.<system>.<check>'` |
+| `sdd` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `kiro-spec-cli`, `sdd-packages` | `nix build --no-link 'path:.?dir=flakes/sdd#checks.<system>.<check>'` |
+| `sqlite-backup` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `litestream-runtime-pin`, `sqlite-backup-cli`, `sqlite-backup-tests` (the x86_64-darwin and aarch64-linux systems run subsets) | `nix build --no-link 'path:.?dir=flakes/sqlite-backup#checks.<system>.<check>'` |
 
 The `lima-vm-fixture` covers `limaVM` and `limaLinuxBuilder`; the mac-guest
 render proof stays in root `mac-nix-remote-builder` (`tests/mac-nix-remote-builder/personal-guest-render.test.js`), not `lima-vm-service`, which only records `macGuestPackage.drvPath`.
@@ -51,6 +83,60 @@ the actual `fabro-vm` guest subject) and `fabro-sandbox-pinned` (root
 `packages.aarch64-linux.fabro-sandbox-{image,image-digest,smoke,verify}`
 selectors; the four selectors and the fixture checks use the area's shared
 artifact constructors.
+
+### Known builder blockers
+
+- `x86_64-darwin` is evaluate-only: there is no Intel builder and no
+  x86_64-darwin CI lane, so those checks are never built or reported as passed.
+  The `agentmemory`, `fabro`, `home-base`, `litellm`, `macos-desktop`, `mcp`,
+  `nixvim`, `omlx`, `opencode`, `packages`, `pi`, `sdd`, and `sqlite-backup`
+  manifests keep their x86_64-darwin system declarations, while `builders`,
+  `fabro-vm`, and `fly` declare no x86 lane.
+- On x86_64-darwin, `nix flake check --all-systems --no-build` is not a stable
+  green lane: this verification pass failed evaluation for `nixvim` and
+  `packages` (earlier passes also observed `macos-desktop` and `sqlite-backup`
+  failures where the closure was unavailable). No x86 lane exists, so these
+  are named blockers, never passes; re-check on Intel before relying on any
+  x86 evaluation result.
+- `aarch64-linux` area checks require the native `ubuntu-24.04-arm` runner or a
+  reachable `linux-builder`; root selector checks still have no separate native
+  ARM Linux build lane. Fly's `aarch64-linux` checks are built only on that
+  native target.
+- `agentmemory-opencode-matrix` is not a pass: the sandboxed check hits the
+  nested evaluator/daemon limitation, and AgentMemory 0.9.29 with `iii-sdk`
+  0.26.0 fails at `registerTrigger` (package drvPath identical at HEAD).
+- `fly-app-deploy` is blocked in the sandboxed flake check by the
+  `recursive-nix-sandbox` limitation; the native ARM Linux shell lane runs its
+  runtime suites (27/27). The engine matrix keeps `native-arm-linux-runner` as a
+  named blocker until that shell is exercised in CI.
+- The checkout's configured `mac-builder` and `linux-builder` stores were
+  unreachable for this verification pass, so native `aarch64-linux` builds
+  remain named blockers, not passes.
+
+### Representative host and root consumers
+
+The baseline inventory records the personal host
+(`darwinConfigurations.Brandons-MacBook-Pro`), the Fabro guest
+(`nixosConfigurations.fabro-vm`), both builders
+(`darwinConfigurations.mac-builder` and `nixosConfigurations.linux-builder`),
+and the Fly root selectors (`fly-app-generator`, `fly-app-image`,
+`fly-app-module`, `fly-app-deploy`, `deploy-moodist`), plus the guest-derived
+`fabro-vm-image` and `fabro-sandbox-*` package selectors. Resolve them with:
+
+```sh
+nix eval --raw --no-write-lock-file 'path:.#darwinConfigurations.Brandons-MacBook-Pro.config.system.build.toplevel.drvPath'
+nix eval --raw --no-write-lock-file 'path:.#nixosConfigurations.fabro-vm.config.system.build.toplevel.drvPath'
+nix eval --raw --no-write-lock-file 'path:.#darwinConfigurations.mac-builder.config.system.build.toplevel.drvPath'
+nix eval --raw --no-write-lock-file 'path:.#nixosConfigurations.linux-builder.config.system.build.toplevel.drvPath'
+nix eval --raw --no-write-lock-file 'path:.#checks.aarch64-linux.fly-app-generator.drvPath'
+nix eval --raw --no-write-lock-file 'path:.#checks.aarch64-linux.fly-app-deploy.drvPath'
+nix eval --raw --no-write-lock-file 'path:.#apps.aarch64-linux.deploy-moodist.program'
+nix eval --raw --no-write-lock-file 'path:.#packages.aarch64-linux.fabro-vm-image.drvPath'
+```
+
+A Linux build target is required to realise Fly and guest artifacts; on a
+Darwin-only runner the evaluations above are the applicable evidence and the
+native builds remain the named blockers above.
 
 ### AgentMemory matrix status
 

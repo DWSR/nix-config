@@ -2,9 +2,9 @@
   description = "Hammerspoon packaging, keybinding and Deskflow renderers, and the macOS desktop modules";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/57f1c8965649ce5bcac5118a0d2e41f1fbdc56e5";
+    nixpkgs.url = "github:NixOS/nixpkgs/f0b41a99f28c34ffeaff61d4b419afff0516a923";
     home-manager = {
-      url = "github:nix-community/home-manager/6eb2d33d1d0c95a37ef6443c88e6c1686012ee8b";
+      url = "github:nix-community/home-manager/6480d7d8533b88c78cc6dcda395ab89cd546e450";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
