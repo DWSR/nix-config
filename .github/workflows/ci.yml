@@ -455,8 +455,8 @@ jobs:
             ]
           },
           "fabro-vm": {
-            "aarch64-darwin": ["fabro-service-fixture", "iii-packages"],
-            "aarch64-linux": ["fabro-service-fixture", "iii-packages"]
+            "aarch64-darwin": ["boot-image-fixture", "fabro-service-fixture", "iii-packages"],
+            "aarch64-linux": ["boot-image-fixture", "fabro-service-fixture", "iii-packages"]
           },
           "opencode": {
             "aarch64-darwin": [

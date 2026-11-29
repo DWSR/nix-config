@@ -1,5 +1,5 @@
 {
-  description = "Fabro VM guest area: iii engine/worker catalog, Fabro service, shared Postgres, API bridge, and iii projects";
+  description = "Fabro VM guest area: boot/image wiring, iii engine/worker catalog, Fabro service, shared Postgres, API bridge, and iii projects";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/57f1c8965649ce5bcac5118a0d2e41f1fbdc56e5";
@@ -43,6 +43,8 @@
       inherit overlays;
 
       nixosModules = {
+        boot = ./boot.nix;
+        image = ./image.nix;
         fabro = ./fabro.nix;
         fabro-api-bridge = ./api-bridge.nix;
         postgres = ./postgres.nix;
