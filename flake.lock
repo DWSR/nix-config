@@ -744,11 +744,11 @@
         "poetry2nix": "poetry2nix"
       },
       "locked": {
-        "lastModified": 1794518921,
-        "narHash": "sha256-v10HtW3OPosTaYjW71WqI4kD3dK0HHT7xQlr4MYOe+w=",
+        "lastModified": 1795380202,
+        "narHash": "sha256-wXhODXmHHbycd9hFGUWNctPCAH+CUseBc4P2guOyFao=",
         "owner": "NixNeovim",
         "repo": "NixNeovimPlugins",
-        "rev": "c83ac23f93c4bca8dc70b4f9768b8a7d5ca73870",
+        "rev": "39083d114ab032aac2dd4f94065b8457dabc48f1",
         "type": "github"
       },
       "original": {
