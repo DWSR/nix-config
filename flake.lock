@@ -579,11 +579,11 @@
     "homebrew-deskflow": {
       "flake": false,
       "locked": {
-        "lastModified": 1794486227,
-        "narHash": "sha256-6uJrrIh/PMzVdtJUZRJrU7hJ0LpIslQeevduQkcDIVc=",
+        "lastModified": 1795014104,
+        "narHash": "sha256-nIUUucm3NjeJK+pbVPKUeJYA9nZTMmgvNvMwlF5GhZk=",
         "owner": "deskflow",
         "repo": "homebrew-tap",
-        "rev": "00e742bac7753f51b51ba203dedbcbaaf3b7ec89",
+        "rev": "e42fb91c23e6f25545be7add4eabb28543c68429",
         "type": "github"
       },
       "original": {
