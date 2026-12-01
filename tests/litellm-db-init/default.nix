@@ -2,7 +2,7 @@
 # (spec postgres-cluster-on-the-fabro-host-for-litellm-a, task 5.4;
 # Requirements 5.6-5.10, 7.4, 7.5, 7.8, 7.12, 8.15).
 #
-# The check starts the guest's own PostgreSQL 18.6 package — the same
+# The check starts the guest's own PostgreSQL 18.7 package — the same
 # `services.postgresql.finalPackage` with the three extension packages the
 # guest runs — on a temporary Unix socket directory and a non-default port. It
 # creates the declared `litellm` database and both roles, applies the guest's

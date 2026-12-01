@@ -98,13 +98,13 @@ apply_sql() {
 step "starting PostgreSQL with listen_addresses = '', socket $PG_SOCKET_DIR, port $PG_PORT"
 start_cluster
 
-step "asserting the pinned 18.6 server version"
+step "asserting the pinned 18.7 server version"
 server_version="$(pg_scalar postgres 'SHOW server_version')"
 case "$server_version" in
-  18.6*)
+  18.7*)
     ;;
   *)
-    fail "the scratch cluster reports PostgreSQL '$server_version'; the guest pins 18.6 (Requirement 8.10)"
+    fail "the scratch cluster reports PostgreSQL '$server_version'; the guest pins 18.7 (Requirement 8.10)"
     ;;
 esac
 

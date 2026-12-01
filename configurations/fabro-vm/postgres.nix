@@ -273,7 +273,7 @@ in
       default = pkgs.unstable.postgresql_18;
       description = ''
         PostgreSQL package the cluster runs. The repository's pinned unstable
-        input supplies the 18.6 server the workload contracts require.
+        input supplies the 18.7 server the workload contracts require.
       '';
     };
 
