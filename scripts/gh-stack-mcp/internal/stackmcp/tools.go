@@ -2,6 +2,7 @@ package stackmcp
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -357,10 +358,16 @@ func registerTypedTool[Input any](server *mcp.Server, dispatcher Dispatcher, def
 			if outcome.Stderr == "" {
 				outcome.Stderr = err.Error()
 			}
-			return &mcp.CallToolResult{
+			result := &mcp.CallToolResult{
 				Content: []mcp.Content{&mcp.TextContent{Text: err.Error()}},
 				IsError: true,
-			}, outcome, nil
+			}
+			// go-sdk v1.9.0 skips serializing the typed output when IsError is
+			// set, so preserve the typed error envelope explicitly.
+			if structured, marshalErr := json.Marshal(outcome); marshalErr == nil {
+				result.StructuredContent = json.RawMessage(structured)
+			}
+			return result, outcome, nil
 		}
 		return nil, outcome, nil
 	})

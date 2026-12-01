@@ -21,7 +21,7 @@
 }:
 let
   # The cluster's own client: `psql` and the server must come from the same
-  # package so the script never talks to 18.6 through an older client.
+  # package so the script never talks to 18.7 through an older client.
   postgresql = config.services.postgresql.finalPackage;
 
   # LiteLLM's pinned proxy schema: the generated Prisma client and this init

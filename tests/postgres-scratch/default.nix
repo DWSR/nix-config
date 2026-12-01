@@ -2,7 +2,7 @@
 # (spec postgres-cluster-on-the-fabro-host-for-litellm-a, task 5.3;
 # Requirements 2.8, 3.3, 3.4, 3.6, 4.6, 4.7, 8.10-8.15).
 #
-# The check starts the guest's own PostgreSQL 18.6 package — the same
+# The check starts the guest's own PostgreSQL 18.7 package — the same
 # `services.postgresql.finalPackage` with the three extension packages the
 # guest runs — on a temporary Unix socket directory and a non-default port. It
 # proves the socket-only and extension contract against a real server, then

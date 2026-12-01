@@ -3335,8 +3335,8 @@
                   "fabro-vm: systemd.services.postgresql must run the cluster as the fixed postgres system account; got '${
                     vm.systemd.services.postgresql.serviceConfig.User or "<unset>"
                   }'.";
-                assert pkgs.lib.assertMsg (pg.package.version == "18.6" && pg.finalPackage.version == "18.6")
-                  "fabro-vm: services.postgresql.package (fabro.postgres.package) must be PostgreSQL 18.6 from the pinned unstable package set; got ${pg.package.version} and ${pg.finalPackage.version}.";
+                assert pkgs.lib.assertMsg (pg.package.version == "18.7" && pg.finalPackage.version == "18.7")
+                  "fabro-vm: services.postgresql.package (fabro.postgres.package) must be PostgreSQL 18.7 from the pinned unstable package set; got ${pg.package.version} and ${pg.finalPackage.version}.";
                 assert pkgs.lib.assertMsg (pg.dataDir == "/var/lib/postgresql/18")
                   "fabro-vm: services.postgresql.dataDir (fabro.postgres.dataDir) must be /var/lib/postgresql/18 so a switch preserves databases, roles, and rows; got '${pg.dataDir}'.";
                 assert pkgs.lib.assertMsg ((pg.settings.listen_addresses or null) == "")
@@ -5246,7 +5246,7 @@
           # Scratch-cluster contract check (spec
           # postgres-cluster-on-the-fabro-host-for-litellm-a, task 5.3;
           # Requirements 2.8, 3.3-3.4, 3.6, 4.6, 4.7, 8.10-8.15). It starts the
-          # guest's own `services.postgresql.finalPackage` (the pinned 18.6
+          # guest's own `services.postgresql.finalPackage` (the pinned 18.7
           # server with pg_textsearch, pgvector, and pg_uuidv7) on a temporary
           # Unix socket directory and a non-default port, asserts socket-only
           # reachability plus the extension contract, and applies the guest's
