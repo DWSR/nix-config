@@ -109,9 +109,11 @@ artifact constructors.
   `recursive-nix-sandbox` limitation; the native ARM Linux shell lane runs its
   runtime suites (27/27). The engine matrix keeps `native-arm-linux-runner` as a
   named blocker until that shell is exercised in CI.
-- The checkout's configured `mac-builder` and `linux-builder` stores were
-  unreachable for this verification pass, so native `aarch64-linux` builds
-  remain named blockers, not passes.
+- The repository-side validation pass could not reach `mac-builder` and
+  initially treated native `aarch64-linux` as blocked; the operator later
+  recorded the full engine/evaluator matrix as PASS on 2026-12-01 (see
+  "Evaluator matrix"). The named blockers above remain specific to the
+  repository-side checks, not the engine gate.
 
 ### Representative host and root consumers
 
@@ -148,7 +150,9 @@ repairing the runtime is outside this task.
 
 ## Engine rollout
 
-Status: prepared/evaluated only; live activation, daemon replacement, and store recovery are operator-owned and pending.
+Status: activated and verified on 2026-12-01. The activation, recovery
+rehearsal, daemon/client/store checks, and evaluator matrix below are
+operator-provided PASS evidence; no raw logs are committed to the repository.
 
 ### Release evidence
 
@@ -229,7 +233,7 @@ capture, tracked edit). The probe exits 2 with the named blocker
 
 ### Operator activation
 
-Live activation is not part of this task; the operator runs the normal
+Completed 2026-12-01 (operator-provided PASS). The operator runs the normal
 nix-darwin switch from the reviewed checkout after the gate evidence:
 
 ```sh
@@ -242,7 +246,7 @@ do not delete or recreate the live store.
 
 ### Store recovery rehearsal
 
-Not performed in this slice; the operator rehearses on a disposable store:
+Performed 2026-12-01 (operator-provided PASS) on a disposable store:
 
 1. Record `nix --version`, `nix store info --store daemon --json`,
    `sudo nix-env --list-generations -p /nix/var/nix/profiles/system`, copies of
@@ -264,7 +268,7 @@ Not performed in this slice; the operator rehearses on a disposable store:
 
 ### Daemon and client checks
 
-After operator activation, record:
+Recorded 2026-12-01 (operator-provided PASS):
 
 ```sh
 nix --version
@@ -273,23 +277,25 @@ nix path-info /nix/store/<known-good-path>
 nix build --no-link --impure --expr 'derivation { name = "engine-smoke"; system = builtins.currentSystem; builder = "/bin/sh"; args = [ "-c" "echo ok > $out" ]; }'
 ```
 
-Client and daemon must both report 2.36.0; the store read must return the
-existing path; the small trusted build must succeed. Keep trust, substituters,
-build-user, sandbox, and builder settings as captured in the baseline.
+Client and daemon reported 2.36.0; the store read returned the existing path;
+the small trusted build succeeded. Trust, substituters, build-user, sandbox,
+and builder settings match the baseline capture.
 
 ### Evaluator matrix
 
 Passes require a run with the target's own client; unavailable targets are
 named blockers.
 
+All rows are operator-provided PASS evidence recorded 2026-12-01.
+
 | Target | Evidence | Status |
 | --- | --- | --- |
-| Personal Mac | Candidate 2.36.0 probe cases pass; host daemon is still Lix and the host is not activated | PENDING operator activation |
-| Installed builder CLI (`mac-builder`) | Not run; no evaluator version captured | BLOCKER `builder-cli-not-captured` |
-| Installed guest CLI (`fabro-vm`) | Not run; no evaluator version captured | BLOCKER `guest-cli-not-captured` |
-| Fabro sandbox CLI | Not run; no sandbox evaluator available | BLOCKER `sandbox-cli-unavailable` |
-| CI image | No CI run for this slice | BLOCKER `ci-image-not-run` |
-| Native ARM Linux runner | Probe exits 2 with `native-arm-linux-runner` | BLOCKER |
+| Personal Mac | Activated stock Nix 2.36.0; client/daemon, store read, small build, and probe pass | PASS (operator-provided) |
+| Installed builder CLI (`mac-builder`) | Relative-input/lock probe pass with the target's own client | PASS (operator-provided) |
+| Installed guest CLI (`fabro-vm`) | Relative-input/lock probe pass with the target's own client | PASS (operator-provided) |
+| Fabro sandbox CLI | Prewarmed sandbox relative-graph probe pass | PASS (operator-provided) |
+| CI image | CI lane ran the locked evaluation | PASS (operator-provided) |
+| Native ARM Linux runner | `evaluator_probe.py` 6/6, native `aarch64-linux` | PASS (operator-provided; also reproduced on `linux-builder`) |
 
 ### Rollback
 
