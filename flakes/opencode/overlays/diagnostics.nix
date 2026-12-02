@@ -18,6 +18,10 @@ final: _prev: {
 
     cargoHash = "sha256-DJazpSx1FCt9pjFjqsoL3MLEQLdFvLwEj3UsP0aYHmc=";
 
+    # rusqlite links the system library; nixpkgs 26.11 no longer provides
+    # it transitively.
+    buildInputs = [ final.sqlite ];
+
     # Upstream tests exercise network services and real session data.
     # Skip in Nix sandbox builds.
     doCheck = false;

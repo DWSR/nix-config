@@ -24,6 +24,9 @@ function standaloneLitellmExpr(extraModules = []) {
             home.homeDirectory = "/Users/litellm-test";
             home.stateVersion = "26.05";
           })
+          ({ pkgs, ... }: {
+            programs.litellm.package = pkgs.writeShellScriptBin "litellm" "exit 0";
+          })
           ${extraModules.map((extra) => `(${extra})`).join('\n          ')}
         ];
       };

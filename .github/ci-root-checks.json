@@ -329,6 +329,11 @@
       "owner": "flakes/nixvim",
       "triggers": ["flakes/nixvim/**"]
     },
+    "no-direct-sops-unit-paths": {
+      "lane": "root",
+      "owner": "checks/integration/systemd-credentials",
+      "triggers": ["flake/**", "checks/integration/systemd-credentials/**", "tests/systemd-credentials/**", "configurations/**", "flakes/fabro-vm/**", "home-manager/**"]
+    },
     "omlx-service": {
       "lane": "root",
       "owner": "flakes/omlx",

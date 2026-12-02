@@ -1,26 +1,6 @@
 # Miscellaneous package overrides and custom packages
 { inputs }:
 final: prev: {
-  # TODO: Remove once fzf 0.71.0 is released and available in nixpkgs
-  fzf = prev.fzf.overrideAttrs (_old: {
-    version = "0.71.0-pre";
-
-    src = final.fetchFromGitHub {
-      owner = "junegunn";
-      repo = "fzf";
-      rev = "b7138e67a60638c02361c38f1053eadd09709660";
-      hash = "sha256-9uHtEdIP3LOQvyEVpr0CO4D83YcX5BmSmnCCRVUzh4E=";
-    };
-
-    vendorHash = "sha256-uFXHoseFOxGIGPiWxWfDl339vUv855VHYgSs9rnDyuI=";
-  });
-
-  # nixpkgs-26.05-darwin ships nix-direnv 3.1.2; re-export unstable's 3.2.0
-  # until the stable pin catches up. A version/src overrideAttrs cannot bump
-  # it: resholve's wrapper derivation takes the inner build as its `src`, so
-  # overriding that src skips resholve and installs the raw tree.
-  inherit (prev.unstable) nix-direnv;
-
   git-issue-tracker = final.stdenv.mkDerivation {
     pname = "git-issue-tracker";
     version = inputs.git-issue-tracker.shortRev or "unknown";

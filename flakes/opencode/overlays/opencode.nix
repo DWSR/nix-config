@@ -55,7 +55,12 @@ final: _prev: {
         final.pkg-config
       ];
 
-      buildInputs = [ final.libiconv ];
+      # nixpkgs 26.11's Rust hook forces aws-lc-sys to use a system
+      # AWS-LC; provide it instead of letting the crate build its own.
+      buildInputs = [
+        final.libiconv
+        final.aws-lc
+      ];
 
       meta = {
         description = "Capability-based sandbox for AI agents using Seatbelt (macOS) and Landlock (Linux)";
