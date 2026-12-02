@@ -1048,11 +1048,11 @@
     "homebrew-whatcable": {
       "flake": false,
       "locked": {
-        "lastModified": 1791893264,
-        "narHash": "sha256-uiOf+ogAJ7Nl9sZ5jKFxtv9m/ImW+nGkrtXta5gtYxM=",
+        "lastModified": 1795516016,
+        "narHash": "sha256-ryHRjJAsFZD4uZuekPyxhz2tVFimbACVEisH4ED+2Zs=",
         "owner": "darrylmorley",
         "repo": "homebrew-whatcable",
-        "rev": "10992d2cfdfba6bfdb036665a47c800c08459347",
+        "rev": "fb1cb76890add32cf529083477b544483756c546",
         "type": "github"
       },
       "original": {
@@ -1627,8 +1627,7 @@
         "sops-nix": "sops-nix",
         "stylix": "stylix",
         "treefmt-nix": "treefmt-nix_4",
-        "uv2nix": "uv2nix",
-        "area-fabro-vm": "area-fabro-vm"
+        "uv2nix": "uv2nix"
       }
     },
     "rsync34": {
