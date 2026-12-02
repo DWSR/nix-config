@@ -45,15 +45,32 @@ let
   # from the HOST's `virtualisation.limaVM.mounts` so this entry stays in
   # sync with the mount spec instead of hardcoding a hash.
   fabroStateTag = lib.findSingle (m: m.mountPoint == "/var/lib/fabro") null null limaVirtiofsTags;
+
+  # nixpkgs 26.11 moved the boot-image name onto the kernel derivation;
+  # the stationary 26.05 kernel predates the attribute. NixOS reads it
+  # for `system.boot.loader.kernelFile`, and re-derives the kernel through
+  # `override`, so attach the value there as well.
+  stationaryKernelPackages = imageNixpkgs.linuxPackages_latest.extend (
+    _final: prev: {
+      kernel = prev.kernel // {
+        target = "Image";
+        override = args: prev.kernel.override args // { target = "Image"; };
+      };
+    }
+  );
 in
 {
   imports = [
     (modulesPath + "/profiles/qemu-guest.nix")
   ];
 
+  # A VM has no device tree; the stationary kernel also predates the
+  # `buildDTBs` attribute the 26.11 module default reads.
+  hardware.deviceTree.enable = false;
+
   boot = {
     kernelParams = [ "console=tty0" ];
-    kernelPackages = imageNixpkgs.linuxPackages_latest;
+    kernelPackages = stationaryKernelPackages;
     kernelPatches = [ ];
 
     loader.grub = {

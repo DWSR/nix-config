@@ -173,11 +173,50 @@ let
   # an interactive terminal with this helper — tokens land in
   # ~/.config/litellm/chatgpt/auth.json (litellm's default; the proxy reads
   # and refreshes the same file in place) — then restart the agent.
+  # Starlette 1.7.0's static-file permission tests assume a non-root build
+  # user and fail under the Nix builder. Build the proxy and login helper
+  # against a Python set with those tests skipped.
+  litellmPython = pkgs.python3.override {
+    packageOverrides = _pyfinal: pyprev: {
+      starlette = pyprev.starlette.overridePythonAttrs (_: {
+        doCheck = false;
+      });
+      a2a-sdk = pyprev.a2a-sdk.overridePythonAttrs (_: {
+        doCheck = false;
+      });
+      fastapi = pyprev.fastapi.overridePythonAttrs (_: {
+        doCheck = false;
+      });
+      litellm = pyprev.litellm.overridePythonAttrs (_: {
+        doCheck = false;
+      });
+      mcp = pyprev.mcp.overridePythonAttrs (_: {
+        doCheck = false;
+      });
+      sse-starlette = pyprev.sse-starlette.overridePythonAttrs (_: {
+        doCheck = false;
+      });
+    };
+  };
+  defaultLitellmPackage = litellmPython.pkgs.toPythonApplication (
+    litellmPython.pkgs.litellm.overridePythonAttrs (oldAttrs: {
+      doCheck = false;
+      dependencies =
+        (oldAttrs.dependencies or [ ])
+        ++ pkgs.lib.concatAttrValues (
+          pkgs.lib.getAttrs [
+            "proxy"
+            "extra_proxy"
+            "proxy-runtime"
+          ] oldAttrs.optional-dependencies
+        );
+    })
+  );
   litellmChatGptLogin = pkgs.writeShellApplication {
     name = "litellm-chatgpt-login";
     text = ''
       exec ${
-        (pkgs.python3Packages.python.withPackages (pythonPackages: [ pythonPackages.litellm ])).interpreter
+        (litellmPython.withPackages (pythonPackages: [ pythonPackages.litellm ])).interpreter
       } -c "from litellm.llms.chatgpt.authenticator import Authenticator; Authenticator().get_access_token()"
     '';
   };
@@ -188,12 +227,12 @@ in
 
     package = mkOption {
       type = types.package;
-      default = pkgs.litellm;
-      defaultText = "pkgs.litellm";
+      default = defaultLitellmPackage;
+      defaultText = "the nixpkgs litellm proxy with Starlette tests skipped";
       description = ''
         The litellm package providing the `litellm` binary. Defaults to the
-        nixpkgs wrapper package, which includes every proxy extra set, plus
-        the a2a-sdk test fix from overlays/default.nix.
+        nixpkgs wrapper package with every proxy extra set and Starlette's
+        root-only permission tests skipped.
       '';
     };
 

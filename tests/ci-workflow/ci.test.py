@@ -682,7 +682,7 @@ class InventoryCrossCheckTests(unittest.TestCase):
             else:
                 self.assertTrue(entry["reason"], name)
                 self.assertTrue(pattern.match(name), name)
-        self.assertEqual(len(root), 62)
+        self.assertEqual(len(root), 63)
         self.assertIn("sqlite-backup-verify-wiring", root)
         self.assertIn("nixvim-config", root)
         self.assertNotIn("lima-vm-config-validate", root)
@@ -1253,7 +1253,7 @@ class PlanTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(plan["rowCount"], 30, path)
             self.assertEqual(plan["rootMode"], "full", path)
-            self.assertEqual(len(plan["rootSelectors"]), 62, path)
+            self.assertEqual(len(plan["rootSelectors"]), 63, path)
             self.assertTrue(plan["limaConfig"])
             self.assertTrue(plan["flyShell"])
 

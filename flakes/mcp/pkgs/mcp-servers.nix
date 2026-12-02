@@ -37,7 +37,7 @@ in
   # The upstream pyproject.toml has no [build-system] table, so we use a
   # wrapper derivation: copy main.py into the store, then wrap it with a
   # python313.withPackages interpreter that has all three runtime deps
-  # (mcp, pydantic, pyyaml) pre-installed. The wrapper also prepends
+  # (mcp_1, pydantic, pyyaml) pre-installed. The wrapper also prepends
   # pkgs.ast-grep to PATH so the server can invoke `sg` at runtime.
   #
   # Startup and configuration behavior (verified at 0.1.0 / commit 732c339):
@@ -52,9 +52,11 @@ in
   #     absolute `project_folder` argument; they are never invoked at startup.
   ast-grep-mcp =
     let
+      # Upstream still imports the v1 FastMCP API; nixpkgs 26.11's
+      # default `mcp` is 2.x, which renamed it to MCPServer.
       python = final.python313.withPackages (
         ps: with ps; [
-          mcp
+          mcp_1
           pydantic
           pyyaml
         ]
@@ -342,8 +344,9 @@ in
       hash = "sha256-f6fvfDzAiNMFOf895Cc2Mkrai5NTJW2i0RPYyXfsy9k=";
     };
 
+    # The 2026.1.26 wheel predates mcp 2.x's FastMCP rename.
     dependencies = with final.python312Packages; [
-      mcp
+      mcp_1
       pydantic
       tzdata
       tzlocal

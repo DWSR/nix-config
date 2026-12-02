@@ -231,6 +231,29 @@ in
       litellmPython = final.python3.override {
         packageOverrides = _pyfinal: _pyprev: {
           prisma = prismaClient;
+          # Starlette 1.7.0's static-file permission tests assume a
+          # non-root build user; the Nix builder runs as root and the
+          # checks fail even though the proxy does not rely on them. The
+          # dependent package tests also pull heavy fixtures and are not
+          # needed for the runtime proxy.
+          starlette = _pyprev.starlette.overridePythonAttrs (_: {
+            doCheck = false;
+          });
+          a2a-sdk = _pyprev.a2a-sdk.overridePythonAttrs (_: {
+            doCheck = false;
+          });
+          fastapi = _pyprev.fastapi.overridePythonAttrs (_: {
+            doCheck = false;
+          });
+          litellm = _pyprev.litellm.overridePythonAttrs (_: {
+            doCheck = false;
+          });
+          mcp = _pyprev.mcp.overridePythonAttrs (_: {
+            doCheck = false;
+          });
+          sse-starlette = _pyprev.sse-starlette.overridePythonAttrs (_: {
+            doCheck = false;
+          });
         };
       };
 

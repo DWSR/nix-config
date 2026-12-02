@@ -6,16 +6,14 @@
 # untouched (spec iii-engine-on-the-fabro-host, task 4.3; requirements
 # 3.1–3.8, 7.5; design "C5: Verification" and "Testing Strategy →
 # AgentMemory isolation check"). It instantiates the repository overlay chain
-# for the two Darwin systems AgentMemory's overlay supports and asserts
-# iii-engine's pname, version, and platform set are unchanged. On
-# aarch64-darwin it also asserts agentmemory still carries its
+# for aarch64-darwin and asserts iii-engine's pname, version, and platform
+# set are unchanged. It also asserts agentmemory still carries its
 # iiiVersion/iiiRevision passthru metadata, that pkgs.iii and pkgs.iii-workers
 # are attributes and derivations distinct from pkgs.iii-engine, that no
 # engine or worker source URL or output hash is shared with iii-engine, that
 # neither new package leaks the AgentMemory iiiVersion/iiiRevision passthru
 # keys, and that the agentmemory-opencode-matrix check is still declared. The
-# x86_64-darwin package set is inspected for iii-engine metadata only:
-# pkgs.iii and pkgs.iii-workers intentionally throw there. The report embeds
+# report embeds
 # plain metadata only, with store-path context discarded, so the runCommand
 # depends on no derivation and nothing is built or fetched during evaluation.
 {
@@ -26,10 +24,10 @@
 }:
 let
   inherit (pkgs) lib;
-  # Systems the area's iii-engine overlay supports (3.3).
+  # Systems the root nixpkgs can evaluate. The iii-engine overlay still
+  # advertises x86_64-darwin, but nixpkgs 26.11 dropped that platform.
   engineSystems = [
     "aarch64-darwin"
-    "x86_64-darwin"
   ];
   # The only system where the new iii packages evaluate; the
   # overlay guard throws everywhere else (3.6).
