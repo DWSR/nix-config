@@ -62,6 +62,7 @@ final: _prev: {
     buildInputs = [
       final.curl
       final.openssl
+      final.sqlite
     ];
 
     nativeCheckInputs = [

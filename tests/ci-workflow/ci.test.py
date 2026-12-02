@@ -862,7 +862,7 @@ class WorkflowContractTests(unittest.TestCase):
             self.assertRegex(self.text, r"(?m)^  " + re.escape(job))
         self.assertIn("prek run --all-files", self.text)
         self.assertIn("gitleaks/gitleaks-action@v3.0.0", self.text)
-        self.assertIn("github/codeql-action/analyze@v4.39.4", self.text)
+        self.assertIn("github/codeql-action/analyze@v4.39.5", self.text)
         self.assertIn("if: github.event_name == 'push'", self.text)
         self.assertIn("nix flake check --no-build --show-trace --keep-going", self.text)
         self.assertIn(
