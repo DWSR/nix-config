@@ -21,6 +21,8 @@ import unittest
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 SCRIPT = REPO / "scripts" / "flake-scope.py"
+PLAN_SCRIPT = REPO / "scripts" / "ci-plan.py"
+ROOT_CHECKS = REPO / ".github" / "ci-root-checks.json"
 CI = REPO / ".github" / "workflows" / "ci.yml"
 FIXTURES = REPO / "tests" / "flake-layout" / "fixtures" / "scope"
 FLY_CHECKS = ["fly-app-consumer", "fly-app-image", "fly-app-module"]
@@ -205,6 +207,16 @@ def load_module():
 SCOPE = load_module()
 
 
+def load_plan_module():
+    spec = importlib.util.spec_from_file_location("ci_plan", PLAN_SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+CI_PLAN = load_plan_module()
+
+
 def load(path):
     return json.loads(pathlib.Path(path).read_text())
 
@@ -275,13 +287,34 @@ class ShellStep:
         self.root = pathlib.Path(self.temp.name)
         self.bin = self.root / "bin"
         self.bin.mkdir()
+        scripts = self.root / "scripts"
+        scripts.mkdir()
+        shutil.copy(PLAN_SCRIPT, scripts / PLAN_SCRIPT.name)
+        github = self.root / ".github"
+        github.mkdir()
+        shutil.copy(REPO / ".github" / "ci-root-checks.json",
+                    github / "ci-root-checks.json")
+        for area in (path.name for path in (REPO / "flakes").iterdir()
+                     if (path / "area.json").is_file()):
+            directory = self.root / "flakes" / area
+            directory.mkdir(parents=True)
+            (directory / "area.json").write_text('{"id": "%s"}\n' % area)
         git = self.bin / "git"
         git.write_text(
             "#!/usr/bin/env bash\n"
-            "if [[ ${1:-} == diff ]]; then\n"
-            '  [[ -z ${FAKE_GIT_DIFF:-} ]] || printf "%s\\n" "$FAKE_GIT_DIFF"\n'
-            "fi\n"
-            "exit 0\n"
+            "set -euo pipefail\n"
+            "case \"${1:-}\" in\n"
+            "  cat-file) exit 0 ;;\n"
+            "  merge-base)\n"
+            "    if [[ -n ${FAKE_GIT_MERGE_FAIL:-} ]]; then echo 'no common ancestor' >&2; exit 1; fi\n"
+            "    printf '%s\\n' \"${FAKE_GIT_MERGE_BASE:-${FAKE_GIT_BASE:-base}}\" ;;\n"
+            "  rev-parse) printf '%s\\n' \"${FAKE_GIT_REV_PARSE:-${FAKE_GIT_BASE:-base}}\" ;;\n"
+            "  diff)\n"
+            "    if [[ -n ${FAKE_GIT_DIFF_FILE:-} ]]; then cat \"$FAKE_GIT_DIFF_FILE\";\n"
+            "    elif [[ -n ${FAKE_GIT_DIFF:-} ]]; then printf '%s\\0' $FAKE_GIT_DIFF; fi\n"
+            "    ;;\n"
+            "  *) exit 0 ;;\n"
+            "esac\n"
         )
         git.chmod(0o755)
 
@@ -293,6 +326,8 @@ class ShellStep:
 
     def run(self, script, env=None):
         output = self.root / "github-output"
+        if output.exists():
+            output.unlink()
         environment = dict(os.environ)
         environment.update(
             {
@@ -627,6 +662,62 @@ class InventoryCrossCheckTests(unittest.TestCase):
                 for system, names in checks[area].items():
                     self.assertTrue(names, "%s %s" % (area, system))
 
+    def test_root_check_inventory_records_every_lane_and_filtered_name(self):
+        inventory = load(ROOT_CHECKS)
+        self.assertEqual(inventory["schemaVersion"], 1)
+        self.assertEqual(inventory["system"], "aarch64-darwin")
+        self.assertTrue(inventory["fullTriggers"])
+        self.assertIn("flake.lock", inventory["fullTriggers"])
+        self.assertIn(".github/**", inventory["fullTriggers"])
+        for lane in ("lima-config", "fly-shell"):
+            self.assertTrue(inventory["lanes"][lane]["triggers"])
+        pattern = re.compile(inventory["buildFilter"])
+        root = []
+        for name, entry in inventory["selectors"].items():
+            self.assertTrue(entry["owner"], name)
+            if entry["lane"] == "root":
+                root.append(name)
+                self.assertFalse(pattern.match(name), name)
+                self.assertTrue(entry["triggers"], name)
+            else:
+                self.assertTrue(entry["reason"], name)
+                self.assertTrue(pattern.match(name), name)
+        self.assertEqual(len(root), 62)
+        self.assertIn("sqlite-backup-verify-wiring", root)
+        self.assertIn("nixvim-config", root)
+        self.assertNotIn("lima-vm-config-validate", root)
+        # The full-mode build expression and the inventory filter must stay
+        # byte-identical, so full mode covers the captured build set.
+        self.assertIn(inventory["buildFilter"], CI.read_text())
+
+    def test_check_inventory_fails_by_name_on_drift(self):
+        inventory = load(ROOT_CHECKS)
+        live = sorted(inventory["selectors"])
+        with tempfile.TemporaryDirectory() as workdir:
+            live_path = pathlib.Path(workdir) / "live.json"
+            live_path.write_text(json.dumps(live))
+            result = subprocess.run(
+                [sys.executable, str(PLAN_SCRIPT), "check-inventory",
+                 "--inventory", str(ROOT_CHECKS), "--live", str(live_path)],
+                capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+            live_path.write_text(json.dumps(live + ["ghost-check"]))
+            missing = subprocess.run(
+                [sys.executable, str(PLAN_SCRIPT), "check-inventory",
+                 "--inventory", str(ROOT_CHECKS), "--live", str(live_path)],
+                capture_output=True, text=True)
+            self.assertNotEqual(missing.returncode, 0)
+            self.assertIn("ghost-check", missing.stderr)
+
+            live_path.write_text(json.dumps(live[:-1]))
+            extra = subprocess.run(
+                [sys.executable, str(PLAN_SCRIPT), "check-inventory",
+                 "--inventory", str(ROOT_CHECKS), "--live", str(live_path)],
+                capture_output=True, text=True)
+            self.assertNotEqual(extra.returncode, 0)
+            self.assertIn(live[-1], extra.stderr)
+
     def test_area_inventories_match_workflow_and_root_scope(self):
         checks, dag = workflow_area_inventory(CI.read_text())
         self.assertEqual(checks["fly"]["aarch64-linux"], FLY_CHECKS)
@@ -792,11 +883,12 @@ class WorkflowContractTests(unittest.TestCase):
             "ACTION": "opened",
             "LABELS": "",
             "PR_AUTHOR": "someone",
-            "STACK_POSITION": "1",
-            "STACK_SIZE": "1",
+            "STACK_POSITION": "",
+            "STACK_SIZE": "",
+            "STACK_PRESENT": "",
             "BASE_SHA": "base",
             "HEAD_SHA": "head",
-            "FAKE_GIT_DIFF": "",
+            "FAKE_GIT_DIFF": "flake/outputs.nix",
         }
         base.update(env)
         result, outputs = self.shell.run(step_run(self.text, "Plan jobs"), base)
@@ -814,47 +906,98 @@ class WorkflowContractTests(unittest.TestCase):
             "flake-check": "true",
             "lima-config": "true",
             "area": "true",
+            "nix-mode": "full",
         }
-        self.assertEqual(self.dispatch(), expected)
+        opened = self.dispatch()
+        for key, value in expected.items():
+            self.assertEqual(opened[key], value, key)
 
         labeled = self.dispatch(ACTION="labeled")
-        self.assertEqual(labeled["commit-count"], "true")
-        self.assertEqual(labeled["size"], "true")
-        for key in ("codeql", "prek", "gitleaks", "flake-check", "lima-config", "area"):
-            self.assertEqual(labeled[key], "false", key)
+        for key, value in expected.items():
+            self.assertEqual(labeled[key], value, key)
 
         overridden = self.dispatch(LABELS="Override: PR Size Check")
         self.assertEqual(overridden["size"], "false")
         self.assertEqual(overridden["flake-check"], "true")
+        self.assertEqual(overridden["nix-mode"], "full")
 
         stacked = self.dispatch(STACK_POSITION="3", STACK_SIZE="4")
         self.assertEqual(stacked["codeql"], "true")
+        self.assertEqual(stacked["prek"], "true")
+        self.assertEqual(stacked["gitleaks"], "true")
+        self.assertEqual(stacked["nix-mode"], "off")
         for key in ("flake-check", "lima-config", "area"):
             self.assertEqual(stacked[key], "false", key)
 
-        pushed = self.dispatch(EVENT_NAME="push", BASE_SHA="0" * 40)
+        stacked_tip = self.dispatch(STACK_POSITION="4", STACK_SIZE="4",
+                                    FAKE_GIT_DIFF=".kiro/specs/example/tasks.md")
+        self.assertEqual(stacked_tip["nix-mode"], "full")
+
+        pushed = self.dispatch(EVENT_NAME="push", BASE_SHA="a" * 40)
         self.assertEqual(pushed["commit-count"], "false")
         self.assertEqual(pushed["size"], "false")
         for key in ("codeql", "prek", "gitleaks", "flake-check", "lima-config", "area"):
             self.assertEqual(pushed[key], "true", key)
+        self.assertEqual(pushed["nix-mode"], "full")
 
         scheduled = self.dispatch(EVENT_NAME="schedule")
         self.assertEqual(scheduled["codeql"], "true")
         for key in ("commit-count", "size", "prek", "gitleaks", "flake-check",
                     "lima-config", "area", "auto-merge"):
             self.assertEqual(scheduled[key], "false", key)
+        self.assertEqual(scheduled["nix-mode"], "off")
 
         dependabot = self.dispatch(
             EVENT_NAME="pull_request_target", ACTION="", PR_AUTHOR="dependabot[bot]")
         self.assertEqual(dependabot["auto-merge"], "true")
         for key in ("codeql", "prek", "gitleaks", "flake-check", "lima-config", "area"):
             self.assertEqual(dependabot[key], "false", key)
+        self.assertEqual(dependabot["nix-mode"], "off")
 
     def test_kiro_only_skip_still_disables_codeql_and_area_lanes(self):
         outputs = self.dispatch(FAKE_GIT_DIFF=".kiro/specs/example/tasks.md")
         self.assertEqual(outputs["prek"], "true")
         for key in ("codeql", "gitleaks", "flake-check", "lima-config", "area"):
             self.assertEqual(outputs[key], "false", key)
+        self.assertEqual(outputs["nix-mode"], "off")
+
+    def test_dispatch_classifies_scoped_and_unknown_paths(self):
+        nixvim = self.dispatch(FAKE_GIT_DIFF="flakes/nixvim/plugins/example.nix")
+        self.assertEqual(nixvim["nix-mode"], "scoped")
+        self.assertEqual(json.loads(nixvim["plan"])["paths"],
+                         ["flakes/nixvim/plugins/example.nix"])
+
+        unknown = self.dispatch(FAKE_GIT_DIFF="untracked-mystery.bin")
+        self.assertEqual(unknown["nix-mode"], "full")
+        self.assertIn("not classified", json.loads(unknown["plan"])["reason"])
+
+        labeled = self.dispatch(ACTION="labeled",
+                                FAKE_GIT_DIFF="flakes/nixvim/plugins/example.nix")
+        self.assertEqual(labeled["nix-mode"], "scoped")
+        for key in ("codeql", "prek", "gitleaks", "flake-check", "area"):
+            self.assertEqual(labeled[key], "true", key)
+
+    def test_dispatch_rejects_unreliable_stack_and_diff(self):
+        for position, size in (("0", "4"), ("5", "4"), ("x", "4"), ("3", "")):
+            outputs = self.dispatch(STACK_POSITION=position, STACK_SIZE=size)
+            self.assertEqual(outputs["nix-mode"], "full", (position, size))
+        incomplete = self.dispatch(STACK_PRESENT="true")
+        self.assertEqual(incomplete["nix-mode"], "full")
+
+        missing = self.dispatch(FAKE_GIT_MERGE_FAIL="1")
+        self.assertEqual(missing["nix-mode"], "full")
+        self.assertIn("merge base", json.loads(missing["plan"])["reason"])
+
+    def test_dispatch_keeps_nul_delimited_paths_with_spaces_and_newlines(self):
+        with tempfile.TemporaryDirectory() as workdir:
+            paths = pathlib.Path(workdir) / "paths"
+            paths.write_bytes(b"flakes/nixvim/asset with space.md\0"
+                              b"flakes/nixvim/line\nbreak.md\0")
+            outputs = self.dispatch(FAKE_GIT_DIFF="", FAKE_GIT_DIFF_FILE=str(paths))
+        plan = json.loads(outputs["plan"])
+        self.assertEqual(plan["paths"],
+                         ["flakes/nixvim/asset with space.md", "flakes/nixvim/line\nbreak.md"])
+        self.assertEqual(outputs["nix-mode"], "scoped")
 
     def test_legacy_root_jobs_and_exclusions_remain(self):
         for job in ("dispatch:", "commit-count:", "size:", "auto-merge:", "prek:",
@@ -942,24 +1085,41 @@ class WorkflowContractTests(unittest.TestCase):
         return result
 
     @staticmethod
-    def planned(area=True):
+    def planned(mode="full"):
+        nix = str(mode != "off").lower()
         return {
             "commit-count": "true",
             "size": "true",
             "codeql": "true",
             "prek": "true",
             "gitleaks": "true",
-            "flake-check": "true",
-            "lima-config": "true",
-            "area": "true" if area else "false",
+            "flake-check": nix,
+            "lima-config": nix,
+            "area": nix,
+            "nix-mode": mode,
         }
 
-    def needs(self, results, planned=None):
-        needs = {"dispatch": {"result": "success", "outputs": planned or self.planned()}}
+    def scope(self, root_mode="full", area=True, lima=True, fly=True,
+              root_selectors=("nixvim-config",)):
+        include = [{"area": "nixvim", "system": "aarch64-darwin"}] if area else []
+        return {
+            "matrix": json.dumps({"include": include}),
+            "area-checks": str(area).lower(),
+            "root-mode": root_mode,
+            "root-selectors": json.dumps(list(root_selectors)),
+            "lima-config": str(lima).lower(),
+            "fly-shell": str(fly).lower(),
+        }
+
+    def needs(self, results, planned=None, scope=None):
+        plan = planned or self.planned()
+        needs = {"dispatch": {"result": "success", "outputs": plan}}
         for job in ("commit-count", "size", "analyze", "prek", "gitleaks",
                     "flake-check", "lima-config", "scope-matrix", "area-checks",
                     "fly-shell"):
             needs[job] = {"result": results.get(job, "skipped"), "outputs": {}}
+        if plan.get("nix-mode") in ("scoped", "full"):
+            needs["scope-matrix"]["outputs"] = scope or self.scope()
         return needs
 
     def test_shard_failure_propagates_to_the_required_result(self):
@@ -967,29 +1127,304 @@ class WorkflowContractTests(unittest.TestCase):
             "commit-count", "size", "analyze", "prek", "gitleaks", "flake-check",
             "lima-config", "scope-matrix", "area-checks", "fly-shell")}
         self.assertEqual(self.aggregate(self.needs(results)).returncode, 0)
-        failed = dict(results, **{"area-checks": "failure"})
-        result = self.aggregate(self.needs(failed))
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("area-checks", result.stdout + result.stderr)
+        for job in ("scope-matrix", "area-checks", "fly-shell", "flake-check"):
+            result = self.aggregate(self.needs(dict(results, **{job: "failure"})))
+            self.assertNotEqual(result.returncode, 0, job)
+            self.assertIn(job, result.stdout + result.stderr)
 
     def test_unavailable_shard_cannot_be_skipped_green(self):
         results = {job: "success" for job in (
             "commit-count", "size", "analyze", "prek", "gitleaks", "flake-check",
             "lima-config", "scope-matrix", "area-checks", "fly-shell")}
-        for missing in ("scope-matrix", "area-checks", "fly-shell"):
+        for missing in ("scope-matrix", "area-checks", "fly-shell", "flake-check",
+                        "lima-config"):
             result = self.aggregate(self.needs(dict(results, **{missing: "skipped"})))
             self.assertNotEqual(result.returncode, 0, missing)
             self.assertIn(missing, result.stdout + result.stderr)
 
-    def test_unplanned_jobs_may_skip_and_unplanned_failures_still_fail(self):
-        skipped = {job: "skipped" for job in (
+    def test_missing_or_invalid_planner_output_fails_the_required_result(self):
+        results = {job: "success" for job in (
             "commit-count", "size", "analyze", "prek", "gitleaks", "flake-check",
             "lima-config", "scope-matrix", "area-checks", "fly-shell")}
-        result = self.aggregate(self.needs(skipped, planned={"area": "false"}))
+        for key in ("matrix", "area-checks", "root-mode", "root-selectors",
+                    "lima-config", "fly-shell"):
+            scope = self.scope()
+            del scope[key]
+            result = self.aggregate(self.needs(results, scope=scope))
+            self.assertNotEqual(result.returncode, 0, key)
+            self.assertIn(key, result.stdout + result.stderr)
+        broken = self.scope()
+        broken["matrix"] = "{not json"
+        self.assertNotEqual(
+            self.aggregate(self.needs(results, scope=broken)).returncode, 0)
+
+    def test_unplanned_jobs_may_skip_and_unplanned_failures_still_fail(self):
+        skipped = {job: "skipped" for job in (
+            "flake-check", "lima-config", "scope-matrix", "area-checks", "fly-shell")}
+        skipped.update({job: "success" for job in (
+            "commit-count", "size", "analyze", "prek", "gitleaks")})
+        result = self.aggregate(self.needs(skipped, planned=self.planned("off")))
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        scoped_none = self.needs(
+            dict(skipped, **{"scope-matrix": "success"}), planned=self.planned("scoped"),
+            scope=self.scope(root_mode="none", area=False, lima=False, fly=False,
+                             root_selectors=()))
+        self.assertEqual(self.aggregate(scoped_none).returncode, 0)
         failed = dict(skipped, **{"gitleaks": "failure"})
         self.assertNotEqual(
-            self.aggregate(self.needs(failed, planned={"area": "false"})).returncode, 0)
+            self.aggregate(self.needs(failed, planned=self.planned("off"))).returncode, 0)
+
+
+def full_matrix_report(workdir, root=REPO, allow_fail=False):
+    checks, dag = workflow_area_inventory(CI.read_text())
+    checks_path = pathlib.Path(workdir) / "checks.json"
+    dag_path = pathlib.Path(workdir) / "dag.json"
+    report_path = pathlib.Path(workdir) / "matrix.json"
+    checks_path.write_text(json.dumps(checks))
+    dag_path.write_text(json.dumps(dag))
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "matrix", "--root", str(root),
+         "--checks", str(checks_path), "--dag", str(dag_path),
+         "--json", "--output", str(report_path)],
+        capture_output=True, text=True)
+    if result.returncode != 0 and not allow_fail:
+        raise AssertionError(result.stderr)
+    return load(report_path), dag_path
+
+
+class PlanTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.dir = pathlib.Path(self.temp.name)
+        self.report, self.dag = full_matrix_report(self.dir)
+
+    def plan(self, paths, mode="scoped", report=None):
+        plan_path = self.dir / "dispatch-plan.json"
+        report_path = self.dir / "plan-matrix.json"
+        plan_path.write_text(json.dumps({
+            "schemaVersion": 1, "mode": mode, "reason": "fixture",
+            "paths": paths,
+        }))
+        report_path.write_text(json.dumps(report or self.report))
+        result = subprocess.run(
+            [sys.executable, str(PLAN_SCRIPT), "plan",
+             "--root-checks", str(ROOT_CHECKS), "--plan", str(plan_path),
+             "--matrix", str(report_path), "--dag", str(self.dag)],
+            capture_output=True, text=True)
+        return result, json.loads(result.stdout) if result.stdout.strip() else None
+
+    def test_nixvim_only_keeps_two_area_rows_four_root_checks_and_no_lanes(self):
+        result, plan = self.plan(["flakes/nixvim/plugins/example.nix"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(plan["rowCount"], 2)
+        self.assertEqual({row["area"] for row in plan["matrix"]["include"]}, {"nixvim"})
+        self.assertEqual(plan["rootSelectors"], [
+            "nixvim-config", "nixvim-integration", "nixvim-smoke",
+            "nixvim-textobjects-keymaps",
+        ])
+        self.assertFalse(plan["limaConfig"])
+        self.assertFalse(plan["flyShell"])
+
+    def test_sdd_and_packages_select_their_dependents(self):
+        result, plan = self.plan(["flakes/sdd/scripts/kiro-spec/src/main.rs"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(plan["areas"]["selected"], ["pi", "sdd"])
+        self.assertEqual(plan["rowCount"], 4)
+
+        result, plan = self.plan(["flakes/packages/pkgs/example.nix"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        selected = set(plan["areas"]["selected"])
+        self.assertEqual(len(selected), 14)
+        self.assertNotIn("fly", selected)
+        self.assertNotIn("macos-desktop", selected)
+        self.assertEqual(plan["rowCount"], 27)
+
+    def test_area_local_lock_edit_selects_the_area_closure(self):
+        result, plan = self.plan(["flakes/nixvim/flake.lock"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual({row["area"] for row in plan["matrix"]["include"]}, {"nixvim"})
+        self.assertEqual(plan["rowCount"], 2)
+        self.assertIn("dependency-cooldown", plan["rootSelectors"])
+
+    def test_root_lock_and_flake_edits_fall_back_to_full(self):
+        for path in ("flake.lock", "flake.nix", "flake/outputs.nix"):
+            result, plan = self.plan([path])
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(plan["rowCount"], 30, path)
+            self.assertEqual(plan["rootMode"], "full", path)
+            self.assertEqual(len(plan["rootSelectors"]), 62, path)
+            self.assertTrue(plan["limaConfig"])
+            self.assertTrue(plan["flyShell"])
+
+    def test_unknown_path_and_broken_matrix_are_explicit(self):
+        result, plan = self.plan(["unclassified/blob.bin"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(plan["rowCount"], 30)
+        self.assertEqual(plan["fallback"], "unclassified path")
+
+        broken = json.loads(json.dumps(self.report))
+        broken["status"] = "fail"
+        broken["failures"] = ["area 'ghost': missing lock"]
+        result, _ = self.plan(["flakes/nixvim/plugins/example.nix"], report=broken)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("missing lock", result.stderr)
+
+    def test_fly_and_lima_lanes_do_not_select_area_rows(self):
+        result, plan = self.plan(["tests/fly-app/deploy.test.js"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(plan["rowCount"], 0)
+        self.assertTrue(plan["flyShell"])
+        self.assertFalse(plan["limaConfig"])
+
+        result, plan = self.plan(["checks/integration/lima.nix"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(plan["rowCount"], 0)
+        self.assertTrue(plan["limaConfig"])
+        self.assertIn("lima-vm-service", plan["rootSelectors"])
+
+        result, plan = self.plan(["flakes/fly/modules/fly-app.nix"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual({row["area"] for row in plan["matrix"]["include"]}, {"fly"})
+        self.assertTrue(plan["flyShell"])
+
+    def test_invalid_inventory_in_an_unselected_area_still_fails_planning(self):
+        with tempfile.TemporaryDirectory() as workdir:
+            repo = pathlib.Path(workdir) / "repo"
+            shutil.copytree(FIXTURES / "repo", repo)
+            (repo / "flakes" / "home-base" / "flake.lock").write_text("{not json\n")
+            report, dag = full_matrix_report(workdir, root=repo, allow_fail=True)
+        # The fixture only has two areas; force the failure to happen before
+        # the selected packages closure is filtered.
+        self.assertEqual(report["status"], "fail")
+        result, _ = self.plan(["flakes/packages/example.nix"], report=report)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("home-base", result.stderr)
+
+
+class GitHistoryTests(unittest.TestCase):
+    def setUp(self):
+        if shutil.which("git") is None:
+            self.skipTest("git is unavailable")
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = pathlib.Path(self.temp.name)
+        self.repo = self.root / "repo"
+        self.repo.mkdir()
+        self.git("init", "-q")
+        self.git("config", "user.email", "ci@example.invalid")
+        self.git("config", "user.name", "ci")
+        for area in area_directories():
+            directory = self.repo / "flakes" / area
+            directory.mkdir(parents=True)
+            (directory / "area.json").write_text('{"id": "%s"}\n' % area)
+        (self.repo / "flake").mkdir()
+        (self.repo / "flake" / "outputs.nix").write_text("{}\n")
+        (self.repo / "flake.nix").write_text("{}\n")
+        (self.repo / "flakes" / "nixvim" / "old.nix").write_text("{}\n")
+        self.commit("base")
+        self.base = self.rev("HEAD")
+        self.main = self.git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+
+        self.git("checkout", "-q", "-b", "feature")
+        (self.repo / "flakes" / "nixvim" / "new.nix").write_text("{}\n")
+        self.commit("nixvim")
+        self.head = self.rev("HEAD")
+
+        self.git("checkout", "-q", self.main)
+        (self.repo / "flake" / "outputs.nix").write_text("{ root = true; }\n")
+        self.commit("advance main")
+        self.advanced = self.rev("HEAD")
+        self.report, self.report_dag = full_matrix_report(self.root)
+
+    def git(self, *args):
+        env = dict(
+            os.environ,
+            GIT_CONFIG_NOSYSTEM="1",
+            GIT_CONFIG_GLOBAL=os.devnull,
+            GIT_AUTHOR_NAME="ci",
+            GIT_AUTHOR_EMAIL="ci@example.invalid",
+            GIT_COMMITTER_NAME="ci",
+            GIT_COMMITTER_EMAIL="ci@example.invalid",
+        )
+        return subprocess.run(
+            ["git", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", *args],
+            cwd=self.repo, check=True, capture_output=True, text=True, env=env)
+
+    def rev(self, revision):
+        return self.git("rev-parse", revision).stdout.strip()
+
+    def commit(self, message):
+        self.git("add", "-A")
+        self.git("commit", "-q", "--no-verify", "-m", message)
+
+    def dispatch(self, base, head, merge=""):
+        output = self.root / "github-output"
+        env = dict(os.environ, GITHUB_OUTPUT=str(output))
+        result = subprocess.run(
+            [sys.executable, str(PLAN_SCRIPT), "dispatch",
+             "--repo", str(self.repo), "--root-checks", str(ROOT_CHECKS),
+             "--event", "pull_request", "--action", "opened",
+             "--base-sha", base, "--head-sha", head, "--merge-sha", merge,
+             "--github-output", str(output)],
+            capture_output=True, text=True, env=env, cwd=self.repo)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        outputs = {}
+        for line in output.read_text().splitlines():
+            key, _, value = line.partition("=")
+            outputs[key] = value
+        return json.loads(outputs["plan"])
+
+    def test_merge_base_not_pr_base_is_diffed(self):
+        payload = self.dispatch(self.advanced, self.head)
+        self.assertEqual(payload["mode"], "scoped")
+        self.assertEqual(payload["paths"], ["flakes/nixvim/new.nix"])
+        plan_path = self.root / "dispatch-plan.json"
+        matrix = self.root / "matrix.json"
+        plan_path.write_text(json.dumps(payload))
+        matrix.write_text(json.dumps(self.report))
+        result = subprocess.run(
+            [sys.executable, str(PLAN_SCRIPT), "plan",
+             "--root-checks", str(ROOT_CHECKS), "--plan", str(plan_path),
+             "--matrix", str(matrix), "--dag", str(self.report_dag)],
+            capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        plan = json.loads(result.stdout)
+        self.assertEqual(plan["rowCount"], 2)
+        self.assertEqual({row["area"] for row in plan["matrix"]["include"]}, {"nixvim"})
+        self.assertEqual(len(plan["rootSelectors"]), 4)
+        self.assertFalse(plan["flyShell"])
+        self.assertFalse(plan["limaConfig"])
+
+    def test_rename_deletion_and_whitespace_paths_select_every_owner(self):
+        self.git("checkout", "-q", "-b", "rename", self.base)
+        self.git("mv", "flakes/nixvim/old.nix", "flakes/sdd/moved.nix")
+        self.commit("rename")
+        plan = self.dispatch(self.base, self.rev("HEAD"))
+        self.assertEqual(sorted(plan["paths"]),
+                         ["flakes/nixvim/old.nix", "flakes/sdd/moved.nix"])
+
+        self.git("checkout", "-q", "-b", "odd", self.base)
+        try:
+            (self.repo / "flakes" / "nixvim" / "asset with space.md").write_text("x\n")
+            (self.repo / "flakes" / "nixvim" / "line\nbreak.md").write_text("x\n")
+        except OSError as error:
+            self.skipTest("filesystem rejects the test filename: %s" % error)
+        self.commit("odd names")
+        plan = self.dispatch(self.base, self.rev("HEAD"))
+        self.assertIn("flakes/nixvim/asset with space.md", plan["paths"])
+        self.assertIn("flakes/nixvim/line\nbreak.md", plan["paths"])
+
+    def test_synthetic_merge_only_change_is_included(self):
+        self.git("checkout", "-q", self.main)
+        self.git("merge", "--no-ff", "--no-commit", "feature")
+        (self.repo / "flake" / "merge-only.nix").write_text("{}\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "merge")
+        merge = self.rev("HEAD")
+        plan = self.dispatch(self.advanced, self.head, merge)
+        self.assertIn("flake/merge-only.nix", plan["paths"])
+        self.assertEqual(plan["mode"], "full")
 
 
 if __name__ == "__main__":

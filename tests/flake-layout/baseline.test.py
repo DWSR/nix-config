@@ -193,15 +193,37 @@ class CommittedBaselineTests(unittest.TestCase):
     def test_baseline_records_the_area_ci_lanes_and_native_blockers(self):
         ci = self.baseline["ci"]
         dispatch = next(lane for lane in ci["lanes"] if lane["id"] == "dispatch")
-        self.assertIn("area", dispatch["outputs"])
+        for output in ("area", "nix-mode", "nix-reason", "plan"):
+            self.assertIn(output, dispatch["outputs"])
+        self.assertIn("ci-plan.py", dispatch["planner"])
         lanes = {lane["id"]: lane for lane in ci["lanes"]}
         self.assertTrue({"scope-matrix", "area-checks", "fly-shell", "result"} <= set(lanes))
         self.assertEqual(lanes["area-checks"]["runner"], "${{ matrix.runner }}")
         self.assertIn("--impure", lanes["area-checks"]["platformGuard"])
+        self.assertIn("scope-matrix area-checks", lanes["area-checks"]["condition"])
         self.assertEqual(lanes["fly-shell"]["runner"], "ubuntu-24.04-arm")
+        self.assertIn("fly-app-generator", lanes["fly-shell"]["command"])
+        self.assertIn("deploy-*", lanes["fly-shell"]["command"])
+        self.assertIn("flake-scope.py matrix", lanes["scope-matrix"]["command"])
+        self.assertIn("ci-plan.py plan", lanes["scope-matrix"]["command"])
+        for output in ("matrix", "area-checks", "root-mode", "root-selectors",
+                       "lima-config", "fly-shell"):
+            self.assertIn(output, lanes["scope-matrix"]["outputs"])
+        self.assertIn("root-mode", lanes["flake-check"]["condition"])
+        self.assertIn("check-inventory", lanes["flake-check"]["inventoryCheck"])
+        self.assertIn("root-selectors", lanes["flake-check"]["scopedBuild"])
+        self.assertIn("scope-matrix lima-config", lanes["lima-config"]["condition"])
+        self.assertIn("scope-matrix fly-shell", lanes["fly-shell"]["condition"])
+        self.assertIn("scope-matrix", lanes["result"]["condition"])
+        self.assertTrue(any("merge base" in gate for gate in ci["gates"]))
+        self.assertTrue(any("root check" in gate or "ci-root-checks" in gate
+                            for gate in ci["gates"]))
         blockers = {blocker["id"]: blocker for blocker in self.baseline["runnerBlockers"]}
         self.assertIn("x86_64-darwin-native-runner", blockers)
         self.assertIn("aarch64-linux-native-runner", blockers)
+        self.assertIn("ci-rollout-evidence", blockers)
+        self.assertIn("ci-required-result-ruleset", blockers)
+        self.assertIn("Required result", blockers["ci-required-result-ruleset"]["reason"])
         self.assertIn("no x86_64-darwin lane", blockers["x86_64-darwin-native-runner"]["reason"])
         self.assertIn("ubuntu-24.04-arm", blockers["aarch64-linux-native-runner"]["reason"])
 

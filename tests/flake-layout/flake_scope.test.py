@@ -506,6 +506,26 @@ class FlakeScopeTests(unittest.TestCase):
         self.assertNotIn("root evaluation lane covers", reason)
         self.assertNotIn("area pass", reason)
 
+    def test_matrix_area_filter_keeps_full_inventory_validation(self):
+        report = SCOPE.matrix_rows(self.repo, checks=self.checks, dag=self.dag)
+        filtered = SCOPE.filter_matrix_report(report, ["home-base"])
+        self.assertEqual({row["area"] for row in filtered["include"]}, {"home-base"})
+        self.assertEqual(filtered["selection"], {"areas": ["home-base"], "rows": 2})
+        with self.assertRaises(ValueError):
+            SCOPE.filter_matrix_report(report, ["ghost"])
+
+        lock = self.area_lock("home-base")
+        lock["nodes"]["nixpkgs"]["locked"]["rev"] = "unselected-drift-rev"
+        self.save_area_lock("home-base", lock)
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "matrix", "--root", str(self.repo),
+             "--checks", str(FIXTURES / "checks.json"),
+             "--dag", str(FIXTURES / "dag.json"), "--areas", "packages", "--json"],
+            capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("home-base", result.stderr)
+        self.assertEqual(json.loads(result.stdout)["include"], [])
+
     def test_manifest_coverage_rule_names_every_uncovered_area(self):
         uncovered = ("version: 2\nupdates:\n  - package-ecosystem: nix\n    directory: /\n"
                      "    cooldown:\n      default-days: 7\n")

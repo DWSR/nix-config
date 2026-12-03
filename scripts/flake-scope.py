@@ -583,6 +583,24 @@ def matrix_output(report):
     return {"include": report["include"]}
 
 
+def filter_matrix_report(report, areas):
+    """Return a copy with only the requested area rows.
+
+    The full report must already have passed validation; this only selects
+    rows so a caller never filters away an inventory failure.
+    """
+    wanted = {area for area in areas if area}
+    known = {row.get("area") for row in report.get("include", [])}
+    unknown = sorted(wanted - known)
+    if unknown:
+        raise ValueError("unknown area(s): %s" % ", ".join(unknown))
+    filtered = json.loads(json.dumps(report))
+    filtered["include"] = [row for row in report.get("include", [])
+                           if row.get("area") in wanted]
+    filtered["selection"] = {"areas": sorted(wanted), "rows": len(filtered["include"])}
+    return filtered
+
+
 def finish_report(root, systems, areas, failures, checked):
     return {"schemaVersion": SCHEMA_VERSION, "status": "pass" if not failures else "fail",
             "root": str(root), "systems": list(systems), "areas": areas,
@@ -739,6 +757,8 @@ def main(argv=None):
                         "aarch64-linux=ubuntu-24.04-arm")
     matrix.add_argument("--lanes", help="JSON selector lane mapping {area: lane}")
     matrix.add_argument("--exceptions", help="JSON documented no-row systems {system: reason}")
+    matrix.add_argument("--areas",
+                        help="comma-separated area IDs to keep after full inventory validation")
     matrix.add_argument("--json", action="store_true",
                         help="print the full report instead of the strategy.matrix object")
     matrix.add_argument("--output", help="write the full JSON report here")
@@ -771,6 +791,13 @@ def main(argv=None):
         lanes=read_json(args.lanes) if args.lanes else None,
         exceptions=read_json(args.exceptions) if args.exceptions else None,
     )
+    if report["status"] == "pass" and args.areas:
+        try:
+            report = filter_matrix_report(
+                report, [part.strip() for part in args.areas.split(",") if part.strip()])
+        except ValueError as error:
+            report = {"schemaVersion": SCHEMA_VERSION, "status": "fail",
+                      "include": [], "exceptions": [], "failures": [str(error)]}
     if args.output:
         pathlib.Path(args.output).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
     if report["status"] != "pass":

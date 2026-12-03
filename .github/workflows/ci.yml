@@ -34,6 +34,9 @@ jobs:
       flake-check: ${{ steps.plan.outputs.flake-check }}
       lima-config: ${{ steps.plan.outputs.lima-config }}
       area: ${{ steps.plan.outputs.area }}
+      nix-mode: ${{ steps.plan.outputs.nix-mode }}
+      nix-reason: ${{ steps.plan.outputs.nix-reason }}
+      plan: ${{ steps.plan.outputs.plan }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
@@ -50,86 +53,13 @@ jobs:
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           STACK_POSITION: ${{ github.event.pull_request.stack.position }}
           STACK_SIZE: ${{ github.event.pull_request.stack.size }}
+          STACK_PRESENT: ${{ github.event.pull_request.stack != null }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          MERGE_SHA: ${{ github.event_name == 'pull_request' && github.sha || '' }}
         run: |
           set -euo pipefail
-
-          pr_default=false
-          commit_count=false
-          size=false
-          kiro_only=false
-          codeql=false
-          auto_merge=false
-          prek=false
-          gitleaks=false
-          flake_check=false
-          lima_config=false
-          area=false
-
-          if [[ "$EVENT_NAME" == "pull_request" ]]; then
-            case "$ACTION" in
-              opened|synchronize|reopened)
-                pr_default=true
-                ;;
-            esac
-            case "$ACTION" in
-              opened|synchronize|reopened|labeled|unlabeled)
-                commit_count=true
-                ;;
-            esac
-            if [[ "$commit_count" == "true" && ",${LABELS}," != *",Override: PR Size Check,"* ]]; then
-              size=true
-            fi
-          fi
-
-          if [[ "$EVENT_NAME" == "pull_request" || "$EVENT_NAME" == "pull_request_target" || "$EVENT_NAME" == "push" ]]; then
-            if [[ -n "${BASE_SHA:-}" && "$BASE_SHA" != "0000000000000000000000000000000000000000" ]]; then
-              git fetch --no-tags --depth=1 origin "$BASE_SHA" 2>/dev/null || true
-              changed="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" 2>/dev/null || true)"
-              if [[ -n "$changed" ]] && ! printf '%s\n' "$changed" | grep -qv '^\.kiro/'; then
-                kiro_only=true
-              fi
-            fi
-          fi
-
-          stack_ok=true
-          if [[ -n "${STACK_POSITION:-}" && -n "${STACK_SIZE:-}" ]]; then
-            if (( STACK_POSITION > 2 && STACK_POSITION != STACK_SIZE )); then
-              stack_ok=false
-            fi
-          fi
-
-          if [[ "$pr_default" == "true" || "$EVENT_NAME" == "push" ]]; then
-            prek=true
-            if [[ "$kiro_only" != "true" ]]; then
-              codeql=true
-              gitleaks=true
-              if [[ "$stack_ok" == "true" ]]; then
-                flake_check=true
-                lima_config=true
-                area=true
-              fi
-            fi
-          fi
-          if [[ "$EVENT_NAME" == "schedule" ]]; then
-            codeql=true
-          fi
-          if [[ "$EVENT_NAME" == "pull_request_target" && "$kiro_only" != "true" && "$PR_AUTHOR" == "dependabot[bot]" ]]; then
-            auto_merge=true
-          fi
-
-          {
-            echo "commit-count=$commit_count"
-            echo "size=$size"
-            echo "codeql=$codeql"
-            echo "auto-merge=$auto_merge"
-            echo "prek=$prek"
-            echo "gitleaks=$gitleaks"
-            echo "flake-check=$flake_check"
-            echo "lima-config=$lima_config"
-            echo "area=$area"
-          } >> "$GITHUB_OUTPUT"
+          python3 scripts/ci-plan.py dispatch --github-output "$GITHUB_OUTPUT"
 
   commit-count:
     name: Fail if PR contains more than one commit
@@ -298,8 +228,8 @@ jobs:
 
   flake-check:
     name: nix flake check
-    needs: dispatch
-    if: needs.dispatch.outputs.flake-check == 'true'
+    needs: [dispatch, scope-matrix]
+    if: needs.dispatch.outputs.nix-mode != 'off' && needs.scope-matrix.outputs.root-mode != 'none'
     runs-on: macos-latest
     # `actions: write` is required by the cache action's purge feature.
     permissions:
@@ -356,23 +286,42 @@ jobs:
           echo 'build-users-group =' | sudo tee -a /etc/nix/nix.conf
           sudo launchctl kickstart -k system/org.nixos.nix-daemon
 
+      - name: Check root check inventory
+        run: |
+          # Names only: this must not force unrelated derivations.
+          nix eval --json .#checks.aarch64-darwin --apply builtins.attrNames \
+            > "$RUNNER_TEMP/live-checks.json"
+          python3 scripts/ci-plan.py check-inventory --live "$RUNNER_TEMP/live-checks.json"
+
       - name: Run flake checks
+        env:
+          ROOT_MODE: ${{ needs.scope-matrix.outputs.root-mode }}
+          ROOT_SELECTORS: ${{ needs.scope-matrix.outputs.root-selectors }}
         run: |
           # Building opencode cold takes over two hours; limactl refuses
           # root and fabro's validate check races build-dir cleanup. Gate
           # the remaining checks' builds while still evaluating every check.
           # The `prek` workflow already runs the formatting and pre-commit
           # hooks, so the flake-check job must not duplicate them.
-          # shellcheck disable=SC2016
-          attrs=$(nix eval --raw .#checks.aarch64-darwin --apply 'attrs:
-            let
-              names = builtins.filter
-                (name: !(builtins.match "^(opencode|agentmemory-opencode|lima-vm-config-validate|fabro-workflows-validate|formatting|pre-commit-check).*" name != null))
-                (builtins.attrNames attrs);
-            in
-            builtins.concatStringsSep " " (map (name: ".#checks.aarch64-darwin.${name}") names)')
-          # shellcheck disable=SC2086
-          nix build --no-link --keep-going $attrs
+          if [[ "$ROOT_MODE" == "full" ]]; then
+            # shellcheck disable=SC2016
+            attrs=$(nix eval --raw .#checks.aarch64-darwin --apply 'attrs:
+              let
+                names = builtins.filter
+                  (name: !(builtins.match "^(opencode|agentmemory-opencode|lima-vm-config-validate|fabro-workflows-validate|formatting|pre-commit-check).*" name != null))
+                  (builtins.attrNames attrs);
+              in
+              builtins.concatStringsSep " " (map (name: ".#checks.aarch64-darwin.${name}") names)')
+            # shellcheck disable=SC2086
+            nix build --no-link --keep-going $attrs
+          else
+            python3 -c 'import json, os; print("\n".join(json.loads(os.environ["ROOT_SELECTORS"])))' \
+              > "$RUNNER_TEMP/root-selectors"
+            while IFS= read -r check; do
+              [[ -n "$check" ]] || continue
+              nix build --no-link ".#checks.aarch64-darwin.${check}"
+            done < "$RUNNER_TEMP/root-selectors"
+          fi
 
       # Pull requests only need the filtered build above; the full flake
       # output evaluation and IFD materialization are a main-only gate.
@@ -394,8 +343,8 @@ jobs:
   # daemon to run builds as root, so Lima validation runs in its own job.
   lima-config:
     name: Validate Lima config
-    needs: dispatch
-    if: needs.dispatch.outputs.lima-config == 'true'
+    needs: [dispatch, scope-matrix]
+    if: needs.scope-matrix.outputs.lima-config == 'true'
     runs-on: macos-latest
     timeout-minutes: 30
 
@@ -421,11 +370,16 @@ jobs:
   scope-matrix:
     name: Plan area matrix
     needs: dispatch
-    if: needs.dispatch.outputs.area == 'true'
+    if: needs.dispatch.outputs.nix-mode != 'off'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
+      area-checks: ${{ steps.matrix.outputs.area-checks }}
+      root-mode: ${{ steps.matrix.outputs.root-mode }}
+      root-selectors: ${{ steps.matrix.outputs.root-selectors }}
+      lima-config: ${{ steps.matrix.outputs.lima-config }}
+      fly-shell: ${{ steps.matrix.outputs.fly-shell }}
     env:
       AREA_CHECKS: |
         {
@@ -718,14 +672,26 @@ jobs:
 
       - name: Derive area matrix
         id: matrix
+        env:
+          NIX_MODE: ${{ needs.dispatch.outputs.nix-mode }}
+          PLAN_PAYLOAD: ${{ needs.dispatch.outputs.plan }}
         run: |
           set -euo pipefail
           printf '%s\n' "$AREA_CHECKS" > "$RUNNER_TEMP/area-checks.json"
           printf '%s\n' "$AREA_DAG" > "$RUNNER_TEMP/area-dag.json"
-          matrix="$(python3 scripts/flake-scope.py matrix --root . \
+          printf '%s' "$PLAN_PAYLOAD" > "$RUNNER_TEMP/dispatch-plan.json"
+          # The complete inventory is validated before any row is filtered.
+          python3 scripts/flake-scope.py matrix --root . \
             --checks "$RUNNER_TEMP/area-checks.json" \
-            --dag "$RUNNER_TEMP/area-dag.json")"
-          echo "matrix=${matrix}" >> "$GITHUB_OUTPUT"
+            --dag "$RUNNER_TEMP/area-dag.json" \
+            --json --output "$RUNNER_TEMP/full-matrix.json" >/dev/null
+          python3 scripts/ci-plan.py plan \
+            --root-checks .github/ci-root-checks.json \
+            --plan "$RUNNER_TEMP/dispatch-plan.json" \
+            --matrix "$RUNNER_TEMP/full-matrix.json" \
+            --dag "$RUNNER_TEMP/area-dag.json" \
+            --output "$RUNNER_TEMP/plan.json" \
+            --github-output "$GITHUB_OUTPUT" >/dev/null
 
   # Independent of the legacy root flake-check: each area builds its own checks
   # from its own lock on its declared native runner. The platform guard fails
@@ -733,10 +699,11 @@ jobs:
   area-checks:
     # The `lane` and `flake` matrix fields are informational for this job
     # today; the build command is derived from `area` and `system`, and they
-    # are retained for per-lane dispatch when a second lane is added.
+    # are retained for per-lane dispatch when a second lane is added. Gate at
+    # the job level before fromJSON expands an empty or unplanned matrix.
     name: area ${{ matrix.area }} (${{ matrix.system }})
     needs: [dispatch, scope-matrix]
-    if: needs.dispatch.outputs.area == 'true'
+    if: needs.scope-matrix.outputs.area-checks == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     permissions:
@@ -829,7 +796,7 @@ jobs:
     # isolation for those harnesses.
     name: Fly runtime shell (aarch64-linux)
     needs: [dispatch, scope-matrix]
-    if: needs.dispatch.outputs.area == 'true'
+    if: needs.scope-matrix.outputs.fly-shell == 'true'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 120
     permissions:
@@ -873,6 +840,19 @@ jobs:
           export FLY_APP_PUBLISH_NIX="$FLY_APP_PUBLISH_SCRIPT"
           export FLY_APP_RECONCILE_NIX="$FLY_APP_RECONCILE_SCRIPT"
           nix build --no-link 'path:.?dir=flakes/fly#packages.aarch64-linux.fly-app-deploy'
+          # Exercise the root generator and every real deploy-* app program,
+          # not only the stub harness, so fly-apps/ changes cover production
+          # declarations.
+          nix eval --raw '.#checks.aarch64-linux.fly-app-generator.drvPath' >/dev/null
+          nix eval --json '.#apps.aarch64-linux' --apply 'attrs:
+            builtins.filter (name: builtins.match "deploy-.*" name != null)
+              (builtins.attrNames attrs)' \
+            | python3 -c 'import json, sys; print("\n".join(json.load(sys.stdin)))' \
+            > "$RUNNER_TEMP/deploy-apps"
+          while IFS= read -r app; do
+            [[ -n "$app" ]] || continue
+            nix eval --raw ".#apps.aarch64-linux.${app}.program" >/dev/null
+          done < "$RUNNER_TEMP/deploy-apps"
           nix shell --impure --expr '
             let
               flake = builtins.getFlake (toString ./.);
@@ -923,21 +903,79 @@ jobs:
               print("::error::required result: dispatch ended %s" % dispatch.get("result"))
               sys.exit(1)
           outputs = dispatch.get("outputs") or {}
-          required = {
-              "commit-count": "commit-count",
-              "size": "size",
-              "analyze": "codeql",
-              "prek": "prek",
-              "gitleaks": "gitleaks",
-              "flake-check": "flake-check",
-              "lima-config": "lima-config",
-              "scope-matrix": "area",
-              "area-checks": "area",
-              "fly-shell": "area",
-          }
+          mode = str(outputs.get("nix-mode", "off")).strip()
+          plan_outputs = (needs.get("scope-matrix") or {}).get("outputs") or {}
           failures = []
-          for job, output in required.items():
-              planned = str(outputs.get(output, "false")).strip().lower() == "true"
+
+          def flag(value):
+              return str(value).strip().lower() == "true"
+
+          def parse_json(name, value, kind):
+              try:
+                  parsed = json.loads(value)
+              except (TypeError, ValueError):
+                  failures.append("scope-matrix output %r is not valid JSON" % name)
+                  return None
+              if not isinstance(parsed, kind):
+                  failures.append("scope-matrix output %r is not a %s"
+                                  % (name, "list" if kind is list else "object"))
+                  return None
+              return parsed
+
+          root_mode, root_selectors = "none", []
+          lima_planned = fly_planned = area_planned = False
+          if mode in ("scoped", "full"):
+              scope = needs.get("scope-matrix") or {}
+              if scope.get("result") != "success":
+                  failures.append("scope-matrix was required for nix-mode=%s but ended %s"
+                                  % (mode, scope.get("result")))
+              else:
+                  if "area-checks" not in plan_outputs:
+                      failures.append("scope-matrix output 'area-checks' is missing")
+                  matrix = parse_json("matrix", plan_outputs.get("matrix"), dict)
+                  if isinstance(matrix, dict):
+                      include = matrix.get("include")
+                      if not isinstance(include, list):
+                          failures.append("scope-matrix output 'matrix' has no include list")
+                      else:
+                          area_planned = bool(include) if flag(plan_outputs.get("area-checks")) else False
+                          if "area-checks" in plan_outputs and flag(plan_outputs.get("area-checks")) != bool(include):
+                              failures.append("scope-matrix area-checks does not match the matrix")
+                  root_selectors = parse_json(
+                      "root-selectors", plan_outputs.get("root-selectors"), list)
+                  root_mode = str(plan_outputs.get("root-mode", "")).strip()
+                  if root_mode not in ("none", "scoped", "full"):
+                      failures.append("scope-matrix root-mode is invalid: %r" % root_mode)
+                  elif isinstance(root_selectors, list):
+                      if root_mode == "none" and root_selectors:
+                          failures.append("scope-matrix root-mode is none but selectors were published")
+                      if root_mode in ("scoped", "full") and not root_selectors:
+                          failures.append("scope-matrix root-mode %s but no selectors were published"
+                                          % root_mode)
+                  if flag(plan_outputs.get("lima-config")):
+                      lima_planned = True
+                  elif str(plan_outputs.get("lima-config", "")).strip().lower() != "false":
+                      failures.append("scope-matrix lima-config is invalid or missing")
+                  if flag(plan_outputs.get("fly-shell")):
+                      fly_planned = True
+                  elif str(plan_outputs.get("fly-shell", "")).strip().lower() != "false":
+                      failures.append("scope-matrix fly-shell is invalid or missing")
+          elif mode != "off":
+              failures.append("dispatch nix-mode is invalid: %r" % mode)
+
+          required = {
+              "commit-count": flag(outputs.get("commit-count")),
+              "size": flag(outputs.get("size")),
+              "analyze": flag(outputs.get("codeql")),
+              "prek": flag(outputs.get("prek")),
+              "gitleaks": flag(outputs.get("gitleaks")),
+              "scope-matrix": mode in ("scoped", "full"),
+              "flake-check": mode in ("scoped", "full") and root_mode != "none",
+              "lima-config": lima_planned,
+              "area-checks": area_planned,
+              "fly-shell": fly_planned,
+          }
+          for job, planned in required.items():
               entry = needs.get(job)
               if not isinstance(entry, dict):
                   failures.append("required job %r is missing from the result graph" % job)
