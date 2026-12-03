@@ -21,6 +21,10 @@ in
     device = "nodev";
     efiSupport = true;
     efiInstallAsRemovable = true;
+    # The Lima ESP is only 249 MiB and GRUB copies a kernel plus initrd per
+    # generation into /boot/kernels. Keep the menu and copies to the current
+    # and previous generations so a deploy cannot fill the ESP.
+    configurationLimit = 2;
   };
   fileSystems."/" = {
     device = "/dev/disk/by-label/nixos";
@@ -78,10 +82,14 @@ in
     };
   };
 
-  # Keep SSH closed globally while permitting Lima's host-agent on eth0 and
-  # remote build clients on the Tailscale interface.
+  # Keep SSH closed globally while permitting Lima's host-agent on the instance
+  # NIC and remote build clients on the Tailscale interface. The nixos-lima
+  # image renames the NIC to eth0 during first-boot cloud-init; once the custom
+  # configuration takes over, the kernel's predictable name (enp0s1 on vz) is
+  # what the firewall sees, so both names must be allowed.
   networking.firewall.interfaces = {
     eth0.allowedTCPPorts = [ 22 ];
+    enp0s1.allowedTCPPorts = [ 22 ];
     "${config.services.tailscale.interfaceName}".allowedTCPPorts = [ 22 ];
   };
 

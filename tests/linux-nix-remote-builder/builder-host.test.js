@@ -88,6 +88,7 @@ function evalBuilder(extraModule = null) {
       sshFirewall = {
         globalAllowedTCPPorts = cfg.networking.firewall.allowedTCPPorts;
         limaAllowedTCPPorts = cfg.networking.firewall.interfaces.eth0.allowedTCPPorts;
+        limaPredictableAllowedTCPPorts = cfg.networking.firewall.interfaces.enp0s1.allowedTCPPorts;
         tailscaleInterface = cfg.services.tailscale.interfaceName;
         tailscaleAllowedTCPPorts = cfg.networking.firewall.interfaces."\${cfg.services.tailscale.interfaceName}".allowedTCPPorts;
       };
@@ -120,6 +121,7 @@ function evalBuilder(extraModule = null) {
         device = cfg.fileSystems."/boot".device;
         fsType = cfg.fileSystems."/boot".fsType;
       };
+      grubConfigurationLimit = cfg.boot.loader.grub.configurationLimit;
       # The portable host must not depend on the personal host's Lima modules.
       hasLimaVM = cfg.virtualisation ? limaVM;
       hasLimaMacGuest = cfg.virtualisation ? limaMacGuest;
@@ -193,6 +195,7 @@ test('Lima EFI system partition stays mounted for future system switches', () =>
     device: '/dev/disk/by-label/ESP',
     fsType: 'vfat',
   });
+  assert.equal(cfg.grubConfigurationLimit, 2, 'the small Lima ESP must keep only the current and previous generations');
 });
 
 test('SSH authorization and host identity are delivered outside the Nix store', () => {
@@ -202,6 +205,7 @@ test('SSH authorization and host identity are delivered outside the Nix store', 
   assert.equal(cfg.ssh.openFirewall, false);
   assert.ok(!cfg.sshFirewall.globalAllowedTCPPorts.includes(22), 'SSH must not be opened globally');
   assert.ok(cfg.sshFirewall.limaAllowedTCPPorts.includes(22), 'Lima host-agent SSH must be allowed on eth0');
+  assert.ok(cfg.sshFirewall.limaPredictableAllowedTCPPorts.includes(22), 'Lima host-agent SSH must be allowed on the predictable NIC name');
   assert.equal(cfg.sshFirewall.tailscaleInterface, 'tailscale0');
   assert.ok(cfg.sshFirewall.tailscaleAllowedTCPPorts.includes(22), 'remote-builder SSH must be allowed on Tailscale');
   assert.deepEqual(cfg.ssh.hostKeys, [

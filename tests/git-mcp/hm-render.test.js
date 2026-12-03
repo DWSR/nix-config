@@ -23,6 +23,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
+const { fixturePath } = require('../../flakes/mcp/tests/git-mcp/nix-prelude.js');
+
 const repoRoot = path.resolve(__dirname, '../..');
 const compositionPath = path.join(repoRoot, 'flake', 'outputs.nix');
 const GIT_MCP_BINDING = '      git-mcp =\n        pkgs.runCommand "git-mcp"';
@@ -135,20 +137,6 @@ function nixEvalJson(expr) {
       maxBuffer: 64 * 1024 * 1024,
     },
   ));
-}
-
-function nixBuildOutPath(expr) {
-  return childProcess.execFileSync(
-    'nix',
-    ['build', '--no-link', '--print-out-paths', '--impure', '--expr', expr],
-    {
-      cwd: repoRoot,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: NIX_COMMAND_TIMEOUT_MS,
-      maxBuffer: 64 * 1024 * 1024,
-    },
-  ).trim();
 }
 
 function nixEvalFailure(expr) {
@@ -351,12 +339,6 @@ function enabledSigningFixtureExpr(overrides = {}) {
   `;
 }
 
-function enabledSigningFixtureSignerPackageExpr() {
-  return `${signingFixtureBaseExpr()}
-    config.home.mcp.gitMcpSigning.signerPackage
-  `;
-}
-
 function invalidSigningFixtureExpr(overrides, mcpEnabled = true, rawPackageOverrides = {}) {
   return `${signingFixtureBaseExpr(overrides, mcpEnabled, rawPackageOverrides)}
     builtins.unsafeDiscardStringContext fixture.config.system.build.toplevel.drvPath
@@ -383,16 +365,6 @@ function disabledSigningToolsExpr() {
     {
       personal = summarize "${HOSTS.personal}";
     }
-  `;
-}
-
-function disabledAdminPackageExpr() {
-  return `
-    let
-      flake = builtins.getFlake (toString ${repoRoot});
-      config = flake.darwinConfigurations."${HOSTS.personal}".config.home-manager.users.brandonmcnama;
-    in
-      config.home.mcp.gitMcpSigning.adminPackage
   `;
 }
 
@@ -1326,7 +1298,7 @@ test('real-host signing installs production tools so admin is runnable before en
     );
   }
 
-  const adminPath = path.join(nixBuildOutPath(disabledAdminPackageExpr()), 'bin', 'git-mcp-secure-enclave-admin');
+  const adminPath = path.join(fixturePath('defaultAdmin'), 'bin', 'git-mcp-secure-enclave-admin');
   const temporaryHome = fs.mkdtempSync(path.join(os.tmpdir(), 'git-mcp-admin-disabled-'));
 
   try {
@@ -1385,7 +1357,7 @@ test('an isolated enabled declaration overlays exact signing configuration only 
 });
 
 test('fixture-injected signerPackage installs the selected Go signer package', () => {
-  const signerPackage = nixBuildOutPath(enabledSigningFixtureSignerPackageExpr());
+  const signerPackage = fixturePath('signer');
 
   for (const executable of [
     path.join(signerPackage, 'bin', 'git-mcp-secure-enclave-signer'),
