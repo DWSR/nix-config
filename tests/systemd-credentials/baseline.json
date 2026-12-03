@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "host": "fabro-vm",
+      "manager": "system",
+      "unit": "fabro-api-bridge.service",
+      "field": "Service.EnvironmentFile",
+      "path": "/run/secrets/rendered/fabro-env",
+      "count": 1,
+      "note": "Application reads a shared SOPS-rendered env file; follow-up 1 moves it to per-unit credentials."
+    },
+    {
+      "host": "fabro-vm",
+      "manager": "system",
+      "unit": "fabro-darwin-builders.service",
+      "field": "Service.ExecStart",
+      "path": "/run/secrets/build-client-key",
+      "count": 1,
+      "note": "Builder renderer writes the private-key path into the machines file; nix-daemon is the eventual reader (follow-up 3)."
+    },
+    {
+      "host": "fabro-vm",
+      "manager": "system",
+      "unit": "fabro-darwin-builders.service",
+      "field": "Service.ExecStart",
+      "path": "/run/secrets/build-host-key",
+      "count": 1,
+      "note": "Builder renderer writes the private-key path into the machines file; nix-daemon is the eventual reader (follow-up 3)."
+    },
+    {
+      "host": "fabro-vm",
+      "manager": "system",
+      "unit": "fabro-darwin-builders.service",
+      "field": "Service.ExecStart",
+      "path": "/run/secrets/linux-builder-client-key",
+      "count": 1,
+      "note": "Builder renderer writes the private-key path into the machines file; nix-daemon is the eventual reader (follow-up 3)."
+    },
+    {
+      "host": "fabro-vm",
+      "manager": "system",
+      "unit": "fabro-sandbox-env.service",
+      "field": "Service.EnvironmentFile",
+      "path": "/run/secrets/rendered/fabro-env",
+      "count": 1,
+      "note": "Application reads a shared SOPS-rendered env file; follow-up 1 moves it to per-unit credentials."
+    },
+    {
+      "host": "fabro-vm",
+      "manager": "system",
+      "unit": "fabro.service",
+      "field": "Service.EnvironmentFile",
+      "path": "/run/secrets/rendered/fabro-env",
+      "count": 1,
+      "note": "Application reads a shared SOPS-rendered env file; follow-up 1 moves it to per-unit credentials."
+    },
+    {
+      "host": "fabro-vm",
+      "manager": "system",
+      "unit": "iii-software-factory.service",
+      "field": "Service.EnvironmentFile",
+      "path": "/run/secrets/rendered/iii-software-factory-env",
+      "count": 1,
+      "note": "Application reads a shared SOPS-rendered env file; follow-up 1 moves it to per-unit credentials."
+    },
+    {
+      "host": "fabro-vm",
+      "manager": "system",
+      "unit": "litellm.service",
+      "field": "Service.EnvironmentFile",
+      "path": "/run/secrets/rendered/litellm-env",
+      "count": 1,
+      "note": "Application reads a shared SOPS-rendered env file; follow-up 1 moves it to per-unit credentials."
+    },
+    {
+      "host": "fabro-vm",
+      "manager": "system",
+      "unit": "opencode.service",
+      "field": "Service.EnvironmentFile",
+      "path": "/run/secrets/rendered/opencode-env",
+      "count": 1,
+      "note": "Application reads a shared SOPS-rendered env file; follow-up 1 moves it to per-unit credentials."
+    },
+    {
+      "host": "fabro-vm",
+      "manager": "system",
+      "unit": "tailscale-reconcile.service",
+      "field": "Service.ExecStart",
+      "path": "/run/secrets/tailscale-oauth-secret",
+      "count": 1,
+      "note": "Tailscale enrollment reads the SOPS OAuth credential path; follow-up 2 migrates it while preserving boot readiness and retry behavior."
+    },
+    {
+      "host": "fabro-vm",
+      "manager": "system",
+      "unit": "tailscaled-autoconnect.service",
+      "field": "script",
+      "path": "/run/secrets/tailscale-oauth-secret",
+      "count": 1,
+      "note": "Tailscale enrollment reads the SOPS OAuth credential path; follow-up 2 migrates it while preserving boot readiness and retry behavior."
+    },
+    {
+      "host": "linux-builder",
+      "manager": "system",
+      "unit": "builder-authorized-keys.service",
+      "field": "script",
+      "path": "/run/secrets/builder-authorized-keys",
+      "count": 1,
+      "note": "Builder authorized-keys installer reads the SOPS path; follow-up 2 migrates the SSH allowlist installer separately."
+    },
+    {
+      "host": "linux-builder",
+      "manager": "system",
+      "unit": "builder-tailscale-auth.service",
+      "field": "script",
+      "path": "/run/secrets/builder-tailscale-oauth-secret",
+      "count": 1,
+      "note": "Builder Tailscale enrollment reads the SOPS OAuth path in a retry loop; follow-up 2 migrates it."
+    },
+    {
+      "host": "linux-builder",
+      "manager": "system",
+      "unit": "sshd-keygen.service",
+      "field": "Unit.ConditionFileNotEmpty",
+      "path": "/run/secrets/builder-ssh-host-key",
+      "count": 1,
+      "note": "Keygen condition probes the SOPS host key; follow-up 2 must keep the pinned identity."
+    },
+    {
+      "host": "linux-builder",
+      "manager": "system",
+      "unit": "sshd-keygen.service",
+      "field": "script",
+      "path": "/run/secrets/builder-ssh-host-key",
+      "count": 6,
+      "note": "Keygen fallback writes the SOPS host key; follow-up 2 must preserve the pinned identity across reboot and rotation."
+    },
+    {
+      "host": "linux-builder",
+      "manager": "system",
+      "unit": "sshd.service",
+      "field": "sshd-config.HostKey",
+      "path": "/run/secrets/builder-ssh-host-key",
+      "count": 1,
+      "note": "Generated sshd_config names the SOPS host key; follow-up 2 migrates the SSH config and keygen together."
+    }
+  ]
+}

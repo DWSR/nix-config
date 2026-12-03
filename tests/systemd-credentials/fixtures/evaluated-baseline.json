@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "host": "fixture",
+      "manager": "system",
+      "unit": "fixture-dropin.service",
+      "field": "Service.Environment",
+      "path": "/run/secrets/fixture/custom-secret",
+      "count": 1,
+      "note": "Evaluated fixture expectation."
+    },
+    {
+      "host": "fixture",
+      "manager": "system",
+      "unit": "fixture-hook.service",
+      "field": "preStart",
+      "path": "/run/secrets/fixture/custom-secret",
+      "count": 1,
+      "note": "Evaluated fixture expectation."
+    },
+    {
+      "host": "fixture",
+      "manager": "system",
+      "unit": "fixture-script.service",
+      "field": "Service.EnvironmentFile",
+      "path": "/run/secrets/rendered/fixture-env",
+      "count": 1,
+      "note": "Evaluated fixture expectation."
+    },
+    {
+      "host": "fixture",
+      "manager": "system",
+      "unit": "fixture-script.service",
+      "field": "script",
+      "path": "/run/secrets/fixture/custom-secret",
+      "count": 1,
+      "note": "Evaluated fixture expectation."
+    },
+    {
+      "host": "fixture",
+      "manager": "user",
+      "unit": "fixture-user.service",
+      "field": "Service.ExecStart",
+      "path": "/run/secrets/fixture/custom-secret",
+      "count": 1,
+      "note": "Evaluated fixture expectation."
+    }
+  ]
+}
