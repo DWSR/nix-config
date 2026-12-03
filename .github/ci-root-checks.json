@@ -1,0 +1,418 @@
+{
+  "schemaVersion": 1,
+  "system": "aarch64-darwin",
+  "buildFilter": "^(opencode|agentmemory-opencode|lima-vm-config-validate|fabro-workflows-validate|formatting|pre-commit-check).*",
+  "fullTriggers": [
+    "flake.nix",
+    "flake.lock",
+    "flake/**",
+    "overlays/**",
+    ".github/**",
+    "scripts/ci-plan.py",
+    "scripts/flake-scope.py",
+    "configurations/**",
+    "home-manager/**",
+    "tests/ci-workflow/**",
+    "tests/flake-layout/**"
+  ],
+  "lanes": {
+    "lima-config": {
+      "triggers": [
+        "flakes/builders/**",
+        "checks/integration/lima.nix",
+        "tests/lima-vm/**",
+        "configurations/personal/**",
+        "home-manager/common/default.nix"
+      ]
+    },
+    "fly-shell": {
+      "triggers": [
+        "flakes/fly/**",
+        "tests/fly-app/**",
+        "fly-apps/**"
+      ]
+    }
+  },
+  "selectors": {
+    "aarch64-linux-devshell": {
+      "lane": "root",
+      "owner": "checks/repo.nix",
+      "triggers": ["flake.nix", "flake.lock", "flake/**", "checks/repo.nix", "flakes/packages/**"]
+    },
+    "agentmemory-opencode-matrix": {
+      "lane": "excluded",
+      "owner": "flake/outputs.nix",
+      "reason": "Cold OpenCode builds exceed the flake-check runner budget; the nested evaluator also needs a real daemon."
+    },
+    "ast-grep-mcp": {
+      "lane": "root",
+      "owner": "flake/outputs.nix",
+      "triggers": ["flakes/mcp/**", "tests/ast-grep-mcp/**"]
+    },
+    "dependency-cooldown": {
+      "lane": "root",
+      "owner": "checks/repo.nix",
+      "triggers": ["flake.lock", "flakes/**/flake.lock", "**/package.json", "**/package-lock.json", "**/uv.toml", "**/Cargo.toml", "**/Cargo.lock", "**/go.mod", "**/go.sum", "tests/dependency-cooldown/**"]
+    },
+    "deskflow-host-wiring": {
+      "lane": "root",
+      "owner": "checks/integration/deskflow.nix",
+      "triggers": ["flakes/macos-desktop/**", "checks/integration/deskflow.nix", "tests/deskflow/**", "configurations/personal/**"]
+    },
+    "deskflow-render": {
+      "lane": "root",
+      "owner": "flakes/macos-desktop",
+      "triggers": ["flakes/macos-desktop/**", "tests/deskflow/**"]
+    },
+    "fabro-darwin-builds": {
+      "lane": "root",
+      "owner": "checks/integration/builders.nix",
+      "triggers": ["flakes/builders/**", "checks/integration/builders.nix", "tests/fabro-darwin-builds/**", "configurations/fabro-vm/**", "configurations/mac-builder/**"]
+    },
+    "fabro-sandbox-pinned": {
+      "lane": "root",
+      "owner": "flakes/fabro-vm/scripts/fabro-sandbox-pinned.nix",
+      "triggers": ["flakes/fabro-vm/**"]
+    },
+    "fabro-sandbox-tests": {
+      "lane": "root",
+      "owner": "flakes/fabro-vm/tests/sandbox",
+      "triggers": ["flakes/fabro-vm/**", "configurations/fabro-vm/**"]
+    },
+    "fabro-service": {
+      "lane": "root",
+      "owner": "flakes/fabro",
+      "triggers": ["flakes/fabro/**"]
+    },
+    "fabro-tailscale-reconcile": {
+      "lane": "root",
+      "owner": "flakes/fabro",
+      "triggers": ["flakes/fabro/**"]
+    },
+    "fabro-workflows-model-fallbacks": {
+      "lane": "root",
+      "owner": "checks/repo.nix",
+      "triggers": ["checks/repo.nix", "tests/fabro-workflows/**", "tests/oneshot-workflow.test.py", ".fabro/**"]
+    },
+    "fabro-vm-guest-eval": {
+      "lane": "root",
+      "owner": "checks/integration/fabro-vm",
+      "triggers": ["flakes/fabro-vm/**", "flakes/litellm/**", "flakes/sdd/**", "flakes/builders/**", "checks/integration/fabro-vm/**", "configurations/fabro-vm/**"]
+    },
+    "fabro-workflows-validate": {
+      "lane": "excluded",
+      "owner": "checks/repo.nix",
+      "reason": "fabro validate races build-directory cleanup; main pushes evaluate it but the filtered PR build does not build it."
+    },
+    "flake-layout-baseline": {
+      "lane": "root",
+      "owner": "tests/flake-layout/baseline.json",
+      "triggers": ["flake.nix", "flake.lock", "flake/**", "overlays/**", "tests/flake-layout/**"]
+    },
+    "flake-layout-scope": {
+      "lane": "root",
+      "owner": "scripts/flake-scope.py",
+      "triggers": ["flake.nix", "flake.lock", "flake/**", "tests/flake-layout/**", "scripts/flake-scope.py"]
+    },
+    "formatting": {
+      "lane": "excluded",
+      "owner": "checks/repo.nix",
+      "reason": "The prek lane runs the canonical formatting hooks; flake-check must not duplicate them."
+    },
+    "gh-stack-mcp": {
+      "lane": "root",
+      "owner": "flake/outputs.nix",
+      "triggers": ["flakes/mcp/**", "tests/gh-stack-mcp/**"]
+    },
+    "git-cache-clone": {
+      "lane": "root",
+      "owner": "flakes/home-base",
+      "triggers": ["flakes/home-base/**"]
+    },
+    "git-cache-clone-package": {
+      "lane": "root",
+      "owner": "flakes/home-base",
+      "triggers": ["flakes/home-base/**"]
+    },
+    "git-clone-isolation": {
+      "lane": "root",
+      "owner": "flakes/home-base",
+      "triggers": ["flakes/home-base/**"]
+    },
+    "git-clone-isolation-host": {
+      "lane": "root",
+      "owner": "flake/outputs.nix",
+      "triggers": ["flakes/home-base/**", "home-manager/**", "configurations/personal/**"]
+    },
+    "git-clone-isolation-package": {
+      "lane": "root",
+      "owner": "flakes/home-base",
+      "triggers": ["flakes/home-base/**"]
+    },
+    "git-mcp": {
+      "lane": "root",
+      "owner": "flakes/mcp",
+      "triggers": ["flakes/mcp/**", "tests/git-mcp/**"]
+    },
+    "github-mcp-server": {
+      "lane": "root",
+      "owner": "flakes/mcp",
+      "triggers": ["flakes/mcp/**"]
+    },
+    "grep-app-mcp": {
+      "lane": "root",
+      "owner": "flake/outputs.nix",
+      "triggers": ["flakes/mcp/**", "tests/grep-app-mcp/**"]
+    },
+    "hammerspoon-brightness-ac-semantic": {
+      "lane": "root",
+      "owner": "flakes/macos-desktop",
+      "triggers": ["flakes/macos-desktop/**", "checks/integration/desktop.nix", "tests/hammerspoon-*/**", "configurations/personal/**"]
+    },
+    "hammerspoon-caffeinate-semantic": {
+      "lane": "root",
+      "owner": "flakes/macos-desktop",
+      "triggers": ["flakes/macos-desktop/**", "checks/integration/desktop.nix", "tests/hammerspoon-*/**", "configurations/personal/**"]
+    },
+    "hammerspoon-caffeinate-wiring": {
+      "lane": "root",
+      "owner": "checks/integration/desktop.nix",
+      "triggers": ["flakes/macos-desktop/**", "checks/integration/desktop.nix", "tests/hammerspoon-*/**", "configurations/personal/**"]
+    },
+    "hammerspoon-config-semantic": {
+      "lane": "root",
+      "owner": "flakes/macos-desktop",
+      "triggers": ["flakes/macos-desktop/**", "checks/integration/desktop.nix", "tests/hammerspoon-*/**", "configurations/personal/**"]
+    },
+    "hammerspoon-config-semantic-rejects-bogus": {
+      "lane": "root",
+      "owner": "flakes/macos-desktop",
+      "triggers": ["flakes/macos-desktop/**", "checks/integration/desktop.nix", "tests/hammerspoon-*/**", "configurations/personal/**"]
+    },
+    "hammerspoon-deskflow-watchdog-render": {
+      "lane": "root",
+      "owner": "flakes/macos-desktop",
+      "triggers": ["flakes/macos-desktop/**", "checks/integration/watchdog.nix", "tests/hammerspoon-*/**", "configurations/personal/**"]
+    },
+    "hammerspoon-deskflow-watchdog-semantic": {
+      "lane": "root",
+      "owner": "flakes/macos-desktop",
+      "triggers": ["flakes/macos-desktop/**", "checks/integration/watchdog.nix", "tests/hammerspoon-*/**", "configurations/personal/**"]
+    },
+    "hammerspoon-deskflow-watchdog-tests": {
+      "lane": "root",
+      "owner": "flakes/macos-desktop",
+      "triggers": ["flakes/macos-desktop/**", "checks/integration/watchdog.nix", "tests/hammerspoon-*/**", "configurations/personal/**"]
+    },
+    "hammerspoon-deskflow-watchdog-wiring": {
+      "lane": "root",
+      "owner": "checks/integration/watchdog.nix",
+      "triggers": ["flakes/macos-desktop/**", "checks/integration/watchdog.nix", "tests/hammerspoon-*/**", "configurations/personal/**"]
+    },
+    "hammerspoon-host-wiring": {
+      "lane": "root",
+      "owner": "checks/integration/desktop.nix",
+      "triggers": ["flakes/macos-desktop/**", "checks/integration/desktop.nix", "tests/hammerspoon-*/**", "configurations/personal/**"]
+    },
+    "hammerspoon-keybindings": {
+      "lane": "root",
+      "owner": "flakes/macos-desktop",
+      "triggers": ["flakes/macos-desktop/**", "tests/hammerspoon-*/**", "configurations/personal/**"]
+    },
+    "hammerspoon-mic-mute-semantic": {
+      "lane": "root",
+      "owner": "flake/outputs.nix",
+      "triggers": ["flakes/macos-desktop/**", "checks/integration/desktop.nix", "tests/hammerspoon-*/**", "configurations/personal/**"]
+    },
+    "hammerspoon-mic-mute-wiring": {
+      "lane": "root",
+      "owner": "checks/integration/desktop.nix",
+      "triggers": ["flakes/macos-desktop/**", "checks/integration/desktop.nix", "tests/hammerspoon-*/**", "configurations/personal/**"]
+    },
+    "hammerspoon-package": {
+      "lane": "root",
+      "owner": "flakes/macos-desktop",
+      "triggers": ["flakes/macos-desktop/**", "tests/hammerspoon-*/**"]
+    },
+    "hammerspoon-timezone-menubar-semantic": {
+      "lane": "root",
+      "owner": "flakes/macos-desktop",
+      "triggers": ["flakes/macos-desktop/**", "checks/integration/desktop.nix", "tests/hammerspoon-*/**", "configurations/personal/**"]
+    },
+    "hammerspoon-timezone-menubar-tests": {
+      "lane": "root",
+      "owner": "flakes/macos-desktop",
+      "triggers": ["flakes/macos-desktop/**", "checks/integration/desktop.nix", "tests/hammerspoon-*/**", "configurations/personal/**"]
+    },
+    "hammerspoon-timezone-menubar-wiring": {
+      "lane": "root",
+      "owner": "checks/integration/desktop.nix",
+      "triggers": ["flakes/macos-desktop/**", "checks/integration/desktop.nix", "tests/hammerspoon-*/**", "configurations/personal/**"]
+    },
+    "iii-agentmemory-isolation": {
+      "lane": "root",
+      "owner": "checks/integration/iii-agentmemory-isolation.nix",
+      "triggers": ["flakes/agentmemory/**", "flakes/fabro-vm/**", "flakes/packages/**"]
+    },
+    "iii-packages": {
+      "lane": "root",
+      "owner": "flakes/fabro-vm",
+      "triggers": ["flakes/fabro-vm/**"]
+    },
+    "kiro-spec": {
+      "lane": "root",
+      "owner": "flakes/sdd",
+      "triggers": ["flakes/sdd/**", "scripts/kiro-spec/**"]
+    },
+    "kiro-spec-corpus": {
+      "lane": "root",
+      "owner": "flake/outputs.nix",
+      "triggers": ["flakes/sdd/**", "scripts/kiro-spec/**", ".kiro/**"]
+    },
+    "kiro-spec-wiring": {
+      "lane": "root",
+      "owner": "flake/outputs.nix",
+      "triggers": ["flakes/sdd/**", "scripts/kiro-spec/**", "home-manager/common/default.nix", "configurations/fabro-vm/**", "configurations/personal/**", "tests/kiro-spec*/**"]
+    },
+    "lima-vm-config-validate": {
+      "lane": "lima-config",
+      "owner": "checks/integration/lima.nix",
+      "reason": "limactl refuses to run as root; the dedicated non-root lima-config lane covers this check."
+    },
+    "lima-vm-service": {
+      "lane": "root",
+      "owner": "flake/outputs.nix",
+      "triggers": ["flakes/builders/**", "checks/integration/lima.nix", "tests/lima-vm/**", "configurations/personal/**", "home-manager/common/default.nix"]
+    },
+    "linux-nix-remote-builder": {
+      "lane": "root",
+      "owner": "checks/integration/builders.nix",
+      "triggers": ["flakes/builders/**", "checks/integration/builders.nix", "tests/linux-nix-remote-builder/**", "configurations/fabro-vm/**", "configurations/linux-builder/**"]
+    },
+    "litellm-affinity-bridge": {
+      "lane": "root",
+      "owner": "flake/outputs.nix",
+      "triggers": ["flakes/litellm/**", "configurations/fabro-vm/**"]
+    },
+    "litellm-routing": {
+      "lane": "root",
+      "owner": "flake/outputs.nix",
+      "triggers": ["flakes/litellm/**", "tests/litellm-routing/**", "configurations/fabro-vm/**"]
+    },
+    "litellm-service": {
+      "lane": "root",
+      "owner": "flake/outputs.nix",
+      "triggers": ["flakes/litellm/**", "tests/litellm-service/**", "configurations/fabro-vm/**", "home-manager/**"]
+    },
+    "mac-nix-remote-builder": {
+      "lane": "root",
+      "owner": "checks/integration/builders.nix",
+      "triggers": ["flakes/builders/**", "checks/integration/builders.nix", "tests/mac-nix-remote-builder/**"]
+    },
+    "nixvim-config": {
+      "lane": "root",
+      "owner": "flakes/nixvim",
+      "triggers": ["flakes/nixvim/**"]
+    },
+    "nixvim-integration": {
+      "lane": "root",
+      "owner": "flakes/nixvim",
+      "triggers": ["flakes/nixvim/**"]
+    },
+    "nixvim-smoke": {
+      "lane": "root",
+      "owner": "flakes/nixvim",
+      "triggers": ["flakes/nixvim/**"]
+    },
+    "nixvim-textobjects-keymaps": {
+      "lane": "root",
+      "owner": "flakes/nixvim",
+      "triggers": ["flakes/nixvim/**"]
+    },
+    "omlx-service": {
+      "lane": "root",
+      "owner": "flakes/omlx",
+      "triggers": ["flakes/omlx/**"]
+    },
+    "opencode-nono-audit-tests": {
+      "lane": "excluded",
+      "owner": "flakes/opencode",
+      "reason": "Cold OpenCode builds exceed the flake-check runner budget."
+    },
+    "opencode-nono-audit-validate-check": {
+      "lane": "excluded",
+      "owner": "flakes/opencode",
+      "reason": "Cold OpenCode builds exceed the flake-check runner budget."
+    },
+    "opencode-nono-disabled-equiv": {
+      "lane": "excluded",
+      "owner": "flake/outputs.nix",
+      "reason": "Cold OpenCode builds exceed the flake-check runner budget."
+    },
+    "opencode-nono-launch-equiv": {
+      "lane": "excluded",
+      "owner": "flake/outputs.nix",
+      "reason": "Cold OpenCode builds exceed the flake-check runner budget."
+    },
+    "opencode-nono-tests": {
+      "lane": "excluded",
+      "owner": "flake/outputs.nix",
+      "reason": "Cold OpenCode builds exceed the flake-check runner budget."
+    },
+    "opencode-nono-validate-check": {
+      "lane": "excluded",
+      "owner": "flakes/opencode",
+      "reason": "Cold OpenCode builds exceed the flake-check runner budget."
+    },
+    "opencode-turn-timestamps-hosts": {
+      "lane": "excluded",
+      "owner": "flake/outputs.nix",
+      "reason": "Cold OpenCode builds exceed the flake-check runner budget; the host report is part of the cold set."
+    },
+    "opencode-turn-timestamps-package": {
+      "lane": "excluded",
+      "owner": "flakes/opencode",
+      "reason": "Cold OpenCode builds exceed the flake-check runner budget."
+    },
+    "opencode-turn-timestamps-tests": {
+      "lane": "excluded",
+      "owner": "flakes/opencode",
+      "reason": "Cold OpenCode builds exceed the flake-check runner budget."
+    },
+    "personal-tailscale-service": {
+      "lane": "root",
+      "owner": "flake/outputs.nix",
+      "triggers": ["flakes/home-base/**", "tests/personal-tailscale-service/**"]
+    },
+    "pre-commit-check": {
+      "lane": "excluded",
+      "owner": "checks/repo.nix",
+      "reason": "The prek lane runs the canonical pre-commit hooks; flake-check must not duplicate them."
+    },
+    "rtk-opencode-tests": {
+      "lane": "root",
+      "owner": "flake/outputs.nix",
+      "triggers": ["flakes/opencode/**", "tests/rtk-opencode/**", "home-manager/**"]
+    },
+    "rtk-opencode-validate-check": {
+      "lane": "root",
+      "owner": "flakes/opencode",
+      "triggers": ["flakes/opencode/**"]
+    },
+    "sqlite-backup-tests": {
+      "lane": "root",
+      "owner": "flakes/sqlite-backup",
+      "triggers": ["flakes/sqlite-backup/**"]
+    },
+    "sqlite-backup-verify-wiring": {
+      "lane": "root",
+      "owner": "checks/integration/sqlite-backup-verify.nix",
+      "triggers": ["flakes/sqlite-backup/**", "flakes/mcp/**", "checks/integration/sqlite-backup-verify.nix", "configurations/common-darwin/sqlite-backup-verify.nix"]
+    },
+    "subagent-context-budget-tests": {
+      "lane": "root",
+      "owner": "flakes/opencode",
+      "triggers": ["flakes/opencode/**"]
+    }
+  }
+}

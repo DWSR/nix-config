@@ -84,6 +84,68 @@ the actual `fabro-vm` guest subject) and `fabro-sandbox-pinned` (root
 selectors; the four selectors and the fixture checks use the area's shared
 artifact constructors.
 
+## CI planning
+
+`scripts/ci-plan.py` runs in the `dispatch` job. It collects the changed paths
+once with `git diff --name-only -z --no-renames` against the PR merge base (or
+`before..after` for a push) and emits `nix-mode=off|scoped|full` with a bounded
+JSON plan. `scope-matrix` first validates the complete area inventory through
+`scripts/flake-scope.py matrix`, then filters the validated rows and selects
+root checks and dedicated lanes. A malformed manifest, missing lock, pin
+mismatch, or invalid inventory fails planning even when that area would have
+been filtered out.
+
+| Event or change | Nix mode |
+| --- | --- |
+| Ordinary PR | scoped to direct areas, their reverse-DAG consumers, and matching root selectors |
+| PR touches `flake.nix`, `flake.lock`, `flake/**`, `overlays/**`, `.github/**`, `configurations/**`, `home-manager/**`, planner policy, or an unclassified path | full |
+| PR changes only `.kiro/` with a nonempty diff | off |
+| Stack entry at position 3 or later, before the tip | off |
+| Tip of a stack with at least four entries | full |
+| Push to `main` | full, or off when the nonempty push diff is only `.kiro/` |
+| Weekly schedule / `pull_request_target` | off |
+
+Labeled and unlabeled PR reruns keep the same coverage as other PR runs. The
+`Override: PR Size Check` label changes only the size gate. Stack position and
+size must be integers with `1 <= position <= size`; missing or invalid stack
+metadata falls back to full. Before relying on the mid-stack skip, confirm the
+repository's stack integration actually populates
+`github.event.pull_request.stack.position` and `.size`; otherwise every
+indicated stack falls through the invalid-metadata fallback and runs full.
+
+### Adding an ownership rule
+
+1. Add the exact live selector name to `.github/ci-root-checks.json` with an
+   `owner`, a `lane`, and either `triggers` or a `reason`.
+2. Use `lane: root` with `triggers` for a scoped root build, `lane: excluded`
+   with a `reason` for a deliberate filter, or a dedicated lane such as
+   `lima-config` when a separate runner setup is required.
+3. Add path globs to `fullTriggers` only when any change there must run the
+   whole suite; keep area-local files out of that list.
+4. Add or extend a regression in `tests/ci-workflow/ci.test.py`. The
+   `flake-check` job evaluates live names only and fails by name when the
+   inventory drifts, without forcing unrelated derivations.
+
+### Reading the plan summary
+
+The Actions summary from `Plan jobs` logs the mode, reason, direct owners,
+reverse-DAG dependents, selected areas, area row count, root selectors, and
+dedicated lanes. `scope-matrix` publishes `matrix`, `area-checks`, `root-mode`,
+`root-selectors`, `lima-config`, and `fly-shell`; the consumer jobs gate on
+those outputs. A valid scoped plan may have zero area rows (for example a
+Fly fixture or Lima-only root edit). `Required result` rejects a failed,
+skipped, cancelled, missing, or incomplete planned job; a skipped job is
+accepted only when the plan explicitly omitted it.
+
+The scoped planner is rolled back by forcing eligible PRs back to full mode
+while keeping the same `Required result` check and failure propagation. Live
+Actions evidence for a Nixvim-only PR, a full-fallback PR, and a failed matrix
+child is a named blocker (`ci-rollout-evidence`) until a pushed PR records it.
+The observed default-branch ruleset (26275800) still lists the legacy checks
+instead of `Required result`; `ci-required-result-ruleset` records that operator
+step, and the ruleset must name `Required result` before the scoped gate is
+relied on.
+
 ### Known builder blockers
 
 - `x86_64-darwin` is evaluate-only: there is no Intel builder and no
