@@ -202,6 +202,7 @@ let
       probeFixtureBundle = "${probeFixture.packages}";
       signer = "${signer}";
       admin = "${admin}";
+      defaultAdmin = "${defaultAdmin}";
       adminRenameFailure = "${adminWithOverrides { coreutils = renameFailureCoreutils; }}";
       adminAcceptanceFailure = "${adminWithOverrides { coreutils = acceptanceFailureCoreutils; }}";
       adminMissingProvider = "${adminWithOverrides {
