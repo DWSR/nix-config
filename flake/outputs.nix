@@ -1487,6 +1487,20 @@ in
         /*nixfmt:enable*/
       };
       origins = {
+        # SOPS secret-path policy for evaluated NixOS units (spec
+        # no-direct-sops-unit-paths). The inventory projects paths, unit text,
+        # lifecycle scripts, and the named sshd/nix-daemon indirections with
+        # Nix string context discarded; the native scanner compares the result
+        # with an exact baseline so new direct references fail immediately.
+        # Follow-up migrations remove their entries as they land.
+        security = {
+          no-direct-sops-unit-paths = import ../checks/integration/systemd-credentials {
+            inherit pkgs nixpkgs;
+            inherit (pkgs) lib;
+            inherit (self) nixosConfigurations;
+            sopsModule = inputs.sops-nix.nixosModules.default;
+          };
+        };
         # Root-only repository checks extracted to `checks/repo.nix`.
         # `fabro-workflows-validate` keeps its artifact gate in the
         # `fabro` origin below; the remaining selectors stay available on
