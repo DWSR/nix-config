@@ -1,7 +1,8 @@
 # Console and software-factory project assertions for the actual Fabro guest:
 # the `iii` console Compose project (pinned ade worker on loopback 3113) and
 # the software-factory Compose project (llm-router, provider-openai, state,
-# cron, github, and the judge pair routed through the loopback LiteLLM proxy),
+# cron, github, kanban, and the judge pair routed through the loopback LiteLLM
+# proxy),
 # with the evaluated project values they compare against. The function takes
 # the evaluated `nixosConfigurations.fabro-vm.config` and its package set;
 # `default.nix` composes this family after the Tailscale network family and
@@ -37,12 +38,14 @@ let
   factoryState = factoryContainers.state or { };
   factoryCron = factoryContainers.cron or { };
   factoryGithub = factoryContainers.github or { };
+  factoryKanban = factoryContainers.kanban or { };
   factoryJudge = factoryContainers.judge or { };
   factoryJudgeOpenai = factoryContainers.judge-openai or { };
   factoryRouterOverride = factoryRouter.config_override or { };
   factoryRouterProviders = factoryRouterOverride.providers or { };
   factoryRouterOpenai = factoryRouterProviders.openai or { };
   factoryGithubOverride = factoryGithub.config_override or { };
+  factoryKanbanOverride = factoryKanban.config_override or { };
   factoryJudgeOverride = factoryJudge.config_override or { };
   factoryJudgeOpenaiOverride = factoryJudgeOpenai.config_override or { };
   factoryStateAdapter = factoryState.config_override.adapter or { };
@@ -122,7 +125,7 @@ in
     ) "fabro-vm: iii-console must put bash on PATH so Compose can run scripts.run through sh -c.";
     # The software-factory Compose project (configurations/fabro-vm/
     # iii-software-factory.nix): llm-router + provider-openai +
-    # state + cron + github + the judge pair, connected to the
+    # state + cron + github + kanban + the judge pair, connected to the
     # existing loopback engine and routed through the loopback
     # LiteLLM proxy.
     assert lib.assertMsg (
@@ -181,6 +184,9 @@ in
       (factoryGithub.worker or "") == "path://./github"
     ) "fabro-vm: the software-factory project must declare github as the path worker path://./github.";
     assert lib.assertMsg (
+      (factoryKanban.worker or "") == "path://./kanban"
+    ) "fabro-vm: the software-factory project must declare kanban as the path worker path://./kanban.";
+    assert lib.assertMsg (
       (factoryJudge.worker or "") == "path://./judge"
     ) "fabro-vm: the software-factory project must declare judge as the path worker path://./judge.";
     assert lib.assertMsg ((factoryJudgeOpenai.worker or "") == "path://./judge-openai")
@@ -191,6 +197,7 @@ in
       && (factoryState.required or false)
       && (factoryCron.required or false)
       && (factoryGithub.required or false)
+      && (factoryKanban.required or false)
       && (factoryJudge.required or false)
       && (factoryJudgeOpenai.required or false)
       && (factoryRouter.restart or "") == "always"
@@ -198,6 +205,7 @@ in
       && (factoryState.restart or "") == "always"
       && (factoryCron.restart or "") == "always"
       && (factoryGithub.restart or "") == "always"
+      && (factoryKanban.restart or "") == "always"
       && (factoryJudge.restart or "") == "always"
       && (factoryJudgeOpenai.restart or "") == "always"
     ) "fabro-vm: the software-factory workers must be required with restart=always.";
@@ -217,10 +225,19 @@ in
       "fabro-vm: the github container must own the `github` configuration entry (config_name), got '${
         toString (factoryGithub.config_name or null)
       }'.";
+    assert lib.assertMsg ((factoryKanban.config_name or "") == "kanban")
+      "fabro-vm: the kanban container must own the `kanban` configuration entry (config_name), got '${
+        toString (factoryKanban.config_name or null)
+      }'.";
     assert lib.assertMsg
       ((factoryGithubOverride.gh_executable or "") == lib.getExe guest.fabro.iiiSoftwareFactory.ghPackage)
       "fabro-vm: the github container must pin gh_executable to lib.getExe ghPackage, got '${
         toString (factoryGithubOverride.gh_executable or null)
+      }'.";
+    assert lib.assertMsg
+      ((factoryKanbanOverride.data_path or "") == "/var/lib/iii-software-factory/kanban")
+      "fabro-vm: the kanban worker must persist its board at /var/lib/iii-software-factory/kanban (not the per-start project copy), got '${
+        toString (factoryKanbanOverride.data_path or null)
       }'.";
     assert lib.assertMsg ((factoryRouterOverride.default_provider or "") == "openai")
       "fabro-vm: the llm-router entry override must default to the `openai` provider (provider-openai behind LiteLLM).";
@@ -262,12 +279,13 @@ in
         && toString guest.fabro.iiiSoftwareFactory.statePackage == toString guestPkgs.iii-workers.state
         && toString guest.fabro.iiiSoftwareFactory.cronPackage == toString guestPkgs.iii-workers.cron
         && toString guest.fabro.iiiSoftwareFactory.githubPackage == toString guestPkgs.iii-workers.github
+        && toString guest.fabro.iiiSoftwareFactory.kanbanPackage == toString guestPkgs.iii-workers.kanban
         && toString guest.fabro.iiiSoftwareFactory.ghPackage == toString guestPkgs.gh
         && toString guest.fabro.iiiSoftwareFactory.judgePackage == toString guestPkgs.iii-workers.judge
         &&
           toString guest.fabro.iiiSoftwareFactory.judgeOpenaiPackage == toString guestPkgs.judgeOpenAiLitellm
       )
-      "fabro-vm: fabro.iiiSoftwareFactory must use the pinned pkgs.iii-workers.{llm-router,provider-openai,state,cron,github,judge} packages, pkgs.gh, and the source-built pkgs.judgeOpenAiLitellm.";
+      "fabro-vm: fabro.iiiSoftwareFactory must use the pinned pkgs.iii-workers.{llm-router,provider-openai,state,cron,github,kanban,judge} packages, pkgs.gh, and the source-built pkgs.judgeOpenAiLitellm.";
     assert lib.assertMsg
       (lib.hasInfix ("GH_TOKEN" + "=") guest.sops.templates."iii-software-factory-env".content)
       "fabro-vm: the iii-software-factory-env template must export GH_TOKEN for the github worker's child gh processes.";

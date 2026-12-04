@@ -14,6 +14,11 @@
 # default), so the project does not run the `http` or `queue` workers that path
 # would need; the `cron` worker is included separately for scheduled functions.
 #
+# The project also runs the pinned `kanban` worker: a file-backed board whose
+# `kanban::*` functions and `kanban::on-change`/`kanban::on-comment` events
+# back the factory's tickets. Its settings live in the `kanban` configuration
+# entry.
+#
 # The same project runs the evaluation pair: the pinned `judge` hub and a
 # source-built `judge-openai` provider whose fixed OpenAI Decisions endpoint
 # is patched to LiteLLM's `/v1/decisions` (flakes/fabro-vm/overlays/iii.nix). judge-openai
@@ -45,7 +50,9 @@
 # worker's file-backed `kv` store at `/var/lib/iii-software-factory/state`
 # (the default `data/state` path is relative to `III_COMPOSE_DIR`, which is
 # re-copied on every start; the absolute path keeps the llm-router registry and
-# provider registration tokens across restarts).
+# provider registration tokens across restarts), and the kanban worker's
+# `board.json` at `/var/lib/iii-software-factory/kanban` (the default
+# `data/kanban` path would be re-copied blank on every start).
 {
   config,
   lib,
@@ -65,6 +72,7 @@ let
     "state"
     "cron"
     "github"
+    "kanban"
     "judge"
     "judge-openai"
   ];
@@ -148,6 +156,22 @@ let
         config_name = "github";
         scripts.run = lib.getExe cfg.githubPackage;
         config_override.gh_executable = lib.getExe cfg.ghPackage;
+      };
+
+      # The kanban worker hosts the file-backed board and its `kanban::*`
+      # ticket functions. The board's settings are the `kanban` configuration
+      # entry; `data_path` is absolute because the default `data/kanban` is
+      # relative to the per-start project copy in III_COMPOSE_DIR.
+      kanban = {
+        worker = "path://./kanban";
+        required = true;
+        restart = "always";
+        startup_timeout = "60s";
+        # Upstream's configuration entry is `kanban`; without this name
+        # Compose would use `software-factory-kanban`.
+        config_name = "kanban";
+        scripts.run = lib.getExe cfg.kanbanPackage;
+        config_override.data_path = "/var/lib/${stateDir}/kanban";
       };
 
       # The judge hub forwards typed Noul/Choice/Score questions to the
@@ -255,6 +279,15 @@ in
       description = ''
         GitHub CLI the github worker shells out to. The absolute store path is
         supplied as the worker's `gh_executable` setting.
+      '';
+    };
+
+    kanbanPackage = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.iii-workers.kanban;
+      description = ''
+        Pinned kanban worker package hosting the file-backed board
+        (`kanban::*` functions and change/comment events).
       '';
     };
 
