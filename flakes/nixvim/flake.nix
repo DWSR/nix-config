@@ -9,7 +9,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     stylix = {
-      url = "github:nix-community/stylix/dfb8f93ee16d817811363b26c64d9e59bec03c5b";
+      url = "github:nix-community/stylix/3482216365d1a373c31b5d500a8671ff78f66a10";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     home-manager = {
