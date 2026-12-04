@@ -3,7 +3,7 @@
   "version": "2.15.1",
   "type": "module",
   "dependencies": {
-    "cross-spawn": "^7.0.6",
+    "cross-spawn": "^7.1.2",
     "pino": "^10.4.0",
     "pino-pretty": "^13.2.0"
   }
