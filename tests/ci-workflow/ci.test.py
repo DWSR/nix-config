@@ -682,9 +682,10 @@ class InventoryCrossCheckTests(unittest.TestCase):
             else:
                 self.assertTrue(entry["reason"], name)
                 self.assertTrue(pattern.match(name), name)
-        self.assertEqual(len(root), 63)
+        self.assertEqual(len(root), 64)
         self.assertIn("sqlite-backup-verify-wiring", root)
         self.assertIn("nixvim-config", root)
+        self.assertIn("sops-store-closure", root)
         self.assertNotIn("lima-vm-config-validate", root)
         # The full-mode build expression and the inventory filter must stay
         # byte-identical, so full mode covers the captured build set.
@@ -1253,7 +1254,7 @@ class PlanTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(plan["rowCount"], 30, path)
             self.assertEqual(plan["rootMode"], "full", path)
-            self.assertEqual(len(plan["rootSelectors"]), 63, path)
+            self.assertEqual(len(plan["rootSelectors"]), 64, path)
             self.assertTrue(plan["limaConfig"])
             self.assertTrue(plan["flyShell"])
 
@@ -1287,6 +1288,16 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual({row["area"] for row in plan["matrix"]["include"]}, {"fly"})
         self.assertTrue(plan["flyShell"])
+
+    def test_sops_store_closure_triggers_on_check_fixtures_and_secrets(self):
+        for path in (
+            "checks/integration/sops-store-closure.nix",
+            "tests/sops-store-closure/scanner.py",
+            "secrets/remote-builder.linux-builder.yaml",
+        ):
+            result, plan = self.plan([path])
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("sops-store-closure", plan["rootSelectors"], path)
 
     def test_invalid_inventory_in_an_unselected_area_still_fails_planning(self):
         with tempfile.TemporaryDirectory() as workdir:
