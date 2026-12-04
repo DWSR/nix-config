@@ -159,6 +159,19 @@
       "owner": "flakes/mcp",
       "triggers": ["flakes/mcp/**"]
     },
+    "host-validation": {
+      "lane": "root",
+      "owner": "flake/outputs.nix",
+      "triggers": [
+        "tests/host-validation/**",
+        "configurations/fabro-vm/**",
+        "configurations/linux-builder/**",
+        "configurations/mac-builder/**",
+        "configurations/personal/**",
+        "flakes/builders/**",
+        "tests/linux-nix-remote-builder/**"
+      ]
+    },
     "grep-app-mcp": {
       "lane": "root",
       "owner": "flake/outputs.nix",

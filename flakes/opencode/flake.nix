@@ -57,27 +57,24 @@
           ];
         };
 
-      assetPkgs = pkgsFor "aarch64-darwin";
-      processFlowDiagramSkill = assetPkgs.fetchFromGitHub {
-        owner = "Cocoon-AI";
-        repo = "process-flow-diagram-generator";
-        rev = "6e0c72a3b4b46f87ac01ed1291f646bf77beafb0";
-        hash = "sha256-uKMCItuqK7JXeGeXvG3RiUg7xWLzlO93K3XMbVEn8ZI=";
-      };
-      architectureDiagramSkill = assetPkgs.fetchFromGitHub {
-        owner = "Cocoon-AI";
-        repo = "architecture-diagram-generator";
-        rev = "4b9087d55268c79a935105439dbcd37b630fc3f3";
-        hash = "sha256-r1ABUPDqT1SEe9QSEsA/GcN2J5PQmhuxlXMl4EBi9Ro=";
-      };
-    in
-    {
-      inherit overlays;
-
-      lib = {
-        mkOpencodeNonoFixtures = import ./lib/nono-fixtures.nix;
-        mkOpencodeNonoValidate = import ./scripts/opencode-nono-validate.nix;
-        paths = {
+      mkPaths =
+        system:
+        let
+          assetPkgs = pkgsFor system;
+          processFlowDiagramSkill = assetPkgs.fetchFromGitHub {
+            owner = "Cocoon-AI";
+            repo = "process-flow-diagram-generator";
+            rev = "6e0c72a3b4b46f87ac01ed1291f646bf77beafb0";
+            hash = "sha256-uKMCItuqK7JXeGeXvG3RiUg7xWLzlO93K3XMbVEn8ZI=";
+          };
+          architectureDiagramSkill = assetPkgs.fetchFromGitHub {
+            owner = "Cocoon-AI";
+            repo = "architecture-diagram-generator";
+            rev = "4b9087d55268c79a935105439dbcd37b630fc3f3";
+            hash = "sha256-r1ABUPDqT1SEe9QSEsA/GcN2J5PQmhuxlXMl4EBi9Ro=";
+          };
+        in
+        {
           agentsMd = ./assets/agents.md;
           agentsAgentmemory = ./assets/agents-agentmemory.md;
           agentsDir = ./assets/agents;
@@ -93,6 +90,15 @@
           processFlowDiagramSkill = "${processFlowDiagramSkill}/process-flow-diagram";
           architectureDiagramSkill = "${architectureDiagramSkill}/architecture-diagram";
         };
+    in
+    {
+      inherit overlays;
+
+      lib = {
+        mkOpencodeNonoFixtures = import ./lib/nono-fixtures.nix;
+        mkOpencodeNonoValidate = import ./scripts/opencode-nono-validate.nix;
+        paths = mkPaths "aarch64-darwin";
+        pathsFor = mkPaths;
       };
 
       homeManagerModules = {

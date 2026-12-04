@@ -202,6 +202,53 @@ A Linux build target is required to realise Fly and guest artifacts; on a
 Darwin-only runner the evaluations above are the applicable evidence and the
 native builds remain the named blockers above.
 
+### Host validation
+
+`tests/host-validation/` holds the Nixtest suites for the real host outputs.
+The fast command evaluates the projected host fields and forces each host's
+`system.build.toplevel.drvPath`; it does not build a system closure, transfer a
+checkout, or touch a live guest. Run it from a full checkout so sibling
+`path:` inputs resolve:
+
+```sh
+nix run .#test-hosts
+nix build --no-link .#checks.aarch64-darwin.host-validation
+nix build --no-link .#checks.aarch64-linux.host-validation
+```
+
+On `aarch64-darwin` the fast suite covers `mac-builder` and
+`Brandons-MacBook-Pro`; on `aarch64-linux` it covers `linux-builder` and
+`fabro-vm`. The `linux-builder` cases keep the SSH firewall, two-generation
+GRUB, and SOPS source invariants; the fast Fabro case asserts that
+`fabro-darwin-build-smoke` is installed. A passing evaluation is not proof
+that either Mac or the Linux builder boots or activates.
+
+The disposable boot regression and the old-script closure parity run only on a
+native ARM Linux runner:
+
+```sh
+nix run .#test-hosts-vm
+nix run .#test-hosts-fabro-closure
+```
+
+`test-hosts-vm` imports the Linux builder role into a NixOS VM test, stubs the
+SOPS producer with fixture credentials, disables Tailscale enrollment, and
+checks SSH startup, the `0600` authorization file, and TCP/22 from a client
+over the `enp0s1` test interface. It invokes `nix build` at runtime through
+Nixtest, so run it from a runner shell, not from a sandboxed `runCommand`.
+An unavailable native ARM Linux runner or accelerator is a blocker, not a
+pass.
+
+The root `host-validation` check is registered in
+`.github/ci-root-checks.json`; the VM and closure commands stay unrequired
+until a clean native `ubuntu-24.04-arm` run records their evidence. The
+disposable test does not prove the deployed SOPS closure or the Lima EFI
+layout; the fast cases and `test-hosts-fabro-closure` cover those. Keep
+`scripts/fabro-vm-check-repo.sh` until `test-hosts-fabro-closure` passes
+without access to the live Fabro guest. The new pin also enters Fabro's
+recursive sandbox prewarm walk, so rerun `fabro-sandbox-pinned` when
+`flake.lock` changes.
+
 ### AgentMemory matrix status
 
 `.#checks.aarch64-darwin.agentmemory-opencode-matrix` is not a pass: the

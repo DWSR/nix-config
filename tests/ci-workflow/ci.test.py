@@ -682,10 +682,14 @@ class InventoryCrossCheckTests(unittest.TestCase):
             else:
                 self.assertTrue(entry["reason"], name)
                 self.assertTrue(pattern.match(name), name)
-        self.assertEqual(len(root), 64)
+        self.assertEqual(len(root), 65)
         self.assertIn("sqlite-backup-verify-wiring", root)
         self.assertIn("nixvim-config", root)
         self.assertIn("sops-store-closure", root)
+        self.assertIn("host-validation", root)
+        host_validation = inventory["selectors"]["host-validation"]
+        self.assertIn("tests/host-validation/**", host_validation["triggers"])
+        self.assertIn("configurations/fabro-vm/**", host_validation["triggers"])
         self.assertNotIn("lima-vm-config-validate", root)
         # The full-mode build expression and the inventory filter must stay
         # byte-identical, so full mode covers the captured build set.
@@ -1254,7 +1258,7 @@ class PlanTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(plan["rowCount"], 30, path)
             self.assertEqual(plan["rootMode"], "full", path)
-            self.assertEqual(len(plan["rootSelectors"]), 64, path)
+            self.assertEqual(len(plan["rootSelectors"]), 65, path)
             self.assertTrue(plan["limaConfig"])
             self.assertTrue(plan["flyShell"])
 

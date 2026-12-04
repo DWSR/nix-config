@@ -18,7 +18,8 @@ let
     inherit (pkgs) cc-sdd-skills;
   };
 
-  cavemanSnippet = builtins.readFile areaOpencode.lib.paths.cavemanLite;
+  opencodePaths = areaOpencode.lib.pathsFor pkgs.stdenv.hostPlatform.system;
+  cavemanSnippet = builtins.readFile opencodePaths.cavemanLite;
   withCaveman =
     base:
     pkgs.writeText (baseNameOf (toString base)) (builtins.readFile base + "\n\n" + cavemanSnippet);
@@ -32,17 +33,17 @@ in
     litellmCatalog = litellmOpenCodeCatalog;
     userName = "Brandon McNama";
     userEmail = "brandonmcnama@outlook.com";
-    agentsMd = builtins.readFile areaOpencode.lib.paths.guestAgentsMd;
+    agentsMd = builtins.readFile opencodePaths.guestAgentsMd;
     sddAgentsMd = builtins.readFile areaSdd.lib.paths.agentsCcSdd;
     inherit ccSddInit;
     sddCli = pkgs.cc-sdd;
     sddSkillsPackage = pkgs.cc-sdd-skills;
     ghStackPackage = pkgs.unstable.gh-stack;
     agentPrompts = {
-      nix-pkg = withCaveman areaOpencode.lib.paths.agentNixPkg;
+      nix-pkg = withCaveman opencodePaths.agentNixPkg;
       kiro-spec-orchestrator = withCaveman areaSdd.lib.paths.kiroSpecOrchestrator;
-      nvim-tailor = withCaveman areaOpencode.lib.paths.agentNvimTailor;
-      security-auditor = withCaveman areaOpencode.lib.paths.agentSecurityAuditor;
+      nvim-tailor = withCaveman opencodePaths.agentNvimTailor;
+      security-auditor = withCaveman opencodePaths.agentSecurityAuditor;
     };
     skills = [
       {
@@ -51,11 +52,11 @@ in
       }
       {
         name = "process-flow-diagram";
-        source = areaOpencode.lib.paths.processFlowDiagramSkill;
+        source = opencodePaths.processFlowDiagramSkill;
       }
       {
         name = "architecture-diagram";
-        source = areaOpencode.lib.paths.architectureDiagramSkill;
+        source = opencodePaths.architectureDiagramSkill;
       }
     ];
   };

@@ -20,6 +20,17 @@
       flake = false;
     };
 
+    # Test-only host-validation runner (tests/host-validation/). v1.5.0
+    # resolves to c4ab29d; `flake = false` imports the source tree directly
+    # so the upstream development flake is not evaluated and the input stays
+    # out of the host registry. The pinned source also enters Fabro's
+    # recursive sandbox prewarm walk, so `fabro-sandbox-pinned` must be rerun
+    # when this pin changes.
+    nixtest = {
+      url = "gitlab:TECHNOFAB/nixtest/c4ab29d7964ac1fabca4960aad12fe8c71242077";
+      flake = false;
+    };
+
     # Fly area (spec flake-repository-layout, task 9): the reusable app
     # module, image helpers, Linux deployment runtime, and module/image
     # checks live in `flakes/fly/`. Root re-exports the public selectors and

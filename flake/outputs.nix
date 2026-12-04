@@ -101,6 +101,9 @@ in
         overlays = [ outputs.overlays.custom-packages ];
       };
       mcpPackages = inputs.area-mcp.packages.${system};
+      hostValidation = import ../tests/host-validation {
+        inherit pkgs self inputs;
+      };
     in
     {
       git-cache-clone = {
@@ -209,6 +212,25 @@ in
         deployProgram = self.packages.${system}.fly-app-deploy;
       }
     )
+    # Nixtest host validation is a real-output check. The fast command is
+    # available on the two native ARM systems; the disposable VM and Fabro
+    # closure parity commands run only where a native Linux runner exists.
+    // pkgs.lib.optionalAttrs (system == "aarch64-darwin" || system == "aarch64-linux") {
+      test-hosts = {
+        type = "app";
+        program = "${hostValidation.fast.app}/bin/test-hosts";
+      };
+    }
+    // pkgs.lib.optionalAttrs (system == "aarch64-linux") {
+      test-hosts-vm = {
+        type = "app";
+        program = "${hostValidation.vm.app}/bin/test-hosts-vm";
+      };
+      test-hosts-fabro-closure = {
+        type = "app";
+        program = "${hostValidation.fabroClosure}/bin/test-hosts-fabro-closure";
+      };
+    }
   );
 
   checks = forAllSystems (
@@ -227,6 +249,10 @@ in
         ];
       };
       agentMemoryPackage = pkgs.agentmemory;
+
+      hostValidation = import ../tests/host-validation {
+        inherit pkgs self inputs;
+      };
 
       # Root-only repository checks. The bodies live in
       # `checks/repo.nix`; the sources, package set, treefmt eval, and
@@ -1487,6 +1513,11 @@ in
         /*nixfmt:enable*/
       };
       origins = {
+        # Fast real-output validation: unit/assertion cases only, no nested
+        # builds. The VM boot regression stays an app rather than a check.
+        hostValidation = pkgs.lib.optionalAttrs (system == "aarch64-darwin" || system == "aarch64-linux") {
+          host-validation = hostValidation.fast.check;
+        };
         # SOPS secret-path policy for evaluated NixOS units (spec
         # no-direct-sops-unit-paths). The inventory projects paths, unit text,
         # lifecycle scripts, and the named sshd/nix-daemon indirections with
