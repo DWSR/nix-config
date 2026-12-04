@@ -1493,14 +1493,24 @@ in
         # Nix string context discarded; the native scanner compares the result
         # with an exact baseline so new direct references fail immediately.
         # Follow-up migrations remove their entries as they land.
-        security = {
-          no-direct-sops-unit-paths = import ../checks/integration/systemd-credentials {
-            inherit pkgs nixpkgs;
-            inherit (pkgs) lib;
-            inherit (self) nixosConfigurations;
-            sopsModule = inputs.sops-nix.nixosModules.default;
-          };
-        };
+        security =
+          pkgs.lib.mergeAttrs
+            {
+              no-direct-sops-unit-paths = import ../checks/integration/systemd-credentials {
+                inherit pkgs nixpkgs;
+                inherit (pkgs) lib;
+                inherit (self) nixosConfigurations;
+                sopsModule = inputs.sops-nix.nixosModules.default;
+              };
+            }
+            (
+              pkgs.lib.optionalAttrs (system != "x86_64-darwin") {
+                sops-store-closure = import ../checks/integration/sops-store-closure.nix {
+                  inherit pkgs self;
+                  inherit (pkgs) lib;
+                };
+              }
+            );
         # Root-only repository checks extracted to `checks/repo.nix`.
         # `fabro-workflows-validate` keeps its artifact gate in the
         # `fabro` origin below; the remaining selectors stay available on

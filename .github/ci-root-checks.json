@@ -404,6 +404,11 @@
       "owner": "flakes/opencode",
       "triggers": ["flakes/opencode/**"]
     },
+    "sops-store-closure": {
+      "lane": "root",
+      "owner": "checks/integration/sops-store-closure.nix",
+      "triggers": ["checks/integration/sops-store-closure.nix", "tests/sops-store-closure/**", "secrets/**", "flakes/builders/**", "flakes/fabro-vm/**"]
+    },
     "sqlite-backup-tests": {
       "lane": "root",
       "owner": "flakes/sqlite-backup",
