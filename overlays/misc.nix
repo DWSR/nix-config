@@ -94,21 +94,27 @@ final: prev: {
 
   tokscale = final.rustPlatform.buildRustPackage rec {
     pname = "tokscale";
-    version = "4.21.0";
+    version = "4.24.0";
 
     src = final.fetchFromGitHub {
       owner = "junhoyeo";
       repo = "tokscale";
       tag = "v${version}";
-      hash = "sha256-QyfJeJzVUP7iKfgj0J/U10mVifumfZd+Aej7SSdo7SI=";
+      hash = "sha256-7OsuFS1QZI1kk7wM88dMJMCPsq7oP689IWHw9jh/GC8=";
     };
 
-    cargoHash = "sha256-jK8SbBFjCTyApzxbqh610Pld8hjJgNsVCg0y2A6wqS4=";
+    cargoHash = "sha256-NLJabMhve2L7vX4bYFmZci9Z1hSTf1+em+eEXCEV6BQ=";
 
     # Only build the CLI binary from the Cargo workspace.
     cargoBuildFlags = [
       "-p"
       "tokscale-cli"
+    ];
+
+    nativeBuildInputs = [ final.pkg-config ];
+    buildInputs = [
+      final.sqlite
+      final.zstd
     ];
 
     # Upstream tests exercise the user's real session data and network
