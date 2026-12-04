@@ -2020,8 +2020,10 @@ in
       # check is the flake-level proof: it runs the PACKAGED binary over a
       # writable copy of the committed `.kiro` tree, requires repeated read
       # output to be identical, and fails if the copied tree's hash
-      # changes. Neither check sets KIRO_SPEC_CORPUS or touches the
-      # network.
+      # changes. Task-oriented commands run only for specs with a task
+      # list, so a partially authored spec in a stacked PR still has its
+      # validate output checked. Neither check sets KIRO_SPEC_CORPUS or
+      # touches the network.
       inherit (pkgs) kiro-spec;
 
       kiro-spec-corpus =
@@ -2106,6 +2108,12 @@ in
               [ -d "$spec_dir" ] || continue
               spec="$(basename "$spec_dir")"
               for command in tasks next status validate; do
+                # tasks, next, and status require tasks.md. A spec can be
+                # mid-stack with only requirements or design, so validate
+                # is the only read command guaranteed to apply.
+                if [ "$command" != validate ] && [ ! -f "$spec_dir/tasks.md" ]; then
+                  continue
+                fi
                 run_read_twice "$spec" "$command"
               done
               specs=$((specs + 1))

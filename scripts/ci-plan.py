@@ -181,7 +181,7 @@ def diff_paths(repo, base, head):
     return [part for part in result.stdout.decode("utf-8", "surrogateescape").split("\0") if part], None
 
 
-def collect_pull_request_paths(repo, base, head, merge):
+def collect_pull_request_paths(repo, base, head, merge, stack_present=False):
     if not base or not head:
         return None, "pull request base or head SHA is missing"
     if not commit_exists(repo, base) or not commit_exists(repo, head):
@@ -195,8 +195,15 @@ def collect_pull_request_paths(repo, base, head, merge):
     if merge and merge != head:
         parent = rev_parse(repo, merge + "^1")
         if parent != base:
-            return None, "synthetic merge base parent is not the pull request base"
-        merge_paths, error = diff_paths(repo, base, merge)
+            # GitHub builds a stacked pull request's merge ref against a
+            # synthetic stack base, so the first parent is not the event's
+            # base SHA. Diff against that parent to keep merge-only changes
+            # without treating the whole stack as this PR's diff.
+            if not stack_present:
+                return None, "synthetic merge base parent is not the pull request base"
+        else:
+            parent = base
+        merge_paths, error = diff_paths(repo, parent, merge)
         if error:
             return None, "synthetic merge diff failed: %s" % error
         for path in merge_paths:
@@ -304,7 +311,8 @@ def dispatch(args):
     paths, paths_error = [], None
     if event == "pull_request":
         paths, paths_error = collect_pull_request_paths(
-            args.repo, args.base_sha, args.head_sha, args.merge_sha)
+            args.repo, args.base_sha, args.head_sha, args.merge_sha,
+            args.stack_present)
     elif event == "push":
         paths, paths_error = collect_push_paths(args.repo, args.base_sha, args.head_sha)
     mode, reason = event_mode(args.repo, event, action, paths or [], paths_error,
