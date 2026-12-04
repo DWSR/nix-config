@@ -101,7 +101,7 @@ function assertSettingsSafe(settings, yaml, sopsPlaceholder) {
   }
 }
 
-test('model_list is exactly the catalog projection with unique ids and explicit weights', () => {
+test('model_list is exactly the catalog projection with unique ids, orders, and weights', () => {
   const { settings, catalog } = gateway();
   const { model_list: modelList } = settings;
 
@@ -136,6 +136,16 @@ test('model_list is exactly the catalog projection with unique ids and explicit 
       Number.isInteger(entry.litellm_params.weight),
       `deployment '${entry.model_info.id}' has non-integer weight `
       + `${JSON.stringify(entry.litellm_params.weight)}`,
+    );
+    assert.equal(
+      Object.hasOwn(entry.litellm_params, 'order'),
+      true,
+      `deployment '${entry.model_info.id}' does not declare an explicit order`,
+    );
+    assert.ok(
+      Number.isInteger(entry.litellm_params.order) && entry.litellm_params.order >= 1,
+      `deployment '${entry.model_info.id}' has invalid order `
+      + `${JSON.stringify(entry.litellm_params.order)}`,
     );
   }
 });

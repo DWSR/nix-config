@@ -8,7 +8,9 @@
 # The served model list and the header-forwarding list are generated from
 # `./catalog.nix`, the single source of the served logical ids: every
 # deployment in the catalog becomes one `model_list` entry under a
-# provider-free `model_name`, with an explicit deployment id and weight.
+# provider-free `model_name`, with an explicit deployment id, order, and
+# weight. Lower orders are tried first: the OpenAI subscription answers while
+# healthy, and OpenCode Go is the ordered fallback.
 #
 # Forwarding is group-scoped: a logical model is listed when any of its
 # deployments' provider requires a client session header, and the same
@@ -315,20 +317,22 @@ in
 
       # One entry per catalog deployment: a provider-free `model_name`, an
       # explicit `model_info.id` naming the deployment, and an explicit
-      # `weight` for placement.
+      # `order` for priority plus `weight` for placement inside an order
+      # tier.
       model_list = catalog.modelList;
 
-      # Placement: weighted `simple-shuffle` across the healthy deployments
-      # of a logical model, so a new conversation is placed by weight and
-      # deployment availability alone. `session_affinity` turns on the
-      # router's pin, keyed by logical model and session identity (the
-      # header or body key the session bridge resolves); the six-hour TTL is
-      # an idle expiry refreshed by every routed request. Pins live in the
-      # router's in-process cache, so a gateway restart — which also
-      # restarts Fabro via its hard Requires — clears them and the next
-      # request is a fresh placement. No `deployment_affinity`, `rpm`, or
-      # `tpm` is declared: caller keys and request rates do not influence
-      # placement.
+      # Placement: ordered `simple-shuffle` across the healthy deployments
+      # of a logical model, so a new conversation is placed by priority
+      # first and weight within the lowest healthy order tier — the OpenAI
+      # subscription answers while it is healthy, and OpenCode Go is the
+      # fallback. `session_affinity` turns on the router's pin, keyed by
+      # logical model and session identity (the header or body key the
+      # session bridge resolves); the six-hour TTL is an idle expiry
+      # refreshed by every routed request. Pins live in the router's
+      # in-process cache, so a gateway restart — which also restarts Fabro
+      # via its hard Requires — clears them and the next request is a fresh
+      # placement. No `deployment_affinity`, `rpm`, or `tpm` is declared:
+      # caller keys and request rates do not influence placement.
       router_settings = {
         routing_strategy = "simple-shuffle";
         optional_pre_call_checks = [ "session_affinity" ];
@@ -337,8 +341,10 @@ in
         # Failover inside the group: `num_retries = 0` sends the first
         # failure into the async weighted-failover path instead of
         # retrying the same deployment, and `enable_weighted_failover`
-        # re-picks a sibling inside the same logical model (the async
-        # proxy path is the one that honors it). `allowed_fails = 0` +
+        # re-picks a sibling inside the same order tier (the async proxy
+        # path is the one that honors it). When the lowest healthy tier
+        # fails, the router escalates to the next order — OpenAI
+        # subscription to OpenCode Go. `allowed_fails = 0` +
         # `cooldown_time = 60` take a failed deployment out of placement
         # and affinity selection for 60 seconds; `max_fallbacks` is
         # derived from the largest group (`catalog.maxGroupSize - 1`), so

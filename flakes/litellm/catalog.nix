@@ -45,10 +45,12 @@ let
   };
 
   # One entry per client-callable id. Each deployment carries its own wire
-  # mode, request defaults, effective limits, and weight; group agreement is
-  # enforced by the validation unit. `reasoningEffortLevels` and
+  # mode, request defaults, effective limits, order, and weight; group
+  # agreement is enforced by the validation unit. `reasoningEffortLevels` and
   # `smallDefault` are Fabro-surface extras.
   logicalModels = {
+    # The OpenAI subscription answers while healthy; OpenCode Go is the
+    # ordered fallback when the subscription deployment fails or cools down.
     gpt-6-luna = {
       displayName = "GPT-6 Luna (xhigh)";
       reasoningEffortLevels = [ "xhigh" ];
@@ -64,6 +66,7 @@ let
             contextTokens = 1050000;
             maxOutputTokens = 128000;
           };
+          order = 1;
           weight = 1;
         }
         {
@@ -77,6 +80,7 @@ let
             contextTokens = 1050000;
             maxOutputTokens = 128000;
           };
+          order = 2;
           weight = 1;
         }
       ];
@@ -335,6 +339,16 @@ let
         else
           fail "logical model '${logicalId}' deployment '${deploymentId logicalId deployment}' names unknown provider '${deployment.provider}'";
 
+      assertOrder =
+        logicalId: deployment:
+        let
+          order = deployment.order or 1;
+        in
+        if builtins.isInt order && order >= 1 then
+          deployment
+        else
+          fail "logical model '${logicalId}' deployment '${deploymentId logicalId deployment}' must set an integer order of at least 1";
+
       findDuplicateId =
         ids:
         (lib.foldl'
@@ -376,6 +390,7 @@ let
         deployment
         // {
           requestDefaults = deployment.requestDefaults or { };
+          order = deployment.order or 1;
           weight = deployment.weight or 1;
         };
 
@@ -411,6 +426,7 @@ let
           checks =
             map (assertRequiredFields logicalId) deployments
             ++ map (assertKnownProvider logicalId) deployments
+            ++ map (assertOrder logicalId) deployments
             ++ [ (assertNoDuplicateIds logicalId ids) ]
             ++ builtins.genList (
               index:
@@ -474,7 +490,7 @@ let
           // deployment.requestDefaults
           // {
             allowed_openai_params = provider.allowedOpenAIParams;
-            inherit (deployment) weight;
+            inherit (deployment) order weight;
           };
         };
 

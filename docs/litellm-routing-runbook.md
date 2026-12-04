@@ -44,8 +44,8 @@ curl -sS -D - -o /dev/null \
   | grep -Ei '^x-litellm-(model-id|call-id):'
 ```
 
-One possible output; a fresh weighted placement may return either
-deployment:
+A healthy OpenAI subscription answers; the OpenCode Go deployment only
+answers when the subscription deployment is unavailable:
 
 ```text
 x-litellm-model-id: gpt-6-luna@chatgpt
@@ -130,15 +130,22 @@ Append an entry to an existing group's `deployments` list:
     contextTokens = 1000000;
     maxOutputTokens = 131072;
   };
+  order = 1;
   weight = 1;
 }
 ```
 
 - Required fields are `provider`, `upstreamModel`, `mode`,
-  `limits.contextTokens`, and `limits.maxOutputTokens`.
-  `requestDefaults` defaults to `{ }` and `weight` defaults to `1`.
+  `limits.contextTokens`, and `limits.maxOutputTokens`. `requestDefaults`
+  defaults to `{ }`, `order` defaults to `1`, and `weight` defaults to `1`.
 - Every deployment of a group must agree on `mode`, `requestDefaults`,
-  and both limits. Weights may differ.
+  and both limits. Orders and weights may differ.
+- `order` is the in-group priority: lower values are tried first. A group
+  sends traffic only to its lowest healthy order tier; when that tier
+  fails, the next order answers. The OpenAI subscription deployment uses
+  order 1 and the OpenCode Go sibling uses order 2, so the subscription
+  answers while healthy and Go is the fallback. Weights only split traffic
+  within one order tier.
 - Adding a deployment to an existing group does not change its
   client-callable id; the group keeps its id and gains a placement
   sibling.
@@ -157,17 +164,20 @@ Set `weight` to an integer of at least `1`:
 weight = 2;
 ```
 
-The share is relative within the group. A deployment without a weight is
-normalized to `1`. Rebuild and reload the gateway; clients keep the same
-ids and need no change.
+The share is relative within a single order tier. A deployment without a
+weight is normalized to `1`. A deployment in a higher (lower-priority)
+order tier receives traffic only when every lower-order deployment is
+unavailable, so weights never override order. Rebuild and reload the
+gateway; clients keep the same ids and need no change.
 
 ### Validation and rollout
 
 Evaluation fails before any projection is built, with a
 `litellm-catalog: ...` message naming the offending logical model,
 deployment, and/or field where applicable. Typical failures are a missing
-required field, an unknown provider, an empty deployment list, a duplicate
-deployment id, and disagreeing `mode`/`requestDefaults`/`limits`:
+required field, an unknown provider, an invalid order, an empty deployment
+list, a duplicate deployment id, and disagreeing
+`mode`/`requestDefaults`/`limits`:
 
 ```text
 litellm-catalog: logical model 'foo' has no deployments
@@ -201,12 +211,13 @@ aliases exist.
 ## Routing settings
 
 The routing knobs live in `flakes/litellm/litellm.nix` under
-`services.litellm.settings.router_settings`. Deployment weights do not
-live here; they are per-deployment catalog fields.
+`services.litellm.settings.router_settings`. Deployment orders and weights
+do not live here; they are per-deployment catalog fields.
 
 - `routing_strategy = "simple-shuffle"`: new conversations are placed by
-  weight across the available deployments. `enable_weighted_failover`
-  works only with this strategy.
+  order first, then by weight across the available deployments in the
+  lowest healthy order tier. `enable_weighted_failover` works only with
+  this strategy.
 - `optional_pre_call_checks = [ "session_affinity" ]`: enables the
   session-id affinity pin and nothing else.
 - `deployment_affinity_ttl_seconds = 21600`: six-hour idle TTL, refreshed
@@ -214,14 +225,18 @@ live here; they are per-deployment catalog fields.
 - `num_retries = 0`: a failed attempt is not retried on the same
   deployment; the first failure enters the failover path.
 - `enable_weighted_failover = true`: a failed attempt re-picks a sibling
-  inside the same logical model.
+  inside the same order tier.
 - `allowed_fails = 0`: the first cooldown-eligible failure cools the
   deployment.
 - `cooldown_time = 60`: seconds out of placement and out of affinity
   selection.
-- `max_fallbacks = catalog.maxGroupSize - 1`: bounds the in-group
-  attempts. The largest group (`gpt-6-luna`, two deployments) makes this
-  `1` today; do not hardcode the number.
+- `max_fallbacks = catalog.maxGroupSize - 1`: bounds the attempts
+  crossing deployments. The largest group (`gpt-6-luna`, two deployments)
+  makes this `1` today; do not hardcode the number.
+- `order` on each deployment is the in-group priority. The OpenAI
+  subscription deployment is order 1 and the OpenCode Go sibling is order
+  2, so OpenAI answers while healthy and Go answers after an OpenAI
+  failure.
 
 `fallbacks`, `context_window_fallbacks`, and `model_group_alias` are
 absent on purpose: a request never crosses a logical model. `rpm`,
@@ -320,7 +335,7 @@ answers and `litellm.service` fails its health gate. Run
 `curl -fsS http://127.0.0.1:4000/health/liveliness` before running any
 step below.
 
-### Step 1 - Weight distribution
+### Step 1 - Priority placement
 
 Send 20 new conversations, each with a unique session header:
 
@@ -339,14 +354,13 @@ done | sort | uniq -c
 Expected observation:
 
 ```text
-      9 gpt-6-luna@chatgpt
-     11 gpt-6-luna@opencode-go
+     20 gpt-6-luna@chatgpt
 ```
 
-Both deployment ids appear, in roughly the configured 1:1 share. The
-exact split varies; one id taking all 20 requests means placement is
-concentrated, so check the deployment weights and that both deployments
-are available.
+The OpenAI subscription answers every fresh conversation while it is
+healthy. Any `gpt-6-luna@opencode-go` response means the subscription
+deployment failed or is cooling down; check `journalctl -u litellm` and
+the ChatGPT login before concluding placement is wrong.
 
 ### Step 2 - Affinity stability
 
@@ -365,7 +379,7 @@ done
 ```
 
 Expected observation: the same `x-litellm-model-id` on all three
-responses, for example `gpt-6-luna@opencode-go` three times.
+responses, for example `gpt-6-luna@chatgpt` three times.
 
 Then send several Fabro-shaped requests whose body carries the same
 conversational key and a stable `User-Agent`:
@@ -391,19 +405,18 @@ identity; a session-id header would win by precedence.
 Expected observation: the same `x-litellm-model-id` on all three Fabro
 requests, for example `gpt-6-luna@chatgpt` three times. The
 header-derived and body-derived conversations are independent
-namespaces, so they may land on different deployments. A different
-session id or `prompt_cache_key` may choose either deployment.
+namespaces, so they may land on different deployments, but both prefer
+the OpenAI subscription while it is healthy.
 
-### Step 3 - Forced deployment failure
+### Step 3 - Forced primary failure
 
-This step needs the ChatGPT deployment to be logged in. It also breaks
-every OpenCode Go deployment while the stray `apiBase` is set, so keep
-the window short.
+This step needs the ChatGPT deployment to be logged in and the OpenCode
+Go deployment available (`OPENCODE_API_KEY` set). It temporarily makes
+the OpenAI subscription fail.
 
-First, change the `opencode-go` provider's `apiBase` in
-`flakes/litellm/catalog.nix` to
-`http://127.0.0.1:9/v1`. Rebuild the guest and restart the gateway.
-Restart `fabro.service` if it is down.
+First, change the `chatgpt` deployment's `upstreamModel` for `gpt-6-luna`
+in `flakes/litellm/catalog.nix` to `gpt-6-luna-missing`. Rebuild the
+guest and restart the gateway. Restart `fabro.service` if it is down.
 
 Then send six requests to `gpt-6-luna` with fresh session headers:
 
@@ -422,19 +435,17 @@ done | sort | uniq -c
 Expected observation before the revert:
 
 ```text
-      6 gpt-6-luna@chatgpt
+      6 gpt-6-luna@opencode-go
 ```
 
-Every request succeeds, and no response names `gpt-6-luna@opencode-go`.
-Each request the router would have placed on the Go deployment is
-retried inside the group and answered by the ChatGPT deployment, which
-is the absorption this step proves. Because 1.86.0 does not cool down a
-transport error, the gateway keeps trying the dead endpoint on new
-placements; the repeated connection errors in `journalctl -u litellm`
-are expected.
+Every request succeeds, and no response names `gpt-6-luna@chatgpt`.
+The first request proves the order escalation from priority 1 to
+priority 2. The upstream 404 also cools the ChatGPT deployment for 60
+seconds, so the remaining requests select the fallback directly;
+`journalctl -u litellm` shows the failed upstream attempts.
 
-Finally, revert the `apiBase`, rebuild, and repeat Step 1: both
-deployment ids appear again.
+Finally, revert the `upstreamModel`, rebuild, and repeat Step 1: every
+response names `gpt-6-luna@chatgpt` again.
 
 ## Troubleshooting
 

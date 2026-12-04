@@ -27,6 +27,9 @@ let
     listen = config.services.litellm.host == "127.0.0.1" && config.services.litellm.port == 4000;
 
     modelList = settings.model_list == catalog.modelList;
+    modelOrder = builtins.all (
+      model: builtins.isInt (model.litellm_params.order or null) && model.litellm_params.order >= 1
+    ) settings.model_list;
     forwarding =
       settings.litellm_settings.model_group_settings.forward_client_headers_to_llm_api
       == catalog.forwardClientHeaders;

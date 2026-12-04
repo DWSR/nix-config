@@ -299,7 +299,7 @@ test('an invalid default model names the model', () => {
   );
 });
 
-test('a deployment without weight emits weight 1', () => {
+test('a deployment without weight or order emits weight 1 and order 1', () => {
   const modelList = nixEvalJson(fixtureExpr({
     defaultModel: 'solo',
     logicalModels: `{
@@ -314,6 +314,40 @@ test('a deployment without weight emits weight 1', () => {
   assert.equal(modelList.length, 1);
   assert.equal(modelList[0].model_info.id, 'solo@p');
   assert.equal(modelList[0].litellm_params.weight, 1);
+  assert.equal(modelList[0].litellm_params.order, 1);
+});
+
+test('an explicit order becomes the deployment order', () => {
+  const modelList = nixEvalJson(fixtureExpr({
+    defaultModel: 'solo',
+    logicalModels: `{
+      solo = {
+        deployments = [
+          ((mkDeployment "p") // { order = 3; })
+        ];
+      };
+    }`,
+  }));
+
+  assert.equal(modelList[0].litellm_params.order, 3);
+});
+
+test('a non-positive order names the deployment', () => {
+  const failure = nixEvalFailure(fixtureExpr({
+    defaultModel: 'solo',
+    logicalModels: `{
+      solo = {
+        deployments = [
+          ((mkDeployment "p") // { order = 0; })
+        ];
+      };
+    }`,
+  }));
+
+  assert.match(
+    failure,
+    /litellm-catalog: logical model 'solo' deployment 'solo@p' must set an integer order of at least 1/,
+  );
 });
 
 test('the real catalog weights every deployment and keeps deployment ids unique', () => {
@@ -339,6 +373,28 @@ test('the real catalog weights every deployment and keeps deployment ids unique'
     assert.equal(weight, 1, `deployment ${deploymentIds[index]} does not default to weight 1`);
   }
   assert.ok(weights.includes(1), 'no deployment carries the default weight 1');
+});
+
+test('the OpenAI subscription precedes the OpenCode Go fallback', () => {
+  const catalog = realCatalog();
+  const orderById = Object.fromEntries(
+    catalog.modelList.map((entry) => [entry.model_info.id, entry.litellm_params.order]),
+  );
+
+  for (const [id, order] of Object.entries(orderById)) {
+    assert.ok(
+      Number.isInteger(order) && order >= 1,
+      `deployment ${id} has invalid order ${JSON.stringify(order)}`,
+    );
+  }
+
+  assert.equal(orderById['gpt-6-luna@chatgpt'], 1);
+  assert.equal(orderById['gpt-6-luna@opencode-go'], 2);
+  assert.equal(
+    orderById['gpt-6-luna@chatgpt'] < orderById['gpt-6-luna@opencode-go'],
+    true,
+    'the OpenAI subscription deployment must outrank the OpenCode Go fallback',
+  );
 });
 
 test('the real catalog forwards client headers for exactly the OpenCode-backed ids', () => {

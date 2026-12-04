@@ -423,6 +423,9 @@
                 ids
               ).found;
             badWeight = pkgs.lib.findFirst (m: !(builtins.isInt (m.litellm_params.weight or null))) null models;
+            badOrder = pkgs.lib.findFirst (
+              m: !(builtins.isInt (m.litellm_params.order or null)) || (m.litellm_params.order or 0) < 1
+            ) null models;
             expectedById = builtins.listToAttrs (
               map (m: {
                 name = m.model_info.id;
@@ -449,6 +452,8 @@
             throw "fabro-vm: litellm deployment id '${duplicateId}' is not unique"
           else if badWeight != null then
             throw "fabro-vm: litellm model '${badWeight.model_name}' must carry an integer weight"
+          else if badOrder != null then
+            throw "fabro-vm: litellm model '${badOrder.model_name}' must carry an integer order of at least 1"
           else if missing != [ ] then
             throw "fabro-vm: litellm model_list is missing '${builtins.head missing}'"
           else if extra != [ ] then
@@ -460,7 +465,7 @@
           else
             true
         )
-        "fabro-vm: litellm model_list must serve every catalog deployment under a provider-free model_name with a unique <logical>@<provider> id and an integer weight, and must forward client headers exactly for the catalog's OpenCode-served groups; iceman-contributor-free must stay absent."
+        "fabro-vm: litellm model_list must serve every catalog deployment under a provider-free model_name with a unique <logical>@<provider> id, an integer weight, and an integer order of at least 1, and must forward client headers exactly for the catalog's OpenCode-served groups; iceman-contributor-free must stay absent."
       )
     ];
 }
