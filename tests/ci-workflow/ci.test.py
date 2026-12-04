@@ -1404,16 +1404,22 @@ class GitHistoryTests(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-q", "--no-verify", "-m", message)
 
-    def dispatch(self, base, head, merge=""):
+    def dispatch(self, base, head, merge="", stack_position="", stack_size=""):
         output = self.root / "github-output"
         env = dict(os.environ, GITHUB_OUTPUT=str(output))
+        command = [
+            sys.executable, str(PLAN_SCRIPT), "dispatch",
+            "--repo", str(self.repo), "--root-checks", str(ROOT_CHECKS),
+            "--event", "pull_request", "--action", "opened",
+            "--base-sha", base, "--head-sha", head, "--merge-sha", merge,
+            "--github-output", str(output)]
+        if stack_position:
+            command += [
+                "--stack-position", stack_position,
+                "--stack-size", stack_size,
+                "--stack-present"]
         result = subprocess.run(
-            [sys.executable, str(PLAN_SCRIPT), "dispatch",
-             "--repo", str(self.repo), "--root-checks", str(ROOT_CHECKS),
-             "--event", "pull_request", "--action", "opened",
-             "--base-sha", base, "--head-sha", head, "--merge-sha", merge,
-             "--github-output", str(output)],
-            capture_output=True, text=True, env=env, cwd=self.repo)
+            command, capture_output=True, text=True, env=env, cwd=self.repo)
         self.assertEqual(result.returncode, 0, result.stderr)
         outputs = {}
         for line in output.read_text().splitlines():
@@ -1471,6 +1477,30 @@ class GitHistoryTests(unittest.TestCase):
         plan = self.dispatch(self.advanced, self.head, merge)
         self.assertIn("flake/merge-only.nix", plan["paths"])
         self.assertEqual(plan["mode"], "full")
+
+    def stack_merge(self):
+        self.git("checkout", "-q", self.main)
+        self.git("merge", "--no-ff", "--no-commit", "feature")
+        (self.repo / "flakes" / "nixvim" / "merge-only.nix").write_text("{}\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "stack merge")
+        return self.rev("HEAD")
+
+    def test_stacked_synthetic_merge_uses_its_first_parent(self):
+        merge = self.stack_merge()
+        plan = self.dispatch(self.base, self.head, merge,
+                             stack_position="2", stack_size="3")
+        self.assertEqual(sorted(plan["paths"]),
+                         ["flakes/nixvim/merge-only.nix",
+                          "flakes/nixvim/new.nix"])
+        self.assertEqual(plan["mode"], "scoped")
+
+    def test_unstacked_synthetic_merge_requires_the_pr_base(self):
+        merge = self.stack_merge()
+        plan = self.dispatch(self.base, self.head, merge)
+        self.assertEqual(plan["mode"], "full")
+        self.assertEqual(plan["paths"], [])
+        self.assertIn("synthetic merge base parent", plan["reason"])
 
 
 if __name__ == "__main__":
