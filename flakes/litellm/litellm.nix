@@ -38,7 +38,7 @@
 #
 # Authentication: the proxy enforces a master key, supplied as the
 # LITELLM_MASTER_KEY env var from the sops-nix `litellm-env` template
-# (decrypted from secrets/fabro.fabro.yaml; the same env-var shape the
+# (decrypted from secrets/fabro-vm.yaml; the same env-var shape the
 # mac launchd wrapper used — the config in the store carries no secret).
 # Consumers present `Authorization: Bearer <master key>`; in the guest
 # that value must also exist in fabro's server vault as LITELLM_API_KEY

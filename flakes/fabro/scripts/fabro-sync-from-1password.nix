@@ -1,6 +1,6 @@
 { pkgs }:
 # fabro-sync-from-1password: refresh the fabro host's encrypted secret
-# store (secrets/fabro.fabro.yaml) from 1Password.
+# store (secrets/fabro-vm.yaml) from 1Password.
 #
 # Sibling of flakes/mcp/scripts/mcp-sync-from-1password.nix with the three
 # differences the fabro NixOS guest forces:
@@ -31,7 +31,7 @@
 # forward verbatim from the prior store (matched by sopsFile basename,
 # never hard-coded), the plaintext and encrypted temp file live in a
 # tempdir under secrets/ so the final `mv` is an atomic rename(2), and
-# `--filename-override` makes sops apply the secrets/fabro\.fabro\.yaml$
+# `--filename-override` makes sops apply the secrets/fabro-vm\.yaml$
 # creation rule even though the tempfile lives in a sibling hidden dir.
 # One hardening over the sibling: a sync that would DROP a key declared
 # in sops.secrets (not in the manifest and not carried) aborts with a
@@ -77,7 +77,7 @@ pkgs.writeShellApplication {
         if [ -n "''${1:-}" ]; then
           cat <<'USAGE'
     fabro-sync-from-1password - refresh the fabro host's encrypted secret
-    store (secrets/fabro.fabro.yaml) from 1Password.
+    store (secrets/fabro-vm.yaml) from 1Password.
 
     Usage:
       fabro-sync-from-1password   (no arguments; --help/-h for this text)
@@ -110,7 +110,7 @@ pkgs.writeShellApplication {
       echo "  invoke from within the fabro-lima-vm repository" >&2
       exit 1
     fi
-    DEST_REL="secrets/fabro.fabro.yaml"
+    DEST_REL="secrets/fabro-vm.yaml"
     DEST="$REPO_ROOT/$DEST_REL"
 
     # Pre-flight: confirm an authenticated 1Password session before any
@@ -132,7 +132,7 @@ pkgs.writeShellApplication {
     tmpdir="$(mktemp -d "$REPO_ROOT/secrets/.sync-XXXXXX")"
     trap 'rm -rf "$tmpdir"' EXIT
     age_key="$tmpdir/age.key"
-    tmpfile="$tmpdir/fabro.fabro.yaml"
+    tmpfile="$tmpdir/fabro-vm.yaml"
     if ! op read --no-newline "$KEY_URI" > "$age_key"; then
       echo "fabro-sync-from-1password: error: failed to resolve the host age key" >&2
       echo "  URI: $KEY_URI" >&2

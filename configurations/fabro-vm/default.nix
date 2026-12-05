@@ -92,7 +92,7 @@ in
   ];
 
   # 1Password source manifest for the guest's sops store
-  # (secrets/fabro.fabro.yaml): each entry maps a `sops.secrets` name to
+  # (secrets/fabro-vm.yaml): each entry maps a `sops.secrets` name to
   # the 1Password item field it is mirrored from. Nothing on the guest
   # reads this option at runtime — sops-nix deploys the decrypted store —
   # it is evaluated by `nix run '.#fabro-sync-from-1password'` (see
@@ -206,7 +206,7 @@ in
       }
     ];
 
-    # Encrypted store (secrets/fabro.fabro.yaml, recipient `&host_fabro`).
+    # Encrypted store (secrets/fabro-vm.yaml, recipient `&host_fabro`).
     # The guest's age private key lives outside the repo at
     # /var/lib/sops-nix/key.txt (installed during bootstrap; private copy
     # in the Private vault as `sops-age-key-fabro` — see
@@ -214,7 +214,7 @@ in
     # normal units start, so the application services read the rendered
     # env files at systemd start without secrets entering the Nix store.
     sops = {
-      defaultSopsFile = ../../secrets/fabro.fabro.yaml;
+      defaultSopsFile = ../../secrets/fabro-vm.yaml;
 
       # Single key source: the age file. Disable the SSH-host-key and GPG
       # probes so decryption only ever uses /var/lib/sops-nix/key.txt.

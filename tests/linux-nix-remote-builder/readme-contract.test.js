@@ -62,7 +62,7 @@ test('documents the Linux builder store layout, sources, and recipients', () => 
     'builder-tailscale-oauth-secret',
     'secrets/Brandons-MacBook-Pro.yaml',
     'linux-builder-client-key',
-    'secrets/fabro.fabro.yaml',
+    'secrets/fabro-vm.yaml',
     '&host_linux_builder',
     '&host_personal',
     'op://Private/sops-age-key-linux-builder/notesPlain',
