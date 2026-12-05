@@ -1502,6 +1502,10 @@ in
                 inherit (self) nixosConfigurations;
                 sopsModule = inputs.sops-nix.nixosModules.default;
               };
+              sops-single-file-per-config = import ../checks/integration/sops-single-file-per-config.nix {
+                inherit pkgs self;
+                inherit (pkgs) lib;
+              };
             }
             (
               pkgs.lib.optionalAttrs (system != "x86_64-darwin") {

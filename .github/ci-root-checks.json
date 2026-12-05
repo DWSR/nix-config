@@ -404,6 +404,11 @@
       "owner": "flakes/opencode",
       "triggers": ["flakes/opencode/**"]
     },
+    "sops-single-file-per-config": {
+      "lane": "root",
+      "owner": "checks/integration/sops-single-file-per-config.nix",
+      "triggers": ["checks/integration/sops-single-file-per-config.nix", "flake/outputs.nix", ".sops.yaml", "configurations/**", "secrets/**"]
+    },
     "sops-store-closure": {
       "lane": "root",
       "owner": "checks/integration/sops-store-closure.nix",
