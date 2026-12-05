@@ -130,10 +130,10 @@ function assertPersonalDispatch(personal) {
   assert.equal(personal.linuxSecret.path, linuxClientKeyPath, 'the personal Linux client key must use its runtime SOPS path (Requirement 3.2)');
   assert.equal(personal.linuxSecret.owner, 'root', 'the personal Linux client key must be root-owned (Requirement 3.2)');
   assert.equal(personal.linuxSecret.mode, '0400', 'the personal Linux client key must be mode 0400 (Requirement 3.2)');
-  assert.match(
-    personal.linuxSecret.sopsFile,
-    /(linux-builder-client\.personal\.yaml|linux-builder-client-unprovisioned-secrets\.yaml)$/,
-    'the personal Linux client key must come from its own personal encrypted store (Requirement 3.2)',
+  assert.ok(
+    personal.linuxSecret.sopsFile.endsWith('/Brandons-MacBook-Pro.yaml')
+      && personal.darwinSecret.sopsFile.endsWith('/Brandons-MacBook-Pro.yaml'),
+    'all personal host secrets must use the same encrypted store',
   );
   assert.equal(personal.darwinSecret.path, darwinClientKeyPath, 'the existing Darwin client key must keep its runtime path (Requirement 3.3)');
   assert.equal(personal.darwinSecret.owner, 'root', 'the existing Darwin client key must stay root-owned (Requirement 3.3)');

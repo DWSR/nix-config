@@ -37,11 +37,7 @@ keys:
   # addressed to the operator-provisioned `host_linux_builder` identity.
 
 creation_rules:
-  - path_regex: secrets/mcp\.personal\.yaml$
-    key_groups:
-      - age:
-          - *host_personal
-  - path_regex: secrets/deskflow-cert\.personal\.yaml$
+  - path_regex: secrets/Brandons-MacBook-Pro\.yaml$
     key_groups:
       - age:
           - *host_personal
@@ -56,10 +52,6 @@ creation_rules:
     key_groups:
       - age:
           - *host_mac_builder
-  - path_regex: secrets/mac-builder-client\.personal\.yaml$
-    key_groups:
-      - age:
-          - *host_personal
   # The linux-builder host's own store: its SSH host private key, authorized
   # client public keys, and Tailscale OAuth credential. The static recipient
   # list is empty on purpose. No `host_linux_builder` recipient is known at
@@ -70,10 +62,3 @@ creation_rules:
   - path_regex: secrets/remote-builder\.linux-builder\.yaml$
     key_groups:
       - age: []
-  # The personal Mac's dedicated Linux-builder client key has its own
-  # store, encrypted only to the personal host recipient so neither the
-  # builder nor Fabro can decrypt it. The builder sync writes this file.
-  - path_regex: secrets/linux-builder-client\.personal\.yaml$
-    key_groups:
-      - age:
-          - *host_personal

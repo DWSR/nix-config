@@ -57,7 +57,7 @@ let
         if ! /usr/bin/security find-generic-password \
               -s "$keychain_service" -a "$secret" -w >/dev/null 2>&1; then
           echo "sqlite-backup-verify-rclone-config: missing passphrase in Keychain: $secret (service: $keychain_service)" >&2
-          echo "  ensure the secret is present in 'secrets/mcp.<host>.yaml' and declared in 'home.mcp.keychainSecrets'," >&2
+          echo "  ensure the secret is present in the host configuration's SOPS store and declared in 'home.mcp.keychainSecrets'," >&2
           echo "  then re-run 'darwin-rebuild switch' so the mcp-secrets bridge populates the Keychain entry." >&2
           exit 11
         fi
