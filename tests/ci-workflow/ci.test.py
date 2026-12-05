@@ -682,9 +682,10 @@ class InventoryCrossCheckTests(unittest.TestCase):
             else:
                 self.assertTrue(entry["reason"], name)
                 self.assertTrue(pattern.match(name), name)
-        self.assertEqual(len(root), 64)
+        self.assertEqual(len(root), 65)
         self.assertIn("sqlite-backup-verify-wiring", root)
         self.assertIn("nixvim-config", root)
+        self.assertIn("sops-single-file-per-config", root)
         self.assertIn("sops-store-closure", root)
         self.assertNotIn("lima-vm-config-validate", root)
         # The full-mode build expression and the inventory filter must stay
@@ -1254,7 +1255,7 @@ class PlanTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(plan["rowCount"], 30, path)
             self.assertEqual(plan["rootMode"], "full", path)
-            self.assertEqual(len(plan["rootSelectors"]), 64, path)
+            self.assertEqual(len(plan["rootSelectors"]), 65, path)
             self.assertTrue(plan["limaConfig"])
             self.assertTrue(plan["flyShell"])
 
@@ -1298,6 +1299,18 @@ class PlanTests(unittest.TestCase):
             result, plan = self.plan([path])
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("sops-store-closure", plan["rootSelectors"], path)
+
+    def test_sops_single_file_check_triggers_on_config_and_store_changes(self):
+        for path in (
+            "checks/integration/sops-single-file-per-config.nix",
+            "flake/outputs.nix",
+            ".sops.yaml",
+            "configurations/personal/default.nix",
+            "secrets/Brandons-MacBook-Pro.yaml",
+        ):
+            result, plan = self.plan([path])
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("sops-single-file-per-config", plan["rootSelectors"], path)
 
     def test_invalid_inventory_in_an_unselected_area_still_fails_planning(self):
         with tempfile.TemporaryDirectory() as workdir:
