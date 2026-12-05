@@ -22,7 +22,7 @@ boundary of this pipeline.
 | Brandons-MacBook-Pro   | `personal`      | Private         | `op://Private/sops-age-key-personal` | `secrets/Brandons-MacBook-Pro.yaml` |
 | fabro (fabro-vm Lima VM guest) | `fabro`  | Private         | `op://Private/sops-age-key-fabro` | `secrets/fabro-vm.yaml`       |
 | mac-builder (macOS remote builder guest) | `mac-builder` | Private | `op://Private/sops-age-key-mac-builder` | `secrets/mac-builder.yaml` |
-| linux-builder (NixOS Linux remote builder guest) | `linux-builder` | Private | `op://Private/sops-age-key-linux-builder` | `secrets/remote-builder.linux-builder.yaml` |
+| linux-builder (NixOS Linux remote builder guest) | `linux-builder` | Private | `op://Private/sops-age-key-linux-builder` | `secrets/linux-builder.yaml` |
 
 The short-name (`personal` / `fabro`) is the value passed to helper apps
 such as `mcp-sync-from-1password` and `mcp-verify-secrets`. The encrypted
@@ -325,7 +325,7 @@ The Linux builder is the separate NixOS `aarch64-linux` Lima guest
 (`nixosConfigurations.linux-builder`, instance `linux-builder`) managed by the
 personal host. Its secret material lives in three configuration stores:
 
-- `secrets/remote-builder.linux-builder.yaml` — the builder host's own store:
+- `secrets/linux-builder.yaml` — the builder host's own store:
   its SSH host private key, authorized client public keys, and Tailscale OAuth
   credential, encrypted only to the builder's `&host_linux_builder` age
   recipient.
@@ -345,7 +345,7 @@ section is its operational runbook.
 
 | Item | Value |
 | --- | --- |
-| Builder encrypted file | `secrets/remote-builder.linux-builder.yaml` |
+| Builder encrypted file | `secrets/linux-builder.yaml` |
 | Builder SOPS keys | `builder-ssh-host-key`, `builder-authorized-keys`, `builder-tailscale-oauth-secret` |
 | Builder recipient | `&host_linux_builder` (operator-enrolled; see below) |
 | Builder age key | `op://Private/sops-age-key-linux-builder/notesPlain` |
@@ -616,17 +616,17 @@ op read 'op://Private/sops-age-key-linux-builder/notesPlain' > "$T/key.txt"
 # Public keys only: safe to print.
 SOPS_AGE_KEY_FILE="$T/key.txt" nix shell --inputs-from . nixpkgs#sops -c \
   sops -d --extract '["builder-authorized-keys"]' \
-  secrets/remote-builder.linux-builder.yaml
+  secrets/linux-builder.yaml
 # Fingerprint only: never print the private host key.
 SOPS_AGE_KEY_FILE="$T/key.txt" nix shell --inputs-from . nixpkgs#sops -c \
   sops -d --extract '["builder-ssh-host-key"]' \
-  secrets/remote-builder.linux-builder.yaml > "$T/host-key"
+  secrets/linux-builder.yaml > "$T/host-key"
 chmod 0600 "$T/host-key"
 ssh-keygen -lf "$T/host-key"
 # Length only: never print the OAuth value.
 SOPS_AGE_KEY_FILE="$T/key.txt" nix shell --inputs-from . nixpkgs#sops -c \
   sops -d --extract '["builder-tailscale-oauth-secret"]' \
-  secrets/remote-builder.linux-builder.yaml | wc -c
+  secrets/linux-builder.yaml | wc -c
 ```
 
 The first output must be the newline-separated public keys of the Fabro and

@@ -217,7 +217,7 @@ test('SSH authorization and host identity are delivered outside the Nix store', 
   assert.equal(cfg.ssh.settings.PasswordAuthentication, false);
   assert.equal(cfg.ssh.settings.KbdInteractiveAuthentication, false);
   assert.equal(cfg.builderSecret.path, '/run/secrets/builder-authorized-keys');
-  assert.match(cfg.builderSecret.sopsFile, /(linux-builder-unprovisioned-secrets|remote-builder\.linux-builder)\.yaml$/);
+  assert.match(cfg.builderSecret.sopsFile, /linux-builder\.yaml$/);
   assert.ok(
     Object.keys(cfg.builderSecret.sopsFileContext).length > 0,
     'the SOPS manifest must retain the selected source file as a derivation input',
@@ -228,7 +228,7 @@ test('SSH authorization and host identity are delivered outside the Nix store', 
   assert.equal(cfg.tailscaleSecret.owner, 'root');
   assert.equal(cfg.tailscaleSecret.mode, '0400');
   assert.equal(cfg.hostKeySecret.path, '/run/secrets/builder-ssh-host-key');
-  assert.match(cfg.hostKeySecret.sopsFile, /remote-builder\.linux-builder\.yaml$/);
+  assert.match(cfg.hostKeySecret.sopsFile, /linux-builder\.yaml$/);
   assert.equal(cfg.hostKeySecret.owner, 'root');
   assert.equal(cfg.hostKeySecret.mode, '0400');
   assert.equal(cfg.sopsActivation.enabled, true);
@@ -254,7 +254,7 @@ test('SOPS activation fails clearly when the encrypted store or age key is missi
 
   assert.match(preStart, /required encrypted SOPS store is missing or empty/);
   assert.match(preStart, /required SOPS age key is missing/);
-  assert.match(preStart, /secrets\/remote-builder\.linux-builder\.yaml/);
+  assert.match(preStart, /secrets\/linux-builder\.yaml/);
   assert.match(preStart, /\/var\/lib\/sops-nix\/key\.txt/);
 
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'linux-builder-sops-'));
@@ -263,7 +263,7 @@ test('SOPS activation fails clearly when the encrypted store or age key is missi
     fs.writeFileSync(scriptPath, preStart, { mode: 0o700 });
 
     const provisionedRoot = path.join(tempRoot, 'repo');
-    const storePath = path.join(provisionedRoot, 'secrets/remote-builder.linux-builder.yaml');
+    const storePath = path.join(provisionedRoot, 'secrets/linux-builder.yaml');
     const keyPath = path.join(tempRoot, 'age-key.txt');
     fs.mkdirSync(path.dirname(storePath), { recursive: true });
     fs.writeFileSync(storePath, '');

@@ -136,7 +136,7 @@ function writeFixtureStoreConfig(directory, personalRecipient, builderRecipient 
   - &host_personal ${personalRecipient}
 ${builderKey}
 creation_rules:
-  - path_regex: secrets/remote-builder\\.linux-builder\\.yaml$
+  - path_regex: secrets/linux-builder\\.yaml$
     key_groups:
       - age: []
   - path_regex: secrets/Brandons-MacBook-Pro\\.yaml$
@@ -258,7 +258,7 @@ test('the builder creation rule fails closed without the operator recipient', (t
   fs.copyFileSync(path.join(repoRoot, '.sops.yaml'), config);
   const secrets = path.join(directory, 'secrets');
   fs.mkdirSync(secrets);
-  const store = path.join(secrets, 'remote-builder.linux-builder.yaml');
+  const store = path.join(secrets, 'linux-builder.yaml');
   fs.writeFileSync(store, 'builder-authorized-keys: fixture\n');
 
   const result = childProcess.spawnSync(
@@ -267,7 +267,7 @@ test('the builder creation rule fails closed without the operator recipient', (t
       '--config',
       config,
       '--filename-override',
-      'secrets/remote-builder.linux-builder.yaml',
+      'secrets/linux-builder.yaml',
       '--input-type',
       'yaml',
       '--output-type',
@@ -322,13 +322,12 @@ test('builder secret declarations reference only root-only runtime paths', () =>
     mode: '0400',
     owner: 'root',
   });
-  const storePattern =
-    /(remote-builder\.linux-builder\.yaml|linux-builder-unprovisioned-secrets\.yaml)$/;
+  const storePattern = /linux-builder\.yaml$/;
   assert.match(config.authorized.sopsFile, storePattern);
   assert.match(config.tailscale.sopsFile, storePattern);
   assert.match(
     config.defaultSopsFile,
-    /(remote-builder\.linux-builder\.yaml|linux-builder-unprovisioned-secrets\.yaml)$/,
+    /linux-builder\.yaml$/,
   );
   assert.match(config.declaration, /"builder-authorized-keys"/);
   assert.match(config.declaration, /"builder-ssh-host-key"/);
@@ -338,7 +337,7 @@ test('builder secret declarations reference only root-only runtime paths', () =>
 test('sops rules keep builder and personal host stores scoped without fabricated keys', () => {
   const config = sourceText('.sops.yaml');
 
-  assert.match(config, /path_regex: secrets\/remote-builder\\\.linux-builder\\\.yaml\$/);
+  assert.match(config, /path_regex: secrets\/linux-builder\\\.yaml\$/);
   assert.match(config, /path_regex: secrets\/Brandons-MacBook-Pro\\\.yaml\$/);
 
   const builderRule = config.slice(config.indexOf("# The linux-builder host's own store"));
@@ -468,7 +467,7 @@ test('builder sync encrypts fixture values to the operator recipient and persona
 
   assert.equal(result.status, 0, result.stderr);
 
-  const builderStore = path.join(repository, 'secrets/remote-builder.linux-builder.yaml');
+  const builderStore = path.join(repository, 'secrets/linux-builder.yaml');
   const personalStore = path.join(repository, 'secrets/Brandons-MacBook-Pro.yaml');
   assert.ok(fs.existsSync(builderStore), 'builder store was not written');
   assert.ok(fs.existsSync(personalStore), 'personal client store was not written');
@@ -532,7 +531,7 @@ test('builder sync fails closed and leaves the prior stores untouched on bad inp
     builderAge.recipient,
     builderHostKey.publicKey,
   );
-  const builderStore = path.join(repository, 'secrets/remote-builder.linux-builder.yaml');
+  const builderStore = path.join(repository, 'secrets/linux-builder.yaml');
   const personalStore = path.join(repository, 'secrets/Brandons-MacBook-Pro.yaml');
   fs.writeFileSync(builderStore, 'prior-builder-store\n');
   fs.writeFileSync(personalStore, 'prior-personal-store\n');
@@ -636,7 +635,7 @@ test('builder sync rejects a .sops.yaml recipient that does not match the operat
     mistakenAge.recipient,
     builderHostKey.publicKey,
   );
-  const builderStore = path.join(repository, 'secrets/remote-builder.linux-builder.yaml');
+  const builderStore = path.join(repository, 'secrets/linux-builder.yaml');
   const personalStore = path.join(repository, 'secrets/Brandons-MacBook-Pro.yaml');
   fs.writeFileSync(builderStore, 'prior-builder-store\n');
   fs.writeFileSync(personalStore, 'prior-personal-store\n');
