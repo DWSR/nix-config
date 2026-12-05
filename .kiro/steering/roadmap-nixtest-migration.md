@@ -30,5 +30,5 @@ Replace JS/TS assertions about Nix contracts with Nixtest cases across the root 
 
 - [x] nixtest-foundation -- Establish the test-only pin, literal-manifest runner adapter, observation and diagnostic protocol, isolation, and a Home Base pilot. Dependencies: none. **Status:** tasks-approved; implementation not started.
 - [x] nixtest-area-contracts -- Migrate Nix contract cases owned by area flakes, preserving separate runtime suites. Dependencies: nixtest-foundation. **Status:** tasks-approved; implementation not started.
-- [ ] nixtest-root-contracts -- Migrate root real-host and cross-flake Nix contract assertions, with lazy probes for contractual evaluator diagnostics. Dependencies: nixtest-foundation. **Status:** brief-written; requirements pending.
+- [ ] nixtest-root-contracts -- Migrate root real-host and cross-flake Nix contract assertions, with lazy probes for contractual evaluator diagnostics. Dependencies: nixtest-foundation. **Status:** requirements-approved; design pending.
 - [ ] nixtest-ci-cutover -- Route migrated check selectors through existing required jobs, prove parity for each owner, and retire only mapped legacy contract assertions. Dependencies: nixtest-area-contracts, nixtest-root-contracts. **Status:** planned.
