@@ -493,7 +493,7 @@ test('builder OAuth secret stays a root-only runtime path and out of plaintext N
   assert.equal(config.owner, 'root');
   assert.match(
     config.sopsFile,
-    /(remote-builder\.linux-builder\.yaml|linux-builder-unprovisioned-secrets\.yaml)$/,
+    /linux-builder\.yaml$/,
   );
   assertNoSecretMaterial(config.sopsFileText, 'builder OAuth secret store');
   assertNoSecretMaterial(config.declarationJson, 'builder OAuth secret declaration');

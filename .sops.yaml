@@ -59,6 +59,6 @@ creation_rules:
   # rather than writing a store that no operator key can decrypt.
   # flakes/builders/scripts/linux-builder-sync-from-1password.nix supplies the recipient
   # derived from the operator-provisioned age key with `--age`.
-  - path_regex: secrets/remote-builder\.linux-builder\.yaml$
+  - path_regex: secrets/linux-builder\.yaml$
     key_groups:
       - age: []

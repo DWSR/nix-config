@@ -14,7 +14,7 @@ let
     lib.mapAttrsToList (name: config: mkHost "nixos" name config) self.nixosConfigurations
     ++ lib.mapAttrsToList (name: config: mkHost "darwin" name config) self.darwinConfigurations;
 
-  linuxBuilderSecretStore = ../../secrets/remote-builder.linux-builder.yaml;
+  linuxBuilderSecretStore = ../../secrets/linux-builder.yaml;
   macBuilderSecretStore = ../../secrets/mac-builder.yaml;
 
   preStartWith = value: ''
@@ -115,7 +115,7 @@ pkgs.runCommand "sops-store-closure"
       --host linux-builder-toString \
       --field systemd.services.sops-install-secrets.preStart \
       --kind ciphertext \
-      --path-suffix /secrets/remote-builder.linux-builder.yaml
+      --path-suffix /secrets/linux-builder.yaml
     python3 tests/check.py \
       --inventory "$nixosGreenInventory" \
       --expect pass

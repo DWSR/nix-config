@@ -56,7 +56,7 @@ function builderSyncInvocation() {
 test('documents the Linux builder store layout, sources, and recipients', () => {
   const text = linuxBuilderSection();
   assertContains(text, [
-    'secrets/remote-builder.linux-builder.yaml',
+    'secrets/linux-builder.yaml',
     'builder-ssh-host-key',
     'builder-authorized-keys',
     'builder-tailscale-oauth-secret',
