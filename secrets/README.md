@@ -21,7 +21,7 @@ boundary of this pipeline.
 | ShopifyLaptop          | `shopify`       | Employee        | `op://Employee/sops-age-key-shopify` | `secrets/mcp.shopify.yaml`  |
 | Brandons-MacBook-Pro   | `personal`      | Private         | `op://Private/sops-age-key-personal` | `secrets/Brandons-MacBook-Pro.yaml` |
 | fabro (fabro-vm Lima VM guest) | `fabro`  | Private         | `op://Private/sops-age-key-fabro` | `secrets/fabro-vm.yaml`       |
-| mac-builder (macOS remote builder guest) | `mac-builder` | Private | `op://Private/sops-age-key-mac-builder` | `secrets/remote-builder.mac-builder.yaml` |
+| mac-builder (macOS remote builder guest) | `mac-builder` | Private | `op://Private/sops-age-key-mac-builder` | `secrets/mac-builder.yaml` |
 | linux-builder (NixOS Linux remote builder guest) | `linux-builder` | Private | `op://Private/sops-age-key-linux-builder` | `secrets/remote-builder.linux-builder.yaml` |
 
 The short-name (`personal` / `fabro`) is the value passed to helper apps
@@ -168,7 +168,7 @@ updatekeys secrets/fabro-vm.yaml`.
 
 ## Builder host store (macOS remote builder)
 
-`secrets/remote-builder.mac-builder.yaml` is the builder host's store: one
+`secrets/mac-builder.yaml` is the builder host's store: one
 file for the `builder-authorized-keys` secret (newline-separated client
 public keys) and the `builder-tailscale-oauth-secret` credential consumed
 by sops-nix on the builder host. It is encrypted to the
@@ -179,7 +179,7 @@ mode-0400 path.
 
 | Item | Value |
 | --- | --- |
-| Encrypted file | `secrets/remote-builder.mac-builder.yaml` |
+| Encrypted file | `secrets/mac-builder.yaml` |
 | SOPS keys | `builder-authorized-keys`, `builder-tailscale-oauth-client-id`, `builder-tailscale-oauth-secret` |
 | Recipient anchor | `&host_mac_builder` |
 | 1Password item (age key) | `op://Private/sops-age-key-mac-builder` (Secure Note, `notesPlain`) |
@@ -210,7 +210,7 @@ The builder age key must be installed before the first
    `/var/lib/sops-nix/key.txt` (mode `0600`, root) — the deploy
    command does this from 1Password before applying the configuration.
 4. Only then run the first switch; sops-nix decrypts
-   `secrets/remote-builder.mac-builder.yaml` using that key.
+    `secrets/mac-builder.yaml` using that key.
 
 ### Builder OAuth credential
 
@@ -230,7 +230,7 @@ The command reads the mac-builder age key from its 1Password Secure Note,
 fetches `op://Infrastructure/mac-builder authorized keys/notesPlain`,
 `op://Infrastructure/mac-builder Tailscale OAuth/Client ID`, and
 `op://Infrastructure/mac-builder Tailscale OAuth/Client Secret`, then updates
-`secrets/remote-builder.mac-builder.yaml` encrypted to the builder recipient.
+`secrets/mac-builder.yaml` encrypted to the builder recipient.
 The authorized-keys note must contain newline-separated public keys and may not
 be empty. Sign in to `op` first; this command does not deploy or switch the
 builder.
@@ -250,7 +250,7 @@ builder.
      | tr -d '\n' | jq -Rs . > "$T/secret"
    SOPS_AGE_KEY_FILE=/var/lib/sops-nix/key.txt \
      nix shell --inputs-from . nixpkgs#sops -c \
-     sops set --value-file secrets/remote-builder.mac-builder.yaml \
+      sops set --value-file secrets/mac-builder.yaml \
      '["builder-tailscale-oauth-secret"]' "$T/secret"
    rm -rf "$T"
    ```
@@ -265,7 +265,7 @@ builder.
    SOPS_AGE_KEY_FILE=/var/lib/sops-nix/key.txt \
      nix shell --inputs-from . nixpkgs#sops -c \
      sops -d --extract '["builder-tailscale-oauth-secret"]' \
-     secrets/remote-builder.mac-builder.yaml | wc -c
+      secrets/mac-builder.yaml | wc -c
    ```
 
 ### Fabro build-session keys
@@ -314,7 +314,7 @@ including the public half of the fabro `build-client-key`. Rotate one client
 key by generating the new pair, updating the fabro store's 1Password item and
 re-running `nix run '.#fabro-sync-from-1password'`, then replacing only that
 key's public half in `builder-authorized-keys` and re-encrypting
-`secrets/remote-builder.mac-builder.yaml` against `&host_mac_builder`.
+`secrets/mac-builder.yaml` against `&host_mac_builder`.
 Preserve the other authorized keys, and never drop a recipient or weaken the
 builder store encryption. Re-run deploy/switch and confirm the new key is
 accepted while the old one is refused.

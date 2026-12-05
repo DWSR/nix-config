@@ -48,7 +48,7 @@ creation_rules:
     key_groups:
       - age:
           - *host_fabro
-  - path_regex: secrets/remote-builder\.mac-builder\.yaml$
+  - path_regex: secrets/mac-builder\.yaml$
     key_groups:
       - age:
           - *host_mac_builder

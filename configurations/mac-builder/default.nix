@@ -41,7 +41,7 @@
   sops.age.keyFile = "/var/lib/sops-nix/key.txt";
   sops.age.sshKeyPaths = [ ];
   sops.gnupg.sshKeyPaths = [ ];
-  sops.defaultSopsFile = ../../secrets/remote-builder.mac-builder.yaml;
+  sops.defaultSopsFile = ../../secrets/mac-builder.yaml;
 
   sops.secrets."builder-authorized-keys" = {
     mode = "0644";

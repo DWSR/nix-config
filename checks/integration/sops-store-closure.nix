@@ -15,7 +15,7 @@ let
     ++ lib.mapAttrsToList (name: config: mkHost "darwin" name config) self.darwinConfigurations;
 
   linuxBuilderSecretStore = ../../secrets/remote-builder.linux-builder.yaml;
-  macBuilderSecretStore = ../../secrets/remote-builder.mac-builder.yaml;
+  macBuilderSecretStore = ../../secrets/mac-builder.yaml;
 
   preStartWith = value: ''
     secret_file=${lib.escapeShellArg value}
@@ -125,7 +125,7 @@ pkgs.runCommand "sops-store-closure"
       --host mac-builder-without-context \
       --field system.activationScripts.postActivation.text \
       --kind ciphertext \
-      --path-suffix remote-builder.mac-builder.yaml
+      --path-suffix mac-builder.yaml
     python3 tests/check.py \
       --inventory "$darwinGreenInventory" \
       --expect pass
