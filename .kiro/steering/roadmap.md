@@ -293,3 +293,7 @@ session: 128 sessions, $6,128.06 real spend.)
   mcpproxy, startup checks, and active agent prompts. Dependencies:
   agentmemory-opencode-migration. **Status**: tasks-generated 2026-09-14; hard
   cutover selected, with no rollback or bidirectional sync.
+
+## Additional Specs (Nix test migration)
+
+This independent test-harness program does not depend on the cost-diagnosis roadmap. Its scope and dependency order are maintained in [roadmap-nixtest-migration.md](roadmap-nixtest-migration.md).
