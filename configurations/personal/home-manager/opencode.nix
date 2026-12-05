@@ -39,7 +39,7 @@
   # dashboard). The API key is referenced by name and resolved from the
   # environment by the wrapper snippet below, which reads the `omlx-api-key`
   # Keychain entry (provisioned by mcp-secrets-activate from
-  # secrets/mcp.personal.yaml) and exports OMLX_API_KEY. Same shape as the
+  # secrets/Brandons-MacBook-Pro.yaml) and exports OMLX_API_KEY. Same shape as the
   # integration oMLX generates in its admin dashboard
   # (omlx/integrations/opencode.py).
   #

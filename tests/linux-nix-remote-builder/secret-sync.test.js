@@ -139,7 +139,7 @@ creation_rules:
   - path_regex: secrets/remote-builder\\.linux-builder\\.yaml$
     key_groups:
       - age: []
-  - path_regex: secrets/linux-builder-client\\.personal\\.yaml$
+  - path_regex: secrets/Brandons-MacBook-Pro\\.yaml$
     key_groups:
       - age:
           - *host_personal
@@ -157,7 +157,17 @@ function createFixtureRepository(directory, personalRecipient, builderRecipient,
   fs.mkdirSync(path.dirname(hostKeyPin), { recursive: true });
   fs.writeFileSync(hostKeyPin, `${builderHostPublicKey}\n`);
   childProcess.execFileSync(testTools().git, ['init', '-q'], { cwd: repository });
-  writeFixtureStoreConfig(repository, personalRecipient, builderRecipient);
+  const config = writeFixtureStoreConfig(repository, personalRecipient, builderRecipient);
+  const personalStore = path.join(repository, 'secrets/Brandons-MacBook-Pro.yaml');
+  fs.writeFileSync(personalStore, 'fixture-preserved-secret: prior-value\n');
+  childProcess.execFileSync(testTools().sops, [
+    '--config', config,
+    '--input-type', 'yaml',
+    '--output-type', 'yaml',
+    '--encrypt',
+    '--in-place',
+    personalStore,
+  ], { cwd: repository, stdio: 'ignore' });
   return repository;
 }
 
@@ -325,23 +335,20 @@ test('builder secret declarations reference only root-only runtime paths', () =>
   assert.match(config.declaration, /"builder-tailscale-oauth-secret"/);
 });
 
-test('sops recipients keep the builder and personal client stores distinct without fabricated keys', () => {
+test('sops rules keep builder and personal host stores scoped without fabricated keys', () => {
   const config = sourceText('.sops.yaml');
 
   assert.match(config, /path_regex: secrets\/remote-builder\\\.linux-builder\\\.yaml\$/);
-  assert.match(config, /path_regex: secrets\/linux-builder-client\\\.personal\\\.yaml\$/);
+  assert.match(config, /path_regex: secrets\/Brandons-MacBook-Pro\\\.yaml\$/);
 
-  const builderRule = config.slice(
-    config.indexOf("# The linux-builder host's own store"),
-    config.indexOf('path_regex: secrets/linux-builder-client\\.personal\\.yaml$'),
-  );
+  const builderRule = config.slice(config.indexOf("# The linux-builder host's own store"));
   assert.match(builderRule, /age: \[\]/);
   assert.match(builderRule, /linux-builder-sync-from-1password/);
   assert.match(config, /op:\/\/Private\/sops-age-key-linux-builder\/notesPlain/);
   assert.match(config, /host_linux_builder/);
 
   const personalRule = config.slice(
-    config.indexOf('path_regex: secrets/linux-builder-client\\.personal\\.yaml$'),
+    config.indexOf('path_regex: secrets/Brandons-MacBook-Pro\\.yaml$'),
   );
   assert.match(personalRule, /\*host_personal/);
   assert.doesNotMatch(config, /age1placeholder/i);
@@ -349,7 +356,7 @@ test('sops recipients keep the builder and personal client stores distinct witho
   assert.doesNotMatch(config, /PRIVATE KEY/);
 });
 
-test('personal Linux client key is declared as its own root-only secret store', () => {
+test('personal builder client keys use the single root-only host store', () => {
   const config = nixEvalJson(`
     let
       flake = builtins.getFlake (toString ${JSON.stringify(repoRoot)});
@@ -363,7 +370,9 @@ test('personal Linux client key is declared as its own root-only secret store', 
         owner = linux.owner;
         sopsFile = toString linux.sopsFile;
       };
+      defaultSopsFile = toString cfg.sops.defaultSopsFile;
       darwinPath = darwin.path;
+      darwinSopsFile = toString darwin.sopsFile;
     }
   `);
 
@@ -373,10 +382,9 @@ test('personal Linux client key is declared as its own root-only secret store', 
     owner: 'root',
     sopsFile: config.linux.sopsFile,
   });
-  assert.match(
-    config.linux.sopsFile,
-    /(linux-builder-client\.personal\.yaml|linux-builder-client-unprovisioned-secrets\.yaml)$/,
-  );
+  assert.equal(path.basename(config.linux.sopsFile), 'Brandons-MacBook-Pro.yaml');
+  assert.equal(path.basename(config.defaultSopsFile), 'Brandons-MacBook-Pro.yaml');
+  assert.equal(path.basename(config.darwinSopsFile), 'Brandons-MacBook-Pro.yaml');
   assert.equal(config.darwinPath, '/run/secrets/mac-builder-ssh-private-key');
 });
 
@@ -461,7 +469,7 @@ test('builder sync encrypts fixture values to the operator recipient and persona
   assert.equal(result.status, 0, result.stderr);
 
   const builderStore = path.join(repository, 'secrets/remote-builder.linux-builder.yaml');
-  const personalStore = path.join(repository, 'secrets/linux-builder-client.personal.yaml');
+  const personalStore = path.join(repository, 'secrets/Brandons-MacBook-Pro.yaml');
   assert.ok(fs.existsSync(builderStore), 'builder store was not written');
   assert.ok(fs.existsSync(personalStore), 'personal client store was not written');
 
@@ -494,6 +502,11 @@ test('builder sync encrypts fixture values to the operator recipient and persona
     decryptValue(personalStore, personalAge.keyPath, '["linux-builder-client-key"]'),
     personalClient.privateKey.trimEnd(),
   );
+  assert.equal(
+    decryptValue(personalStore, personalAge.keyPath, '["fixture-preserved-secret"]'),
+    'prior-value',
+    'the personal client update preserves existing host secrets',
+  );
 
   const calls = fs.readFileSync(logPath, 'utf8');
   assert.match(calls, /read --no-newline/);
@@ -520,7 +533,7 @@ test('builder sync fails closed and leaves the prior stores untouched on bad inp
     builderHostKey.publicKey,
   );
   const builderStore = path.join(repository, 'secrets/remote-builder.linux-builder.yaml');
-  const personalStore = path.join(repository, 'secrets/linux-builder-client.personal.yaml');
+  const personalStore = path.join(repository, 'secrets/Brandons-MacBook-Pro.yaml');
   fs.writeFileSync(builderStore, 'prior-builder-store\n');
   fs.writeFileSync(personalStore, 'prior-personal-store\n');
 
@@ -624,7 +637,7 @@ test('builder sync rejects a .sops.yaml recipient that does not match the operat
     builderHostKey.publicKey,
   );
   const builderStore = path.join(repository, 'secrets/remote-builder.linux-builder.yaml');
-  const personalStore = path.join(repository, 'secrets/linux-builder-client.personal.yaml');
+  const personalStore = path.join(repository, 'secrets/Brandons-MacBook-Pro.yaml');
   fs.writeFileSync(builderStore, 'prior-builder-store\n');
   fs.writeFileSync(personalStore, 'prior-personal-store\n');
 

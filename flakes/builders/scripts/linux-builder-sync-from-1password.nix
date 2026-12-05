@@ -4,8 +4,9 @@
 #
 # This command is the builder-side counterpart of
 # flakes/fabro/scripts/fabro-sync-from-1password.nix and
-# flakes/builders/scripts/mac-builder-sync-from-1password.nix. It writes two independent
-# stores and never mints, generates, or rotates a secret value:
+# flakes/builders/scripts/mac-builder-sync-from-1password.nix. It updates the
+# builder store and the personal host store without minting, generating, or
+# rotating a secret value:
 #
 #   * secrets/remote-builder.linux-builder.yaml — the builder host's store,
 #     encrypted to the operator-provisioned `host_linux_builder` age
@@ -17,9 +18,10 @@
 #       - builder-tailscale-oauth-secret: the Tailscale OAuth client secret
 #         used by configurations/linux-builder/default.nix.
 #
-#   * secrets/linux-builder-client.personal.yaml — the personal Mac's SSH
-#     client key for the Linux builder (reused from the mac builder's client
-#     key), encrypted only to `&host_personal`.
+#   * secrets/Brandons-MacBook-Pro.yaml — the personal Mac's SSH client key
+#     for the Linux builder (reused from the mac builder's client key),
+#     merged into the personal host's store and encrypted only to
+#     `&host_personal`.
 #
 # Source material (design's `## Operator Provisioning` section):
 #   builder age key          op://Private/sops-age-key-linux-builder/notesPlain
@@ -80,7 +82,7 @@ pkgs.writeShellApplication {
 
     Writes:
       secrets/remote-builder.linux-builder.yaml
-      secrets/linux-builder-client.personal.yaml
+      secrets/Brandons-MacBook-Pro.yaml (updates linux-builder-client-key)
 
     It reads the operator-provisioned values named in the design's
     `## Operator Provisioning` section, validates them, and encrypts each
@@ -121,9 +123,13 @@ pkgs.writeShellApplication {
     fi
 
     DEST_BUILDER_REL="secrets/remote-builder.linux-builder.yaml"
-    DEST_PERSONAL_REL="secrets/linux-builder-client.personal.yaml"
+    DEST_PERSONAL_REL="secrets/Brandons-MacBook-Pro.yaml"
     DEST_BUILDER="$REPO_ROOT/$DEST_BUILDER_REL"
     DEST_PERSONAL="$REPO_ROOT/$DEST_PERSONAL_REL"
+    if [ ! -s "$DEST_PERSONAL" ]; then
+      echo "linux-builder-sync-from-1password: error: personal host SOPS store is missing or empty at $DEST_PERSONAL_REL" >&2
+      exit 4
+    fi
 
     BUILDER_AGE_KEY_URI="op://Private/sops-age-key-linux-builder/notesPlain"
     BUILDER_HOST_KEY_URI="op://Infrastructure/Linux-Builder Host Key/private key?ssh-format=openssh"
@@ -140,7 +146,7 @@ pkgs.writeShellApplication {
     personal_age_key="$tmpdir/personal-age.key"
     builder_plaintext="$tmpdir/remote-builder.linux-builder.yaml"
     openssh_private_key_header="-----BEGIN OPENSSH ""PRIVATE KEY-----"
-    personal_plaintext="$tmpdir/linux-builder-client.personal.yaml"
+    personal_plaintext="$tmpdir/linux-builder-client.json"
 
     read_secret() {
       label="$1"
@@ -290,11 +296,8 @@ pkgs.writeShellApplication {
       tr -d '\n' < "$tmpdir/tailscale-secret.json"
       printf '\n'
     } > "$builder_plaintext"
-    {
-      printf 'linux-builder-client-key: '
-      tr -d '\n' < "$tmpdir/personal-client-key.json"
-      printf '\n'
-    } > "$personal_plaintext"
+    tr -d '\n' < "$tmpdir/personal-client-key.json" > "$personal_plaintext"
+    chmod 0600 "$personal_plaintext"
     unset builder_host_key builder_host_public_key host_key_pin_text authorized_keys tailscale_secret personal_client_key
 
     # Encrypt both stores to their respective recipients before replacing
@@ -309,16 +312,19 @@ pkgs.writeShellApplication {
       echo "linux-builder-sync-from-1password: error: sops encryption failed for $DEST_BUILDER_REL" >&2
       exit 4
     fi
+    personal_store_tmp="$tmpdir/Brandons-MacBook-Pro.yaml"
+    cp "$DEST_PERSONAL" "$personal_store_tmp"
     if ! SOPS_AGE_KEY_FILE="$personal_age_key" ${sopsBin} \
       --config "$REPO_ROOT/.sops.yaml" \
       --filename-override "$DEST_PERSONAL_REL" \
-      --input-type yaml --output-type yaml --encrypt --in-place "$personal_plaintext"; then
-      echo "linux-builder-sync-from-1password: error: sops encryption failed for $DEST_PERSONAL_REL" >&2
+      set --value-file "$personal_store_tmp" \
+      '["linux-builder-client-key"]' "$personal_plaintext"; then
+      echo "linux-builder-sync-from-1password: error: failed to update the personal host SOPS store" >&2
       exit 4
     fi
 
     mv "$builder_plaintext" "$DEST_BUILDER"
-    mv "$personal_plaintext" "$DEST_PERSONAL"
+    mv "$personal_store_tmp" "$DEST_PERSONAL"
     echo "linux-builder-sync-from-1password: wrote $DEST_BUILDER_REL and $DEST_PERSONAL_REL"
     echo "  (builder authorized keys: $authorized_count)"
   '';

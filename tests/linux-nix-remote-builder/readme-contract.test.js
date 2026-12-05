@@ -60,7 +60,7 @@ test('documents the Linux builder store layout, sources, and recipients', () => 
     'builder-ssh-host-key',
     'builder-authorized-keys',
     'builder-tailscale-oauth-secret',
-    'secrets/linux-builder-client.personal.yaml',
+    'secrets/Brandons-MacBook-Pro.yaml',
     'linux-builder-client-key',
     'secrets/fabro.fabro.yaml',
     '&host_linux_builder',

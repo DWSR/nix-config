@@ -280,13 +280,13 @@ function assertPersonalDispatchPolicy(config) {
   }, 'the Linux client key must be a root-only mode-0400 runtime secret (Requirement 3.2)');
   assert.match(
     config.linuxSecret.sopsFile,
-    /(linux-builder-client\.personal\.yaml|linux-builder-client-unprovisioned-secrets\.yaml)$/,
-    'the Linux client key must come from its own personal encrypted store (Requirement 3.2)',
+    /Brandons-MacBook-Pro\.yaml$/,
+    'the Linux client key must come from the personal host store (Requirement 3.2)',
   );
-  assert.notEqual(
-    config.linuxSecret.sopsFile,
-    config.darwinSecret.sopsFile,
-    'the Linux client key must not reuse the Darwin client store (Requirement 3.2)',
+  assert.equal(
+    config.linuxSecret.sopsFile.split('/').at(-1),
+    config.darwinSecret.sopsFile.split('/').at(-1),
+    'all personal-host secrets must use the same SOPS file',
   );
   assert.deepEqual(config.darwinSecret, {
     path: darwinClientKeyPath,
@@ -294,7 +294,7 @@ function assertPersonalDispatchPolicy(config) {
     owner: 'root',
     sopsFile: config.darwinSecret.sopsFile,
   }, 'the existing Darwin client key must keep its runtime declaration (Requirement 3.3)');
-  assert.match(config.defaultSopsFile, /\/secrets\/mcp\.personal\.yaml$/);
+  assert.match(config.defaultSopsFile, /\/secrets\/Brandons-MacBook-Pro\.yaml$/);
 
   assert.deepEqual(
     config.oauthSecretNames,

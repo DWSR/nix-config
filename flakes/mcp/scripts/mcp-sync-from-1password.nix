@@ -18,7 +18,7 @@
 # fail sops `validateSopsFiles` checks. The exact set is computed from
 # `.#darwinConfigurations.<host>.config.sops` by matching each entry's
 # `sopsFile` BASENAME against the destination file name (the per-host
-# yaml is unique by the documented `mcp.<host>.yaml` naming; basename
+# yaml is unique by the host-configuration naming convention; basename
 # matching is required because `sops.defaultSopsFile` and per-entry
 # `sopsFile` resolve to DIFFERENT store paths, so a full-path equality
 # never matches); `gh-token` and the synced keychainSecrets names are
@@ -28,11 +28,9 @@
 # the encrypted-at-rest tempdir (never argv, logs, or the terminal).
 # Keys a sync deliberately removed from `keychainSecrets` do NOT come
 # back: their sops declaration lives in the bridge's mapAttrs over that
-# same set, so once removed they are no longer candidates and the
-# rewrite drops them. On a first bootstrap there is no prior file, so
-# the no-carry path is a silent no-op; seeding such an entry still
-# happens once outside this script (e.g. `sops` decrypt-restore from a
-# previous generation).
+# same set, so once removed they are no longer candidates and the rewrite
+# drops them. If the host declares carry-forward keys but the prior store
+# is missing or undecryptable, the sync fails before replacing the store.
 #
 # Atomicity (R4.5): every `op read` and the sops encrypt happen in a
 # tempdir on the same filesystem as the destination. Any failure aborts
@@ -96,11 +94,11 @@ pkgs.writeShellApplication {
       4    sops encryption failed
 
     Behavior:
-      Replaces secrets/mcp.<host>.yaml with the 1Password-backed entries
+      Replaces secrets/Brandons-MacBook-Pro.yaml with the 1Password-backed entries
       (home.mcp.keychainSecrets + gh-token) plus every SYSTEM-declared
-      sops entry in that file the sync does not manage (the bridge-owned
-      set; empty today after `mcpproxy-api-key` moved into
-      keychainSecrets), so syncs never drop keys other modules declare.
+      sops entry in that file the sync does not manage. Those values are
+      carried from the prior store; missing or undecryptable prior stores
+      fail closed rather than dropping them.
       Entries removed from keychainSecrets stay dropped — carry-forward
       only preserves keys the sync never manages.
     USAGE
@@ -132,7 +130,7 @@ pkgs.writeShellApplication {
 
     USERNAME="''${MCP_SYNC_USERNAME:-$(id -un)}"
     SECRETS_DIR="$REPO_ROOT/secrets"
-    DEST_REL="secrets/mcp.$HOST.yaml"
+    DEST_REL="secrets/Brandons-MacBook-Pro.yaml"
     DEST="$REPO_ROOT/$DEST_REL"
 
     if [ ! -d "$SECRETS_DIR" ]; then
@@ -146,7 +144,7 @@ pkgs.writeShellApplication {
     # leak window is one statement wide.
     tmpdir="$(mktemp -d "$SECRETS_DIR/.sync-XXXXXX")"
     trap 'rm -rf "$tmpdir"' EXIT
-    tmpfile="$tmpdir/mcp.$HOST.yaml"
+    tmpfile="$tmpdir/Brandons-MacBook-Pro.yaml"
 
     # Read declared secret list from the host's darwinConfiguration.
     # Stderr is routed to a sibling tempfile rather than captured into the
@@ -212,8 +210,8 @@ pkgs.writeShellApplication {
     # per-entry `sopsFile` evaluate to DIFFERENT store paths (the former
     # imports the file standalone, the latter keeps the source-tree copy),
     # so a path equality never matches. The basename is stable and unique
-    # per host (`mcp.<host>.yaml`, the documented per-host secrets file
-    # naming), and nothing is hard-coded, so new bridge-owned entries are
+    # per configuration (the documented host-configuration filename
+    # convention), and nothing is hard-coded, so new bridge-owned entries are
     # picked up automatically; their values are carried from the prior
     # file below.
     if ! SOPS_SECRETS_JSON="$(nix eval --json "$SYS_PATH.sops.secrets" 2>"$eval_err")"; then
@@ -241,9 +239,10 @@ pkgs.writeShellApplication {
       done
     )
 
-    # Carry-forward phase: read the bridge-owned values from the prior
-    # file. Values pass only through shell memory and the
-    # encrypted-at-rest tempdir (never argv, logs, or the terminal).
+    # Carry-forward phase: read the system-declared values from the prior
+    # file. JSON keeps multiline PEM and SSH values in one escaped scalar;
+    # JSON syntax is also valid YAML 1.2 when the new store is emitted.
+    # Values pass only through shell memory (never argv, logs, or terminal).
     # CARRIED_COUNT guards every associative-array expansion: with `set
     # -u`, bash 5 unbinds the length and key-list expansions of an empty
     # associative array.
@@ -255,45 +254,43 @@ pkgs.writeShellApplication {
     # plus SOPS_AGE_KEY_FILE; sudo may prompt once.
     declare -A CARRIED
     CARRIED_COUNT=0
-    if [ -f "$DEST" ] && [ "''${#CARRY_KEYS[@]}" -gt 0 ]; then
-      prior_plaintext="$tmpdir/prior.yaml"
-      # Command substitution (not a redirect) keeps SC2024 at bay; the
-      # plaintext then lands in the user-owned tempdir file for the
-      # harvest loop.
-      if ! prior_decrypted="$(sudo SOPS_AGE_KEY_FILE=/var/lib/sops-nix/key.txt ${sopsBin} -d --output-type yaml "$DEST" 2>/dev/null)"; then
-        echo "mcp-sync-from-1password: warning: could not decrypt prior $DEST_REL; no entries carried forward" >&2
+    declare -a MISSING_CARRY_KEYS
+    MISSING_CARRY_COUNT=0
+    if [ "''${#CARRY_KEYS[@]}" -gt 0 ] && [ ! -s "$DEST" ]; then
+      echo "mcp-sync-from-1password: error: prior host SOPS store is missing or empty at $DEST_REL; refusing to drop declared entries" >&2
+      exit 4
+    fi
+    if [ "''${#CARRY_KEYS[@]}" -gt 0 ]; then
+      if ! prior_decrypted="$(sudo SOPS_AGE_KEY_FILE=/var/lib/sops-nix/key.txt ${sopsBin} -d --output-type json "$DEST" 2>/dev/null)"; then
+        echo "mcp-sync-from-1password: error: could not decrypt prior $DEST_REL; refusing to drop declared entries" >&2
         echo "  The decrypt runs via sudo with SOPS_AGE_KEY_FILE=/var/lib/sops-nix/key.txt" >&2
-        echo "  (same pattern as mcp-verify-secrets). Declining the sudo prompt skips the" >&2
-        echo "  carry-forward but the sync of the 1Password-backed entries still proceeds." >&2
+        echo "  (same pattern as mcp-verify-secrets). Accept the sudo prompt and retry." >&2
+        exit 4
       elif [ -z "$prior_decrypted" ]; then
-        echo "mcp-sync-from-1password: warning: prior $DEST_REL decrypted empty; no entries carried forward" >&2
+        echo "mcp-sync-from-1password: error: prior $DEST_REL decrypted empty; refusing to drop declared entries" >&2
+        exit 4
       else
-        printf '%s\n' "$prior_decrypted" > "$prior_plaintext"
-        while IFS= read -r line; do
-          # Stop at the sops metadata block; skip comments and blanks.
-          case "$line" in
-            ""|\#*) continue ;;
-            sops:*) break ;;
-          esac
-          key="''${line%%:*}"
-          value_blob="''${line#*: }"
-          if [ -z "$key" ] || [ -z "$value_blob" ]; then
-            continue
+        for key in "''${CARRY_KEYS[@]}"; do
+          if carried_json="$(jq -er --arg k "$key" 'if has($k) then .[$k] | tojson else empty end' <<< "$prior_decrypted")"; then
+            CARRIED["$key"]="$carried_json"
+            CARRIED_COUNT=$((CARRIED_COUNT + 1))
+          else
+            MISSING_CARRY_KEYS+=("$key")
+            MISSING_CARRY_COUNT=$((MISSING_CARRY_COUNT + 1))
           fi
-          case "''${CARRY_KEYS[*]} " in
-            *" $key "*) ;;
-            *) continue ;;
-          esac
-          CARRIED[$key]="$value_blob"
-          CARRIED_COUNT=$((CARRIED_COUNT + 1))
-        done < "$prior_plaintext"
+        done
+      fi
+      if [ "$MISSING_CARRY_COUNT" -gt 0 ]; then
+        missing_names="$(printf '%s\n' "''${MISSING_CARRY_KEYS[@]}" | LC_ALL=C sort | tr '\n' ',' | sed 's/,$//')"
+        echo "mcp-sync-from-1password: error: prior $DEST_REL is missing declared entries: $missing_names" >&2
+        echo "  refusing to write a host store with missing system secrets" >&2
+        exit 4
       fi
       if [ "$CARRIED_COUNT" -gt 0 ]; then
         carried_names="$(printf '%s\n' "''${!CARRIED[@]}" | LC_ALL=C sort | tr '\n' ',' | sed 's/,$//')"
         printf 'mcp-sync-from-1password: carried %s entry %s from prior %s\n' \
           "$CARRIED_COUNT" "$carried_names" "$DEST_REL" >&2
       fi
-      rm -f "$prior_plaintext"
     fi
 
     # Emit plaintext yaml. Each value is a single-quoted YAML scalar
@@ -310,8 +307,8 @@ pkgs.writeShellApplication {
         v_escaped="''${GH_VALUE//\'/\'\'}"
         printf "gh-token: '%s'\n" "$v_escaped"
       fi
-      # Carried entries last: their values are already YAML scalar text
-      # straight from the prior file — emit verbatim to preserve escaping.
+      # Carried entries last: JSON scalar/object syntax is valid YAML 1.2
+      # and preserves arbitrary strings, including embedded newlines.
       if [ "$CARRIED_COUNT" -gt 0 ]; then
         printf '%s\n' "''${!CARRIED[@]}" | LC_ALL=C sort |
           while IFS= read -r carried_key; do

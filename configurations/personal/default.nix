@@ -5,16 +5,6 @@
   username,
   ...
 }:
-let
-  # The dedicated Linux-builder client store is operator-provisioned (see the
-  # design's Operator Provisioning section and
-  # flakes/builders/scripts/linux-builder-sync-from-1password.nix). Until it exists, point
-  # sops-nix at an empty evaluation-only file so the host configuration still
-  # evaluates; activation fails closed when sops-install-secrets cannot
-  # decrypt it. No secret value is ever written here.
-  linuxBuilderClientStore = ../../secrets/linux-builder-client.personal.yaml;
-  linuxBuilderClientStoreForEvaluation = builtins.toFile "linux-builder-client-unprovisioned-secrets.yaml" "";
-in
 {
   imports = [
     ../common-darwin
@@ -24,12 +14,11 @@ in
   nix-config.repoPath = "/Users/${username}/repos/github.com/DWSR/nix-config";
 
   sops = {
-    defaultSopsFile = ../../secrets/mcp.personal.yaml;
+    defaultSopsFile = ../../secrets/Brandons-MacBook-Pro.yaml;
 
     # The nix-daemon runs as root and needs this key for remote Darwin builds.
     # Keep the decrypted SSH identity root-only and outside the Nix store.
     secrets.mac-builder-ssh-private-key = {
-      sopsFile = ../../secrets/mac-builder-client.personal.yaml;
       key = "mac-builder-ssh-private-key";
       owner = "root";
       mode = "0400";
@@ -42,11 +31,6 @@ in
     # provisioned by the operator (see the design's Operator Provisioning
     # section and flakes/builders/scripts/linux-builder-sync-from-1password.nix).
     secrets.linux-builder-client-key = {
-      sopsFile =
-        if builtins.pathExists linuxBuilderClientStore then
-          linuxBuilderClientStore
-        else
-          linuxBuilderClientStoreForEvaluation;
       key = "linux-builder-client-key";
       owner = "root";
       mode = "0400";
@@ -56,10 +40,9 @@ in
     # owner-only path under /run/secrets and referenced by path from the
     # personal host's home.deskflow.tls.certificateFile -- the key never enters
     # the Nix store. sops-nix's HM module is broken on darwin, so the secret is
-    # declared at the system level here. See secrets/deskflow-cert.personal.yaml
-    # and home-manager/deskflow.nix.
+    # declared at the system level here. Its value is in the personal host's
+    # SOPS store; see home-manager/deskflow.nix.
     secrets."deskflow-cert" = {
-      sopsFile = ../../secrets/deskflow-cert.personal.yaml;
       # The cert PEM is stored as the `data` key of a sops YAML envelope (the
       # generator uses `sops --input-type binary --output-type yaml`). Decrypt it
       # as YAML and extract that key. NOTE: do NOT use `format = "binary"` here --
