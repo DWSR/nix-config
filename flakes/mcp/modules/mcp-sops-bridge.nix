@@ -60,7 +60,7 @@
 #
 # `sops.defaultSopsFile` is intentionally NOT set here — each per-host
 # `default.nix` owns the choice of which encrypted yaml to use
-# (`secrets/mcp.personal.yaml`).
+# (`secrets/Brandons-MacBook-Pro.yaml`).
 let
   hmMcp = config.home-manager.users.${username}.home.mcp;
 

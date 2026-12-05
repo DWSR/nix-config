@@ -79,7 +79,7 @@ in
         # from the Keychain and runs the one-time `fabro auth login`
         # exchange against svc:fabro.
         "fabro-dev-token" = "op://Private/Fabro/Dev Token";
-        # oMLX local inference server API key (secrets/mcp.personal.yaml
+        # oMLX local inference server API key (secrets/Brandons-MacBook-Pro.yaml
         # `omlx-api-key`). mcp-secrets-activate writes it to the Keychain
         # under -s mcpproxy -a omlx-api-key; the personal opencode wrapper
         # (configurations/personal/home-manager/opencode.nix) reads it and

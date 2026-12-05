@@ -23,10 +23,10 @@ pkgs.writeShellApplication {
       cat <<'USAGE'
     mac-builder-sync-from-1password - refresh the mac-builder SOPS store.
 
-    Reads the Tailscale OAuth Client ID and Client Secret plus
-    builder-authorized-keys from 1Password, encrypts the result for mac-builder,
-    and atomically replaces
-    secrets/remote-builder.mac-builder.yaml.
+    Reads the Tailscale OAuth Client ID and Client Secret, the authorized
+    client keys, and the mac-builder SSH client key from 1Password. It replaces
+    secrets/remote-builder.mac-builder.yaml and updates only
+    mac-builder-ssh-private-key in secrets/Brandons-MacBook-Pro.yaml.
 
     Requires an authenticated `op` session and the mac-builder age key stored
     at op://Private/sops-age-key-mac-builder/notesPlain.
@@ -52,7 +52,7 @@ pkgs.writeShellApplication {
     age_key="$tmpdir/age.key"
     personal_age_key="$tmpdir/personal-age.key"
     plaintext="$tmpdir/remote-builder.mac-builder.yaml"
-    personal_plaintext="$tmpdir/mac-builder-client.personal.yaml"
+    personal_value="$tmpdir/mac-builder-client.json"
     KEY_URI=op://Private/sops-age-key-mac-builder/notesPlain
     if ! op read --no-newline "$KEY_URI" > "$age_key"; then
       echo "mac-builder-sync-from-1password: error: failed to read mac-builder age key from $KEY_URI" >&2
@@ -141,11 +141,8 @@ pkgs.writeShellApplication {
       tr -d '\n' < "$tmpdir/authorized-keys.json"
       printf '\n'
     } > "$plaintext"
-    {
-      printf 'mac-builder-ssh-private-key: '
-      tr -d '\n' < "$tmpdir/ssh-private-key.json"
-      printf '\n'
-    } > "$personal_plaintext"
+    tr -d '\n' < "$tmpdir/ssh-private-key.json" > "$personal_value"
+    chmod 0600 "$personal_value"
     unset client_id client_secret authorized_keys ssh_private_key
 
     if ! sops --config "$REPO_ROOT/.sops.yaml" \
@@ -154,16 +151,24 @@ pkgs.writeShellApplication {
       echo "mac-builder-sync-from-1password: error: SOPS encryption failed" >&2
       exit 4
     fi
-    mv "$plaintext" "$DEST"
-    export SOPS_AGE_KEY_FILE="$personal_age_key"
-    PERSONAL_DEST_REL=secrets/mac-builder-client.personal.yaml
-    if ! sops --config "$REPO_ROOT/.sops.yaml" \
-      --filename-override "$PERSONAL_DEST_REL" \
-      --input-type yaml --output-type yaml --encrypt --in-place "$personal_plaintext"; then
-      echo "mac-builder-sync-from-1password: error: SOPS encryption failed for personal builder credential" >&2
+    PERSONAL_DEST_REL=secrets/Brandons-MacBook-Pro.yaml
+    PERSONAL_DEST="$REPO_ROOT/$PERSONAL_DEST_REL"
+    if [ ! -s "$PERSONAL_DEST" ]; then
+      echo "mac-builder-sync-from-1password: error: personal host SOPS store is missing or empty at $PERSONAL_DEST_REL" >&2
       exit 4
     fi
-    mv "$personal_plaintext" "$REPO_ROOT/$PERSONAL_DEST_REL"
+    personal_store_tmp="$tmpdir/Brandons-MacBook-Pro.yaml"
+    cp "$PERSONAL_DEST" "$personal_store_tmp"
+    if ! SOPS_AGE_KEY_FILE="$personal_age_key" sops \
+      --config "$REPO_ROOT/.sops.yaml" \
+      --filename-override "$PERSONAL_DEST_REL" \
+      set --value-file "$personal_store_tmp" \
+      '["mac-builder-ssh-private-key"]' "$personal_value"; then
+      echo "mac-builder-sync-from-1password: error: failed to update the personal host SOPS store" >&2
+      exit 4
+    fi
+    mv "$plaintext" "$DEST"
+    mv "$personal_store_tmp" "$PERSONAL_DEST"
     echo "mac-builder-sync-from-1password: refreshed builder credentials in $DEST_REL and $PERSONAL_DEST_REL"
   '';
 }

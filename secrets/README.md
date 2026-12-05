@@ -1,8 +1,9 @@
 # MCP Secrets — Operator Runbook
 
-This directory holds the per-host encrypted MCP secret stores
-(`mcp.shopify.yaml`, `mcp.personal.yaml`) consumed by sops-nix at
-activation time. The store is encrypted with a per-host age private
+This directory holds one encrypted SOPS store per NixOS or Darwin
+configuration, named after that configuration (for example,
+`Brandons-MacBook-Pro.yaml`). Each store is consumed by sops-nix at
+activation time and encrypted with the host's age private
 key that lives outside the repo, on each host, at
 `/var/lib/sops-nix/key.txt`. The corresponding age public keys are
 recorded as recipients in the repo-root `.sops.yaml`.
@@ -18,15 +19,15 @@ boundary of this pipeline.
 | Host                   | Role short-name | 1Password vault | 1P item                          | Encrypted file                |
 | ---------------------- | --------------- | --------------- | -------------------------------- | ----------------------------- |
 | ShopifyLaptop          | `shopify`       | Employee        | `op://Employee/sops-age-key-shopify` | `secrets/mcp.shopify.yaml`  |
-| Brandons-MacBook-Pro   | `personal`      | Private         | `op://Private/sops-age-key-personal` | `secrets/mcp.personal.yaml` |
+| Brandons-MacBook-Pro   | `personal`      | Private         | `op://Private/sops-age-key-personal` | `secrets/Brandons-MacBook-Pro.yaml` |
 | fabro (fabro-vm Lima VM guest) | `fabro`  | Private         | `op://Private/sops-age-key-fabro` | `secrets/fabro.fabro.yaml`    |
 | mac-builder (macOS remote builder guest) | `mac-builder` | Private | `op://Private/sops-age-key-mac-builder` | `secrets/remote-builder.mac-builder.yaml` |
 | linux-builder (NixOS Linux remote builder guest) | `linux-builder` | Private | `op://Private/sops-age-key-linux-builder` | `secrets/remote-builder.linux-builder.yaml` |
 
-The short-name (`shopify` / `personal` / `fabro`) is the value passed to the
-helper apps (`mcp-sync-from-1password`, `mcp-verify-secrets`) and
-appears in the `mcp.<host>.yaml` filename. It also matches the YAML
-anchor name in `.sops.yaml`.
+The short-name (`personal` / `fabro`) is the value passed to helper apps
+such as `mcp-sync-from-1password` and `mcp-verify-secrets`. The encrypted
+filename uses the exact host-configuration name. The `.sops.yaml` anchor
+uses the role short-name.
 
 The `fabro` host is the NixOS guest of the `fabro-vm` Lima VM
 (`nixosConfigurations.fabro-vm`, guest hostname `fabro`). It is
@@ -49,7 +50,7 @@ variables before starting the daemon.
 
 `security find-generic-password -s mcpproxy -a <account> -w` (or
 `-s nix-config-secrets -a <account> -w`) returns the live value;
-the SOPS bridge keeps these in sync with `secrets/mcp.<host>.yaml`
+the SOPS bridge keeps these in sync with the configuration's encrypted store
 on every `darwin-rebuild switch`.
 
 One secret has a third consumer outside the Keychain:
@@ -172,9 +173,9 @@ file for the `builder-authorized-keys` secret (newline-separated client
 public keys) and the `builder-tailscale-oauth-secret` credential consumed
 by sops-nix on the builder host. It is encrypted to the
 `&host_mac_builder` recipient only. The personal host's
-`secrets/mac-builder-client.personal.yaml` separately holds the SSH client
-private key consumed by nix-daemon, encrypted only to `&host_personal` and
-decrypted to a root-owned mode-0400 path.
+`secrets/Brandons-MacBook-Pro.yaml` also holds the personal host's SSH client
+private key, encrypted only to `&host_personal` and decrypted to a root-owned
+mode-0400 path.
 
 | Item | Value |
 | --- | --- |
@@ -186,10 +187,10 @@ decrypted to a root-owned mode-0400 path.
 | Private key on host | `/var/lib/sops-nix/key.txt` (mode `0600`, root) |
 
 The SSH client key is sourced from
-`op://Infrastructure/mpbezzwylhzlupl7epao2mp5za/private key` and synced
-into the separate personal-host store by `nix run
-'.#mac-builder-sync-from-1password'`. The personal host age key is read from
-`op://Private/sops-age-key-personal/notesPlain` for that encryption.
+`op://Infrastructure/mpbezzwylhzlupl7epao2mp5za/private key` and updated in
+the personal host store by `nix run '.#mac-builder-sync-from-1password'`.
+The personal host age key is read from
+`op://Private/sops-age-key-personal/notesPlain` for that update.
 
 The builder age private key is generated once with `age-keygen` and
 stashed in 1Password under the item above, mirroring the per-host
@@ -322,15 +323,15 @@ accepted while the old one is refused.
 
 The Linux builder is the separate NixOS `aarch64-linux` Lima guest
 (`nixosConfigurations.linux-builder`, instance `linux-builder`) managed by the
-personal host. Its secret material is split across three per-host stores:
+personal host. Its secret material lives in three configuration stores:
 
 - `secrets/remote-builder.linux-builder.yaml` — the builder host's own store:
   its SSH host private key, authorized client public keys, and Tailscale OAuth
   credential, encrypted only to the builder's `&host_linux_builder` age
   recipient.
-- `secrets/linux-builder-client.personal.yaml` — the personal Mac's dedicated
-  Linux-builder SSH client key, encrypted only to `&host_personal` and
-  decrypted on the Mac to a root-owned runtime path.
+- `secrets/Brandons-MacBook-Pro.yaml` — the personal Mac's dedicated
+  Linux-builder SSH client key alongside its other secrets, encrypted only to
+  `&host_personal` and decrypted on the Mac to a root-owned runtime path.
 - `secrets/fabro.fabro.yaml` — the Fabro guest's store, which also holds the
   Fabro guest's dedicated Linux-builder client key (see "Fabro host store"
   above).
@@ -352,7 +353,7 @@ section is its operational runbook.
 | Builder authorized keys source | `op://Infrastructure/mac-builder authorized keys/notesPlain` (one public key per line) |
 | Builder OAuth source | `op://Infrastructure/mac-builder Tailscale OAuth/Client Secret` |
 | Guest runtime paths | `/run/secrets/builder-ssh-host-key` (mode `0400`, root); `/run/secrets/builder-authorized-keys` (mode `0400`, root) → `/home/builder/.ssh/authorized_keys`; `/run/secrets/builder-tailscale-oauth-secret` (mode `0400`, root) |
-| Personal client store | `secrets/linux-builder-client.personal.yaml` (key `linux-builder-client-key`) |
+| Personal client store | `secrets/Brandons-MacBook-Pro.yaml` (key `linux-builder-client-key`) |
 | Personal client source | `op://Infrastructure/Brandons Mac Linux nix remote builder key/private key` (reused from the mac builder client key, read with `?ssh-format=openssh`) |
 | Personal runtime path | `/run/secrets/linux-builder-client-key` (mode `0400`, root) |
 | Fabro client store | `secrets/fabro.fabro.yaml` (key `linux-builder-client-key`) |
@@ -642,7 +643,7 @@ T=$(mktemp -d); chmod 0700 "$T"; trap 'rm -rf "$T"' EXIT
 SOPS_AGE_KEY_FILE=/var/lib/sops-nix/key.txt \
   nix shell --inputs-from . nixpkgs#sops -c \
   sops -d --extract '["linux-builder-client-key"]' \
-  secrets/linux-builder-client.personal.yaml > "$T/key"
+  secrets/Brandons-MacBook-Pro.yaml > "$T/key"
 chmod 0600 "$T/key"
 ssh-keygen -y -f "$T/key"   # prints only the public half
 ```
@@ -977,14 +978,14 @@ them via `nix shell nixpkgs#age -c …`.
    yaml against the new recipient:
 
    ```sh
-   nix develop -c sops-nix-sudo updatekeys secrets/mcp.<host>.yaml
+    nix develop -c sops-nix-sudo updatekeys secrets/<configuration>.yaml
    ```
 
    Commit the changes to `.sops.yaml` AND the re-encrypted secrets
    file together.
 
 6. **Activate.** `sudo darwin-rebuild switch --flake .` will now
-   succeed because sops-nix can decrypt `secrets/mcp.<host>.yaml`
+    succeed because sops-nix can decrypt `secrets/<configuration>.yaml`
    using the private key at `/var/lib/sops-nix/key.txt`.
 
 ## Adding a new host
@@ -1016,7 +1017,7 @@ has a working `/var/lib/sops-nix/key.txt`, and `op` access to the
    - Add a new YAML anchor for the new host alongside the existing
      ones, e.g., `&host_<newname> ageNEWPUBLICKEY...`.
    - Add a new `creation_rule` whose `path_regex` matches the new
-     host's per-host file (e.g., `secrets/mcp\.<newname>\.yaml$`)
+      host's configuration file (e.g., `secrets/<configuration>\.yaml$`)
      and whose recipient list contains exactly that anchor.
 
 4. If you have any existing per-host yaml that the new host will
@@ -1024,7 +1025,7 @@ has a working `/var/lib/sops-nix/key.txt`, and `op` access to the
    with one recipient), re-encrypt it to add the new recipient:
 
    ```sh
-   nix develop -c sops-nix-sudo updatekeys secrets/mcp.<newname>.yaml
+    nix develop -c sops-nix-sudo updatekeys secrets/<configuration>.yaml
    ```
 
    `sops-nix-sudo updatekeys` reads `.sops.yaml`, recomputes the
@@ -1039,13 +1040,13 @@ has a working `/var/lib/sops-nix/key.txt`, and `op` access to the
    nix run '.#mcp-sync-from-1password' -- <newname>
    ```
 
-6. Commit both `.sops.yaml` and `secrets/mcp.<newname>.yaml`. Push.
+6. Commit both `.sops.yaml` and `secrets/<configuration>.yaml`. Push.
 
 ### Back on the new host
 
 7. Pull the repo, run Bootstrap step 3 (install the private key
    from 1P), and finally `sudo darwin-rebuild switch --flake .`.
-   It now succeeds because the per-host yaml is encrypted to the
+    It now succeeds because the configuration yaml is encrypted to the
    new host's recipient.
 
 ## Rotating a secret
@@ -1058,7 +1059,7 @@ NOT change. This is the common-case maintenance flow.
 
 Most MCP and sqlite-backup secrets (github token, vault token,
 restic archive passphrase, rclone config passphrase, …) are
-mirrored from 1Password into `secrets/mcp.<host>.yaml` by
+mirrored from 1Password into the host configuration's SOPS file by
 `mcp-sync-from-1password`.
 
 1. **Edit the secret in 1Password.** This is the source of truth.
@@ -1075,15 +1076,15 @@ mirrored from 1Password into `secrets/mcp.<host>.yaml` by
 
    This re-reads every secret value declared in the per-host
    manifest from 1Password, re-encrypts to the host's age recipient
-   per `.sops.yaml`, and writes `secrets/mcp.<host>.yaml` in
+    per `.sops.yaml`, and writes the host configuration's SOPS file in
    place.
 
-3. **Inspect and commit.** `git diff secrets/mcp.<host>.yaml` will
+3. **Inspect and commit.** `git diff secrets/<configuration>.yaml` will
    show only the encrypted blob differences (sops keeps stable
    YAML structure for unchanged keys; values change). Commit:
 
    ```sh
-   git add secrets/mcp.<host>.yaml
+    git add secrets/<configuration>.yaml
    git commit -m "secrets(<host>): rotate <service> token"
    ```
 
@@ -1142,7 +1143,7 @@ by replacing the value in the encrypted store and re-activating.
    in-place, drops you into `$EDITOR`, and re-encrypts on save:
 
    ```sh
-   nix develop -c sops-nix-sudo edit secrets/mcp.<host>.yaml
+    nix develop -c sops-nix-sudo edit secrets/<configuration>.yaml
    ```
 
    Replace the existing `mcpproxy-api-key:` value with the
@@ -1153,8 +1154,8 @@ by replacing the value in the encrypted store and re-activating.
    rotated value should change:
 
    ```sh
-   git diff secrets/mcp.<host>.yaml
-   git add secrets/mcp.<host>.yaml
+    git diff secrets/<configuration>.yaml
+    git add secrets/<configuration>.yaml
    git commit -m "secrets(<host>): rotate mcpproxy-api-key"
    ```
 
@@ -1260,7 +1261,7 @@ walk through "Adding a new host" above. Concretely:
 
 2. On the existing (still-enrolled) host: replace the recovering
    host's recipient in `.sops.yaml` with the NEW public key. Run
-   `nix develop -c sops-nix-sudo updatekeys secrets/mcp.<host>.yaml`
+    `nix develop -c sops-nix-sudo updatekeys secrets/<configuration>.yaml`
    to re-encrypt the per-host file against the new recipient. Commit
    and push.
 
@@ -1271,7 +1272,7 @@ walk through "Adding a new host" above. Concretely:
 If both hosts have lost their keys at the same time, recovery
 requires re-creating every secret value from the upstream system
 (rotate everything in 1P, then sync), since the existing
-`secrets/mcp.<host>.yaml` files are no longer decryptable by
+  host configuration SOPS files are no longer decryptable by
 anyone. This is a deliberate trade-off — see `requirements.md`
 section 9.5.
 

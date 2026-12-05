@@ -1,6 +1,6 @@
 { pkgs }:
 # mcp-verify-secrets: confirm a host's macOS Keychain entries match the
-# encrypted yaml store under `secrets/mcp.<host>.yaml`.
+# encrypted yaml store under `secrets/Brandons-MacBook-Pro.yaml`.
 #
 # Parity check between the on-disk encrypted secrets store and the
 # consumer surfaces (login keychain, gh auth state). Exit 0 against a
@@ -76,7 +76,7 @@ pkgs.writeShellApplication {
     Exit codes:
       0    every key MATCH (R8.1 verification gate satisfied)
       1    invalid host name (or invocation outside a git working tree)
-      2    secrets/mcp.<host>.yaml missing or undecryptable on this host
+      2    secrets/Brandons-MacBook-Pro.yaml missing or undecryptable on this host
       3    one or more keys MISMATCH or MISSING
     USAGE
         exit 0
@@ -94,7 +94,7 @@ pkgs.writeShellApplication {
       exit 1
     fi
 
-    SECRETS_FILE="$REPO_ROOT/secrets/mcp.$HOST.yaml"
+    SECRETS_FILE="$REPO_ROOT/secrets/Brandons-MacBook-Pro.yaml"
     if [ ! -f "$SECRETS_FILE" ]; then
       echo "mcp-verify-secrets: error: $SECRETS_FILE not found" >&2
       echo "  run \"mcp-sync-from-1password $HOST\" first" >&2
