@@ -20,7 +20,7 @@
 #     FABRO_DEV_TOKEN pair). The pair is NOT in the Nix store: systemd
 #     loads it from the sops-nix-rendered env file
 #     (`sops.templates."fabro-env"` in the VM consumer:
-#     decrypted from secrets/fabro.fabro.yaml into /run/secrets at
+#     decrypted from secrets/fabro-vm.yaml into /run/secrets at
 #     activation, then rendered as an EnvironmentFile). The template carries
 #     the 1Password Fabro pair, so switching to it invalidates web/CLI
 #     sessions bound to the pair the VM previously generated in-guest.
@@ -248,7 +248,7 @@ in
       # itself reads it from the server vault — see the github-token
       # comment in default.nix — this export is the rendered source for
       # that one imperative `fabro secret set`) from the sops-nix template
-      # env (rendered at activation from secrets/fabro.fabro.yaml; see
+      # env (rendered at activation from secrets/fabro-vm.yaml; see
       # default.nix). Missing entries fail start-up loudly: dev-token auth
       # refuses to run without them anyway.
       EnvironmentFile = config.sops.templates."fabro-env".path;

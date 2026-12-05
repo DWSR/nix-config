@@ -399,7 +399,7 @@ action) or the command fails until it does (the unit retries via
 
 ## Secrets and user actions
 
-Three new sops secrets in `secrets/fabro.fabro.yaml` (same store, same
+Three new sops secrets in `secrets/fabro-vm.yaml` (same store, same
 `&host_fabro` recipient; `.sops.yaml` unchanged):
 
 - `opencode-github-token` from `op://Private/GitHub/Tokens/OpenCode`:
@@ -518,7 +518,7 @@ second template is fine.
 
    ```sh
    nix shell nixpkgs#sops --command sops -d \
-     --extract '["opencode-signing-key"]' secrets/fabro.fabro.yaml \
+      --extract '["opencode-signing-key"]' secrets/fabro-vm.yaml \
      | ssh-keygen -l -f /dev/stdin
    ```
 

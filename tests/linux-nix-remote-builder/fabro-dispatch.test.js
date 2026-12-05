@@ -400,7 +400,7 @@ function assertFabroDispatchPolicy(config) {
     ['fabro-darwin-builders.service', 'nix-daemon.service'],
     'Fabro Linux client key changes must restart the renderer and daemon (Requirement 3.1)',
   );
-  assert.match(config.linuxSecret.sopsFile, /\/secrets\/fabro\.fabro\.yaml$/, 'Fabro Linux client key must come from the Fabro SOPS store');
+  assert.match(config.linuxSecret.sopsFile, /\/secrets\/fabro-vm\.yaml$/, 'Fabro Linux client key must come from the Fabro SOPS store');
   assert.equal(
     config.linuxOnePasswordSource,
     'op://Infrastructure/Fabro nix remote builder key/private key?ssh-format=openssh',

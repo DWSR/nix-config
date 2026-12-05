@@ -20,7 +20,7 @@ boundary of this pipeline.
 | ---------------------- | --------------- | --------------- | -------------------------------- | ----------------------------- |
 | ShopifyLaptop          | `shopify`       | Employee        | `op://Employee/sops-age-key-shopify` | `secrets/mcp.shopify.yaml`  |
 | Brandons-MacBook-Pro   | `personal`      | Private         | `op://Private/sops-age-key-personal` | `secrets/Brandons-MacBook-Pro.yaml` |
-| fabro (fabro-vm Lima VM guest) | `fabro`  | Private         | `op://Private/sops-age-key-fabro` | `secrets/fabro.fabro.yaml`    |
+| fabro (fabro-vm Lima VM guest) | `fabro`  | Private         | `op://Private/sops-age-key-fabro` | `secrets/fabro-vm.yaml`       |
 | mac-builder (macOS remote builder guest) | `mac-builder` | Private | `op://Private/sops-age-key-mac-builder` | `secrets/remote-builder.mac-builder.yaml` |
 | linux-builder (NixOS Linux remote builder guest) | `linux-builder` | Private | `op://Private/sops-age-key-linux-builder` | `secrets/remote-builder.linux-builder.yaml` |
 
@@ -60,7 +60,7 @@ One secret has a third consumer outside the Keychain:
 
 ## Fabro host store (NixOS guest)
 
-`secrets/fabro.fabro.yaml` is the fabro host's store: one file for the
+`secrets/fabro-vm.yaml` is the fabro host's store: one file for the
 guest's application services (the fabro server, the LiteLLM proxy, and
 the OpenCode v1 server).
 The guest is a NixOS host, so there is no macOS Keychain bridge —
@@ -117,7 +117,7 @@ runs in-guest.
 the 1Password items in the table above: it evaluates the
 `fabro.onePasswordSecrets` manifest from the guest configuration,
 `op read`s every URI, and atomically re-encrypts
-`secrets/fabro.fabro.yaml` against the `&host_fabro` recipient. It
+`secrets/fabro-vm.yaml` against the `&host_fabro` recipient. It
 pulls the fabro host's age key from the `sops-age-key-fabro` note (the
 mac's `/var/lib/sops-nix/key.txt` is the personal key and cannot open
 this store), carries forward any declared-but-manifest-less keys from
@@ -157,14 +157,14 @@ T=$(mktemp -d)
 op read 'op://Private/sops-age-key-fabro/notesPlain' > "$T/key.txt"
 SOPS_AGE_KEY_FILE="$T/key.txt" \
   nix shell --inputs-from . nixpkgs#sops -c \
-  sops --config .sops.yaml edit secrets/fabro.fabro.yaml
+  sops --config .sops.yaml edit secrets/fabro-vm.yaml
 rm -rf "$T"
 ```
 
 Rotate the value in the 1Password item first where one exists (see
 table), then mirror it here. After any `.sops.yaml` recipient change,
 re-encrypt with the same `SOPS_AGE_KEY_FILE` trick via `sops
-updatekeys secrets/fabro.fabro.yaml`.
+updatekeys secrets/fabro-vm.yaml`.
 
 ## Builder host store (macOS remote builder)
 
@@ -271,7 +271,7 @@ builder.
 ### Fabro build-session keys
 
 The guest presents `build-client-key` for build sessions and pins the builder
-host key in `build-host-key`. Both live in `secrets/fabro.fabro.yaml` and are
+host key in `build-host-key`. Both live in `secrets/fabro-vm.yaml` and are
 declared in `fabro.onePasswordSecrets`, so the 1Password items are the source
 of truth.
 
@@ -332,7 +332,7 @@ personal host. Its secret material lives in three configuration stores:
 - `secrets/Brandons-MacBook-Pro.yaml` — the personal Mac's dedicated
   Linux-builder SSH client key alongside its other secrets, encrypted only to
   `&host_personal` and decrypted on the Mac to a root-owned runtime path.
-- `secrets/fabro.fabro.yaml` — the Fabro guest's store, which also holds the
+- `secrets/fabro-vm.yaml` — the Fabro guest's store, which also holds the
   Fabro guest's dedicated Linux-builder client key (see "Fabro host store"
   above).
 
@@ -356,7 +356,7 @@ section is its operational runbook.
 | Personal client store | `secrets/Brandons-MacBook-Pro.yaml` (key `linux-builder-client-key`) |
 | Personal client source | `op://Infrastructure/Brandons Mac Linux nix remote builder key/private key` (reused from the mac builder client key, read with `?ssh-format=openssh`) |
 | Personal runtime path | `/run/secrets/linux-builder-client-key` (mode `0400`, root) |
-| Fabro client store | `secrets/fabro.fabro.yaml` (key `linux-builder-client-key`) |
+| Fabro client store | `secrets/fabro-vm.yaml` (key `linux-builder-client-key`) |
 | Fabro client source | `op://Infrastructure/Fabro nix remote builder key/private key?ssh-format=openssh` (reused from the Fabro build client key) |
 | Fabro runtime path | `/run/secrets/linux-builder-client-key` (mode `0400`, root) |
 
@@ -541,7 +541,7 @@ The invocation above evaluates the same
 `flakes/builders/scripts/linux-builder-sync-from-1password.nix` derivation the app will expose.
 
 `nix run '.#fabro-sync-from-1password'` separately mirrors the Fabro guest's
-`linux-builder-client-key` into `secrets/fabro.fabro.yaml` with the rest of
+`linux-builder-client-key` into `secrets/fabro-vm.yaml` with the rest of
 the Fabro store; its coverage gate aborts (exit 5) if the run would drop a key
 that the guest configuration declares.
 

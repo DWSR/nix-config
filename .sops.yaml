@@ -44,7 +44,7 @@ creation_rules:
   # The fabro host (fabro-vm NixOS guest): fabro server auth pair + the
   # LiteLLM proxy master key. One store for the guest's application
   # services; the VM's age key is at /var/lib/sops-nix/key.txt.
-  - path_regex: secrets/fabro\.fabro\.yaml$
+  - path_regex: secrets/fabro-vm\.yaml$
     key_groups:
       - age:
           - *host_fabro

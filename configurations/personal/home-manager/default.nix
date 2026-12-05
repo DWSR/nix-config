@@ -73,7 +73,7 @@ in
         "mcp-hangops-xoxd" = "op://Private/HangOps/Tokens/xoxd";
         "agentmemory-bearer" = "op://Private/AgentMemory/Bearer";
         # Fabro dev-token login credential (the VM's dev-token auth pair is
-        # the same 1Password item — secrets/fabro.fabro.yaml SESSION_SECRET
+        # the same 1Password item — secrets/fabro-vm.yaml SESSION_SECRET
         # + FABRO_DEV_TOKEN). The fabro-login wrapper
         # (configurations/personal/home-manager/fabro-cli.nix) reads it
         # from the Keychain and runs the one-time `fabro auth login`
