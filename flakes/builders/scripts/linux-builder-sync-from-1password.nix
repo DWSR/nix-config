@@ -8,7 +8,7 @@
 # builder store and the personal host store without minting, generating, or
 # rotating a secret value:
 #
-#   * secrets/remote-builder.linux-builder.yaml — the builder host's store,
+#   * secrets/linux-builder.yaml — the builder host's store,
 #     encrypted to the operator-provisioned `host_linux_builder` age
 #     identity. It holds:
 #       - builder-ssh-host-key: the Linux builder's OpenSSH host private key,
@@ -81,7 +81,7 @@ pkgs.writeShellApplication {
       linux-builder-sync-from-1password   (no arguments; --help/-h for this text)
 
     Writes:
-      secrets/remote-builder.linux-builder.yaml
+      secrets/linux-builder.yaml
       secrets/Brandons-MacBook-Pro.yaml (updates linux-builder-client-key)
 
     It reads the operator-provisioned values named in the design's
@@ -122,7 +122,7 @@ pkgs.writeShellApplication {
       exit 2
     fi
 
-    DEST_BUILDER_REL="secrets/remote-builder.linux-builder.yaml"
+    DEST_BUILDER_REL="secrets/linux-builder.yaml"
     DEST_PERSONAL_REL="secrets/Brandons-MacBook-Pro.yaml"
     DEST_BUILDER="$REPO_ROOT/$DEST_BUILDER_REL"
     DEST_PERSONAL="$REPO_ROOT/$DEST_PERSONAL_REL"
@@ -144,7 +144,7 @@ pkgs.writeShellApplication {
     builder_age_key="$tmpdir/builder-age.key"
     builder_host_key_file="$tmpdir/builder-host-key"
     personal_age_key="$tmpdir/personal-age.key"
-    builder_plaintext="$tmpdir/remote-builder.linux-builder.yaml"
+    builder_plaintext="$tmpdir/linux-builder.yaml"
     openssh_private_key_header="-----BEGIN OPENSSH ""PRIVATE KEY-----"
     personal_plaintext="$tmpdir/linux-builder-client.json"
 
