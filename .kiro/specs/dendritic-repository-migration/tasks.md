@@ -1,0 +1,194 @@
+# Implementation Plan
+
+Each host/output handoff below includes the affected baseline selector inventory, derivation or program identity, pin identity, and real-host evaluation gate. Record unavailable platform commands as blockers; do not count them as passes. Remove a selector from the legacy provider in the same change that assigns its new origin.
+
+- [ ] 1. Establish the root evaluation boundary
+- [ ] 1.1 Probe the pinned root module engine's merge and evaluation behavior
+  - A small fixture proves single-path publication, owner-naming collisions, and name-only check discovery without forcing unrelated derivations; record the chosen pin.
+  - _Requirements: 2.4, 3.3, 5.1_
+  - _Boundary: Root engine, Verification_
+- [ ] 1.2 Integrate the direct engine pin without changing host aliases
+  - The root lock records only the intended new direct pin; incumbent root/area pin identities and personal-host registry/search-path aliases remain unchanged.
+  - _Requirements: 2.2, 2.3, 3.3_
+  - _Boundary: Root engine, Publisher, Verification_
+  - _Depends: 1.1_
+- [ ] 1.3 Declare typed root contribution and feature-selection contracts
+  - Feature-to-host deferred contributions and named export origins accept valid definitions; missing selected feature/host pairs fail with both names.
+  - _Requirements: 1.1, 1.2, 1.3, 1.4_
+  - _Boundary: Contribution schema_
+- [ ] 1.4 Add the single publisher and origin-collision regression coverage
+  - A legacy claim comes from the legacy provider, duplicate claims in each output category name both origins, and final-output recursion is absent.
+  - _Requirements: 2.4, 2.5, 5.1_
+  - _Boundary: Publisher, Verification_
+  - _Depends: 1.3_
+- [ ] 1.5 Bootstrap the explicitly imported root module evaluation
+  - All incumbent root selectors and four host names evaluate through the temporary legacy bridge on the three existing systems.
+  - _Requirements: 1.5, 2.1, 3.1, 5.1, 5.4_
+  - _Boundary: Root engine, Publisher_
+  - _Depends: 1.2, 1.4_
+- [ ] 1.6 Route root module changes to root CI validation
+  - A `modules/**`-only diff chooses root integration coverage, while an area-only diff retains the existing scoped plan in planner tests.
+  - _Requirements: 4.3, 5.4_
+  - _Boundary: Verification_
+
+- [ ] 2. Prepare feature-owned contributions
+- [ ] 2.1 (P) Define shared host and minimal Home Manager contributions
+  - The shared base feature exports the existing mandatory host/HM declarations without enabling dormant features.
+  - _Requirements: 1.1, 1.2, 1.3, 2.3_
+  - _Boundary: Feature modules host-base_
+  - _Depends: 1.5_
+- [ ] 2.2 (P) Define builder and Lima contributions
+  - The builder feature exposes personal Lima and the two dedicated builder-role fragments for explicit host selection.
+  - _Requirements: 1.1, 1.2, 2.3_
+  - _Boundary: Feature modules builders_
+  - _Depends: 1.5_
+- [ ] 2.3 (P) Define Fabro guest contributions
+  - Guest boot, sandbox, gateway, and services fragments retain their area exports and host-derived argument contracts.
+  - _Requirements: 1.1, 1.2, 2.3, 3.2_
+  - _Boundary: Feature modules fabro_
+  - _Depends: 1.5_
+- [ ] 2.4 (P) Define desktop and editor contributions
+  - Personal desktop/editor fragments are named independently of dormant Deskflow enablement.
+  - _Requirements: 1.1, 1.3, 2.3_
+  - _Boundary: Feature modules desktop_
+  - _Depends: 1.5_
+- [ ] 2.5 (P) Define agent and development-tool contributions
+  - OpenCode, MCP, Pi, AgentMemory, and SDD fragments can be selected without importing their area flakes into the root module set.
+  - _Requirements: 1.1, 1.2, 3.4_
+  - _Boundary: Feature modules agents_
+  - _Depends: 1.5_
+- [ ] 2.6 (P) Define application-service contributions
+  - oMLX, SQLite backup, and LiteLLM fragments preserve existing personal/guest bindings and inactive defaults.
+  - _Requirements: 1.1, 1.2, 2.3_
+  - _Boundary: Feature modules services_
+  - _Depends: 1.5_
+- [ ] 2.7 (P) Define Fly root export contributions
+  - Fly declarations contribute only the existing Linux deployment selectors and public library aliases.
+  - _Requirements: 1.1, 2.1, 3.2_
+  - _Boundary: Feature modules fly_
+  - _Depends: 1.5_
+- [ ] 2.8 (P) Define repository tooling contributions
+  - Existing overlay order, formatting, dev-shell, package, and repository-check claims are available to the publisher without a second publication route.
+  - _Requirements: 1.1, 2.2, 4.1_
+  - _Boundary: Feature modules tooling_
+  - _Depends: 1.5_
+
+- [ ] 3. Select feature fragments for live hosts
+- [ ] 3.1 Transfer personal Home Manager imports and feature enablement
+  - Make selected fragments available to the incumbent personal host before removing the corresponding imports from common HM wiring; minimal-program/base imports remain mandatory and Deskflow stays disabled in the evaluated profile.
+  - _Requirements: 1.3, 2.3, 4.2, 4.5_
+  - _Boundary: Host selector, Personal Home Manager integration_
+  - _Depends: 2.1, 2.4, 2.5, 2.6_
+- [ ] 3.2 Select personal Darwin and nested Home Manager feature groups
+  - The personal host keeps its existing overlays, `specialArgs`, nested `extraSpecialArgs`, secret paths, service state, and checked baseline projections.
+  - _Requirements: 1.2, 1.3, 2.3, 4.2, 4.5_
+  - _Boundary: Host selector, Personal Darwin integration_
+  - _Depends: 2.2, 3.1_
+- [ ] 3.3 Select the macOS builder's minimal feature group
+  - `mac-builder` retains its original package context and rendered role without importing the personal HM profile; its affected host checks pass.
+  - _Requirements: 1.3, 2.3, 4.2, 4.5_
+  - _Boundary: Host selector, Mac builder integration_
+  - _Depends: 2.2_
+- [ ] 3.4 Select the Linux builder's minimal feature group
+  - `linux-builder` evaluates with its original builder/SSH bindings, system and pins; affected checks pass on a supported runner or record a blocker.
+  - _Requirements: 1.3, 2.3, 4.4, 4.5_
+  - _Boundary: Host selector, Linux builder integration_
+  - _Depends: 2.2_
+- [ ] 3.5 Transfer Fabro boot, image, and guest argument bindings
+  - `fabro-vm` retains kernel/rsync pins, prewarmed inputs, virtiofs mount tags, and guest build identities in its evaluated host projection.
+  - _Requirements: 1.3, 2.2, 2.3, 4.2, 4.5_
+  - _Boundary: Host selector, Fabro guest boot integration_
+  - _Depends: 2.3, 3.2_
+- [ ] 3.6 Transfer Fabro runtime and service selections
+  - Guest Fabro, LiteLLM, OpenCode, database, and sandbox bindings evaluate once with original secrets references and affected real-host checks intact.
+  - _Requirements: 1.2, 1.3, 2.3, 4.2, 4.5_
+  - _Boundary: Host selector, Fabro guest runtime integration_
+  - _Depends: 2.3, 2.5, 2.6, 3.5_
+
+- [ ] 4. Hand off root output groups through the single publisher
+- [ ] 4.1 Transfer overlay, formatter, and library selectors
+  - Every published name and overlay order matches the baseline; the Fly library and formatters resolve on their original systems.
+  - _Requirements: 2.1, 2.2, 2.4, 4.5, 5.1_
+  - _Boundary: Publisher, Legacy export integration_
+  - _Depends: 2.7, 2.8_
+- [ ] 4.2 Transfer app, package, and default dev-shell selectors
+  - Each existing app program, Linux package provenance, and dev-shell check binding matches its previous resolved selector on supported systems.
+  - _Requirements: 2.1, 2.2, 4.5, 5.1_
+  - _Boundary: Publisher, Legacy export integration_
+  - _Depends: 4.1_
+- [ ] 4.3 Transfer desktop and editor area-check aliases
+  - Desktop/Nixvim area checks retain their named derivations, platform gates, and local independent area commands.
+  - _Requirements: 3.1, 4.1, 4.5, 5.1_
+  - _Boundary: Publisher, Area check integration_
+- [ ] 4.4 Transfer package, builder, and Fly area-check aliases
+  - Named checks still resolve from their original area derivations on supported systems and do not evaluate unrelated host configs.
+  - _Requirements: 3.1, 3.2, 4.1, 4.5_
+  - _Boundary: Publisher, Area check integration_
+- [ ] 4.5 Transfer agent-tooling area-check aliases
+  - AgentMemory, MCP, OpenCode, Pi, and SDD check aliases preserve their root names, derivation identities, and system gates.
+  - _Requirements: 3.2, 4.1, 4.5, 5.1_
+  - _Boundary: Publisher, Area check integration_
+- [ ] 4.6 Transfer service and VM area-check aliases
+  - oMLX, SQLite backup, LiteLLM, Fabro, and Fabro-VM aliases preserve original selected derivations and pin contexts.
+  - _Requirements: 3.2, 3.3, 4.1, 4.5_
+  - _Boundary: Publisher, Area check integration_
+- [ ] 4.7 Transfer repository-only checks and CI selector contracts
+  - Formatting, dependency, baseline, scope, and pre-commit checks retain their selectors and do not eagerly force unrelated derivations.
+  - _Requirements: 2.5, 4.1, 4.3, 4.5_
+  - _Boundary: Publisher, Repository check integration_
+- [ ] 4.8 Transfer personal desktop and editor real-host checks
+  - Hammerspoon, Deskflow, and Nixvim assertions still read the actual personal host, including disabled-by-default behavior.
+  - _Requirements: 2.3, 4.1, 4.2, 4.5_
+  - _Boundary: Publisher, Personal desktop check integration_
+- [ ] 4.9 Transfer personal agent real-host checks
+  - MCP, SDD, OpenCode, and AgentMemory host assertions retain the real-host subject and system gates.
+  - _Requirements: 2.3, 4.1, 4.2, 4.5_
+  - _Boundary: Publisher, Personal agent check integration_
+- [ ] 4.10 Transfer personal service real-host checks
+  - oMLX and SQLite backup host assertions retain their real-host subject and original system gates.
+  - _Requirements: 2.3, 4.1, 4.2, 4.5_
+  - _Boundary: Publisher, Personal service check integration_
+- [ ] 4.11 Transfer personal Lima and macOS builder checks
+  - Lima/dispatch and mac builder assertions continue to evaluate deployed declarations without replacing them with area fixtures.
+  - _Requirements: 2.3, 4.1, 4.2, 4.5_
+  - _Boundary: Publisher, Builder check integration_
+- [ ] 4.12 Transfer Fabro guest service checks
+  - Fabro, LiteLLM, Postgres, OpenCode, and guest-service assertions retain real-guest inputs and baseline names.
+  - _Requirements: 2.3, 4.1, 4.2, 4.5_
+  - _Boundary: Publisher, Fabro service check integration_
+- [ ] 4.13 Transfer Fabro sandbox and image checks
+  - Root sandbox pin, guest image, and prewarm assertions continue to evaluate the real guest and existing root lock.
+  - _Requirements: 2.2, 4.1, 4.2, 4.5_
+  - _Boundary: Publisher, Fabro sandbox check integration_
+- [ ] 4.14 Transfer Linux builder integration checks
+  - Linux builder selectors retain their native-runner gates and real integration subjects.
+  - _Requirements: 2.1, 4.1, 4.2, 4.4, 4.5_
+  - _Boundary: Publisher, Linux builder check integration_
+- [ ] 4.15 Transfer Fly integration checks
+  - Linux-only Fly selectors retain their native-runner gates and real integration subjects.
+  - _Requirements: 2.1, 4.1, 4.2, 4.4, 4.5_
+  - _Boundary: Publisher, Fly check integration_
+- [ ] 4.16 Retire the legacy root output assembler
+  - No public output depends on `flake/outputs.nix`; the module publisher exposes all incumbent selectors with collision failures still naming claimants.
+  - _Requirements: 2.1, 2.4, 5.1, 5.2_
+  - _Boundary: Publisher, Legacy export integration_
+  - _Depends: 3.6, 4.15_
+
+- [ ] 5. Verify the completed migration
+- [ ] 5.1 Update structural regressions and contributor contract
+  - Tests assert module-only imports and single publication; contributor guidance explains feature, host, area, and integration-check ownership and documented exceptions.
+  - _Requirements: 1.5, 5.3, 5.4_
+  - _Boundary: Verification_
+- [ ] 5.2 Verify selectors and all four host projections against the frozen baseline
+  - Name inventory, representative identities, registry/search-path aliases, secret metadata, and affected real-host checks pass or produce named platform blockers.
+  - _Requirements: 2.1, 2.2, 2.3, 2.5, 4.2, 4.4, 4.5, 5.5_
+  - _Boundary: Verification_
+  - _Depends: 4.16_
+- [ ] 5.3 Verify area isolation and shared pins
+  - Affected area commands remain independently evaluable and standalone/composed shared pin mismatches report owner and dependency.
+  - _Requirements: 3.1, 3.2, 3.3, 3.4, 4.4_
+  - _Boundary: Verification_
+- [ ] 5.4 Verify CI dispatch and native-runner coverage
+  - Planner tests retain area-scoped dispatch and route feature-module edits to root checks; each unavailable platform command is recorded without claiming a pass.
+  - _Requirements: 4.1, 4.3, 4.4, 4.5, 5.5_
+  - _Boundary: Verification_
