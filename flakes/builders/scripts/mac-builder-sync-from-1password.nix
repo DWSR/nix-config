@@ -25,7 +25,7 @@ pkgs.writeShellApplication {
 
     Reads the Tailscale OAuth Client ID and Client Secret, the authorized
     client keys, and the mac-builder SSH client key from 1Password. It replaces
-    secrets/remote-builder.mac-builder.yaml and updates only
+    secrets/mac-builder.yaml and updates only
     mac-builder-ssh-private-key in secrets/Brandons-MacBook-Pro.yaml.
 
     Requires an authenticated `op` session and the mac-builder age key stored
@@ -38,7 +38,7 @@ pkgs.writeShellApplication {
       echo "mac-builder-sync-from-1password: error: not inside a git working tree" >&2
       exit 1
     fi
-    DEST_REL=secrets/remote-builder.mac-builder.yaml
+    DEST_REL=secrets/mac-builder.yaml
     DEST="$REPO_ROOT/$DEST_REL"
     if ! op vault list >/dev/null 2>&1; then
       echo "mac-builder-sync-from-1password: error: 1Password CLI not authenticated; run op signin" >&2
@@ -51,7 +51,7 @@ pkgs.writeShellApplication {
     trap 'rm -rf "$tmpdir"' EXIT
     age_key="$tmpdir/age.key"
     personal_age_key="$tmpdir/personal-age.key"
-    plaintext="$tmpdir/remote-builder.mac-builder.yaml"
+    plaintext="$tmpdir/mac-builder.yaml"
     personal_value="$tmpdir/mac-builder-client.json"
     KEY_URI=op://Private/sops-age-key-mac-builder/notesPlain
     if ! op read --no-newline "$KEY_URI" > "$age_key"; then
