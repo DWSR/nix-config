@@ -29,6 +29,21 @@ let
     config.allowUnfree = true;
   };
 
+  darwinPkgs = import nixpkgs {
+    system = "aarch64-darwin";
+    config.allowUnfree = true;
+    overlays = [
+      overlays.fixed-packages
+      overlays.unstable-packages
+      overlays.tailscale
+    ];
+  };
+
+  darwinUnstableBase = import nixpkgs-unstable {
+    system = "aarch64-darwin";
+    config.allowUnfree = true;
+  };
+
   expectedTailscaleSource = pkgs.fetchFromGitHub {
     owner = "tailscale";
     repo = "tailscale";
@@ -77,6 +92,16 @@ assert lib.assertMsg (
 assert lib.assertMsg (
   !supportsMas || pkgs.mas.drvPath == unstableBase.mas.drvPath
 ) "packages: fixed-packages must re-export mas from the same nixpkgs-unstable pin";
+
+assert lib.assertMsg (
+  darwinPkgs.mas.drvPath == darwinUnstableBase.mas.drvPath
+) "packages: the Linux metadata check must preserve the aarch64-darwin mas re-export identity";
+assert lib.assertMsg (
+  darwinPkgs.unstable.gh-stack.version == "0.1.1"
+) "packages: the Linux metadata check must preserve the aarch64-darwin gh-stack 0.1.1 pin";
+assert lib.assertMsg (
+  darwinPkgs.unstable.graphite-cli.dontFixup == true
+) "packages: the Linux metadata check must preserve the aarch64-darwin graphite-cli fixup override";
 pkgs.runCommand "packages-overlay-metadata-${system}"
   {
     tailscaleVersion = pkgs.tailscale.version;
@@ -84,11 +109,17 @@ pkgs.runCommand "packages-overlay-metadata-${system}"
     direnvCheckDisabled = lib.boolToString (pkgs.direnv.doCheck == false);
     unstableGhStack = lib.optionalString supportsUnstable pkgs.unstable.gh-stack.version;
     masVersion = lib.optionalString supportsMas pkgs.mas.version;
+    darwinGhStack = darwinPkgs.unstable.gh-stack.version;
+    darwinGraphiteFixup = lib.boolToString (darwinPkgs.unstable.graphite-cli.dontFixup == true);
+    darwinMasVersion = darwinPkgs.mas.version;
     passedSystems = system;
   }
   ''
     test "$tailscaleVersion" = "1.104.7"
     test "$direnvCheckDisabled" = "true"
+    test "$darwinGhStack" = "0.1.1"
+    test "$darwinGraphiteFixup" = "true"
+    test -n "$darwinMasVersion"
     test -n "$passedSystems"
     touch $out
   ''

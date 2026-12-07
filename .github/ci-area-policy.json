@@ -48,6 +48,14 @@
           "coverage": "root nixvim-config, nixvim-integration, nixvim-smoke, and nixvim-textobjects-keymaps selectors still test the deployed Mac configuration; the aarch64-linux area row runs all four fixtures"
         }
       }
+    },
+    "packages": {
+      "systems": {
+        "aarch64-darwin": {
+          "run": false,
+          "coverage": "the aarch64-linux overlay-metadata check evaluates the aarch64-darwin package set for the mas re-export identity, gh-stack pin, and graphite-cli fixup override; no Darwin binary build is implied"
+        }
+      }
     }
   }
 }
