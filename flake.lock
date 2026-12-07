@@ -1184,11 +1184,11 @@
         "poetry2nix": "poetry2nix"
       },
       "locked": {
-        "lastModified": 1795380202,
-        "narHash": "sha256-wXhODXmHHbycd9hFGUWNctPCAH+CUseBc4P2guOyFao=",
+        "lastModified": 1795988592,
+        "narHash": "sha256-Z3e80RdEZsVs/L6FhONp/NHqIYP18cxUm9Qs7zi6FTA=",
         "owner": "NixNeovim",
         "repo": "NixNeovimPlugins",
-        "rev": "39083d114ab032aac2dd4f94065b8457dabc48f1",
+        "rev": "5231758b940f0fbe047e45d234f3d0012d3bd5b5",
         "type": "github"
       },
       "original": {

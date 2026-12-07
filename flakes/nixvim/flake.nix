@@ -17,7 +17,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nixneovimplugins = {
-      url = "github:NixNeovim/NixNeovimPlugins/39083d114ab032aac2dd4f94065b8457dabc48f1";
+      url = "github:NixNeovim/NixNeovimPlugins/5231758b940f0fbe047e45d234f3d0012d3bd5b5";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     packages = {
