@@ -1453,6 +1453,25 @@ class PlanTests(unittest.TestCase):
         self.assertIn("sqlite-backup-tests",
                       row(plan, "sqlite-backup", "aarch64-darwin")["checks"])
 
+    def test_omlx_splits_service_render_from_package(self):
+        def row(plan, area, system):
+            return next(row for row in plan["matrix"]["include"]
+                        if row["area"] == area and row["system"] == system)
+
+        result, plan = self.plan([
+            "flakes/omlx/tests/omlx-service/hm-render.test.js",
+        ])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = {(row["area"], row["system"]) for row in plan["matrix"]["include"]}
+        self.assertIn(("omlx", "aarch64-linux"), rows)
+        self.assertNotIn(("omlx", "aarch64-darwin"), rows)
+        self.assertEqual(row(plan, "omlx", "aarch64-linux")["checks"],
+                         ["omlx-service"])
+
+        result, plan = self.plan(["flakes/omlx/overlays/omlx/default.nix"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("omlx-package", row(plan, "omlx", "aarch64-darwin")["checks"])
+
     def test_scoped_native_subset_uses_policy_triggers(self):
         with tempfile.TemporaryDirectory() as workdir:
             policy = pathlib.Path(workdir) / "policy.json"
