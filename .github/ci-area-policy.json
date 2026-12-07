@@ -24,6 +24,14 @@
           "coverage": "root fabro-vm-guest-eval, fabro-sandbox-pinned, fabro-sandbox-tests, and iii-packages selectors cover the real guest and Mac-host Lima mount tags; the aarch64-linux area row runs all six fixtures natively"
         }
       }
+    },
+    "litellm": {
+      "systems": {
+        "aarch64-darwin": {
+          "run": false,
+          "coverage": "root litellm-routing, litellm-affinity-bridge, and litellm-service selectors cover the composed Darwin service; the aarch64-linux area row runs all five checks including the Home Manager launchd and Keychain fixture"
+        }
+      }
     }
   }
 }
