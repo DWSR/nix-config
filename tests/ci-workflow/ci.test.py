@@ -1017,6 +1017,28 @@ class WorkflowContractTests(unittest.TestCase):
         lima = self.text.split("\n  lima-config:\n", 1)[1].split("\n  scope-matrix:\n", 1)[0]
         self.assertNotIn("build-users-group", lima)
 
+    def runner(self, job):
+        block = self.text.split("\n  %s:\n" % job, 1)[1]
+        match = re.search(r"(?m)^    runs-on: (.+)$", block)
+        self.assertIsNotNone(match, job)
+        return match.group(1).strip()
+
+    def test_prek_keeps_the_devshell_command_on_arm_linux(self):
+        self.assertEqual(self.runner("prek"), "ubuntu-24.04-arm")
+        prek = self.text.split("\n  prek:\n", 1)[1].split("\n  gitleaks:\n", 1)[0]
+        self.assertIn("nix develop --command prek run --all-files", prek)
+        self.assertIn("if: failure()", prek)
+        self.assertIn("git --no-pager diff", prek)
+
+    def test_kiro_only_pr_plans_no_macos_job(self):
+        outputs = self.dispatch(FAKE_GIT_DIFF=".kiro/specs/example/tasks.md")
+        self.assertEqual(outputs["nix-mode"], "off")
+        self.assertEqual(outputs["prek"], "true")
+        for key in ("codeql", "gitleaks", "flake-check", "lima-config", "area"):
+            self.assertEqual(outputs[key], "false", key)
+        for job in ("commit-count", "size", "prek"):
+            self.assertNotEqual(self.runner(job), "macos-latest", job)
+
     def test_area_jobs_use_the_matrix_and_native_platform_guard(self):
         matrix = self.text.split("\n  scope-matrix:\n", 1)[1].split("\n  area-checks:\n", 1)[0]
         self.assertIn("python3 scripts/flake-scope.py matrix", matrix)

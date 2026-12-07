@@ -186,9 +186,11 @@ jobs:
     name: prek run --all-files
     needs: dispatch
     if: needs.dispatch.outputs.prek == 'true'
-    # The flake exposes an aarch64-linux devShell as well as the darwin ones,
-    # but this workflow still runs on the macOS runner.
-    runs-on: macos-latest
+    # The root devShell generates the hook config with the runner's packages
+    # and is published for aarch64-linux. The default x86 ubuntu-latest runner
+    # has no matching root dev shell. This lane is the only job on a
+    # `.kiro/`-only pull request, so keeping it off macOS removes that wait.
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
 
     steps:
