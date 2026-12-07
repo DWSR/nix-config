@@ -64,6 +64,55 @@
           "coverage": "the aarch64-linux pi-module-fixture evaluates the aarch64-darwin package set and asserts csharp-ls is absent; the Linux checks keep module rendering, Keychain text, and package provenance"
         }
       }
+    },
+    "opencode": {
+      "checks": {
+        "aarch64-darwin": {
+          "opencode-cost-diagnosis-tests": {
+            "run": false,
+            "coverage": "the aarch64-linux area row runs the portable cost-diagnosis suite natively"
+          },
+          "opencode-nono-audit-validate-check": {
+            "run": false,
+            "coverage": "the aarch64-linux area row runs the portable nono audit validator natively"
+          },
+          "opencode-turn-timestamps-tests": {
+            "run": false,
+            "coverage": "the aarch64-linux area row runs the portable turn-timestamp suite natively"
+          },
+          "opencode-turn-timestamps-package": {
+            "run": false,
+            "triggers": [
+              "flakes/opencode/overlays/opencode.nix",
+              "flakes/opencode/pkgs/**",
+              "flakes/opencode/patches/**",
+              "flakes/opencode/flake.lock",
+              "flake.lock"
+            ],
+            "coverage": "the aarch64-linux area row runs the package smoke; the Darwin binary proof stays for package, patch, Bun/codesigning, pin changes, and full plans"
+          },
+          "opencode-web-fixture": {
+            "run": false,
+            "coverage": "the aarch64-linux area row runs the portable web fixture natively"
+          },
+          "rtk-opencode-fixture": {
+            "run": false,
+            "coverage": "the aarch64-linux area row runs the portable RTK fixture natively"
+          },
+          "rtk-opencode-validate-check": {
+            "run": false,
+            "coverage": "the aarch64-linux area row runs the portable RTK validator natively"
+          },
+          "session-compaction-tests": {
+            "run": false,
+            "coverage": "the aarch64-linux area row runs the portable session-compaction suite natively"
+          },
+          "subagent-context-budget-tests": {
+            "run": false,
+            "coverage": "the aarch64-linux area row runs the portable context-budget suite natively"
+          }
+        }
+      }
     }
   }
 }

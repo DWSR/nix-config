@@ -1368,6 +1368,33 @@ class PlanTests(unittest.TestCase):
                             and entry.get("system") == "aarch64-darwin"
                             for entry in plan["omissions"]))
 
+    def test_opencode_splits_portable_checks_from_native(self):
+        def row(plan, system):
+            return next(row for row in plan["matrix"]["include"]
+                        if row["area"] == "opencode" and row["system"] == system)
+
+        result, plan = self.plan(["flakes/opencode/tests/session-compaction/example.test.ts"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("session-compaction-tests", row(plan, "aarch64-linux")["checks"])
+        self.assertIn("opencode-turn-timestamps-package", row(plan, "aarch64-linux")["checks"])
+        self.assertEqual(row(plan, "aarch64-darwin")["checks"], [
+            "opencode-nono-audit-tests", "opencode-nono-fixture",
+            "opencode-nono-validate-check",
+        ])
+        self.assertTrue(any(entry.get("area") == "opencode"
+                            and entry.get("checks") == ["session-compaction-tests"]
+                            for entry in plan["omissions"]))
+
+        result, plan = self.plan(["flakes/opencode/overlays/opencode.nix"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("opencode-turn-timestamps-package",
+                      row(plan, "aarch64-darwin")["checks"])
+
+        result, plan = self.plan(["flakes/opencode/nono/launchers/example.nix"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for name in ("opencode-nono-fixture", "opencode-nono-validate-check"):
+            self.assertIn(name, row(plan, "aarch64-darwin")["checks"])
+
     def test_scoped_native_subset_uses_policy_triggers(self):
         with tempfile.TemporaryDirectory() as workdir:
             policy = pathlib.Path(workdir) / "policy.json"
