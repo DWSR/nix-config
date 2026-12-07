@@ -1,6 +1,7 @@
 {
   lib,
   pkgs,
+  deployPkgs ? pkgs,
   appModules,
   deployProgram,
 }:
@@ -14,7 +15,10 @@ let
         ../modules/fly-app.nix
         appModule
       ];
-      specialArgs = { inherit pkgs; };
+      specialArgs = {
+        inherit pkgs;
+        specPkgs = deployPkgs;
+      };
     }).config.flyApp
   ) appModules;
   appTargets = builtins.mapAttrs (_: app: app.name) evaluatedApps;
@@ -25,8 +29,10 @@ let
     ) targetNames
   );
   assertValidNames =
-    assert lib.assertMsg pkgs.stdenv.hostPlatform.isLinux
-      "fly-apps: deploy commands must be generated with a Linux package set.";
+    assert lib.assertMsg (
+      deployPkgs.stdenv.hostPlatform.isAarch64
+      && (deployPkgs.stdenv.hostPlatform.isDarwin || deployPkgs.stdenv.hostPlatform.isLinux)
+    ) "fly-apps: deploy commands must be generated with an ARM Darwin or Linux package set.";
     assert lib.assertMsg (lib.all validAppName appNames)
       "fly-apps: app names must start with a letter or digit and contain only letters, digits, '_' or '-'.";
     assert lib.assertMsg (duplicateTargets == [ ])
@@ -36,7 +42,7 @@ let
     lib.mapAttrsToList (
       name: app:
       let
-        program = "${pkgs.writeShellScript "deploy-${name}" ''
+        program = "${deployPkgs.writeShellScript "deploy-${name}" ''
           exec "${deployProgram}/bin/fly-app-deploy" --spec "${app.spec}"
         ''}";
       in

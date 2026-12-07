@@ -51,6 +51,11 @@ nix flake check --no-build 'path:.'
 | `sdd` | `aarch64-darwin` (standalone row omitted by the area execution policy; root `kiro-spec` checks cover the Mac package); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `kiro-spec-cli`, `sdd-packages` | `nix build --no-link 'path:.?dir=flakes/sdd#checks.<system>.<check>'` |
 | `sqlite-backup` | `aarch64-darwin` (the CLI smoke routes to Linux; the native pipeline and real Litestream smoke stay on change triggers); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `litestream-runtime-pin`, `sqlite-backup-cli`, `sqlite-backup-tests` (the x86_64-darwin and aarch64-linux systems run subsets; the Darwin verifier activation module stays a root integration check) | `nix build --no-link 'path:.?dir=flakes/sqlite-backup#checks.<system>.<check>'` |
 
+The `fly` row lists the area checks that build on ARM Linux. The deploy
+runtime itself is host-native and also published as
+`packages.aarch64-darwin.fly-app-deploy`; root exposes the Darwin
+`fly-app-generator` check for the macOS root job.
+
 The `lima-vm-fixture` covers `limaVM` and `limaLinuxBuilder`; the mac-guest
 render proof stays in root `mac-nix-remote-builder` (`tests/mac-nix-remote-builder/personal-guest-render.test.js`), not `lima-vm-service`, which only records `macGuestPackage.drvPath`.
 The `builder-roles-fixture` renders the Linux builder role with neutral
@@ -89,6 +94,9 @@ selectors; the four selectors and the fixture checks use the area's shared
 artifact constructors.
 
 ## CI planning
+
+See the [CI runner reduction handoffs](ci-linux-handoffs/README.md) for the
+proposed Linux-only jobs and native-check splits.
 
 `scripts/ci-plan.py` runs in the `dispatch` job. It collects the changed paths
 once with `git diff --name-only -z --no-renames` against the PR merge base (or
@@ -280,8 +288,9 @@ edit therefore runs no desktop Darwin row.
   x86 evaluation result.
 - `aarch64-linux` area checks require the native `ubuntu-24.04-arm` runner or a
   reachable `linux-builder`; root selector checks still have no separate native
-  ARM Linux build lane. Fly's `aarch64-linux` checks are built only on that
-  native target.
+  ARM Linux build lane. Fly's `aarch64-linux` area checks are built only on that
+  native target; its aarch64-darwin deploy package and generator check run on
+  the macOS root flake-check job.
 - `sdd`'s standalone `aarch64-darwin` row is omitted by
   `.github/ci-area-policy.json`; the root `kiro-spec`, `kiro-spec-corpus`, and
   `kiro-spec-wiring` checks cover the Mac package and host/image installation.
@@ -339,22 +348,30 @@ The baseline inventory records the personal host
 (`darwinConfigurations.mac-builder` and `nixosConfigurations.linux-builder`),
 and the Fly root selectors (`fly-app-generator`, `fly-app-image`,
 `fly-app-module`, `fly-app-deploy`, `deploy-moodist`), plus the guest-derived
-`fabro-vm-image` and `fabro-sandbox-*` package selectors. Resolve them with:
+`fabro-vm-image` and `fabro-sandbox-*` package selectors. The Fly deploy host
+and image target are distinct: `packages.aarch64-darwin.fly-app-deploy` and
+`checks.aarch64-darwin.fly-app-generator` run natively, while derivation-backed
+images remain `aarch64-linux` artifacts. Resolve them with:
 
 ```sh
 nix eval --raw --no-write-lock-file 'path:.#darwinConfigurations.Brandons-MacBook-Pro.config.system.build.toplevel.drvPath'
 nix eval --raw --no-write-lock-file 'path:.#nixosConfigurations.fabro-vm.config.system.build.toplevel.drvPath'
 nix eval --raw --no-write-lock-file 'path:.#darwinConfigurations.mac-builder.config.system.build.toplevel.drvPath'
 nix eval --raw --no-write-lock-file 'path:.#nixosConfigurations.linux-builder.config.system.build.toplevel.drvPath'
+nix eval --raw --no-write-lock-file 'path:.#checks.aarch64-darwin.fly-app-generator.drvPath'
+nix eval --raw --no-write-lock-file 'path:.#packages.aarch64-darwin.fly-app-deploy.drvPath'
+nix eval --raw --no-write-lock-file 'path:.#apps.aarch64-darwin.deploy-moodist.program'
 nix eval --raw --no-write-lock-file 'path:.#checks.aarch64-linux.fly-app-generator.drvPath'
 nix eval --raw --no-write-lock-file 'path:.#checks.aarch64-linux.fly-app-deploy.drvPath'
 nix eval --raw --no-write-lock-file 'path:.#apps.aarch64-linux.deploy-moodist.program'
 nix eval --raw --no-write-lock-file 'path:.#packages.aarch64-linux.fabro-vm-image.drvPath'
 ```
 
-A Linux build target is required to realise Fly and guest artifacts; on a
-Darwin-only runner the evaluations above are the applicable evidence and the
-native builds remain the named blockers above.
+An existing-image Fly deployment such as `deploy-moodist` needs no Linux build
+on the Darwin host. Realising a derivation-backed image from a Darwin-only
+runner still needs the configured ARM Linux builder (or another
+`aarch64-linux` target); the guest artifacts keep the same Linux build
+requirement and the native builds remain the named blockers above.
 
 ### AgentMemory matrix status
 

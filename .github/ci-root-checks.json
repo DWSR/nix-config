@@ -136,6 +136,11 @@
       "system": "aarch64-darwin",
       "triggers": ["flake.nix", "flake.lock", "flake/**", "tests/flake-layout/**", "scripts/flake-scope.py"]
     },
+    "fly-app-generator": {
+      "lane": "root",
+      "owner": "tests/fly-app/fixture/flake.nix",
+      "triggers": ["flakes/fly/**", "fly-apps/**", "tests/fly-app/**"]
+    },
     "formatting": {
       "lane": "excluded",
       "owner": "checks/repo.nix",

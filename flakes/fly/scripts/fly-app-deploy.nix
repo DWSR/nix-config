@@ -108,6 +108,21 @@ pkgs.writeShellApplication {
     trap 'exit 130' INT
     trap 'exit 143' TERM
 
+    # Capture the caller's publication-state location before HOME points at
+    # the temporary credential directory. Otherwise the publisher's default
+    # would be removed with the runtime directory after every run.
+    if [ -z "''${FLY_APP_STATE_DIR:-}" ]; then
+      if [ -n "''${XDG_STATE_HOME:-}" ]; then
+        FLY_APP_STATE_DIR="$XDG_STATE_HOME/fly-app"
+      elif [ -n "''${HOME:-}" ]; then
+        FLY_APP_STATE_DIR="$HOME/.local/state/fly-app"
+      else
+        echo "fly-app-deploy: cannot determine the publication state directory; set FLY_APP_STATE_DIR" >&2
+        exit 1
+      fi
+      export FLY_APP_STATE_DIR
+    fi
+
     export HOME="$runtime_dir/home"
     export DOCKER_CONFIG="$runtime_dir/docker"
     mkdir -m 700 "$HOME" "$DOCKER_CONFIG"

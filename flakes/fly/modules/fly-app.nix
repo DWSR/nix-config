@@ -3,9 +3,10 @@
   lib,
   pkgs,
   ...
-}:
+}@args:
 
 let
+  specPkgs = args.specPkgs or pkgs;
   imageSourceType = lib.types.submodule {
     options = {
       existingImage = lib.mkOption {
@@ -151,5 +152,5 @@ in
     };
   };
 
-  config.flyApp.spec = pkgs.writeText "fly-app-spec.json" (builtins.toJSON spec + "\n");
+  config.flyApp.spec = specPkgs.writeText "fly-app-spec.json" (builtins.toJSON spec + "\n");
 }

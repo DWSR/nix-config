@@ -1,8 +1,9 @@
-# Publishes derivation-backed Fly images through the pinned nix-snapshotter
-# push interface and confirms their manifest digests in the Fly registry.
-# A spec's `derivation` image source is the OCI archive produced by
-# flakes/fly/lib/fly-app-image.nix (`image`/`archive`), and `nixSnapshotter`
-# is the package whose `nix2container` the flake overlay pins.
+# Publishes derivation-backed Fly images and confirms their manifest digests
+# in the Fly registry. A spec's `derivation` image source is the final OCI
+# archive produced by flakes/fly/lib/fly-app-image.nix (`image`/`archive`).
+# Linux hosts push it with the pinned nix-snapshotter `nix2container`;
+# Darwin hosts copy it with the pinned `skopeo`, an explicit Nix-provided
+# policy, and the private Docker auth file, selecting Linux/ARM64.
 #
 # Publication state is a non-secret per-app JSON record of each realized
 # image identity, its registry reference, and its confirmed manifest digest.
@@ -16,6 +17,15 @@
 {
   pkgs,
   nixSnapshotter ? pkgs.nix-snapshotter,
+  skopeo ? pkgs.skopeo,
+  publishBackend ? if pkgs.stdenv.hostPlatform.isDarwin then "skopeo" else "nix2container",
+  skopeoPolicy ? pkgs.writeText "fly-app-publish-policy.json" (
+    builtins.toJSON {
+      default = [
+        { type = "insecureAcceptAnything"; }
+      ];
+    }
+  ),
   registryHost ? "registry.fly.io",
   registryScheme ? "https",
 }:
@@ -335,15 +345,19 @@ let
         return config_dir
 
 
-    def publish_image(archive, reference, environment, token):
-        publisher = os.environ["FLY_NIX2CONTAINER"]
-        if not os.path.isfile(publisher):
-            fail("the pinned nix-snapshotter publisher is unavailable")
+    def require_archive(archive):
         if not os.path.isfile(archive):
             fail(
                 "image derivation '{}' is not realized as an OCI archive; "
                 "build the app specification before deploying".format(archive)
             )
+
+
+    def publish_with_nix2container(archive, reference, environment, token):
+        publisher = os.environ["FLY_NIX2CONTAINER"]
+        if not os.path.isfile(publisher):
+            fail("the pinned nix-snapshotter publisher is unavailable")
+        require_archive(archive)
         result = subprocess.run(
             [publisher, "push", "--ref", reference, archive],
             env=environment,
@@ -358,6 +372,68 @@ let
             fail(message)
         if diagnostics:
             print(redact(diagnostics, token), file=sys.stderr)
+
+
+    def publish_with_skopeo(archive, reference, environment, token):
+        """Copy the realized snapshotter OCI archive to the Fly registry."""
+        skopeo = os.environ["FLY_SKOPEO"]
+        policy = os.environ["FLY_SKOPEO_POLICY"]
+        if not os.path.isfile(skopeo):
+            fail("the pinned skopeo publisher is unavailable")
+        if not os.path.isfile(policy):
+            fail("the skopeo trust policy is unavailable")
+        require_archive(archive)
+        docker_config = environment.get("DOCKER_CONFIG", "")
+        authfile = os.path.join(docker_config, "config.json") if docker_config else ""
+        if not authfile or not os.path.isfile(authfile):
+            fail("the private registry credentials are unavailable")
+        # The credential file carries the token; argv and environment stay
+        # token-free. The OCI archive is the final snapshotter image, so select
+        # the declared Linux/ARM64 platform when the archive carries an index.
+        command = [
+            skopeo,
+            "--policy",
+            policy,
+            "--override-os",
+            "linux",
+            "--override-arch",
+            "arm64",
+            "copy",
+        ]
+        if os.environ["FLY_REGISTRY_SCHEME"] == "http":
+            command.append("--dest-tls-verify=false")
+        command.extend(
+            [
+                "--authfile",
+                authfile,
+                "oci-archive:" + archive,
+                "docker://" + reference,
+            ]
+        )
+        result = subprocess.run(
+            command,
+            env=environment,
+            capture_output=True,
+            text=True,
+        )
+        diagnostics = (result.stdout + result.stderr).strip()
+        if result.returncode != 0:
+            message = "image publication failed for '{}'".format(reference)
+            if diagnostics:
+                message += ": " + diagnostics
+            fail(message)
+        if diagnostics:
+            print(redact(diagnostics, token), file=sys.stderr)
+
+
+    def publish_image(archive, reference, environment, token):
+        backend = os.environ["FLY_PUBLISH_TRANSPORT"]
+        if backend == "nix2container":
+            publish_with_nix2container(archive, reference, environment, token)
+        elif backend == "skopeo":
+            publish_with_skopeo(archive, reference, environment, token)
+        else:
+            fail("unknown image publication transport '{}'".format(backend))
 
 
     def load_spec(path):
@@ -648,7 +724,16 @@ let
 
     raise SystemExit(main(sys.argv[1:]))
   '';
+
+  backendEnvironment =
+    if publishBackend == "skopeo" then
+      "FLY_SKOPEO=${lib.escapeShellArg "${skopeo}/bin/skopeo"} FLY_SKOPEO_POLICY=${lib.escapeShellArg "${skopeoPolicy}"}"
+    else
+      "FLY_NIX2CONTAINER=${lib.escapeShellArg "${nixSnapshotter}/bin/nix2container"}";
 in
+assert lib.assertMsg (
+  publishBackend == "nix2container" || publishBackend == "skopeo"
+) "fly-app-publish: publishBackend must be 'nix2container' or 'skopeo'.";
 pkgs.writeShellApplication {
   name = "fly-app-publish";
   runtimeInputs = [
@@ -664,7 +749,8 @@ pkgs.writeShellApplication {
     exec env \
       FLY_REGISTRY_SCHEME=${lib.escapeShellArg registryScheme} \
       FLY_REGISTRY_HOST=${lib.escapeShellArg registryHost} \
-      FLY_NIX2CONTAINER=${lib.escapeShellArg "${nixSnapshotter}/bin/nix2container"} \
+      FLY_PUBLISH_TRANSPORT=${lib.escapeShellArg publishBackend} \
+      ${backendEnvironment} \
       ${python}/bin/python3 ${program} "$@"
   '';
 }
