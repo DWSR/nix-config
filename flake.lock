@@ -1018,11 +1018,11 @@
     "homebrew-tinycast": {
       "flake": false,
       "locked": {
-        "lastModified": 1794645078,
-        "narHash": "sha256-eH4m+SkincDmac08HGqSbKJRw2efSExuj8tBUr9kTRk=",
+        "lastModified": 1795743460,
+        "narHash": "sha256-xkIsf6PHtCZfhOwM/CAcoY1CTZcYNM7/fS+HiQXltoY=",
         "owner": "abue-ammar",
         "repo": "homebrew-tinycast",
-        "rev": "70d2a2a6d3fc2ae7e0128f96515966b54cd421ac",
+        "rev": "16db6fff2fedfa56e7c77bf8f7a0e0d1c9b91f9d",
         "type": "github"
       },
       "original": {
