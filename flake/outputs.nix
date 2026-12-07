@@ -1281,12 +1281,39 @@ in
           '';
 
       litellm-routing =
+        let
+          vm = self.nixosConfigurations.fabro-vm.config;
+          inherit (vm.services.litellm) settings;
+          catalogModule = import ../flakes/litellm/catalog.nix { inherit (nixpkgs) lib; };
+          catalogValue = catalogModule.catalog;
+          sopsPlaceholder = vm.sops.placeholder."opencode-api-key";
+          gateway = builtins.toJSON {
+            inherit settings sopsPlaceholder;
+            catalog = catalogValue;
+            execStart = vm.systemd.services.litellm.serviceConfig.ExecStart;
+            pythonpath = vm.services.litellm.environment.PYTHONPATH;
+            dontWrite = vm.services.litellm.environment.PYTHONDONTWRITEBYTECODE;
+            dynamicUser = vm.systemd.services.litellm.serviceConfig.DynamicUser or null;
+            privateUsers = vm.systemd.services.litellm.serviceConfig.PrivateUsers or null;
+            user = vm.systemd.services.litellm.serviceConfig.User or null;
+            group = vm.systemd.services.litellm.serviceConfig.Group or null;
+            databaseUrl = vm.services.litellm.environment.DATABASE_URL or null;
+            disableSchemaUpdate = vm.services.litellm.environment.DISABLE_SCHEMA_UPDATE or null;
+            queryEngine = vm.services.litellm.environment.PRISMA_QUERY_ENGINE_BINARY or null;
+            requires = vm.systemd.services.litellm.requires;
+            healthGate = vm.systemd.services.litellm.serviceConfig.ExecStartPost;
+          };
+          yaml = (pkgs.formats.yaml { }).generate "config.yaml" settings;
+        in
         pkgs.runCommand "litellm-routing"
           {
             nativeBuildInputs = [
               pkgs.nix
               pkgs.nodejs
             ];
+            LITELLM_ROUTING_GATEWAY = gateway;
+            LITELLM_ROUTING_NIXPKGS = "${nixpkgs.outPath}";
+            LITELLM_ROUTING_YAML = "${yaml}";
           }
           ''
             export HOME=$(mktemp -d)

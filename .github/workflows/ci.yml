@@ -231,7 +231,7 @@ jobs:
   flake-check:
     name: nix flake check
     needs: [dispatch, scope-matrix]
-    if: needs.dispatch.outputs.nix-mode != 'off' && needs.scope-matrix.outputs.root-mode != 'none'
+    if: needs.dispatch.outputs.nix-mode != 'off' && needs.scope-matrix.outputs.root-darwin == 'true'
     runs-on: macos-latest
     # `actions: write` is required by the cache action's purge feature.
     permissions:
@@ -293,37 +293,19 @@ jobs:
           # Names only: this must not force unrelated derivations.
           nix eval --json .#checks.aarch64-darwin --apply builtins.attrNames \
             > "$RUNNER_TEMP/live-checks.json"
-          python3 scripts/ci-plan.py check-inventory --live "$RUNNER_TEMP/live-checks.json"
+          python3 scripts/ci-plan.py check-inventory --system aarch64-darwin \
+            --live "$RUNNER_TEMP/live-checks.json"
 
       - name: Run flake checks
         env:
-          ROOT_MODE: ${{ needs.scope-matrix.outputs.root-mode }}
           ROOT_SELECTORS: ${{ needs.scope-matrix.outputs.root-selectors }}
         run: |
-          # Building opencode cold takes over two hours; limactl refuses
-          # root and fabro's validate check races build-dir cleanup. Gate
-          # the remaining checks' builds while still evaluating every check.
-          # The `prek` workflow already runs the formatting and pre-commit
-          # hooks, so the flake-check job must not duplicate them.
-          if [[ "$ROOT_MODE" == "full" ]]; then
-            # shellcheck disable=SC2016
-            attrs=$(nix eval --raw .#checks.aarch64-darwin --apply 'attrs:
-              let
-                names = builtins.filter
-                  (name: !(builtins.match "^(opencode|agentmemory-opencode|lima-vm-config-validate|fabro-workflows-validate|formatting|pre-commit-check).*" name != null))
-                  (builtins.attrNames attrs);
-              in
-              builtins.concatStringsSep " " (map (name: ".#checks.aarch64-darwin.${name}") names)')
-            # shellcheck disable=SC2086
-            nix build --no-link --keep-going $attrs
-          else
-            python3 -c 'import json, os; print("\n".join(json.loads(os.environ["ROOT_SELECTORS"])))' \
-              > "$RUNNER_TEMP/root-selectors"
-            while IFS= read -r check; do
-              [[ -n "$check" ]] || continue
-              nix build --no-link ".#checks.aarch64-darwin.${check}"
-            done < "$RUNNER_TEMP/root-selectors"
-          fi
+          # The inventory-filtered root set excludes the cold OpenCode builds,
+          # the nested daemon checks, and the formatting hooks that the `prek`
+          # lane owns. Build only that set; full plans use the same list.
+          attrs=$(python3 -c 'import json, os; print(" ".join(".#checks.aarch64-darwin." + name for name in json.loads(os.environ["ROOT_SELECTORS"])))')
+          # shellcheck disable=SC2086
+          nix build --no-link --keep-going $attrs
 
       # Pull requests only need the filtered build above; the full flake
       # output evaluation and IFD materialization are a main-only gate.
@@ -340,6 +322,68 @@ jobs:
               (name: (builtins.getAttr name attrs).drvPath)
               (builtins.attrNames attrs))' > /dev/null
           nix flake check --no-build --show-trace --keep-going
+
+  flake-check-linux:
+    name: nix flake check (linux)
+    needs: [dispatch, scope-matrix]
+    if: needs.dispatch.outputs.nix-mode != 'off' && needs.scope-matrix.outputs.root-linux == 'true'
+    runs-on: ubuntu-24.04-arm
+    # Keep headroom for a cold filtered build.
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31.11.5
+        with:
+          extra_nix_config: |
+            extra-substituters = https://nix-community.cachix.org
+            extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+
+      - name: Restore and save Nix store
+        uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: nix-${{ runner.os }}-root-linux-${{ github.sha }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-root-linux-
+          save: ${{ github.event_name == 'push' }}
+          purge: ${{ github.event_name == 'push' }}
+          purge-prefixes: nix-${{ runner.os }}-root-linux-
+          purge-last-accessed: P7D
+          purge-primary-key: never
+
+      - name: Cache Nix evaluation data
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/nix
+          key: nix-eval-${{ runner.os }}-root-linux-${{ hashFiles('flake.lock') }}-${{ github.sha }}
+          restore-keys: |
+            nix-eval-${{ runner.os }}-root-linux-${{ hashFiles('flake.lock') }}-
+            nix-eval-${{ runner.os }}-root-linux-
+
+      - name: Run builds as the runner user
+        run: |
+          echo 'build-users-group =' | sudo tee -a /etc/nix/nix.conf
+          sudo systemctl restart nix-daemon
+
+      - name: Check root check inventory
+        run: |
+          nix eval --json .#checks.aarch64-linux --apply builtins.attrNames \
+            > "$RUNNER_TEMP/live-checks.json"
+          python3 scripts/ci-plan.py check-inventory --system aarch64-linux \
+            --live "$RUNNER_TEMP/live-checks.json"
+
+      - name: Run flake checks
+        env:
+          ROOT_SELECTORS: ${{ needs.scope-matrix.outputs.root-selectors-linux }}
+        run: |
+          attrs=$(python3 -c 'import json, os; print(" ".join(".#checks.aarch64-linux." + name for name in json.loads(os.environ["ROOT_SELECTORS"])))')
+          # shellcheck disable=SC2086
+          nix build --no-link --keep-going $attrs
 
   # Limactl refuses to run as root, and the flake-check job reconfigures the
   # daemon to run builds as root, so Lima validation runs in its own job.
@@ -380,6 +424,9 @@ jobs:
       area-checks: ${{ steps.matrix.outputs.area-checks }}
       root-mode: ${{ steps.matrix.outputs.root-mode }}
       root-selectors: ${{ steps.matrix.outputs.root-selectors }}
+      root-selectors-linux: ${{ steps.matrix.outputs.root-selectors-linux }}
+      root-darwin: ${{ steps.matrix.outputs.root-darwin }}
+      root-linux: ${{ steps.matrix.outputs.root-linux }}
       lima-config: ${{ steps.matrix.outputs.lima-config }}
       fly-shell: ${{ steps.matrix.outputs.fly-shell }}
     env:
@@ -883,6 +930,7 @@ jobs:
       - prek
       - gitleaks
       - flake-check
+      - flake-check-linux
       - lima-config
       - scope-matrix
       - area-checks
@@ -925,7 +973,7 @@ jobs:
                   return None
               return parsed
 
-          root_mode, root_selectors = "none", []
+          root_mode, root_selectors, root_selectors_linux = "none", [], []
           lima_planned = fly_planned = area_planned = False
           if mode in ("scoped", "full"):
               scope = needs.get("scope-matrix") or {}
@@ -946,15 +994,24 @@ jobs:
                               failures.append("scope-matrix area-checks does not match the matrix")
                   root_selectors = parse_json(
                       "root-selectors", plan_outputs.get("root-selectors"), list)
+                  root_selectors_linux = parse_json(
+                      "root-selectors-linux", plan_outputs.get("root-selectors-linux"), list)
                   root_mode = str(plan_outputs.get("root-mode", "")).strip()
                   if root_mode not in ("none", "scoped", "full"):
                       failures.append("scope-matrix root-mode is invalid: %r" % root_mode)
-                  elif isinstance(root_selectors, list):
-                      if root_mode == "none" and root_selectors:
+                  elif isinstance(root_selectors, list) and isinstance(root_selectors_linux, list):
+                      planned = bool(root_selectors or root_selectors_linux)
+                      if root_mode == "none" and planned:
                           failures.append("scope-matrix root-mode is none but selectors were published")
-                      if root_mode in ("scoped", "full") and not root_selectors:
+                      if root_mode in ("scoped", "full") and not planned:
                           failures.append("scope-matrix root-mode %s but no selectors were published"
                                           % root_mode)
+                  for key, expected in (
+                      ("root-darwin", bool(root_selectors)),
+                      ("root-linux", bool(root_selectors_linux)),
+                  ):
+                      if str(plan_outputs.get(key, "")).strip().lower() != str(expected).lower():
+                          failures.append("scope-matrix %s does not match its selector list" % key)
                   if flag(plan_outputs.get("lima-config")):
                       lima_planned = True
                   elif str(plan_outputs.get("lima-config", "")).strip().lower() != "false":
@@ -973,7 +1030,8 @@ jobs:
               "prek": flag(outputs.get("prek")),
               "gitleaks": flag(outputs.get("gitleaks")),
               "scope-matrix": mode in ("scoped", "full"),
-              "flake-check": mode in ("scoped", "full") and root_mode != "none",
+              "flake-check": mode in ("scoped", "full") and bool(root_selectors),
+              "flake-check-linux": mode in ("scoped", "full") and bool(root_selectors_linux),
               "lima-config": lima_planned,
               "area-checks": area_planned,
               "fly-shell": fly_planned,

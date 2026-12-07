@@ -210,11 +210,16 @@ class CommittedBaselineTests(unittest.TestCase):
         self.assertEqual(lanes["scope-matrix"]["policy"], ".github/ci-area-policy.json")
         self.assertIn("--policy .github/ci-area-policy.json", lanes["scope-matrix"]["command"])
         for output in ("matrix", "area-checks", "root-mode", "root-selectors",
+                       "root-selectors-linux", "root-darwin", "root-linux",
                        "lima-config", "fly-shell"):
             self.assertIn(output, lanes["scope-matrix"]["outputs"])
-        self.assertIn("root-mode", lanes["flake-check"]["condition"])
+        self.assertIn("root-darwin", lanes["flake-check"]["condition"])
         self.assertIn("check-inventory", lanes["flake-check"]["inventoryCheck"])
         self.assertIn("root-selectors", lanes["flake-check"]["scopedBuild"])
+        self.assertEqual(lanes["flake-check-linux"]["runner"], "ubuntu-24.04-arm")
+        self.assertIn("root-linux", lanes["flake-check-linux"]["condition"])
+        self.assertIn("--system aarch64-linux",
+                      lanes["flake-check-linux"]["inventoryCheck"])
         self.assertIn("scope-matrix lima-config", lanes["lima-config"]["condition"])
         self.assertIn("scope-matrix fly-shell", lanes["fly-shell"]["condition"])
         self.assertIn("scope-matrix", lanes["result"]["condition"])
