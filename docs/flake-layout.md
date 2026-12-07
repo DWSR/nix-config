@@ -40,7 +40,7 @@ nix flake check --no-build 'path:.'
 | `fabro` | `aarch64-darwin` (standalone row omitted by the area execution policy; root selectors cover the composed Darwin checks); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `fabro-service`, `fabro-tailscale-reconcile` | `nix build --no-link 'path:.?dir=flakes/fabro#checks.<system>.<check>'` |
 | `fabro-vm` | `aarch64-darwin` (standalone row omitted by the area execution policy; root guest and sandbox selectors cover the real Darwin guest); `aarch64-linux` (the iii engine publishes no x86 artifacts) | `boot-image-fixture`, `fabro-service-fixture`, `iii-packages`, `sandbox-loader-fixture`, `sandbox-pin-fixture`, `sandbox-rules-fixture` | `nix build --no-link 'path:.?dir=flakes/fabro-vm#checks.<system>.<check>'` |
 | `fly` | `aarch64-linux` | `fly-app-consumer`, `fly-app-image`, `fly-app-module` | `nix build --no-link 'path:.?dir=flakes/fly#checks.<system>.<check>'` |
-| `home-base` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `git-cache-clone`, `git-cache-clone-package`, `git-clone-isolation`, `git-clone-isolation-package`, `shell-render`, `tailscale-serve-render` | `nix build --no-link 'path:.?dir=flakes/home-base#checks.<system>.<check>'` |
+| `home-base` | `aarch64-darwin` (standalone row omitted by the area execution policy; root clone-isolation host and personal Tailscale selectors cover the personal-host wiring); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `git-cache-clone`, `git-cache-clone-package`, `git-clone-isolation`, `git-clone-isolation-package`, `shell-render`, `tailscale-serve-render` | `nix build --no-link 'path:.?dir=flakes/home-base#checks.<system>.<check>'` |
 | `litellm` | `aarch64-darwin` (standalone row omitted by the area execution policy; root routing, affinity, and service selectors cover the composed Darwin service); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `litellm-affinity-bridge-fixture`, `litellm-catalog-fixture`, `litellm-gateway-fixture`, `litellm-home-manager-fixture`, `litellm-package-provenance` (the home-manager fixture is omitted on x86_64-darwin and the provenance check is Linux-only) | `nix build --no-link 'path:.?dir=flakes/litellm#checks.<system>.<check>'` |
 | `macos-desktop` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `deskflow-render`, `hammerspoon-annotations`, `hammerspoon-brightness-ac-semantic`, `hammerspoon-caffeinate-semantic`, `hammerspoon-config-semantic`, `hammerspoon-config-semantic-rejects-bogus`, `hammerspoon-deskflow-watchdog-render`, `hammerspoon-deskflow-watchdog-semantic`, `hammerspoon-deskflow-watchdog-tests`, `hammerspoon-keybindings`, `hammerspoon-package`, `hammerspoon-timezone-menubar-semantic`, `hammerspoon-timezone-menubar-tests` (the aarch64-darwin set is full; x86_64-darwin and aarch64-linux run subsets) | `nix build --no-link 'path:.?dir=flakes/macos-desktop#checks.<system>.<check>'` |
 | `mcp` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `github-mcp-server`, `mcp-packages`, `git-mcp-fixture`, `gh-stack-mcp-fixture`, `grep-app-mcp-fixture`, `ast-grep-mcp-fixture`, `mcp-sops-bridge-fixture` (the gh-stack and SOPS-bridge fixtures are Darwin-only; Linux runs the portable subset) | `nix build --no-link 'path:.?dir=flakes/mcp#checks.<system>.<check>'` |
@@ -188,6 +188,12 @@ service, while the `aarch64-linux` area row runs all five checks natively,
 including the Home Manager launchd and Keychain fixture and the real Linux
 package provenance check.
 
+The Home Base area keeps its Darwin declaration and all six selectors, but the
+policy omits its standalone Darwin row because root `git-clone-isolation-host`
+and `personal-tailscale-service` cover the personal-host wiring, while the
+`aarch64-linux` area row runs the portable Git suite and the shell and Tailscale
+render fixtures natively.
+
 ### Known builder blockers
 
 - `x86_64-darwin` is evaluate-only: there is no Intel builder and no
@@ -223,6 +229,10 @@ package provenance check.
   `.github/ci-area-policy.json`; root `litellm-routing`,
   `litellm-affinity-bridge`, and `litellm-service` cover the composed Darwin
   service, and the `aarch64-linux` area row runs all five checks natively.
+- `home-base`'s standalone `aarch64-darwin` row is omitted by
+  `.github/ci-area-policy.json`; root `git-clone-isolation-host` and
+  `personal-tailscale-service` cover the personal-host wiring, and the
+  `aarch64-linux` area row runs all six portable fixtures natively.
 - `agentmemory-opencode-matrix` is not a pass: the sandboxed check hits the
   nested evaluator/daemon limitation, and AgentMemory 0.9.29 with `iii-sdk`
   0.26.0 fails at `registerTrigger` (package drvPath identical at HEAD).
