@@ -48,7 +48,7 @@ nix flake check --no-build 'path:.'
 | `omlx` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `omlx-package`, `omlx-service` (the package proof is aarch64-darwin-only) | `nix build --no-link 'path:.?dir=flakes/omlx#checks.<system>.<check>'` |
 | `opencode` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `opencode-cost-diagnosis-tests`, `opencode-nono-audit-tests`, `opencode-nono-audit-validate-check`, `opencode-nono-fixture`, `opencode-nono-validate-check`, `opencode-turn-timestamps-package`, `opencode-turn-timestamps-tests`, `opencode-web-fixture`, `rtk-opencode-fixture`, `rtk-opencode-validate-check`, `session-compaction-tests`, `subagent-context-budget-tests` (the nono fixture/validate checks are aarch64-darwin-only and the turn-timestamp package runs where the upstream artifact evaluates) | `nix build --no-link 'path:.?dir=flakes/opencode#checks.<system>.<check>'` |
 | `packages` | `aarch64-darwin` (standalone row omitted by the area execution policy; the Linux metadata check evaluates the Darwin package set); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `overlay-metadata` | `nix build --no-link 'path:.?dir=flakes/packages#checks.<system>.<check>'` |
-| `pi` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `pi-module-fixture`, `pi-packages-fixture` | `nix build --no-link 'path:.?dir=flakes/pi#checks.<system>.<check>'` |
+| `pi` | `aarch64-darwin` (standalone row omitted by the area execution policy; the Linux fixture evaluates the Darwin package set); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `pi-module-fixture`, `pi-packages-fixture` | `nix build --no-link 'path:.?dir=flakes/pi#checks.<system>.<check>'` |
 | `sdd` | `aarch64-darwin` (standalone row omitted by the area execution policy; root `kiro-spec` checks cover the Mac package); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `kiro-spec-cli`, `sdd-packages` | `nix build --no-link 'path:.?dir=flakes/sdd#checks.<system>.<check>'` |
 | `sqlite-backup` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `litestream-runtime-pin`, `sqlite-backup-cli`, `sqlite-backup-tests` (the x86_64-darwin and aarch64-linux systems run subsets; the Darwin verifier activation module stays a root integration check) | `nix build --no-link 'path:.?dir=flakes/sqlite-backup#checks.<system>.<check>'` |
 
@@ -206,6 +206,12 @@ evaluates the `aarch64-darwin` package set for the `mas` re-export identity, the
 `gh-stack` 0.1.1 pin, and the `graphite-cli` fixup override without building a
 Darwin closure.
 
+The Pi area keeps its Darwin declaration and both checks, but the policy omits
+its standalone Darwin row because the `aarch64-linux` `pi-module-fixture`
+evaluates the `aarch64-darwin` package set and asserts `csharp-ls` is absent.
+The module test keeps the Linux `csharp-ls` inclusion assertion, Keychain text,
+and package provenance.
+
 ### Known builder blockers
 
 - `x86_64-darwin` is evaluate-only: there is no Intel builder and no
@@ -255,6 +261,11 @@ Darwin closure.
   evaluates the `aarch64-darwin` package set for the `mas` re-export identity,
   the `gh-stack` pin, and the `graphite-cli` fixup override. Evaluation is not
   a Darwin binary build.
+- `pi`'s standalone `aarch64-darwin` row is omitted by
+  `.github/ci-area-policy.json`; the `aarch64-linux` `pi-module-fixture`
+  evaluates the `aarch64-darwin` package set and asserts `csharp-ls` is absent,
+  while the Linux checks keep the module render, Keychain text, and package
+  provenance.
 - `agentmemory-opencode-matrix` is not a pass: the sandboxed check hits the
   nested evaluator/daemon limitation, and AgentMemory 0.9.29 with `iii-sdk`
   0.26.0 fails at `registerTrigger` (package drvPath identical at HEAD).

@@ -1,5 +1,6 @@
 {
   pkgs,
+  darwinPkgs,
   home-manager,
   system,
   piModule,
@@ -49,9 +50,9 @@ let
     };
 
   mkFixture =
-    enable: agentmemoryEnable:
+    fixturePkgs: enable: agentmemoryEnable:
     home-manager.lib.homeManagerConfiguration {
-      inherit pkgs;
+      pkgs = fixturePkgs;
       modules = [
         piModule
         interfaceModule
@@ -114,9 +115,15 @@ let
       hasCsharpLs = builtins.any (package: (package.pname or "") == "csharp-ls") config.home.packages;
     };
 
-  enabled = mkFixture true true;
-  disabled = mkFixture false true;
-  agentmemoryDisabled = mkFixture true false;
+  summarizePackages = config: {
+    packageNames = map (package: package.name or "") config.home.packages;
+    hasCsharpLs = builtins.any (package: (package.pname or "") == "csharp-ls") config.home.packages;
+  };
+
+  enabled = mkFixture pkgs true true;
+  disabled = mkFixture pkgs false true;
+  agentmemoryDisabled = mkFixture pkgs true false;
+  darwinEnabled = mkFixture darwinPkgs true true;
 
   enabledConfig = enabled.config;
   kiroAgent = enabledConfig.xdg.configFile."pi/agent/agents/kiro-spec-orchestrator.md".source;
@@ -125,6 +132,7 @@ let
       enabled = summarize enabledConfig;
       disabled = summarize disabled.config;
       agentmemoryDisabled = summarize agentmemoryDisabled.config;
+      darwin = summarizePackages darwinEnabled.config;
     }
   );
 

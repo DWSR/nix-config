@@ -88,6 +88,7 @@
         import ./checks/default.nix {
           inherit system home-manager piModule;
           pkgs = pkgsFor system;
+          darwinPkgs = pkgsFor "aarch64-darwin";
           piPackages = piPackagesFor system;
         }
       );
