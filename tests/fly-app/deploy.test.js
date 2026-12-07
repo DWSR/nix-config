@@ -585,6 +585,7 @@ class FakeRegistry {
 class StubMachinesApi {
   constructor() {
     this.machines = new Map();
+    this.volumes = [];
     this.requests = [];
     this.failUpdate = null;
     this.failUpdateKey = null;
@@ -613,11 +614,12 @@ class StubMachinesApi {
     }
   }
 
-  reset(machines = []) {
+  reset(machines = [], volumes = []) {
     this.machines = new Map();
     for (const machine of machines) {
       this.machines.set(machine.id, JSON.parse(JSON.stringify(machine)));
     }
+    this.volumes = JSON.parse(JSON.stringify(volumes));
     this.requests = [];
     this.failUpdate = null;
     this.failUpdateKey = null;
@@ -686,6 +688,19 @@ class StubMachinesApi {
       body: null,
     };
     this.requests.push(entry);
+    if (
+      parts.length === 4 &&
+      parts[0] === 'v1' &&
+      parts[1] === 'apps' &&
+      parts[3] === 'volumes'
+    ) {
+      if (request.method !== 'GET') {
+        this.respond(response, 405, { error: 'method not allowed' });
+        return;
+      }
+      this.respond(response, 200, { volumes: this.volumes });
+      return;
+    }
     if (
       parts[0] !== 'v1' ||
       parts[1] !== 'apps' ||
@@ -1767,6 +1782,56 @@ test('a surplus managed Machine fails without reporting success or deleting it',
     assert.ok(!api.requests.some((request) => request.method === 'DELETE'));
     assert.equal(cliEntries(workspace, 'deploy').length, 1);
     assertNoToken(result.stdout + result.stderr, 'surplus rejection output');
+  } finally {
+    await api.stop();
+  }
+});
+
+test('declared volume names resolve to the existing volume ID before comparison', async () => {
+  registry.reset();
+  const api = new StubMachinesApi();
+  await api.start();
+  try {
+    const spec = {
+      name: 'fly-alpha',
+      settings: { primary_region: 'ord' },
+      machines: {
+        web: {
+          config: {
+            mounts: [{ volume: 'data', path: '/data' }],
+            guest: { cpu_kind: 'shared', cpus: 1, memory_mb: 256 },
+          },
+          image: { existingImage: 'registry.fly.io/fly-alpha:web' },
+        },
+      },
+    };
+    api.reset(
+      [
+        flyMachine('machine-web', {
+          processGroup: 'web',
+          metadata: { fly_platform_version: 'v2' },
+          config: {
+            mounts: [{ volume: 'vol-data', name: 'data', path: '/data' }],
+            image: 'registry.fly.io/fly-alpha:web',
+          },
+        }),
+      ],
+      [
+        {
+          id: 'vol-data',
+          name: 'data',
+          attached_machine_id: 'machine-web',
+        },
+      ]
+    );
+    const workspace = makeWorkspace();
+    const result = await runTwoStageDeploy(workspace, api, spec);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(!result.stderr.includes('replacement-required'));
+    assert.equal(api.updates().length, 1);
+    assert.deepEqual(api.updates()[0].body.config.mounts, [
+      { volume: 'vol-data', path: '/data' },
+    ]);
   } finally {
     await api.stop();
   }

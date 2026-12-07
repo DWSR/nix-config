@@ -629,10 +629,11 @@ let
         return base
 
 
-    def machines_api(app, suffix, token, method="GET", payload=None):
-        url = "{}/v1/apps/{}/machines{}".format(
+    def machines_api(app, suffix, token, method="GET", payload=None, resource="machines"):
+        url = "{}/v1/apps/{}/{}{}".format(
             machines_api_base(),
             urllib.parse.quote(app, safe=""),
+            resource,
             suffix,
         )
         data = None if payload is None else json.dumps(payload).encode("utf-8")
@@ -707,6 +708,43 @@ let
                 "'{}'".format(app)
             )
         return [machine_record(entry, app) for entry in machines]
+
+
+    def list_api_volumes(app, token):
+        payload = machines_api(app, "", token, resource="volumes")
+        volumes = payload.get("volumes") if isinstance(payload, dict) else payload
+        if not isinstance(volumes, list):
+            fail(
+                "Fly Machines API returned an invalid volume list for app "
+                "'{}'".format(app)
+            )
+        result = []
+        for entry in volumes:
+            if not isinstance(entry, dict):
+                fail(
+                    "Fly Machines API returned an invalid volume entry for app "
+                    "'{}'".format(app)
+                )
+            volume_id = entry.get("id")
+            name = entry.get("name")
+            if not isinstance(volume_id, str) or not volume_id:
+                fail(
+                    "Fly Machines API returned a volume without an ID for app "
+                    "'{}'".format(app)
+                )
+            if not isinstance(name, str) or not name:
+                fail(
+                    "Fly Machines API returned a volume without a name for app "
+                    "'{}'".format(app)
+                )
+            result.append(
+                {
+                    "id": volume_id,
+                    "name": name,
+                    "attached_machine_id": entry.get("attached_machine_id"),
+                }
+            )
+        return result
 
 
     def create_machine(app, machine_name, config, region, token):
@@ -874,6 +912,95 @@ let
         if len(set(volumes)) != len(volumes):
             fail("{} mounts the same volume more than once".format(where))
         return sorted(volumes)
+
+
+    def existing_volume_for_path(config, path):
+        if not isinstance(config, dict):
+            return None
+        mounts = config.get("mounts")
+        if not isinstance(mounts, list):
+            return None
+        for entry in mounts:
+            if not isinstance(entry, dict) or entry.get("path") != path:
+                continue
+            volume = entry.get("volume") or entry.get("name")
+            if isinstance(volume, str) and volume:
+                return volume
+        return None
+
+
+    def resolve_declared_volumes(app, machines, matches, existing_configs, token):
+        """Resolve declared volume names to their stable Fly volume IDs."""
+        has_mounts = any(
+            isinstance(machine, dict)
+            and isinstance(machine.get("config"), dict)
+            and isinstance(machine["config"].get("mounts"), list)
+            and machine["config"]["mounts"]
+            for machine in machines.values()
+        )
+        if not has_mounts:
+            return
+        volumes = list_api_volumes(app, token)
+        known_ids = {volume["id"] for volume in volumes}
+        by_name = {}
+        for volume in volumes:
+            by_name.setdefault(volume["name"], []).append(volume)
+        for machine_name in sorted(machines):
+            machine = machines[machine_name]
+            if not isinstance(machine, dict):
+                fail("Machine '{}' must be a JSON object".format(machine_name))
+            config = machine.get("config", {})
+            if not isinstance(config, dict):
+                fail(
+                    "Machine '{}' config must be a JSON object".format(
+                        machine_name
+                    )
+                )
+            mounts = config.get("mounts")
+            if mounts is None:
+                continue
+            if not isinstance(mounts, list):
+                fail(
+                    "Machine '{}' config has an invalid mounts property".format(
+                        machine_name
+                    )
+                )
+            for entry in mounts:
+                if not isinstance(entry, dict):
+                    fail(
+                        "Machine '{}' config has an invalid mount entry".format(
+                            machine_name
+                        )
+                    )
+                declared = entry.get("volume") or entry.get("name")
+                if not isinstance(declared, str) or not declared:
+                    continue
+                if declared in known_ids:
+                    continue
+                candidates = by_name.get(declared, [])
+                if not candidates:
+                    continue
+                if len(candidates) == 1:
+                    entry["volume"] = candidates[0]["id"]
+                    continue
+                candidate_ids = {candidate["id"] for candidate in candidates}
+                existing_volume = existing_volume_for_path(
+                    existing_configs.get(matches.get(machine_name)),
+                    entry.get("path"),
+                )
+                if existing_volume in candidate_ids:
+                    entry["volume"] = existing_volume
+                    continue
+                fail(
+                    "Machine '{}' for app '{}' declares the volume name "
+                    "'{}' but Fly reports multiple volumes with that name: "
+                    "{}; declare the volume ID instead".format(
+                        machine_name,
+                        app,
+                        declared,
+                        ", ".join(sorted(candidate_ids)),
+                    )
+                )
 
 
     def check_replacement(app, machine_name, desired, existing):
@@ -1133,6 +1260,13 @@ let
                 machine_id: config
                 for machine_id, config, _region in api_machines
             }
+            resolve_declared_volumes(
+                name,
+                machines,
+                matches,
+                existing_configs,
+                token,
+            )
             desired = {}
             for machine_name in sorted(machines):
                 desired[machine_name] = desired_machine_config(

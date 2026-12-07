@@ -133,6 +133,7 @@ class StubMachinesAPI:
 
     def __init__(self):
         self.machines = {}
+        self.volumes = []
         self.requests = []
         self.fail_auth = False
         self.fail_create = None
@@ -173,9 +174,10 @@ class StubMachinesAPI:
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
 
-    def reset(self, machines):
+    def reset(self, machines, volumes=None):
         with self.lock:
             self.machines = {}
+            self.volumes = list(volumes or [])
             self.requests = []
             for entry in machines:
                 if not isinstance(entry, dict):
@@ -231,6 +233,12 @@ class StubMachinesAPI:
             )
             if self.fail_auth:
                 handler.reply(401, {"error": "unauthorized"})
+                return
+            if parts[:4] == ["v1", "apps", APP, "volumes"]:
+                if method != "GET":
+                    handler.reply(405, {"error": "method not allowed"})
+                    return
+                handler.reply(200, {"volumes": list(self.volumes)})
                 return
             if parts[:4] != ["v1", "apps", APP, "machines"]:
                 handler.reply(404, {"error": "unexpected path"})
@@ -517,6 +525,7 @@ class FlyReconcileTests(unittest.TestCase):
         self.spec = self.root / "spec.json"
         self.images = self.root / "images.json"
         self.machines = []
+        self.volumes = []
         self.api = StubMachinesAPI()
 
     def tearDown(self):
@@ -567,7 +576,10 @@ class FlyReconcileTests(unittest.TestCase):
     def _invoke(self, *, arguments=None, seed=True, **environment):
         if seed:
             after = environment.get("machines_after")
-            self.api.reset(self.machines if after is None else after)
+            self.api.reset(
+                self.machines if after is None else after,
+                volumes=self.volumes,
+            )
         return subprocess.run(
             [
                 str(self.package),
@@ -1128,6 +1140,55 @@ class FlyReconcileTests(unittest.TestCase):
             [request for request in self.api.requests if request["method"] == "DELETE"]
         )
         self.assertIn("fly-app-reconcile: deployed app", retry.stderr)
+
+    def test_declared_volume_names_resolve_to_volume_ids(self):
+        declared = [{"volume": "data", "path": "/data"}]
+        self._flight_files(spec=single_machine_spec(declared))
+        self.machines = [
+            fly_machine(
+                "machine-web",
+                process_group="web",
+                image=PRIMARY,
+                mounts=[
+                    {
+                        "volume": "vol-data",
+                        "name": "data",
+                        "path": "/data",
+                    }
+                ],
+            )
+        ]
+        self.volumes = [
+            {
+                "id": "vol-data",
+                "name": "data",
+                "attached_machine_id": "machine-web",
+            }
+        ]
+        result = self._invoke()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        updates = self.api.updates()
+        self.assertEqual(len(updates), 1)
+        self.assertEqual(
+            updates[0]["body"]["config"]["mounts"],
+            [{"volume": "vol-data", "path": "/data"}],
+        )
+        self.assertIn("fly-app-reconcile: deployed app", result.stderr)
+        self.assertNotIn("replacement-required", result.stderr)
+
+    def test_ambiguous_declared_volume_names_fail_without_mutation(self):
+        declared = [{"volume": "data", "path": "/data"}]
+        self._flight_files(spec=single_machine_spec(declared))
+        self.machines = []
+        self.volumes = [
+            {"id": "vol-a", "name": "data", "attached_machine_id": None},
+            {"id": "vol-b", "name": "data", "attached_machine_id": None},
+        ]
+        result = self._invoke()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("multiple volumes with that name", result.stderr)
+        self.assertEqual(self.api.creations(), [])
+        self.assertEqual(self.api.updates(), [])
 
     def test_mount_set_changes_require_replacement_without_mutation(self):
         cases = {
