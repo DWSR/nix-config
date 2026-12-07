@@ -1472,6 +1472,29 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("omlx-package", row(plan, "omlx", "aarch64-darwin")["checks"])
 
+    def test_macos_desktop_splits_renderers_from_native_artifacts(self):
+        def row(plan, area, system):
+            return next(row for row in plan["matrix"]["include"]
+                        if row["area"] == area and row["system"] == system)
+
+        result, plan = self.plan([
+            "flakes/macos-desktop/tests/hammerspoon-keybindings/validation.test.js",
+        ])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = {(row["area"], row["system"]) for row in plan["matrix"]["include"]}
+        self.assertIn(("macos-desktop", "aarch64-linux"), rows)
+        self.assertNotIn(("macos-desktop", "aarch64-darwin"), rows)
+        self.assertEqual(row(plan, "macos-desktop", "aarch64-linux")["checks"], [
+            "deskflow-render", "hammerspoon-keybindings",
+        ])
+
+        result, plan = self.plan(["flakes/macos-desktop/pkgs/hammerspoon/default.nix"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        darwin = row(plan, "macos-desktop", "aarch64-darwin")["checks"]
+        self.assertIn("hammerspoon-package", darwin)
+        self.assertIn("hammerspoon-annotations", darwin)
+        self.assertNotIn("deskflow-render", darwin)
+
     def test_scoped_native_subset_uses_policy_triggers(self):
         with tempfile.TemporaryDirectory() as workdir:
             policy = pathlib.Path(workdir) / "policy.json"

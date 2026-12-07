@@ -243,6 +243,284 @@
           }
         }
       }
+    },
+    "macos-desktop": {
+      "checks": {
+        "aarch64-darwin": {
+          "deskflow-render": {
+            "run": false,
+            "coverage": "the aarch64-linux area row runs the host-free Deskflow renderer natively"
+          },
+          "hammerspoon-keybindings": {
+            "run": false,
+            "coverage": "the aarch64-linux area row runs the host-free keybindings validation natively"
+          },
+          "hammerspoon-annotations": {
+            "run": false,
+            "triggers": [
+              "flakes/macos-desktop/pkgs/**",
+              "flakes/macos-desktop/modules/**",
+              "flakes/macos-desktop/checks/**",
+              "flakes/macos-desktop/flake.nix",
+              "flakes/macos-desktop/flake.lock",
+              "flakes/macos-desktop/tests/fixtures/**",
+              "flakes/macos-desktop/tests/hammerspoon-annotations/**",
+              "flakes/macos-desktop/tests/hammerspoon-brightness-ac/**",
+              "flakes/macos-desktop/tests/hammerspoon-caffeinate/**",
+              "flakes/macos-desktop/tests/hammerspoon-config/**",
+              "flakes/macos-desktop/tests/hammerspoon-deskflow-watchdog/**",
+              "flakes/macos-desktop/tests/hammerspoon-package/**",
+              "flakes/macos-desktop/tests/hammerspoon-timezone-menubar/**",
+              "checks/integration/deskflow.nix",
+              "configurations/personal/**",
+              "home-manager/**",
+              "flakes/packages/**",
+              "flake.lock"
+            ],
+            "coverage": "the Darwin bundle, annotation, semantic, and host-wiring suites stay for native input, fixture, shared pin, and full-plan changes"
+          },
+          "hammerspoon-brightness-ac-semantic": {
+            "run": false,
+            "triggers": [
+              "flakes/macos-desktop/pkgs/**",
+              "flakes/macos-desktop/modules/**",
+              "flakes/macos-desktop/checks/**",
+              "flakes/macos-desktop/flake.nix",
+              "flakes/macos-desktop/flake.lock",
+              "flakes/macos-desktop/tests/fixtures/**",
+              "flakes/macos-desktop/tests/hammerspoon-annotations/**",
+              "flakes/macos-desktop/tests/hammerspoon-brightness-ac/**",
+              "flakes/macos-desktop/tests/hammerspoon-caffeinate/**",
+              "flakes/macos-desktop/tests/hammerspoon-config/**",
+              "flakes/macos-desktop/tests/hammerspoon-deskflow-watchdog/**",
+              "flakes/macos-desktop/tests/hammerspoon-package/**",
+              "flakes/macos-desktop/tests/hammerspoon-timezone-menubar/**",
+              "checks/integration/deskflow.nix",
+              "configurations/personal/**",
+              "home-manager/**",
+              "flakes/packages/**",
+              "flake.lock"
+            ],
+            "coverage": "the Darwin bundle, annotation, semantic, and host-wiring suites stay for native input, fixture, shared pin, and full-plan changes"
+          },
+          "hammerspoon-caffeinate-semantic": {
+            "run": false,
+            "triggers": [
+              "flakes/macos-desktop/pkgs/**",
+              "flakes/macos-desktop/modules/**",
+              "flakes/macos-desktop/checks/**",
+              "flakes/macos-desktop/flake.nix",
+              "flakes/macos-desktop/flake.lock",
+              "flakes/macos-desktop/tests/fixtures/**",
+              "flakes/macos-desktop/tests/hammerspoon-annotations/**",
+              "flakes/macos-desktop/tests/hammerspoon-brightness-ac/**",
+              "flakes/macos-desktop/tests/hammerspoon-caffeinate/**",
+              "flakes/macos-desktop/tests/hammerspoon-config/**",
+              "flakes/macos-desktop/tests/hammerspoon-deskflow-watchdog/**",
+              "flakes/macos-desktop/tests/hammerspoon-package/**",
+              "flakes/macos-desktop/tests/hammerspoon-timezone-menubar/**",
+              "checks/integration/deskflow.nix",
+              "configurations/personal/**",
+              "home-manager/**",
+              "flakes/packages/**",
+              "flake.lock"
+            ],
+            "coverage": "the Darwin bundle, annotation, semantic, and host-wiring suites stay for native input, fixture, shared pin, and full-plan changes"
+          },
+          "hammerspoon-config-semantic": {
+            "run": false,
+            "triggers": [
+              "flakes/macos-desktop/pkgs/**",
+              "flakes/macos-desktop/modules/**",
+              "flakes/macos-desktop/checks/**",
+              "flakes/macos-desktop/flake.nix",
+              "flakes/macos-desktop/flake.lock",
+              "flakes/macos-desktop/tests/fixtures/**",
+              "flakes/macos-desktop/tests/hammerspoon-annotations/**",
+              "flakes/macos-desktop/tests/hammerspoon-brightness-ac/**",
+              "flakes/macos-desktop/tests/hammerspoon-caffeinate/**",
+              "flakes/macos-desktop/tests/hammerspoon-config/**",
+              "flakes/macos-desktop/tests/hammerspoon-deskflow-watchdog/**",
+              "flakes/macos-desktop/tests/hammerspoon-package/**",
+              "flakes/macos-desktop/tests/hammerspoon-timezone-menubar/**",
+              "checks/integration/deskflow.nix",
+              "configurations/personal/**",
+              "home-manager/**",
+              "flakes/packages/**",
+              "flake.lock"
+            ],
+            "coverage": "the Darwin bundle, annotation, semantic, and host-wiring suites stay for native input, fixture, shared pin, and full-plan changes"
+          },
+          "hammerspoon-config-semantic-rejects-bogus": {
+            "run": false,
+            "triggers": [
+              "flakes/macos-desktop/pkgs/**",
+              "flakes/macos-desktop/modules/**",
+              "flakes/macos-desktop/checks/**",
+              "flakes/macos-desktop/flake.nix",
+              "flakes/macos-desktop/flake.lock",
+              "flakes/macos-desktop/tests/fixtures/**",
+              "flakes/macos-desktop/tests/hammerspoon-annotations/**",
+              "flakes/macos-desktop/tests/hammerspoon-brightness-ac/**",
+              "flakes/macos-desktop/tests/hammerspoon-caffeinate/**",
+              "flakes/macos-desktop/tests/hammerspoon-config/**",
+              "flakes/macos-desktop/tests/hammerspoon-deskflow-watchdog/**",
+              "flakes/macos-desktop/tests/hammerspoon-package/**",
+              "flakes/macos-desktop/tests/hammerspoon-timezone-menubar/**",
+              "checks/integration/deskflow.nix",
+              "configurations/personal/**",
+              "home-manager/**",
+              "flakes/packages/**",
+              "flake.lock"
+            ],
+            "coverage": "the Darwin bundle, annotation, semantic, and host-wiring suites stay for native input, fixture, shared pin, and full-plan changes"
+          },
+          "hammerspoon-deskflow-watchdog-render": {
+            "run": false,
+            "triggers": [
+              "flakes/macos-desktop/pkgs/**",
+              "flakes/macos-desktop/modules/**",
+              "flakes/macos-desktop/checks/**",
+              "flakes/macos-desktop/flake.nix",
+              "flakes/macos-desktop/flake.lock",
+              "flakes/macos-desktop/tests/fixtures/**",
+              "flakes/macos-desktop/tests/hammerspoon-annotations/**",
+              "flakes/macos-desktop/tests/hammerspoon-brightness-ac/**",
+              "flakes/macos-desktop/tests/hammerspoon-caffeinate/**",
+              "flakes/macos-desktop/tests/hammerspoon-config/**",
+              "flakes/macos-desktop/tests/hammerspoon-deskflow-watchdog/**",
+              "flakes/macos-desktop/tests/hammerspoon-package/**",
+              "flakes/macos-desktop/tests/hammerspoon-timezone-menubar/**",
+              "checks/integration/deskflow.nix",
+              "configurations/personal/**",
+              "home-manager/**",
+              "flakes/packages/**",
+              "flake.lock"
+            ],
+            "coverage": "the Darwin bundle, annotation, semantic, and host-wiring suites stay for native input, fixture, shared pin, and full-plan changes"
+          },
+          "hammerspoon-deskflow-watchdog-semantic": {
+            "run": false,
+            "triggers": [
+              "flakes/macos-desktop/pkgs/**",
+              "flakes/macos-desktop/modules/**",
+              "flakes/macos-desktop/checks/**",
+              "flakes/macos-desktop/flake.nix",
+              "flakes/macos-desktop/flake.lock",
+              "flakes/macos-desktop/tests/fixtures/**",
+              "flakes/macos-desktop/tests/hammerspoon-annotations/**",
+              "flakes/macos-desktop/tests/hammerspoon-brightness-ac/**",
+              "flakes/macos-desktop/tests/hammerspoon-caffeinate/**",
+              "flakes/macos-desktop/tests/hammerspoon-config/**",
+              "flakes/macos-desktop/tests/hammerspoon-deskflow-watchdog/**",
+              "flakes/macos-desktop/tests/hammerspoon-package/**",
+              "flakes/macos-desktop/tests/hammerspoon-timezone-menubar/**",
+              "checks/integration/deskflow.nix",
+              "configurations/personal/**",
+              "home-manager/**",
+              "flakes/packages/**",
+              "flake.lock"
+            ],
+            "coverage": "the Darwin bundle, annotation, semantic, and host-wiring suites stay for native input, fixture, shared pin, and full-plan changes"
+          },
+          "hammerspoon-deskflow-watchdog-tests": {
+            "run": false,
+            "triggers": [
+              "flakes/macos-desktop/pkgs/**",
+              "flakes/macos-desktop/modules/**",
+              "flakes/macos-desktop/checks/**",
+              "flakes/macos-desktop/flake.nix",
+              "flakes/macos-desktop/flake.lock",
+              "flakes/macos-desktop/tests/fixtures/**",
+              "flakes/macos-desktop/tests/hammerspoon-annotations/**",
+              "flakes/macos-desktop/tests/hammerspoon-brightness-ac/**",
+              "flakes/macos-desktop/tests/hammerspoon-caffeinate/**",
+              "flakes/macos-desktop/tests/hammerspoon-config/**",
+              "flakes/macos-desktop/tests/hammerspoon-deskflow-watchdog/**",
+              "flakes/macos-desktop/tests/hammerspoon-package/**",
+              "flakes/macos-desktop/tests/hammerspoon-timezone-menubar/**",
+              "checks/integration/deskflow.nix",
+              "configurations/personal/**",
+              "home-manager/**",
+              "flakes/packages/**",
+              "flake.lock"
+            ],
+            "coverage": "the Darwin bundle, annotation, semantic, and host-wiring suites stay for native input, fixture, shared pin, and full-plan changes"
+          },
+          "hammerspoon-package": {
+            "run": false,
+            "triggers": [
+              "flakes/macos-desktop/pkgs/**",
+              "flakes/macos-desktop/modules/**",
+              "flakes/macos-desktop/checks/**",
+              "flakes/macos-desktop/flake.nix",
+              "flakes/macos-desktop/flake.lock",
+              "flakes/macos-desktop/tests/fixtures/**",
+              "flakes/macos-desktop/tests/hammerspoon-annotations/**",
+              "flakes/macos-desktop/tests/hammerspoon-brightness-ac/**",
+              "flakes/macos-desktop/tests/hammerspoon-caffeinate/**",
+              "flakes/macos-desktop/tests/hammerspoon-config/**",
+              "flakes/macos-desktop/tests/hammerspoon-deskflow-watchdog/**",
+              "flakes/macos-desktop/tests/hammerspoon-package/**",
+              "flakes/macos-desktop/tests/hammerspoon-timezone-menubar/**",
+              "checks/integration/deskflow.nix",
+              "configurations/personal/**",
+              "home-manager/**",
+              "flakes/packages/**",
+              "flake.lock"
+            ],
+            "coverage": "the Darwin bundle, annotation, semantic, and host-wiring suites stay for native input, fixture, shared pin, and full-plan changes"
+          },
+          "hammerspoon-timezone-menubar-semantic": {
+            "run": false,
+            "triggers": [
+              "flakes/macos-desktop/pkgs/**",
+              "flakes/macos-desktop/modules/**",
+              "flakes/macos-desktop/checks/**",
+              "flakes/macos-desktop/flake.nix",
+              "flakes/macos-desktop/flake.lock",
+              "flakes/macos-desktop/tests/fixtures/**",
+              "flakes/macos-desktop/tests/hammerspoon-annotations/**",
+              "flakes/macos-desktop/tests/hammerspoon-brightness-ac/**",
+              "flakes/macos-desktop/tests/hammerspoon-caffeinate/**",
+              "flakes/macos-desktop/tests/hammerspoon-config/**",
+              "flakes/macos-desktop/tests/hammerspoon-deskflow-watchdog/**",
+              "flakes/macos-desktop/tests/hammerspoon-package/**",
+              "flakes/macos-desktop/tests/hammerspoon-timezone-menubar/**",
+              "checks/integration/deskflow.nix",
+              "configurations/personal/**",
+              "home-manager/**",
+              "flakes/packages/**",
+              "flake.lock"
+            ],
+            "coverage": "the Darwin bundle, annotation, semantic, and host-wiring suites stay for native input, fixture, shared pin, and full-plan changes"
+          },
+          "hammerspoon-timezone-menubar-tests": {
+            "run": false,
+            "triggers": [
+              "flakes/macos-desktop/pkgs/**",
+              "flakes/macos-desktop/modules/**",
+              "flakes/macos-desktop/checks/**",
+              "flakes/macos-desktop/flake.nix",
+              "flakes/macos-desktop/flake.lock",
+              "flakes/macos-desktop/tests/fixtures/**",
+              "flakes/macos-desktop/tests/hammerspoon-annotations/**",
+              "flakes/macos-desktop/tests/hammerspoon-brightness-ac/**",
+              "flakes/macos-desktop/tests/hammerspoon-caffeinate/**",
+              "flakes/macos-desktop/tests/hammerspoon-config/**",
+              "flakes/macos-desktop/tests/hammerspoon-deskflow-watchdog/**",
+              "flakes/macos-desktop/tests/hammerspoon-package/**",
+              "flakes/macos-desktop/tests/hammerspoon-timezone-menubar/**",
+              "checks/integration/deskflow.nix",
+              "configurations/personal/**",
+              "home-manager/**",
+              "flakes/packages/**",
+              "flake.lock"
+            ],
+            "coverage": "the Darwin bundle, annotation, semantic, and host-wiring suites stay for native input, fixture, shared pin, and full-plan changes"
+          }
+        }
+      }
     }
   }
 }
