@@ -960,6 +960,21 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
         report = SCOPE.validate_repo(REPO, checks=self.checks, dag=self.dag, policy=policy)
         self.assertEqual(report["status"], "pass", "\n".join(report["failures"]))
 
+    def test_area_policy_routes_desktop_renderers_to_linux(self):
+        policy = load(REPO / ".github" / "ci-area-policy.json")
+        darwin = policy["areas"]["macos-desktop"]["checks"]["aarch64-darwin"]
+        for name in ("deskflow-render", "hammerspoon-keybindings"):
+            with self.subTest(check=name):
+                self.assertFalse(darwin[name]["run"])
+                self.assertTrue(darwin[name]["coverage"])
+        for name in ("hammerspoon-package", "hammerspoon-annotations",
+                     "hammerspoon-deskflow-watchdog-tests"):
+            with self.subTest(check=name):
+                self.assertFalse(darwin[name]["run"])
+                self.assertTrue(darwin[name]["triggers"])
+        report = SCOPE.validate_repo(REPO, checks=self.checks, dag=self.dag, policy=policy)
+        self.assertEqual(report["status"], "pass", "\n".join(report["failures"]))
+
     def test_shared_pins_match_root_and_distinct_leaves_stay_exempt(self):
         root_names = set(SCOPE.direct_inputs(self.root_lock))
         self.assertEqual(set(DISTINCT_PINS), set(SCOPE.DISTINCT_PINS))
