@@ -6,7 +6,9 @@ configuration, named after that configuration (for example,
 activation time and encrypted with the host's age private
 key that lives outside the repo, on each host, at
 `/var/lib/sops-nix/key.txt`. The corresponding age public keys are
-recorded as recipients in the repo-root `.sops.yaml`.
+recorded as recipients in the repo-root `.sops.yaml`. It also holds one
+opt-in encrypted store per Fly app under `secrets/fly/`, documented in
+"Fly app stores" below.
 
 This document is the operator-facing runbook for everything that
 involves touching either the encrypted store or the per-host age
@@ -165,6 +167,128 @@ Rotate the value in the 1Password item first where one exists (see
 table), then mirror it here. After any `.sops.yaml` recipient change,
 re-encrypt with the same `SOPS_AGE_KEY_FILE` trick via `sops
 updatekeys secrets/fabro-vm.yaml`.
+
+## Fly app stores
+
+An app opts in from `fly-apps/<app>.nix`:
+
+```nix
+flyApp.sops = {
+  defaultSopsFile = ../secrets/fly/mc-moodist.yaml;
+  secrets.DATABASE_URL.key = "database-url";
+};
+```
+
+On the deploy runner, `fly-app-reconcile` decrypts the declared keys with the
+standalone `sops-install-secrets` package, then stages them through one
+`flyctl secrets import --stage --app <fly-app-name>` before the Fly CLI deploy.
+Fly injects staged values as app-wide environment variables, so third-party
+images receive them without a module-owned image build. A declaration without
+a `sops` block emits no SOPS data and needs no age key; Moodist stays unchanged.
+
+### Store and recipient convention
+
+| Item | Value |
+| --- | --- |
+| Encrypted file | `secrets/fly/<fly-app-name>.yaml`, one file per enabled app |
+| Recipient anchor | `&fly_app_<app>`, dedicated to that app rather than a host key |
+| Age key | Operator-owned file outside the checkout, passed as `FLY_APP_SOPS_AGE_KEY_FILE` |
+| SOPS key names | Selected by `flyApp.sops.secrets.<ENV>.key` |
+
+`<fly-app-name>` is the exact `flyApp.name` value. Do not share a ciphertext
+file between apps and do not add a host recipient: a deploy runner needs only
+the age key for the apps it deploys. `.sops.yaml` contains a fail-closed
+`secrets/fly/...` guard; add an exact rule above it for each enabled app.
+
+### Enrolling an app
+
+1. Generate a dedicated age identity and stash it in 1Password (for example
+   `op://Private/sops-age-key-fly-<app>/notesPlain`). Capture the public
+   recipient:
+
+   ```sh
+   T=$(mktemp -d); chmod 0700 "$T"
+   nix shell nixpkgs#age -c age-keygen -o "$T/fly-<app>-age-key.txt"
+   nix shell nixpkgs#age -c age-keygen -y "$T/fly-<app>-age-key.txt"
+   ```
+
+2. Enroll the recipient in `.sops.yaml` as `&fly_app_<app>` and add an exact
+   rule above the Fly guard:
+
+   ```yaml
+   keys:
+     - &fly_app_<app> age1...
+   creation_rules:
+     - path_regex: secrets/fly/<fly-app-name>\.yaml$
+       key_groups:
+         - age:
+             - *fly_app_<app>
+   ```
+
+3. Create the encrypted store with that recipient. Write the plaintext under a
+   mode-0700 temporary directory and never commit it:
+
+   ```sh
+   T=$(mktemp -d); chmod 0700 "$T"; trap 'rm -rf "$T"' EXIT
+   # $T/plain.yaml contains the SOPS keys named by flyApp.sops.secrets.
+   nix shell --inputs-from . nixpkgs#sops -c \
+     sops --config /dev/null --encrypt --age 'age1...' \
+       --input-type yaml --output-type yaml "$T/plain.yaml" \
+     > secrets/fly/<fly-app-name>.yaml
+   ```
+
+4. Declare the environment-to-key mapping in `fly-apps/<app>.nix`, then deploy:
+
+   ```sh
+   FLY_APP_SOPS_AGE_KEY_FILE=/path/to/fly-<app>-age-key.txt \
+     nix run '.#deploy-<app>'
+   ```
+
+   The age key file must be a regular file with no group or other permissions
+   (`0600` is the usual mode). A plaintext env name at app, Machine, or
+   container level is rejected when it overlaps a declared SOPS secret.
+
+### Rotation and removal
+
+Rotation is an encrypted edit followed by the normal deploy command. Change the
+value with `sops` against the app's recipient, commit the re-encrypted file, and
+run the same `FLY_APP_SOPS_AGE_KEY_FILE=... nix run '.#deploy-<app>'`. The
+reconciler stages every declared name again and the Fly CLI deploy applies the
+staged version to the final Machines. Rotating ciphertext does not change any
+image source, so an unchanged image is not republished and unrelated Fly
+secrets are left untouched.
+
+Removing a key from `flyApp.sops.secrets` stops managing that name; the deploy
+no longer stages or updates it. Removal does not delete the existing Fly secret
+and does not roll back. Delete it separately:
+
+```sh
+flyctl secrets unset --app <fly-app-name> <ENV_NAME>
+```
+
+The same separation applies when disabling `flyApp.sops` entirely. Serialize
+deployments that target the same app: image publication already takes a per-app
+lock, but do not run concurrent deploy or rotation commands for one app.
+
+### Failure and staging semantics
+
+A materialization or `flyctl secrets import --stage` failure stops before
+`flyctl deploy`. If a later deploy or Machine reconciliation fails, the secrets
+may remain staged; the command reports an incomplete rollout and does not claim
+rollback. Re-running the deploy consumes or replaces the staged version. Import
+and deploy share the deploy runner's private Fly CLI configuration so the pinned
+CLI records and applies the staged secret version.
+
+The Fly access token still authenticates every Fly call. The age key is only a
+decryption input for the standalone installer; it is not written to the Nix
+store, the image, `fly.toml`, command arguments, or diagnostics. Validate a
+secret without printing it:
+
+```sh
+SOPS_AGE_KEY_FILE=/path/to/fly-<app>-age-key.txt \
+  nix shell --inputs-from . nixpkgs#sops -c \
+  sops -d --extract '["database-url"]' secrets/fly/<fly-app-name>.yaml | wc -c
+```
 
 ## Builder host store (macOS remote builder)
 

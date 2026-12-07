@@ -119,6 +119,7 @@ pkgs.runCommand name { } ''
 
   ${pkgs.python3}/bin/python3 - ${expectedJson} specs <<'PY'
   import json
+  import os
   import sys
 
   with open(sys.argv[1], encoding="utf-8") as handle:
@@ -132,6 +133,13 @@ pkgs.runCommand name { } ''
       assert spec["name"] == wanted["name"], (spec, wanted)
       for key, value in wanted["settings"].items():
           assert spec["settings"][key] == value, (spec, wanted)
+      if "sops" in wanted:
+          assert spec.get("sops") == wanted["sops"], (spec, wanted)
+          assert set(spec["sops"]) == {"defaultSopsFile", "secrets"}, spec
+          assert os.path.isabs(spec["sops"]["defaultSopsFile"]), spec
+          assert os.path.isfile(spec["sops"]["defaultSopsFile"]), spec
+      else:
+          assert "sops" not in spec, (spec, wanted)
   PY
 
   touch "$out"

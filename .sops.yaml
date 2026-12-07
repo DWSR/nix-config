@@ -62,3 +62,11 @@ creation_rules:
   - path_regex: secrets/linux-builder\.yaml$
     key_groups:
       - age: []
+  # Fly app stores enabled through `flyApp.sops`: one ciphertext file per app
+  # at `secrets/fly/<fly-app-name>.yaml`, each with a dedicated,
+  # operator-provisioned age recipient and an exact rule placed above this
+  # guard. The empty recipient list makes a missing exact rule fail closed
+  # instead of encrypting a Fly app store to an unintended key.
+  - path_regex: secrets/fly/[^/]+\.yaml$
+    key_groups:
+      - age: []

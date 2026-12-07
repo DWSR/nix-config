@@ -29,7 +29,9 @@
       "triggers": [
         "flakes/fly/**",
         "tests/fly-app/**",
-        "fly-apps/**"
+        "fly-apps/**",
+        ".sops.yaml",
+        "secrets/fly/**"
       ]
     }
   },

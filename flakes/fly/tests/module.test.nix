@@ -43,6 +43,11 @@ let
     printf 'fly-app-module-test-image\n' > "$out/image.tar"
   '';
 
+  sopsFixture = pkgs.writeText "fly-app-module-sops-fixture.yaml" ''
+    sops:
+      version: fixture
+  '';
+
   # Single-container app: open app settings and arbitrary Machine API fields
   # with an existing image reference.
   singleSettings = {
@@ -292,12 +297,62 @@ let
     };
   };
 
+  sopsModule = {
+    flyApp = {
+      name = "fly-module-sops";
+      settings = {
+        primary_region = "ord";
+        env = {
+          APP_ENV = "production";
+        };
+      };
+      sops = {
+        defaultSopsFile = sopsFixture;
+        secrets = {
+          DATABASE_URL.key = "database-url";
+          API_TOKEN.key = "api-token";
+        };
+      };
+      machines.web = {
+        config.env.MACHINE_ROLE = "web";
+        image.existingImage = "registry.fly.io/fly-module-sops:2026-12-07";
+      };
+    };
+  };
+
+  sopsApp = evalApp sopsModule;
+
+  expectedSops = {
+    name = "fly-module-sops";
+    settings = {
+      primary_region = "ord";
+      env = {
+        APP_ENV = "production";
+      };
+    };
+    machines.web = {
+      config.env.MACHINE_ROLE = "web";
+      containers = { };
+      image = {
+        existingImage = "registry.fly.io/fly-module-sops:2026-12-07";
+      };
+    };
+    sops = {
+      defaultSopsFile = "${sopsFixture}";
+      secrets = {
+        DATABASE_URL = "database-url";
+        API_TOKEN = "api-token";
+      };
+    };
+  };
+
   singleExpectedFile = pkgs.writeText "fly-app-module-single-expected.json" (
     toJSON expectedSingle + "\n"
   );
   multiExpectedFile = pkgs.writeText "fly-app-module-multi-expected.json" (
     toJSON expectedMulti + "\n"
   );
+  sopsExpectedFile = pkgs.writeText "fly-app-module-sops-expected.json" (toJSON expectedSops + "\n");
 
   # The stub observably receives exactly the selected specification and nothing
   # else, so a token in argv or a cross-app spec is caught by the assertions
@@ -503,6 +558,100 @@ let
       };
       message = "Fly Machine 'main' must use exactly one image source for each required image, and cannot mix Machine and container image declarations.";
     }
+    {
+      name = "sops-invalid-name";
+      module = {
+        flyApp = {
+          name = "fly-module-sops-invalid-name";
+          sops = {
+            defaultSopsFile = sopsFixture;
+            secrets."BAD NAME".key = "database-url";
+          };
+        };
+      };
+      message = "Fly SOPS secret names must be valid environment variable names: BAD NAME.";
+    }
+    {
+      name = "sops-empty-key";
+      module = {
+        flyApp = {
+          name = "fly-module-sops-empty-key";
+          sops = {
+            defaultSopsFile = sopsFixture;
+            secrets.DATABASE_URL.key = "";
+          };
+        };
+      };
+      message = "Fly SOPS secrets must declare non-empty keys: DATABASE_URL.";
+    }
+    {
+      name = "sops-missing-file";
+      module = {
+        flyApp = {
+          name = "fly-module-sops-missing-file";
+          sops.secrets.DATABASE_URL.key = "database-url";
+        };
+      };
+      message = "Fly SOPS declarations require flyApp.sops.defaultSopsFile when secrets are declared.";
+    }
+    {
+      name = "sops-empty-secrets";
+      module = {
+        flyApp = {
+          name = "fly-module-sops-empty-secrets";
+          sops.defaultSopsFile = sopsFixture;
+        };
+      };
+      message = "Fly SOPS declarations must declare at least one secret.";
+    }
+    {
+      name = "sops-overlaps-settings-env";
+      module = {
+        flyApp = {
+          name = "fly-module-sops-app-overlap";
+          settings.env.DATABASE_URL = "plaintext";
+          sops = {
+            defaultSopsFile = sopsFixture;
+            secrets.DATABASE_URL.key = "database-url";
+          };
+        };
+      };
+      message = "Fly SOPS secrets must not overlap plaintext environment values: DATABASE_URL (settings.env).";
+    }
+    {
+      name = "sops-overlaps-machine-env";
+      module = {
+        flyApp = {
+          name = "fly-module-sops-machine-overlap";
+          sops = {
+            defaultSopsFile = sopsFixture;
+            secrets.DATABASE_URL.key = "database-url";
+          };
+          machines.web = {
+            config.env.DATABASE_URL = "plaintext";
+            image.existingImage = "registry.fly.io/fly-module-sops:latest";
+          };
+        };
+      };
+      message = "Fly SOPS secrets must not overlap plaintext environment values: DATABASE_URL (machines.web.config.env).";
+    }
+    {
+      name = "sops-overlaps-container-env";
+      module = {
+        flyApp = {
+          name = "fly-module-sops-container-overlap";
+          sops = {
+            defaultSopsFile = sopsFixture;
+            secrets.DATABASE_URL.key = "database-url";
+          };
+          machines.main.containers.app = {
+            config.env.DATABASE_URL = "plaintext";
+            image.existingImage = "registry.fly.io/fly-module-sops:latest";
+          };
+        };
+      };
+      message = "Fly SOPS secrets must not overlap plaintext environment values: DATABASE_URL (machines.main.containers.app.config.env).";
+    }
   ];
 
   failureResults = map (case: specFailure case.module) failureCases;
@@ -545,9 +694,10 @@ assert lib.assertMsg (
     "machines"
     "name"
     "settings"
+    "sops"
     "spec"
   ]
-) "fly-app module must expose only the name, settings, machines, and spec options.";
+) "fly-app module must expose only the name, settings, machines, sops, and spec options.";
 assert lib.assertMsg (
   attrNames apps == [
     "deploy-alpha"
@@ -597,6 +747,9 @@ pkgs.runCommand "fly-app-module-test"
     FLY_APP_MULTI_SPEC = "${multiApp.spec}";
     FLY_APP_SINGLE_EXPECTED = "${singleExpectedFile}";
     FLY_APP_SINGLE_SPEC = "${singleApp.spec}";
+    FLY_APP_SOPS_EXPECTED = "${sopsExpectedFile}";
+    FLY_APP_SOPS_FILE = "${sopsFixture}";
+    FLY_APP_SOPS_SPEC = "${sopsApp.spec}";
     FLY_APP_TOKEN_SENTINEL = tokenSentinel;
   }
   ''
@@ -654,6 +807,36 @@ pkgs.runCommand "fly-app-module-test"
                 return None
             value = value[key]
         return value
+
+    sops = load("FLY_APP_SOPS_SPEC")
+    expected_sops = load("FLY_APP_SOPS_EXPECTED")
+    expect(
+        set(sops) == {"name", "settings", "machines", "sops"},
+        "SOPS-enabled spec must contain name, settings, machines, and sops",
+    )
+    expect(
+        sops == expected_sops,
+        "SOPS-enabled spec does not match the declared app: " + json.dumps(sops, sort_keys=True),
+    )
+    expect(
+        set(sops.get("sops") or {}) == {"defaultSopsFile", "secrets"},
+        "SOPS block must contain only the encrypted file reference and secret mapping",
+    )
+    expect(
+        field(sops, "sops", "defaultSopsFile") == os.environ["FLY_APP_SOPS_FILE"],
+        "SOPS block did not serialize the encrypted file reference",
+    )
+    expect(
+        field(sops, "sops", "secrets") == {
+            "API_TOKEN": "api-token",
+            "DATABASE_URL": "database-url",
+        },
+        "SOPS block did not serialize the environment-to-key mapping",
+    )
+    expect(
+        "sops" not in single and "sops" not in multi,
+        "apps without a SOPS declaration must omit the sops block",
+    )
 
     web = field(single, "machines", "web")
     expect(isinstance(web, dict), "single-container app must declare Machine 'web'")
