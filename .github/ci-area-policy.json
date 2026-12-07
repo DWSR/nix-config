@@ -172,6 +172,28 @@
           }
         }
       }
+    },
+    "builders": {
+      "checks": {
+        "aarch64-darwin": {
+          "builder-roles-fixture": {
+            "run": false,
+            "coverage": "the aarch64-linux area row evaluates the ARM builder and substituter roles natively"
+          },
+          "lima-vm-fixture": {
+            "run": false,
+            "triggers": [
+              "flakes/builders/modules/lima-vm.nix",
+              "flakes/builders/checks/**",
+              "flakes/builders/flake.nix",
+              "flakes/builders/flake.lock",
+              "flakes/packages/**",
+              "flake.lock"
+            ],
+            "coverage": "the aarch64-linux area row runs the platform rejection cases; the Darwin positive launchd, YAML, and VZ cases stay for Lima source, fixture, and shared pin changes and full plans"
+          }
+        }
+      }
     }
   }
 }

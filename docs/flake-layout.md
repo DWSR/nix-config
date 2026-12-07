@@ -36,7 +36,7 @@ nix flake check --no-build 'path:.'
 | Area | Systems | Checks | Command |
 | --- | --- | --- | --- |
 | `agentmemory` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder) | `agentmemory-importer-fixture`, `agentmemory-module-fixture`, `agentmemory-package-fixture` | `nix build --no-link 'path:.?dir=flakes/agentmemory#checks.<system>.<check>'` |
-| `builders` | `aarch64-darwin`; `aarch64-linux` | `builder-roles-fixture`, `lima-vm-fixture` | `nix build --no-link 'path:.?dir=flakes/builders#checks.<system>.<check>'` |
+| `builders` | `aarch64-darwin` (builder roles route to Linux; the positive Lima cases stay on change triggers); `aarch64-linux` | `builder-roles-fixture`, `lima-vm-fixture` | `nix build --no-link 'path:.?dir=flakes/builders#checks.<system>.<check>'` |
 | `fabro` | `aarch64-darwin` (standalone row omitted by the area execution policy; root selectors cover the composed Darwin checks); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `fabro-service`, `fabro-tailscale-reconcile` | `nix build --no-link 'path:.?dir=flakes/fabro#checks.<system>.<check>'` |
 | `fabro-vm` | `aarch64-darwin` (standalone row omitted by the area execution policy; root guest and sandbox selectors cover the real Darwin guest); `aarch64-linux` (the iii engine publishes no x86 artifacts) | `boot-image-fixture`, `fabro-service-fixture`, `iii-packages`, `sandbox-loader-fixture`, `sandbox-pin-fixture`, `sandbox-rules-fixture` | `nix build --no-link 'path:.?dir=flakes/fabro-vm#checks.<system>.<check>'` |
 | `fly` | `aarch64-linux` | `fly-app-consumer`, `fly-app-image`, `fly-app-module` | `nix build --no-link 'path:.?dir=flakes/fly#checks.<system>.<check>'` |
@@ -223,6 +223,13 @@ renderers to the `aarch64-linux` row. The Darwin signer, gh-stack, and SOPS
 bridge fixtures stay for changes to their implementation, fixtures, or shared
 dependencies, and the GitHub server keeps a Darwin binary proof for package,
 build-input, and pin changes. All native proofs remain in full plans.
+
+The Builders area routes `builder-roles-fixture` to the `aarch64-linux` row.
+The Linux `lima-vm-fixture` keeps the platform rejection and Linux-safe
+assertions. The Darwin positive launchd, YAML, and native VZ cases stay for
+Lima source, fixture, and shared pin changes and full plans; the separate
+non-root `lima-config` check still validates the personal host's rendered
+configuration.
 
 ### Known builder blockers
 

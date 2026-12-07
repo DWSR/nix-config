@@ -1417,6 +1417,25 @@ class PlanTests(unittest.TestCase):
         self.assertNotIn("mcp-packages", darwin)
         self.assertNotIn("grep-app-mcp-fixture", darwin)
 
+    def test_builders_splits_roles_from_lima_cases(self):
+        def row(plan, area, system):
+            return next(row for row in plan["matrix"]["include"]
+                        if row["area"] == area and row["system"] == system)
+
+        result, plan = self.plan(["flakes/builders/modules/linux-builder.nix"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = {(row["area"], row["system"]) for row in plan["matrix"]["include"]}
+        self.assertIn(("builders", "aarch64-linux"), rows)
+        self.assertNotIn(("builders", "aarch64-darwin"), rows)
+        self.assertIn("builder-roles-fixture",
+                      row(plan, "builders", "aarch64-linux")["checks"])
+
+        result, plan = self.plan(["flakes/builders/modules/lima-vm.nix"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        darwin = row(plan, "builders", "aarch64-darwin")["checks"]
+        self.assertEqual(darwin, ["lima-vm-fixture"])
+        self.assertTrue(plan["limaConfig"])
+
     def test_scoped_native_subset_uses_policy_triggers(self):
         with tempfile.TemporaryDirectory() as workdir:
             policy = pathlib.Path(workdir) / "policy.json"
