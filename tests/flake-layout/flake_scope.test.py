@@ -940,6 +940,16 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
         report = SCOPE.validate_repo(REPO, checks=self.checks, dag=self.dag, policy=policy)
         self.assertEqual(report["status"], "pass", "\n".join(report["failures"]))
 
+    def test_area_policy_routes_sqlite_backup_cli_to_linux(self):
+        policy = load(REPO / ".github" / "ci-area-policy.json")
+        darwin = policy["areas"]["sqlite-backup"]["checks"]["aarch64-darwin"]
+        self.assertFalse(darwin["sqlite-backup-cli"]["run"])
+        self.assertTrue(darwin["sqlite-backup-cli"]["coverage"])
+        self.assertFalse(darwin["sqlite-backup-tests"]["run"])
+        self.assertTrue(darwin["sqlite-backup-tests"]["triggers"])
+        report = SCOPE.validate_repo(REPO, checks=self.checks, dag=self.dag, policy=policy)
+        self.assertEqual(report["status"], "pass", "\n".join(report["failures"]))
+
     def test_shared_pins_match_root_and_distinct_leaves_stay_exempt(self):
         root_names = set(SCOPE.direct_inputs(self.root_lock))
         self.assertEqual(set(DISTINCT_PINS), set(SCOPE.DISTINCT_PINS))

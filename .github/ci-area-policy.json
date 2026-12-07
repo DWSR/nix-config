@@ -194,6 +194,32 @@
           }
         }
       }
+    },
+    "sqlite-backup": {
+      "checks": {
+        "aarch64-darwin": {
+          "sqlite-backup-cli": {
+            "run": false,
+            "coverage": "the aarch64-linux area row runs the standalone CLI smoke natively"
+          },
+          "sqlite-backup-tests": {
+            "run": false,
+            "triggers": [
+              "flakes/sqlite-backup/modules/**",
+              "flakes/sqlite-backup/scripts/**",
+              "flakes/sqlite-backup/tests/**",
+              "flakes/sqlite-backup/checks/default.nix",
+              "flakes/sqlite-backup/checks/litestream-runtime-pin.nix",
+              "flakes/sqlite-backup/flake.nix",
+              "flakes/sqlite-backup/flake.lock",
+              "flakes/packages/**",
+              "home-manager/**",
+              "flake.lock"
+            ],
+            "coverage": "the Darwin Home Manager pipeline, launchd render, and real Litestream smoke stay for pipeline, module, script, fixture, shared pin, and full-plan changes"
+          }
+        }
+      }
     }
   }
 }

@@ -1436,6 +1436,23 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(darwin, ["lima-vm-fixture"])
         self.assertTrue(plan["limaConfig"])
 
+    def test_sqlite_backup_splits_cli_from_native_pipeline(self):
+        def row(plan, area, system):
+            return next(row for row in plan["matrix"]["include"]
+                        if row["area"] == area and row["system"] == system)
+
+        result, plan = self.plan(["flakes/sqlite-backup/checks/sqlite-backup-cli.nix"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("sqlite-backup-cli",
+                      row(plan, "sqlite-backup", "aarch64-linux")["checks"])
+        self.assertEqual(row(plan, "sqlite-backup", "aarch64-darwin")["checks"],
+                         ["litestream-runtime-pin"])
+
+        result, plan = self.plan(["flakes/sqlite-backup/modules/sqlite-backup.nix"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("sqlite-backup-tests",
+                      row(plan, "sqlite-backup", "aarch64-darwin")["checks"])
+
     def test_scoped_native_subset_uses_policy_triggers(self):
         with tempfile.TemporaryDirectory() as workdir:
             policy = pathlib.Path(workdir) / "policy.json"

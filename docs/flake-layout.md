@@ -50,7 +50,7 @@ nix flake check --no-build 'path:.'
 | `packages` | `aarch64-darwin` (standalone row omitted by the area execution policy; the Linux metadata check evaluates the Darwin package set); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `overlay-metadata` | `nix build --no-link 'path:.?dir=flakes/packages#checks.<system>.<check>'` |
 | `pi` | `aarch64-darwin` (standalone row omitted by the area execution policy; the Linux fixture evaluates the Darwin package set); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `pi-module-fixture`, `pi-packages-fixture` | `nix build --no-link 'path:.?dir=flakes/pi#checks.<system>.<check>'` |
 | `sdd` | `aarch64-darwin` (standalone row omitted by the area execution policy; root `kiro-spec` checks cover the Mac package); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `kiro-spec-cli`, `sdd-packages` | `nix build --no-link 'path:.?dir=flakes/sdd#checks.<system>.<check>'` |
-| `sqlite-backup` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `litestream-runtime-pin`, `sqlite-backup-cli`, `sqlite-backup-tests` (the x86_64-darwin and aarch64-linux systems run subsets; the Darwin verifier activation module stays a root integration check) | `nix build --no-link 'path:.?dir=flakes/sqlite-backup#checks.<system>.<check>'` |
+| `sqlite-backup` | `aarch64-darwin` (the CLI smoke routes to Linux; the native pipeline and real Litestream smoke stay on change triggers); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `litestream-runtime-pin`, `sqlite-backup-cli`, `sqlite-backup-tests` (the x86_64-darwin and aarch64-linux systems run subsets; the Darwin verifier activation module stays a root integration check) | `nix build --no-link 'path:.?dir=flakes/sqlite-backup#checks.<system>.<check>'` |
 
 The `lima-vm-fixture` covers `limaVM` and `limaLinuxBuilder`; the mac-guest
 render proof stays in root `mac-nix-remote-builder` (`tests/mac-nix-remote-builder/personal-guest-render.test.js`), not `lima-vm-service`, which only records `macGuestPackage.drvPath`.
@@ -230,6 +230,12 @@ assertions. The Darwin positive launchd, YAML, and native VZ cases stay for
 Lima source, fixture, and shared pin changes and full plans; the separate
 non-root `lima-config` check still validates the personal host's rendered
 configuration.
+
+The SQLite backup area routes the standalone `sqlite-backup-cli` smoke to the
+`aarch64-linux` row. The Darwin `sqlite-backup-tests` pipeline, launchd render,
+and real Litestream smoke stay for pipeline, module, script, fixture, shared
+pin, and full-plan changes. The exact Litestream derivation pin remains a
+Darwin check.
 
 ### Known builder blockers
 
