@@ -202,6 +202,7 @@ class CommittedBaselineTests(unittest.TestCase):
         self.assertIn("--impure", lanes["area-checks"]["platformGuard"])
         self.assertIn("scope-matrix area-checks", lanes["area-checks"]["condition"])
         self.assertEqual(lanes["fly-shell"]["runner"], "ubuntu-24.04-arm")
+        self.assertEqual(lanes["prek"]["runner"], "ubuntu-24.04-arm")
         self.assertIn("fly-app-generator", lanes["fly-shell"]["command"])
         self.assertIn("deploy-*", lanes["fly-shell"]["command"])
         self.assertIn("flake-scope.py matrix", lanes["scope-matrix"]["command"])

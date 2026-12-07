@@ -110,7 +110,7 @@
       { "id": "size", "runner": "ubuntu-latest", "limit": 1000, "overrideLabel": "Override: PR Size Check" },
       { "id": "analyze", "runner": "ubuntu-latest", "languages": [ "actions", "go", "javascript-typescript", "python", "rust" ] },
       { "id": "auto-merge", "runner": "ubuntu-latest", "condition": "dependabot[bot] non-major pull_request_target" },
-      { "id": "prek", "runner": "macos-latest", "command": "nix develop --command prek run --all-files" },
+      { "id": "prek", "runner": "ubuntu-24.04-arm", "command": "nix develop --command prek run --all-files" },
       { "id": "gitleaks", "runner": "ubuntu-latest" },
       { "id": "flake-check", "runner": "macos-latest", "system": "aarch64-darwin", "condition": "nix-mode is scoped or full and scope-matrix root-mode is not none", "excludePattern": "^(opencode|agentmemory-opencode|lima-vm-config-validate|fabro-workflows-validate|formatting|pre-commit-check).*", "inventoryCheck": "nix eval --json .#checks.aarch64-darwin --apply builtins.attrNames then python3 scripts/ci-plan.py check-inventory", "scopedBuild": "build each scope-matrix root-selectors name", "mainOnly": "force every check drvPath, then nix flake check --no-build" },
       { "id": "lima-config", "runner": "macos-latest", "needs": [ "dispatch", "scope-matrix" ], "condition": "scope-matrix lima-config output is true", "check": "lima-vm-config-validate", "requires": "non-root" },
