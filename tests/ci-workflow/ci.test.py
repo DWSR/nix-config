@@ -1395,6 +1395,28 @@ class PlanTests(unittest.TestCase):
         for name in ("opencode-nono-fixture", "opencode-nono-validate-check"):
             self.assertIn(name, row(plan, "aarch64-darwin")["checks"])
 
+    def test_mcp_splits_portable_checks_from_native(self):
+        def row(plan, area, system):
+            return next(row for row in plan["matrix"]["include"]
+                        if row["area"] == area and row["system"] == system)
+
+        result, plan = self.plan(["flakes/mcp/pkgs/storage-mcp/package.json"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = {(row["area"], row["system"]) for row in plan["matrix"]["include"]}
+        self.assertIn(("mcp", "aarch64-linux"), rows)
+        self.assertNotIn(("mcp", "aarch64-darwin"), rows)
+        self.assertEqual(row(plan, "mcp", "aarch64-linux")["checks"], [
+            "ast-grep-mcp-fixture", "github-mcp-server", "grep-app-mcp-fixture",
+            "mcp-packages",
+        ])
+
+        result, plan = self.plan(["flakes/mcp/scripts/git-mcp-secure-enclave-signer/cmd/main.go"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        darwin = row(plan, "mcp", "aarch64-darwin")["checks"]
+        self.assertIn("git-mcp-fixture", darwin)
+        self.assertNotIn("mcp-packages", darwin)
+        self.assertNotIn("grep-app-mcp-fixture", darwin)
+
     def test_scoped_native_subset_uses_policy_triggers(self):
         with tempfile.TemporaryDirectory() as workdir:
             policy = pathlib.Path(workdir) / "policy.json"
