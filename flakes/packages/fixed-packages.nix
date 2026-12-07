@@ -43,6 +43,19 @@ final: prev: {
           "test_eventSourceResponse_whenUsingMemoryChannel_thenHandlesAsyncQueueCorrectly"
         ];
       });
+      # `watchfiles` (reached through fastapi's standard extras in the MCP
+      # toolchain) asserts the exact event set in `test_add_non_recursive`.
+      # On macOS, FSEvents can report a Metadata(Extended) modification for
+      # the new file before the Create event, so the watch window records both
+      # `(2, path)` and `(1, path)` and the test fails nondeterministically.
+      # Keep the suite on Linux, where the inotify stream matches exactly.
+      watchfiles = pyprev.watchfiles.overridePythonAttrs (old: {
+        disabledTests =
+          (old.disabledTests or [ ])
+          ++ final.lib.optionals final.stdenv.hostPlatform.isDarwin [
+            "test_add_non_recursive"
+          ];
+      });
       # nixpkgs gates this disable on pythonAtLeast "3.14" because of a py3.14
       # pickling restriction, but the identical pickle error
       # (Can't pickle local object 'FastAPI.setup.<locals>.openapi') also fires
