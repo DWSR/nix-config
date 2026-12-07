@@ -113,6 +113,65 @@
           }
         }
       }
+    },
+    "mcp": {
+      "checks": {
+        "aarch64-darwin": {
+          "mcp-packages": {
+            "run": false,
+            "coverage": "the aarch64-linux area row runs the portable package metadata check natively"
+          },
+          "grep-app-mcp-fixture": {
+            "run": false,
+            "coverage": "the aarch64-linux area row runs the portable grep-app renderer natively"
+          },
+          "ast-grep-mcp-fixture": {
+            "run": false,
+            "coverage": "the aarch64-linux area row runs the portable ast-grep renderer natively"
+          },
+          "github-mcp-server": {
+            "run": false,
+            "triggers": [
+              "flakes/mcp/pkgs/mcp-servers.nix",
+              "flakes/mcp/flake.nix",
+              "flakes/mcp/flake.lock",
+              "flake.lock",
+              "flakes/packages/**"
+            ],
+            "coverage": "the aarch64-linux area row builds the routine server; the Darwin build stays for package, build-input, and pin changes and full plans"
+          },
+          "git-mcp-fixture": {
+            "run": false,
+            "triggers": [
+              "flakes/mcp/scripts/git-mcp-secure-enclave-signer/**",
+              "flakes/mcp/pkgs/git-mcp-server/**",
+              "flakes/mcp/tests/git-mcp/**",
+              "flakes/packages/**"
+            ],
+            "coverage": "the Darwin signer fixture stays for signer, git-mcp package, and git-mcp fixture changes and full plans"
+          },
+          "gh-stack-mcp-fixture": {
+            "run": false,
+            "triggers": [
+              "flakes/mcp/pkgs/gh-stack-mcp/**",
+              "flakes/mcp/tests/gh-stack-mcp/**",
+              "scripts/gh-stack-mcp/**",
+              "flakes/packages/**"
+            ],
+            "coverage": "the Darwin gh-stack fixture stays for package, fixture, and helper changes and full plans"
+          },
+          "mcp-sops-bridge-fixture": {
+            "run": false,
+            "triggers": [
+              "flakes/mcp/modules/mcp-sops-bridge.nix",
+              "flakes/mcp/tests/mcp-sops-bridge.nix",
+              "flakes/mcp/tests/fixtures/mcp-sops-bridge.yaml",
+              "flakes/packages/**"
+            ],
+            "coverage": "the Darwin SOPS bridge fixture stays for bridge, fixture, and activation-contract changes and full plans"
+          }
+        }
+      }
     }
   }
 }

@@ -915,6 +915,21 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
         report = SCOPE.validate_repo(REPO, checks=self.checks, dag=self.dag, policy=policy)
         self.assertEqual(report["status"], "pass", "\n".join(report["failures"]))
 
+    def test_area_policy_routes_portable_mcp_checks(self):
+        policy = load(REPO / ".github" / "ci-area-policy.json")
+        darwin = policy["areas"]["mcp"]["checks"]["aarch64-darwin"]
+        for name in ("mcp-packages", "grep-app-mcp-fixture", "ast-grep-mcp-fixture"):
+            with self.subTest(check=name):
+                self.assertFalse(darwin[name]["run"])
+                self.assertTrue(darwin[name]["coverage"])
+        for name in ("github-mcp-server", "git-mcp-fixture", "gh-stack-mcp-fixture",
+                     "mcp-sops-bridge-fixture"):
+            with self.subTest(check=name):
+                self.assertFalse(darwin[name]["run"])
+                self.assertTrue(darwin[name]["triggers"])
+        report = SCOPE.validate_repo(REPO, checks=self.checks, dag=self.dag, policy=policy)
+        self.assertEqual(report["status"], "pass", "\n".join(report["failures"]))
+
     def test_shared_pins_match_root_and_distinct_leaves_stay_exempt(self):
         root_names = set(SCOPE.direct_inputs(self.root_lock))
         self.assertEqual(set(DISTINCT_PINS), set(SCOPE.DISTINCT_PINS))
