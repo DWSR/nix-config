@@ -434,7 +434,20 @@ async function connectMcpClient(baseUrl) {
     body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }),
     signal: AbortSignal.timeout(HTTP_REQUEST_TIMEOUT_MS),
   });
-  assert.equal(notificationResponse.status, 202, 'MCP initialized notification was not accepted');
+  const notificationText = await notificationResponse.text();
+  assert.ok(
+    notificationResponse.status === 200 || notificationResponse.status === 202,
+    `MCP initialized notification was not accepted: HTTP ${notificationResponse.status}` +
+      (notificationText ? `: ${notificationText}` : ''),
+  );
+  if (notificationText.trim() !== '') {
+    const notificationMessage = parseRpcMessage(notificationText);
+    assert.equal(
+      notificationMessage.error,
+      undefined,
+      `MCP initialized notification returned an error: ${notificationText}`,
+    );
+  }
   return client;
 }
 

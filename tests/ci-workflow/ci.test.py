@@ -1043,6 +1043,7 @@ class WorkflowContractTests(unittest.TestCase):
     def test_area_jobs_use_the_matrix_and_native_platform_guard(self):
         matrix = self.text.split("\n  scope-matrix:\n", 1)[1].split("\n  area-checks:\n", 1)[0]
         self.assertIn("python3 scripts/flake-scope.py matrix", matrix)
+        self.assertIn("--policy .github/ci-area-policy.json", matrix)
         checks, _ = workflow_area_inventory(self.text)
         self.assertEqual(len(checks), 16)
         for area in checks:
@@ -1199,18 +1200,22 @@ class WorkflowContractTests(unittest.TestCase):
             self.aggregate(self.needs(failed, planned=self.planned("off"))).returncode, 0)
 
 
-def full_matrix_report(workdir, root=REPO, allow_fail=False):
+def full_matrix_report(workdir, root=REPO, allow_fail=False, policy=None):
     checks, dag = workflow_area_inventory(CI.read_text())
     checks_path = pathlib.Path(workdir) / "checks.json"
     dag_path = pathlib.Path(workdir) / "dag.json"
     report_path = pathlib.Path(workdir) / "matrix.json"
     checks_path.write_text(json.dumps(checks))
     dag_path.write_text(json.dumps(dag))
-    result = subprocess.run(
-        [sys.executable, str(SCRIPT), "matrix", "--root", str(root),
-         "--checks", str(checks_path), "--dag", str(dag_path),
-         "--json", "--output", str(report_path)],
-        capture_output=True, text=True)
+    command = [sys.executable, str(SCRIPT), "matrix", "--root", str(root),
+               "--checks", str(checks_path), "--dag", str(dag_path),
+               "--json", "--output", str(report_path)]
+    if policy is None:
+        candidate = pathlib.Path(root) / ".github" / "ci-area-policy.json"
+        policy = candidate if candidate.is_file() else None
+    if policy is not None:
+        command.extend(["--policy", str(policy)])
+    result = subprocess.run(command, capture_output=True, text=True)
     if result.returncode != 0 and not allow_fail:
         raise AssertionError(result.stderr)
     return load(report_path), dag_path
@@ -1254,7 +1259,7 @@ class PlanTests(unittest.TestCase):
         result, plan = self.plan(["flakes/sdd/scripts/kiro-spec/src/main.rs"])
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(plan["areas"]["selected"], ["pi", "sdd"])
-        self.assertEqual(plan["rowCount"], 4)
+        self.assertEqual(plan["rowCount"], 3)
 
         result, plan = self.plan(["flakes/packages/pkgs/example.nix"])
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -1262,7 +1267,7 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(len(selected), 14)
         self.assertNotIn("fly", selected)
         self.assertNotIn("macos-desktop", selected)
-        self.assertEqual(plan["rowCount"], 27)
+        self.assertEqual(plan["rowCount"], 26)
 
     def test_area_local_lock_edit_selects_the_area_closure(self):
         result, plan = self.plan(["flakes/nixvim/flake.lock"])
@@ -1271,11 +1276,98 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(plan["rowCount"], 2)
         self.assertIn("dependency-cooldown", plan["rootSelectors"])
 
+    def test_sdd_omits_the_darwin_area_row_and_keeps_root_checks(self):
+        result, plan = self.plan(["flakes/sdd/scripts/kiro-spec/src/main.rs"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = {(row["area"], row["system"]) for row in plan["matrix"]["include"]}
+        self.assertIn(("sdd", "aarch64-linux"), rows)
+        self.assertNotIn(("sdd", "aarch64-darwin"), rows)
+        self.assertIn(("pi", "aarch64-darwin"), rows)
+        self.assertIn(("pi", "aarch64-linux"), rows)
+        self.assertEqual(plan["rowCount"], 3)
+        for name in ("kiro-spec", "kiro-spec-corpus", "kiro-spec-wiring"):
+            self.assertIn(name, plan["rootSelectors"])
+        self.assertTrue(any(entry.get("area") == "sdd"
+                            and entry.get("system") == "aarch64-darwin"
+                            for entry in plan["omissions"]))
+
+        result, full = self.plan([], mode="full")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = {(row["area"], row["system"]) for row in full["matrix"]["include"]}
+        self.assertNotIn(("sdd", "aarch64-darwin"), rows)
+        self.assertEqual(full["rowCount"], 29)
+
+    def test_scoped_native_subset_uses_policy_triggers(self):
+        with tempfile.TemporaryDirectory() as workdir:
+            policy = pathlib.Path(workdir) / "policy.json"
+            policy.write_text(json.dumps({
+                "schemaVersion": 1,
+                "areas": {
+                    "opencode": {
+                        "checks": {
+                            "aarch64-darwin": {
+                                "opencode-nono-audit-tests": {
+                                    "run": False,
+                                    "triggers": ["flakes/opencode/nono/**"],
+                                    "coverage": "native dependency changes and full plans",
+                                }
+                            }
+                        }
+                    }
+                },
+            }))
+            report, _ = full_matrix_report(workdir, policy=policy)
+
+        def darwin_row(plan):
+            return next(row for row in plan["matrix"]["include"]
+                        if row["area"] == "opencode" and row["system"] == "aarch64-darwin")
+
+        result, plan = self.plan(["flakes/opencode/web-fixture.test.ts"], report=report)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("opencode-nono-audit-tests", darwin_row(plan)["checks"])
+        self.assertTrue(any(entry.get("checks") == ["opencode-nono-audit-tests"]
+                            for entry in plan["omissions"]))
+
+        result, plan = self.plan(["flakes/opencode/nono/example.nix"], report=report)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("opencode-nono-audit-tests", darwin_row(plan)["checks"])
+
+        result, plan = self.plan(["flakes/opencode/nono/example.nix"], mode="full",
+                                 report=report)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("opencode-nono-audit-tests", darwin_row(plan)["checks"])
+
+    def test_bad_policy_for_an_unselected_area_fails_planning(self):
+        with tempfile.TemporaryDirectory() as workdir:
+            policy = pathlib.Path(workdir) / "policy.json"
+            policy.write_text(json.dumps({
+                "schemaVersion": 1,
+                "areas": {"ghost": {"systems": {"aarch64-linux": {
+                    "run": False, "reason": "unknown area"}}}},
+            }))
+            report, _ = full_matrix_report(workdir, policy=policy, allow_fail=True)
+        self.assertEqual(report["status"], "fail")
+        self.assertIn("ghost", "\n".join(report["failures"]))
+        result, _ = self.plan(["flakes/nixvim/plugins/example.nix"], report=report)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("ghost", result.stderr)
+
+    def test_policy_omission_appears_in_the_plan_summary(self):
+        result, plan = self.plan(["flakes/sdd/scripts/kiro-spec/src/main.rs"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = CI_PLAN.summary_lines(
+            {"mode": "scoped", "paths": ["flakes/sdd/scripts/kiro-spec/src/main.rs"],
+             "reason": "fixture"},
+            plan, load(ROOT_CHECKS))
+        text = "\n".join(lines)
+        self.assertIn("Policy omissions", text)
+        self.assertIn("sdd/aarch64-darwin", text)
+
     def test_root_lock_and_flake_edits_fall_back_to_full(self):
         for path in ("flake.lock", "flake.nix", "flake/outputs.nix"):
             result, plan = self.plan([path])
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(plan["rowCount"], 30, path)
+            self.assertEqual(plan["rowCount"], 29, path)
             self.assertEqual(plan["rootMode"], "full", path)
             self.assertEqual(len(plan["rootSelectors"]), 65, path)
             self.assertTrue(plan["limaConfig"])
@@ -1284,7 +1376,7 @@ class PlanTests(unittest.TestCase):
     def test_unknown_path_and_broken_matrix_are_explicit(self):
         result, plan = self.plan(["unclassified/blob.bin"])
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(plan["rowCount"], 30)
+        self.assertEqual(plan["rowCount"], 29)
         self.assertEqual(plan["fallback"], "unclassified path")
 
         broken = json.loads(json.dumps(self.report))

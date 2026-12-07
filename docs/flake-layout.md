@@ -49,7 +49,7 @@ nix flake check --no-build 'path:.'
 | `opencode` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `opencode-cost-diagnosis-tests`, `opencode-nono-audit-tests`, `opencode-nono-audit-validate-check`, `opencode-nono-fixture`, `opencode-nono-validate-check`, `opencode-turn-timestamps-package`, `opencode-turn-timestamps-tests`, `opencode-web-fixture`, `rtk-opencode-fixture`, `rtk-opencode-validate-check`, `session-compaction-tests`, `subagent-context-budget-tests` (the nono fixture/validate checks are aarch64-darwin-only and the turn-timestamp package runs where the upstream artifact evaluates) | `nix build --no-link 'path:.?dir=flakes/opencode#checks.<system>.<check>'` |
 | `packages` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `overlay-metadata` | `nix build --no-link 'path:.?dir=flakes/packages#checks.<system>.<check>'` |
 | `pi` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `pi-module-fixture`, `pi-packages-fixture` | `nix build --no-link 'path:.?dir=flakes/pi#checks.<system>.<check>'` |
-| `sdd` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `kiro-spec-cli`, `sdd-packages` | `nix build --no-link 'path:.?dir=flakes/sdd#checks.<system>.<check>'` |
+| `sdd` | `aarch64-darwin` (standalone row omitted by the area execution policy; root `kiro-spec` checks cover the Mac package); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `kiro-spec-cli`, `sdd-packages` | `nix build --no-link 'path:.?dir=flakes/sdd#checks.<system>.<check>'` |
 | `sqlite-backup` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `litestream-runtime-pin`, `sqlite-backup-cli`, `sqlite-backup-tests` (the x86_64-darwin and aarch64-linux systems run subsets; the Darwin verifier activation module stays a root integration check) | `nix build --no-link 'path:.?dir=flakes/sqlite-backup#checks.<system>.<check>'` |
 
 The `lima-vm-fixture` covers `limaVM` and `limaLinuxBuilder`; the mac-guest
@@ -146,6 +146,29 @@ instead of `Required result`; `ci-required-result-ruleset` records that operator
 step, and the ruleset must name `Required result` before the scoped gate is
 relied on.
 
+### Area execution policy
+
+`.github/ci-area-policy.json` is the reviewed CI execution policy on top of the
+area inventory. The `area.json` manifests and the full check inventory still
+describe every supported system and check; the policy only controls which
+standalone rows run.
+
+- `areas.<area>.systems.<system>.run: false` omits that system's row. It
+  requires a `coverage` destination or a `reason`.
+- `areas.<area>.checks.<system>.<check>.run: false` removes a check from the
+  row. It also requires a `coverage` destination or a `reason`. With
+  `triggers`, the check stays in full plans and in scoped plans whose changed
+  paths match a trigger; otherwise it is omitted and the plan summary records
+  why.
+- Every area, system, and check is validated against the complete inventory
+  before any row is filtered. Unknown names, omitted systems without coverage,
+  and rows with no scheduled checks fail planning even for unselected areas.
+
+The SDD area keeps its `aarch64-darwin` declaration and checks, but the policy
+omits the standalone Darwin row because the root `kiro-spec`,
+`kiro-spec-corpus`, and `kiro-spec-wiring` checks cover the Mac package and
+host/image installation.
+
 ### Known builder blockers
 
 - `x86_64-darwin` is evaluate-only: there is no Intel builder and no
@@ -164,6 +187,10 @@ relied on.
   reachable `linux-builder`; root selector checks still have no separate native
   ARM Linux build lane. Fly's `aarch64-linux` checks are built only on that
   native target.
+- `sdd`'s standalone `aarch64-darwin` row is omitted by
+  `.github/ci-area-policy.json`; the root `kiro-spec`, `kiro-spec-corpus`, and
+  `kiro-spec-wiring` checks cover the Mac package and host/image installation.
+  The area still declares Darwin and keeps both checks in the inventory.
 - `agentmemory-opencode-matrix` is not a pass: the sandboxed check hits the
   nested evaluator/daemon limitation, and AgentMemory 0.9.29 with `iii-sdk`
   0.26.0 fails at `registerTrigger` (package drvPath identical at HEAD).

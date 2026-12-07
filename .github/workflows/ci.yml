@@ -686,6 +686,7 @@ jobs:
           python3 scripts/flake-scope.py matrix --root . \
             --checks "$RUNNER_TEMP/area-checks.json" \
             --dag "$RUNNER_TEMP/area-dag.json" \
+            --policy .github/ci-area-policy.json \
             --json --output "$RUNNER_TEMP/full-matrix.json" >/dev/null
           python3 scripts/ci-plan.py plan \
             --root-checks .github/ci-root-checks.json \

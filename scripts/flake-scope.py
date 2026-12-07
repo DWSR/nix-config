@@ -28,6 +28,11 @@ and fails by name when an area manifest is missing, a declared system has no
 eligible shards, or a system has no runner mapping. A system with a documented
 builder exception (``x86_64-darwin`` here) produces no row and is recorded as
 an exception, never a pass. Zero eligible rows is an error.
+
+Both commands accept a reviewed CI execution policy. The policy can omit a
+declared system row or individual checks only with a coverage destination or
+reason; the complete inventory is validated before any row is filtered, and a
+scheduled row must keep at least one check.
 """
 
 import argparse
@@ -293,6 +298,187 @@ def validate_area_manifest(area_id, manifest, checks, registered, systems):
     return errors
 
 
+POLICY_SCHEMA_VERSION = 1
+POLICY_TOP_KEYS = frozenset(("schemaVersion", "areas"))
+POLICY_AREA_KEYS = frozenset(("systems", "checks"))
+POLICY_SYSTEM_KEYS = frozenset(("run", "coverage", "reason"))
+POLICY_CHECK_KEYS = frozenset(("run", "triggers", "coverage", "reason"))
+
+
+def policy_text(value):
+    return isinstance(value, str) and value.strip() != ""
+
+
+def policy_omission_detail(errors, label, entry):
+    coverage, reason = entry.get("coverage"), entry.get("reason")
+    if not policy_text(coverage) and not policy_text(reason):
+        errors.append("%s: omission requires a coverage destination or reason" % label)
+        return
+    for key, value in (("coverage", coverage), ("reason", reason)):
+        if value is not None and not policy_text(value):
+            errors.append("%s: %s must be a nonempty string" % (label, key))
+
+
+def validate_policy(policy, areas, checks, systems):
+    """Validate a CI execution policy against the complete area inventory.
+
+    The policy is sparse: an area or system without an entry keeps its full
+    inventory row. An omitted system or check needs a reviewed coverage
+    destination or reason, and a scheduled row must keep at least one static
+    check. Returns ``(errors, normalized)``.
+    """
+    errors = []
+    normalized = {"systems": {}, "checks": {}}
+    if not isinstance(policy, dict):
+        return ["area policy is not an object"], normalized
+    unknown = sorted(set(policy) - POLICY_TOP_KEYS)
+    if unknown:
+        errors.append("area policy has unknown top-level key(s) %s" % ", ".join(unknown))
+    if policy.get("schemaVersion") != POLICY_SCHEMA_VERSION:
+        errors.append("area policy schemaVersion must be %d" % POLICY_SCHEMA_VERSION)
+    entries = policy.get("areas")
+    if not isinstance(entries, dict):
+        errors.append("area policy areas must be an object")
+        return errors, normalized
+    area_by_id = {area["id"]: area for area in areas}
+    for area_id in sorted(entries):
+        entry = entries[area_id]
+        label = "area policy '%s'" % area_id
+        if area_id not in area_by_id:
+            errors.append("%s is not a registered area" % label)
+            continue
+        if not isinstance(entry, dict):
+            errors.append("%s is not an object" % label)
+            continue
+        unknown = sorted(set(entry) - POLICY_AREA_KEYS)
+        if unknown:
+            errors.append("%s has unknown key(s) %s" % (label, ", ".join(unknown)))
+        declared = set(area_by_id[area_id].get("systems", []))
+        area_checks = checks.get(area_id, {}) if isinstance(checks, dict) else {}
+        system_entries = entry.get("systems") or {}
+        if not isinstance(system_entries, dict):
+            errors.append("%s systems must be an object" % label)
+            system_entries = {}
+        omitted_systems = set()
+        for system in sorted(system_entries):
+            disposition = system_entries[system]
+            system_label = "%s system '%s'" % (label, system)
+            if system not in systems:
+                errors.append("%s is not a supported root system" % system_label)
+                continue
+            if system not in declared:
+                errors.append("%s is not declared by the area" % system_label)
+                continue
+            if not isinstance(disposition, dict):
+                errors.append("%s is not an object" % system_label)
+                continue
+            unknown = sorted(set(disposition) - POLICY_SYSTEM_KEYS)
+            if unknown:
+                errors.append("%s has unknown key(s) %s"
+                              % (system_label, ", ".join(unknown)))
+            run = disposition.get("run")
+            if not isinstance(run, bool):
+                errors.append("%s run must be a boolean" % system_label)
+                continue
+            if run:
+                for key in ("coverage", "reason"):
+                    value = disposition.get(key)
+                    if value is not None and not policy_text(value):
+                        errors.append("%s %s must be a nonempty string"
+                                      % (system_label, key))
+            else:
+                policy_omission_detail(errors, system_label, disposition)
+                omitted_systems.add(system)
+            normalized["systems"].setdefault(area_id, {})[system] = {
+                "run": run,
+                "coverage": disposition.get("coverage"),
+                "reason": disposition.get("reason"),
+            }
+        check_entries = entry.get("checks") or {}
+        if not isinstance(check_entries, dict):
+            errors.append("%s checks must be an object" % label)
+            check_entries = {}
+        for system in sorted(check_entries):
+            system_label = "%s system '%s'" % (label, system)
+            if system in omitted_systems:
+                errors.append("%s is omitted at the system level and must not declare check "
+                              "dispositions" % system_label)
+                continue
+            if system not in systems:
+                errors.append("%s is not a supported root system" % system_label)
+                continue
+            if system not in declared:
+                errors.append("%s is not declared by the area" % system_label)
+                continue
+            inventory = area_checks.get(system)
+            if not isinstance(inventory, list) or not inventory:
+                errors.append("%s has no checks in the inventory" % system_label)
+                continue
+            dispositions = check_entries[system]
+            if not isinstance(dispositions, dict):
+                errors.append("%s check dispositions must be an object" % system_label)
+                continue
+            for check in sorted(dispositions):
+                disposition = dispositions[check]
+                check_label = "%s check '%s'" % (system_label, check)
+                if check not in inventory:
+                    errors.append("%s is not in the checks inventory" % check_label)
+                    continue
+                if not isinstance(disposition, dict):
+                    errors.append("%s is not an object" % check_label)
+                    continue
+                unknown = sorted(set(disposition) - POLICY_CHECK_KEYS)
+                if unknown:
+                    errors.append("%s has unknown key(s) %s"
+                                  % (check_label, ", ".join(unknown)))
+                run = disposition.get("run")
+                if not isinstance(run, bool):
+                    errors.append("%s run must be a boolean" % check_label)
+                    continue
+                triggers = disposition.get("triggers")
+                trigger_list = []
+                if triggers is not None:
+                    if run:
+                        errors.append("%s triggers are only allowed for an omitted check"
+                                      % check_label)
+                    elif not isinstance(triggers, list) or not triggers:
+                        errors.append("%s triggers must be a nonempty list of path globs"
+                                      % check_label)
+                    elif any(not policy_text(trigger) for trigger in triggers):
+                        errors.append("%s triggers must be nonempty strings" % check_label)
+                    else:
+                        trigger_list = list(triggers)
+                if not run:
+                    policy_omission_detail(errors, check_label, disposition)
+                normalized["checks"].setdefault(area_id, {}).setdefault(system, {})[check] = {
+                    "run": run,
+                    "triggers": trigger_list,
+                    "coverage": disposition.get("coverage"),
+                    "reason": disposition.get("reason"),
+                }
+    for area_id, area in sorted(area_by_id.items()):
+        area_checks = checks.get(area_id, {}) if isinstance(checks, dict) else {}
+        for system in sorted(area.get("systems", [])):
+            if system not in systems:
+                continue
+            if normalized["systems"].get(area_id, {}).get(system, {}).get("run") is False:
+                continue
+            names = area_checks.get(system)
+            if not isinstance(names, list) or not names:
+                continue
+            dispositions = normalized["checks"].get(area_id, {}).get(system, {})
+            remaining = [
+                name for name in names
+                if not (dispositions.get(name, {}).get("run") is False
+                        and not dispositions.get(name, {}).get("triggers"))
+            ]
+            if not remaining:
+                errors.append("area policy '%s' system '%s' has no scheduled checks after "
+                              "policy; omit the system or keep at least one check"
+                              % (area_id, system))
+    return errors, normalized
+
+
 def shared_pin_errors(area_id, area_lock, root_lock):
     errors, root_names = [], set(direct_inputs(root_lock))
     for name in sorted(direct_inputs(area_lock)):
@@ -519,7 +705,7 @@ def lock_manifest_directories(root):
 
 
 def matrix_rows(root, checks, dag=None, systems=ROOT_SYSTEMS, runners=None,
-                lanes=None, exceptions=None):
+                lanes=None, exceptions=None, policy=None):
     """Derive GitHub Actions ``include`` rows for the registered areas.
 
     ``checks`` is the explicit ``{area: {system: [check names]}}`` inventory;
@@ -527,19 +713,24 @@ def matrix_rows(root, checks, dag=None, systems=ROOT_SYSTEMS, runners=None,
     to its native runner label, ``lanes`` maps an area to its selector lane,
     and ``exceptions`` maps a system to a documented reason it intentionally
     has no row. A missing runner without an exception is a named failure.
+    ``policy`` is the reviewed CI execution policy; omitted systems and checks
+    are applied only after the complete inventory validates.
     """
     validation = validate_repo(root, checks=checks, dag=dag, systems=systems)
     failures = list(validation["failures"])
     runner_map = dict(DEFAULT_RUNNERS if runners is None else runners)
     exceptions = dict(DEFAULT_RUNNER_EXCEPTIONS if exceptions is None else exceptions)
     lane_map = lanes or {}
-    rows, exceptions_out = [], []
+    rows, exceptions_out, omissions, conditional = [], [], [], []
     areas = {area["id"]: area for area in validation["areas"]}
     if not areas:
         failures.append("no registered areas have a CI matrix row; refusing an empty matrix")
     if isinstance(checks, dict):
         for unknown in sorted(set(checks) - set(areas)):
             failures.append("checks inventory names unknown area '%s'" % unknown)
+    policy_errors, policy_map = validate_policy(policy, validation["areas"], checks, systems)
+    if policy is not None:
+        failures.extend(policy_errors)
     for area_id in sorted(areas):
         area_checks = checks.get(area_id, {}) if isinstance(checks, dict) else {}
         if not isinstance(area_checks, dict):
@@ -555,6 +746,41 @@ def matrix_rows(root, checks, dag=None, systems=ROOT_SYSTEMS, runners=None,
                 failures.append("area '%s': system '%s' has an empty or non-string check name"
                                 % (area_id, system))
                 continue
+            system_disposition = policy_map["systems"].get(area_id, {}).get(system, {})
+            if system_disposition.get("run") is False:
+                omissions.append({
+                    "area": area_id, "system": system, "kind": "system",
+                    "checks": sorted(names),
+                    "coverage": system_disposition.get("coverage"),
+                    "reason": system_disposition.get("reason"),
+                })
+                continue
+            check_dispositions = policy_map["checks"].get(area_id, {}).get(system, {})
+            kept = []
+            for name in sorted(names):
+                disposition = check_dispositions.get(name)
+                if disposition and disposition.get("run") is False:
+                    if disposition.get("triggers"):
+                        conditional.append({
+                            "area": area_id, "system": system, "check": name,
+                            "triggers": list(disposition["triggers"]),
+                            "coverage": disposition.get("coverage"),
+                            "reason": disposition.get("reason"),
+                        })
+                        kept.append(name)
+                    else:
+                        omissions.append({
+                            "area": area_id, "system": system, "kind": "check",
+                            "checks": [name],
+                            "coverage": disposition.get("coverage"),
+                            "reason": disposition.get("reason"),
+                        })
+                else:
+                    kept.append(name)
+            if not kept:
+                failures.append("area '%s': system '%s' has no scheduled checks after policy"
+                                % (area_id, system))
+                continue
             runner = runner_map.get(system)
             if not runner and system in exceptions:
                 exceptions_out.append({"area": area_id, "system": system,
@@ -566,15 +792,19 @@ def matrix_rows(root, checks, dag=None, systems=ROOT_SYSTEMS, runners=None,
                 continue
             rows.append({"area": area_id, "system": system, "runner": runner,
                          "lane": lane_map.get(area_id, MATRIX_LANE),
-                         "flake": "./flakes/" + area_id, "checks": sorted(names)})
+                         "flake": "./flakes/" + area_id, "checks": kept})
     if not rows and not failures:
         failures.append("no eligible CI area shards; refusing an empty matrix")
     checked = {"areas": len(areas), "rows": len(rows),
-               "shards": sum(len(row["checks"]) for row in rows)}
+               "shards": sum(len(row["checks"]) for row in rows),
+               "omissions": len(omissions), "conditional": len(conditional)}
     report = {"schemaVersion": SCHEMA_VERSION,
               "status": "pass" if not failures else "fail",
+              "areas": sorted(areas),
               "include": rows if not failures else [],
-              "exceptions": exceptions_out, "failures": failures, "checked": checked}
+              "exceptions": exceptions_out,
+              "policy": {"omissions": omissions, "conditional": conditional},
+              "failures": failures, "checked": checked}
     return report
 
 
@@ -607,7 +837,8 @@ def finish_report(root, systems, areas, failures, checked):
             "checked": checked, "failures": failures}
 
 
-def validate_repo(root, checks=None, dag=None, systems=ROOT_SYSTEMS, dependabot=None):
+def validate_repo(root, checks=None, dag=None, systems=ROOT_SYSTEMS, dependabot=None,
+                  policy=None):
     root, systems, failures = pathlib.Path(root), tuple(systems), []
     empty = {"areas": 0, "registered": 0, "manifests": 0, "locks": 0}
     root_lock_path = root / "flake.lock"
@@ -704,6 +935,9 @@ def validate_repo(root, checks=None, dag=None, systems=ROOT_SYSTEMS, dependabot=
                 failures.extend(directory_coverage_errors(lock_fixtures, text))
     for area_report in areas:
         area_report["dependencies"] = sorted(edges.get(area_report["id"], set()))
+    if policy is not None:
+        policy_errors, _ = validate_policy(policy, areas, checks, systems)
+        failures.extend(policy_errors)
     checked = {"areas": len(area_ids), "registered": len(registered),
                "manifests": manifest_count, "locks": lock_count}
     return finish_report(root, systems, areas, failures, checked)
@@ -741,6 +975,7 @@ def main(argv=None):
                           help="comma-separated root system set")
     validate.add_argument("--dependabot",
                           help="Dependabot config (default: <root>/.github/dependabot.yml)")
+    validate.add_argument("--policy", help="JSON CI execution policy for the area inventory")
     validate.add_argument("--json", action="store_true", help="print JSON")
     validate.add_argument("--output", help="write the JSON report here")
     matrix = commands.add_parser(
@@ -757,6 +992,7 @@ def main(argv=None):
                         "aarch64-linux=ubuntu-24.04-arm")
     matrix.add_argument("--lanes", help="JSON selector lane mapping {area: lane}")
     matrix.add_argument("--exceptions", help="JSON documented no-row systems {system: reason}")
+    matrix.add_argument("--policy", help="JSON CI execution policy for the area inventory")
     matrix.add_argument("--areas",
                         help="comma-separated area IDs to keep after full inventory validation")
     matrix.add_argument("--json", action="store_true",
@@ -764,12 +1000,18 @@ def main(argv=None):
     matrix.add_argument("--output", help="write the full JSON report here")
     args = parser.parse_args(argv)
     if args.command == "validate":
+        try:
+            policy = read_inventory(args.policy, "--policy") if args.policy else None
+        except ValueError as error:
+            print("flake-scope validate: cannot load policy: %s" % error, file=sys.stderr)
+            return 1
         report = validate_repo(
             args.root,
             checks=read_json(args.checks) if args.checks else None,
             dag=read_json(args.dag) if args.dag else None,
             systems=parse_systems(args.systems),
             dependabot=args.dependabot,
+            policy=policy,
         )
         if args.output:
             pathlib.Path(args.output).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
@@ -778,6 +1020,7 @@ def main(argv=None):
     try:
         checks = read_inventory(args.checks, "--checks")
         dag = read_inventory(args.dag, "--dag")
+        policy = read_inventory(args.policy, "--policy") if args.policy else None
     except ValueError as error:
         print("flake-scope matrix: cannot load inventory: %s" % error, file=sys.stderr)
         print(json.dumps({"include": []}, sort_keys=True))
@@ -790,6 +1033,7 @@ def main(argv=None):
         runners=read_json(args.runners) if args.runners else None,
         lanes=read_json(args.lanes) if args.lanes else None,
         exceptions=read_json(args.exceptions) if args.exceptions else None,
+        policy=policy,
     )
     if report["status"] == "pass" and args.areas:
         try:
@@ -797,7 +1041,9 @@ def main(argv=None):
                 report, [part.strip() for part in args.areas.split(",") if part.strip()])
         except ValueError as error:
             report = {"schemaVersion": SCHEMA_VERSION, "status": "fail",
-                      "include": [], "exceptions": [], "failures": [str(error)]}
+                      "areas": [], "include": [], "exceptions": [],
+                      "policy": {"omissions": [], "conditional": []},
+                      "failures": [str(error)]}
     if args.output:
         pathlib.Path(args.output).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
     if report["status"] != "pass":
@@ -808,6 +1054,10 @@ def main(argv=None):
     for note in report["exceptions"]:
         print("flake-scope matrix: exception %s/%s: %s"
               % (note["area"], note["system"], note["reason"]), file=sys.stderr)
+    for note in report["policy"]["omissions"]:
+        detail = note.get("coverage") or note.get("reason") or "omitted"
+        print("flake-scope matrix: policy omission %s/%s (%s): %s"
+              % (note["area"], note["system"], note["kind"], detail), file=sys.stderr)
     if args.json:
         print(json.dumps(report, indent=2, sort_keys=True))
     else:

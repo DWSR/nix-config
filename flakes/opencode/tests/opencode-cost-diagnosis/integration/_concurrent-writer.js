@@ -85,9 +85,6 @@ function writeOne() {
       now,
     );
     successes += 1;
-    if (process.send) {
-      process.send({ type: 'wrote', attempts, successes });
-    }
   } catch (e) {
     // SQLITE_BUSY under WAL is rare but possible during checkpoint;
     // log via IPC so the parent test can surface it on failure.
@@ -97,6 +94,10 @@ function writeOne() {
         attempts,
         message: e && e.message ? e.message : String(e),
       });
+    }
+  } finally {
+    if (process.send) {
+      process.send({ type: 'wrote', attempts, successes });
     }
   }
 }

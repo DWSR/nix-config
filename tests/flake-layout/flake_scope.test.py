@@ -69,9 +69,10 @@ class FlakeScopeTests(unittest.TestCase):
         self.checks = load(FIXTURES / "checks.json")
         self.dag = load(FIXTURES / "dag.json")
 
-    def validate(self, checks=None, dag=None, dependabot=None):
+    def validate(self, checks=None, dag=None, dependabot=None, policy=None):
         return SCOPE.validate_repo(self.repo, checks=self.checks if checks is None else checks,
-                                   dag=self.dag if dag is None else dag, dependabot=dependabot)
+                                   dag=self.dag if dag is None else dag, dependabot=dependabot,
+                                   policy=policy)
 
     def root_lock(self):
         return load(self.repo / "flake.lock")
@@ -526,6 +527,166 @@ class FlakeScopeTests(unittest.TestCase):
         self.assertIn("home-base", result.stderr)
         self.assertEqual(json.loads(result.stdout)["include"], [])
 
+    def test_policy_omits_a_declared_system_row(self):
+        policy = {
+            "schemaVersion": 1,
+            "areas": {
+                "home-base": {
+                    "systems": {
+                        "aarch64-darwin": {
+                            "run": False,
+                            "coverage": "root home-base checks cover the Darwin host",
+                        }
+                    }
+                }
+            },
+        }
+        report = SCOPE.matrix_rows(self.repo, checks=self.checks, dag=self.dag, policy=policy)
+        self.assertEqual(report["status"], "pass", self.failures(report))
+        rows = {(row["area"], row["system"]) for row in report["include"]}
+        self.assertNotIn(("home-base", "aarch64-darwin"), rows)
+        self.assertIn(("home-base", "aarch64-linux"), rows)
+        self.assertIn(("packages", "aarch64-darwin"), rows)
+        self.assertEqual(report["policy"]["omissions"][0]["kind"], "system")
+        self.assertEqual(report["policy"]["omissions"][0]["area"], "home-base")
+        self.assertIn("Darwin host", report["policy"]["omissions"][0]["coverage"])
+
+    def test_policy_restricts_a_row_to_a_named_subset(self):
+        checks = json.loads(json.dumps(self.checks))
+        checks["home-base"]["aarch64-darwin"].append("extra-check")
+        policy = {
+            "schemaVersion": 1,
+            "areas": {
+                "home-base": {
+                    "checks": {
+                        "aarch64-darwin": {
+                            "extra-check": {
+                                "run": False,
+                                "coverage": "the root shell-render check covers this path",
+                            }
+                        }
+                    }
+                }
+            },
+        }
+        report = SCOPE.matrix_rows(self.repo, checks=checks, dag=self.dag, policy=policy)
+        self.assertEqual(report["status"], "pass", self.failures(report))
+        row = next(row for row in report["include"]
+                   if row["area"] == "home-base" and row["system"] == "aarch64-darwin")
+        self.assertEqual(row["checks"], ["shell-render"])
+        self.assertEqual(report["policy"]["omissions"][0]["kind"], "check")
+        self.assertEqual(report["policy"]["omissions"][0]["checks"], ["extra-check"])
+
+    def test_policy_conditional_check_stays_in_the_matrix(self):
+        checks = json.loads(json.dumps(self.checks))
+        checks["home-base"]["aarch64-darwin"].append("extra-check")
+        policy = {
+            "schemaVersion": 1,
+            "areas": {
+                "home-base": {
+                    "checks": {
+                        "aarch64-darwin": {
+                            "extra-check": {
+                                "run": False,
+                                "triggers": ["flakes/home-base/native/**"],
+                                "coverage": "native dependency changes and full plans",
+                            }
+                        }
+                    }
+                }
+            },
+        }
+        report = SCOPE.matrix_rows(self.repo, checks=checks, dag=self.dag, policy=policy)
+        self.assertEqual(report["status"], "pass", self.failures(report))
+        row = next(row for row in report["include"]
+                   if row["area"] == "home-base" and row["system"] == "aarch64-darwin")
+        self.assertIn("extra-check", row["checks"])
+        self.assertEqual(report["policy"]["conditional"][0]["check"], "extra-check")
+        self.assertEqual(report["policy"]["conditional"][0]["triggers"],
+                         ["flakes/home-base/native/**"])
+
+    def test_policy_rejects_unknown_and_incomplete_entries(self):
+        cases = [
+            ({"schemaVersion": 1, "areas": {"ghost": {}}}, "not a registered area"),
+            ({"schemaVersion": 1, "areas": {"home-base": {"systems": {
+                "riscv64-linux": {"run": False, "reason": "unsupported"}}}}},
+             "not a supported root system"),
+            ({"schemaVersion": 1, "areas": {"home-base": {"systems": {
+                "x86_64-darwin": {"run": False, "reason": "not declared"}}}}},
+             "not declared by the area"),
+            ({"schemaVersion": 1, "areas": {"home-base": {"checks": {
+                "aarch64-darwin": {"ghost": {"run": False, "coverage": "root"}}}}}},
+             "not in the checks inventory"),
+            ({"schemaVersion": 1, "areas": {"home-base": {"systems": {
+                "aarch64-darwin": {"run": False}}}}},
+             "requires a coverage destination or reason"),
+            ({"schemaVersion": 1, "areas": {"home-base": {"checks": {
+                "aarch64-darwin": {"shell-render": {"run": False, "coverage": "root"}}}}}},
+             "has no scheduled checks after policy"),
+            ({"schemaVersion": 1, "areas": {"home-base": {"checks": {
+                "aarch64-darwin": {"shell-render": {"run": True, "triggers": ["x"]}}}}}},
+             "triggers are only allowed for an omitted check"),
+            ({"schemaVersion": 1, "areas": {"home-base": {"checks": {
+                "aarch64-darwin": {"shell-render": {"run": False, "triggers": 5,
+                                                     "coverage": "root"}}}}}},
+             "triggers must be a nonempty list"),
+            ({"schemaVersion": 1, "areas": {"home-base": {
+                "systems": {"aarch64-darwin": {"run": False, "coverage": "root"}},
+                "checks": {"aarch64-darwin": {
+                    "shell-render": {"run": False, "coverage": "root"}}}}}},
+             "omitted at the system level"),
+        ]
+        for policy, needle in cases:
+            with self.subTest(needle=needle):
+                report = SCOPE.matrix_rows(self.repo, checks=self.checks, dag=self.dag,
+                                           policy=policy)
+                self.assertEqual(report["status"], "fail")
+                self.assertIn(needle, self.failures(report))
+
+    def test_validate_accepts_a_policy(self):
+        policy = {
+            "schemaVersion": 1,
+            "areas": {
+                "home-base": {
+                    "systems": {
+                        "aarch64-darwin": {"run": False, "coverage": "root checks"}
+                    }
+                }
+            },
+        }
+        report = self.validate(policy=policy)
+        self.assertEqual(report["status"], "pass", self.failures(report))
+        bad = {"schemaVersion": 1, "areas": {"ghost": {}}}
+        report = self.validate(policy=bad)
+        self.assertEqual(report["status"], "fail")
+        self.assertIn("ghost", self.failures(report))
+
+    def test_cli_matrix_applies_a_policy(self):
+        policy = {
+            "schemaVersion": 1,
+            "areas": {
+                "home-base": {
+                    "systems": {
+                        "aarch64-darwin": {"run": False, "coverage": "root checks"}
+                    }
+                }
+            },
+        }
+        with tempfile.TemporaryDirectory() as workdir:
+            policy_path = pathlib.Path(workdir) / "policy.json"
+            save(policy_path, policy)
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), "matrix", "--root", str(self.repo),
+                 "--checks", str(FIXTURES / "checks.json"),
+                 "--dag", str(FIXTURES / "dag.json"), "--policy", str(policy_path), "--json"],
+                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        rows = {(row["area"], row["system"]) for row in report["include"]}
+        self.assertNotIn(("home-base", "aarch64-darwin"), rows)
+        self.assertIn(("home-base", "aarch64-linux"), rows)
+        self.assertIn("policy omission home-base/aarch64-darwin", result.stderr)
+
     def test_manifest_coverage_rule_names_every_uncovered_area(self):
         uncovered = ("version: 2\nupdates:\n  - package-ecosystem: nix\n    directory: /\n"
                      "    cooldown:\n      default-days: 7\n")
@@ -633,6 +794,21 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
             ),
             (16, 16, 16, 16),
         )
+
+    def test_area_policy_omits_the_sdd_darwin_row(self):
+        policy = load(REPO / ".github" / "ci-area-policy.json")
+        self.assertEqual(policy["schemaVersion"], 1)
+        self.assertFalse(policy["areas"]["sdd"]["systems"]["aarch64-darwin"]["run"])
+        self.assertTrue(policy["areas"]["sdd"]["systems"]["aarch64-darwin"]["coverage"])
+        report = SCOPE.validate_repo(REPO, checks=self.checks, dag=self.dag, policy=policy)
+        self.assertEqual(report["status"], "pass", "\n".join(report["failures"]))
+        matrix = SCOPE.matrix_rows(REPO, checks=self.checks, dag=self.dag, policy=policy)
+        self.assertEqual(matrix["status"], "pass", "\n".join(matrix["failures"]))
+        rows = {(row["area"], row["system"]) for row in matrix["include"]}
+        self.assertNotIn(("sdd", "aarch64-darwin"), rows)
+        self.assertIn(("sdd", "aarch64-linux"), rows)
+        self.assertIn(("pi", "aarch64-darwin"), rows)
+        self.assertIn(("pi", "aarch64-linux"), rows)
 
     def test_shared_pins_match_root_and_distinct_leaves_stay_exempt(self):
         root_names = set(SCOPE.direct_inputs(self.root_lock))
