@@ -16,6 +16,14 @@
           "coverage": "root fabro-service and fabro-tailscale-reconcile selectors cover the composed Darwin checks; the aarch64-linux area row runs both suites natively"
         }
       }
+    },
+    "fabro-vm": {
+      "systems": {
+        "aarch64-darwin": {
+          "run": false,
+          "coverage": "root fabro-vm-guest-eval, fabro-sandbox-pinned, fabro-sandbox-tests, and iii-packages selectors cover the real guest and Mac-host Lima mount tags; the aarch64-linux area row runs all six fixtures natively"
+        }
+      }
     }
   }
 }
