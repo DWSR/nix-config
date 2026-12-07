@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "areas": {
+    "sdd": {
+      "systems": {
+        "aarch64-darwin": {
+          "run": false,
+          "coverage": "root kiro-spec, kiro-spec-corpus, and kiro-spec-wiring checks cover the Mac package and host/image installation"
+        }
+      }
+    }
+  }
+}

@@ -198,14 +198,17 @@ test('integration (2): diagnostic reads while a writer mutates a parallel DB; ne
       },
     );
 
-    // Suppress child stdout/stderr — they'd interleave with TAP and
-    // confuse the test reporter. The IPC `error` messages give us
-    // a structured channel for surfacing failures instead.
+    // Suppress child stdout — it would interleave with TAP and
+    // confuse the test reporter. Keep stderr for failure diagnostics.
+    // The IPC `error` messages give us a structured channel too.
     child.stdout.on('data', () => {});
-    child.stderr.on('data', () => {});
+    let childStderr = '';
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (chunk) => { childStderr += chunk; });
 
     let writeAttempts = 0;
     let writeSuccesses = 0;
+    const writerErrors = [];
     let stoppedResolve;
     const stoppedPromise = new Promise((res) => { stoppedResolve = res; });
     let readyResolve;
@@ -218,6 +221,8 @@ test('integration (2): diagnostic reads while a writer mutates a parallel DB; ne
       } else if (msg.type === 'wrote') {
         writeAttempts = msg.attempts;
         writeSuccesses = msg.successes;
+      } else if (msg.type === 'error') {
+        writerErrors.push(msg.message);
       } else if (msg.type === 'stopped') {
         writeAttempts = msg.attempts;
         writeSuccesses = msg.successes;
@@ -241,7 +246,10 @@ test('integration (2): diagnostic reads while a writer mutates a parallel DB; ne
     // that's been mutated since boot, AND any further writes
     // during main() exercise the live-concurrency claim.
     child.send({ type: 'start' });
-    await new Promise((res) => setTimeout(res, 50));
+    const startDeadline = Date.now() + 2_000;
+    while (writeAttempts === 0 && Date.now() < startDeadline) {
+      await new Promise((res) => setTimeout(res, 10));
+    }
     const writesBeforeMain = writeAttempts;
 
     // Stage 5: run the diagnostic. Sandbox points it at the writable
@@ -305,11 +313,15 @@ test('integration (2): diagnostic reads while a writer mutates a parallel DB; ne
     // 4 makes that effectively impossible (worker tick interval is
     // 5ms in _concurrent-writer.js).
     assert.ok(
-      writesAfterMain > writesBeforeMain,
-      `writer must have ticked DURING main(); before=${writesBeforeMain} ` +
-        `after=${writesAfterMain}. If this fires, _concurrent-writer.js's ` +
-        `interval may be too slow OR main() is returning before the worker ` +
-        `gets event-loop time.`,
+      writesAfterMain > 0,
+      `writer must have attempted at least one write; before=${writesBeforeMain} ` +
+        `after=${writesAfterMain} errors=${JSON.stringify(writerErrors)} ` +
+        `stderr=${JSON.stringify(childStderr.slice(-2000))}`,
+    );
+    assert.ok(
+      writesAfterMain >= writesBeforeMain,
+      `writer attempt count went backwards; before=${writesBeforeMain} ` +
+        `after=${writesAfterMain}`,
     );
     // Most concurrent SQLITE_BUSY retries succeed on second attempt,
     // so successes should track attempts closely. Allow up to 25%

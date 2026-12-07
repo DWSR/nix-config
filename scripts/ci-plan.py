@@ -154,6 +154,68 @@ def dependents(dag, selected):
     return result
 
 
+def policy_section(report):
+    policy = report.get("policy") if isinstance(report, dict) else None
+    if not isinstance(policy, dict):
+        return {"omissions": [], "conditional": []}
+    omissions = policy.get("omissions")
+    conditional = policy.get("conditional")
+    return {
+        "omissions": omissions if isinstance(omissions, list) else [],
+        "conditional": conditional if isinstance(conditional, list) else [],
+    }
+
+
+def omission_label(entry):
+    label = "%s/%s" % (entry.get("area", "?"), entry.get("system", "?"))
+    checks = entry.get("checks")
+    if isinstance(checks, list) and checks:
+        label += "/" + ",".join(str(check) for check in checks)
+    detail = entry.get("coverage") or entry.get("reason") or "omitted"
+    return "%s (%s: %s)" % (label, entry.get("kind", "omitted"), detail)
+
+
+def apply_conditional_policy(rows, conditional, paths):
+    """Drop conditional checks whose triggers no changed path matched."""
+    omissions, kept = [], []
+    for row in rows:
+        row = dict(row)
+        row["checks"] = list(row.get("checks", []))
+        for entry in conditional:
+            if not isinstance(entry, dict):
+                continue
+            if entry.get("area") != row.get("area") or entry.get("system") != row.get("system"):
+                continue
+            check = entry.get("check")
+            if check not in row["checks"]:
+                continue
+            triggers = entry.get("triggers") or []
+            if any(matches(path, trigger) for path in paths for trigger in triggers):
+                continue
+            row["checks"].remove(check)
+            omissions.append({
+                "area": row.get("area"),
+                "system": row.get("system"),
+                "kind": "check",
+                "checks": [check],
+                "coverage": entry.get("coverage"),
+                "reason": entry.get("reason") or "no scoped path matched the policy triggers",
+            })
+        if row["checks"]:
+            kept.append(row)
+        else:
+            omissions.append({
+                "area": row.get("area"),
+                "system": row.get("system"),
+                "kind": "row",
+                "checks": [],
+                "coverage": None,
+                "reason": "all scheduled checks were omitted by the area execution policy "
+                          "for this scoped plan",
+            })
+    return kept, omissions
+
+
 def git(repo, *args):
     return subprocess.run(["git", *args], cwd=repo, capture_output=True)
 
@@ -366,9 +428,15 @@ def validate_plan_inputs(report, inventory, dag):
     rows = report.get("include")
     if not isinstance(rows, list):
         failures.append("area matrix report has no include list")
+        rows = []
     if not isinstance(dag, dict):
         failures.append("area DAG is not an object")
-    known = {row.get("area") for row in rows if isinstance(row, dict)}
+    known = set()
+    report_areas = report.get("areas")
+    if isinstance(report_areas, list):
+        known.update(area for area in report_areas if isinstance(area, str) and area)
+    known.update(row.get("area") for row in rows
+                 if isinstance(row, dict) and isinstance(row.get("area"), str))
     if isinstance(dag, dict) and known:
         for area, dependencies in dag.items():
             if area not in known:
@@ -380,6 +448,30 @@ def validate_plan_inputs(report, inventory, dag):
                     if dependency not in known:
                         failures.append("area '%s' depends on unknown area '%s'"
                                         % (area, dependency))
+    policy = report.get("policy")
+    if policy is not None:
+        if not isinstance(policy, dict):
+            failures.append("area matrix policy is not an object")
+        else:
+            for key in ("omissions", "conditional"):
+                entries = policy.get(key, [])
+                if not isinstance(entries, list):
+                    failures.append("area matrix policy %s is not a list" % key)
+                    continue
+                for entry in entries:
+                    if not isinstance(entry, dict):
+                        failures.append("area matrix policy %s entry is not an object" % key)
+                        continue
+                    if not isinstance(entry.get("area"), str) or not entry["area"]:
+                        failures.append("area matrix policy %s entry has no area" % key)
+                    if not isinstance(entry.get("system"), str) or not entry["system"]:
+                        failures.append("area matrix policy %s entry has no system" % key)
+                    if key == "conditional":
+                        if not isinstance(entry.get("check"), str) or not entry["check"]:
+                            failures.append("area matrix policy conditional entry has no check")
+                        triggers = entry.get("triggers")
+                        if not isinstance(triggers, list) or not triggers:
+                            failures.append("area matrix policy conditional entry has no triggers")
     return failures
 
 
@@ -406,6 +498,7 @@ def full_plan(report, inventory, mode, reason, paths):
         "limaConfig": True,
         "flyShell": True,
         "rowCount": len(rows),
+        "omissions": policy_section(report)["omissions"],
         "fallback": None,
     }
 
@@ -421,7 +514,13 @@ def scoped_plan(report, inventory, dag, paths, reason):
         fallback["fallback"] = "unclassified path"
         return fallback
     selected = dependents(dag, direct)
-    filtered = [row for row in rows if row["area"] in selected]
+    filtered = [dict(row, checks=list(row.get("checks", [])))
+                for row in rows if row["area"] in selected]
+    policy = policy_section(report)
+    filtered, conditional_omissions = apply_conditional_policy(
+        filtered, policy["conditional"], paths)
+    static_omissions = [entry for entry in policy["omissions"]
+                        if entry.get("area") in selected]
     root = sorted(root_names)
     return {
         "schemaVersion": SCHEMA_VERSION,
@@ -438,6 +537,7 @@ def scoped_plan(report, inventory, dag, paths, reason):
         "limaConfig": "lima-config" in lanes,
         "flyShell": "fly-shell" in lanes,
         "rowCount": len(filtered),
+        "omissions": static_omissions + conditional_omissions,
         "fallback": None,
     }
 
@@ -467,7 +567,7 @@ def plan(args):
             "paths": [], "areas": {"direct": [], "dependents": [], "selected": []},
             "matrix": {"include": []}, "areaChecks": False, "rootMode": "none",
             "rootSelectors": [], "limaConfig": False, "flyShell": False,
-            "rowCount": 0, "fallback": None,
+            "rowCount": 0, "omissions": [], "fallback": None,
         }
     elif requested == "full":
         result = full_plan(report, inventory, "full",
@@ -533,6 +633,10 @@ def summary_lines(payload, result, inventory):
     lines.append("- Dedicated lanes: %s" % (", ".join(
         lane for lane, enabled in (("lima-config", result["limaConfig"]),
                                    ("fly-shell", result["flyShell"])) if enabled) or "none"))
+    omissions = result.get("omissions") or []
+    if omissions:
+        lines.append("- Policy omissions: %s" % "; ".join(
+            omission_label(entry) for entry in omissions))
     if result.get("fallback"):
         lines.append("- Fallback: %s" % result["fallback"])
     return lines

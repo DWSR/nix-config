@@ -207,6 +207,8 @@ class CommittedBaselineTests(unittest.TestCase):
         self.assertIn("deploy-*", lanes["fly-shell"]["command"])
         self.assertIn("flake-scope.py matrix", lanes["scope-matrix"]["command"])
         self.assertIn("ci-plan.py plan", lanes["scope-matrix"]["command"])
+        self.assertEqual(lanes["scope-matrix"]["policy"], ".github/ci-area-policy.json")
+        self.assertIn("--policy .github/ci-area-policy.json", lanes["scope-matrix"]["command"])
         for output in ("matrix", "area-checks", "root-mode", "root-selectors",
                        "lima-config", "fly-shell"):
             self.assertIn(output, lanes["scope-matrix"]["outputs"])

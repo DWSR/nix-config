@@ -1840,7 +1840,7 @@ in
                 chmod -R u+w source
                 cd source
                 python3 tests/flake-layout/flake_scope.test.py
-                python3 scripts/flake-scope.py validate --root . --checks ${checks} --dag ${dag} --output "$out"
+                python3 scripts/flake-scope.py validate --root . --checks ${checks} --dag ${dag} --policy .github/ci-area-policy.json --output "$out"
               '';
         };
         # OpenCode launcher checks moved out of the Nixvim origin without
