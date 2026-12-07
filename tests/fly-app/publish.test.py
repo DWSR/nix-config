@@ -25,6 +25,7 @@ PUBLISH_SCRIPT = Path(
 )
 TOKEN = "fixture-fly-token-do-not-store-4c81a2"
 AUTH = "Basic " + base64.b64encode(("x:" + TOKEN).encode()).decode()
+DOCKER_AUTH = base64.b64encode(("x:" + TOKEN).encode()).decode()
 STORE_PATH = re.compile(r"^/nix/store/([0-9abcdfghijklmnpqrsvwxyz]{32})-[^/]+$")
 
 STUB_PUBLISHER = """
@@ -86,6 +87,75 @@ if gate:
 if os.environ.get("FLY_TEST_PUSH_FAIL"):
     print("stub nix2container: simulated push failure", file=sys.stderr)
     raise SystemExit(9)
+body = json.dumps(
+    {
+        "schemaVersion": 2,
+        "mediaType": "application/vnd.oci.image.manifest.v1+json",
+        "reference": reference,
+    }
+).encode("utf-8")
+(Path(os.environ["FLY_TEST_REGISTRY_DIR"]) / (app + "@@" + tag + ".json")).write_bytes(body)
+"""
+
+
+STUB_SKOPEO = """
+import json
+import os
+from pathlib import Path
+import stat
+import sys
+
+raw_args = sys.argv[1:]
+tls_verify_disabled = "--dest-tls-verify=false" in raw_args
+args = [arg for arg in raw_args if arg != "--dest-tls-verify=false"]
+expected = (
+    len(args) == 11
+    and args[0] == "--policy"
+    and args[2] == "--override-os"
+    and args[4] == "--override-arch"
+    and args[6] == "copy"
+    and args[7] == "--authfile"
+)
+if not expected:
+    print("stub skopeo: unexpected arguments " + repr(args), file=sys.stderr)
+    raise SystemExit(64)
+policy, os_name, arch, authfile, source, destination = (
+    args[1], args[3], args[5], args[8], args[9], args[10]
+)
+if os_name != "linux" or arch != "arm64":
+    print("stub skopeo: wrong platform selection", file=sys.stderr)
+    raise SystemExit(65)
+if not source.startswith("oci-archive:") or not destination.startswith("docker://"):
+    print("stub skopeo: wrong transports", file=sys.stderr)
+    raise SystemExit(66)
+archive = source[len("oci-archive:"):]
+if not os.path.isfile(archive):
+    print("stub skopeo: archive is not realized", file=sys.stderr)
+    raise SystemExit(67)
+policy_path = Path(policy)
+auth_path = Path(authfile)
+auth_document = json.loads(auth_path.read_text(encoding="utf-8"))
+auth = auth_document["auths"][next(iter(auth_document["auths"]))]["auth"]
+entry = {
+    "args": args,
+    "tls_verify_disabled": tls_verify_disabled,
+    "archive": archive,
+    "reference": destination,
+    "policy": str(policy_path),
+    "policy_text": policy_path.read_text(encoding="utf-8"),
+    "authfile": str(auth_path),
+    "authfile_mode": stat.S_IMODE(auth_path.stat().st_mode),
+    "auth": auth,
+    "token_in_environment": "FLY_API_TOKEN" in os.environ,
+}
+with open(os.environ["FLY_TEST_SKOPEO_LOG"], "a", encoding="utf-8") as log:
+    log.write(json.dumps(entry) + "\\n")
+if os.environ.get("FLY_TEST_PUSH_FAIL"):
+    print("stub skopeo: simulated push failure", file=sys.stderr)
+    raise SystemExit(9)
+reference = destination[len("docker://"):]
+_, _, remainder = reference.partition("/")
+app, _, tag = remainder.partition(":")
 body = json.dumps(
     {
         "schemaVersion": 2,
@@ -191,6 +261,7 @@ class FlyPublishTests(unittest.TestCase):
 
         cls.temp = tempfile.TemporaryDirectory(prefix="fly-publish-package-")
         cls.package = cls._build_package(cls.host)
+        cls.skopeo_package = cls._build_skopeo_package(cls.host)
         cls.unreachable = cls._build_package("127.0.0.1:1")
 
         cls.archive = cls._build_archive("fly-test-archive")
@@ -234,6 +305,32 @@ class FlyPublishTests(unittest.TestCase):
           import {PUBLISH_SCRIPT} {{
             inherit pkgs;
             nixSnapshotter = snapshotter;
+            publishBackend = "nix2container";
+            registryScheme = "http";
+            registryHost = {json.dumps(host)};
+          }}
+        """
+        return Path(cls._run_nix(expression)) / "bin/fly-app-publish"
+
+    @classmethod
+    def _build_skopeo_package(cls, host):
+        expression = f"""
+          let
+            flake = builtins.getFlake "path:{FIXTURE}";
+            pkgs = import flake.inputs.nixpkgs {{ system = builtins.currentSystem; }};
+            stubPy = pkgs.writeText "stub-skopeo.py" {json.dumps(STUB_SKOPEO)};
+            stub = pkgs.writeShellScriptBin "skopeo" ''
+              exec ${{pkgs.python3}}/bin/python3 "${{stubPy}}" "$@"
+            '';
+            policy = pkgs.writeText "skopeo-policy.json" ''
+              {{"default": [{{"type": "insecureAcceptAnything"}}]}}
+            '';
+          in
+          import {PUBLISH_SCRIPT} {{
+            inherit pkgs;
+            publishBackend = "skopeo";
+            skopeo = stub;
+            skopeoPolicy = policy;
             registryScheme = "http";
             registryHost = {json.dumps(host)};
           }}
@@ -361,6 +458,85 @@ class FlyPublishTests(unittest.TestCase):
 
     def _lock_file(self, app="fly-alpha"):
         return self.root / "state" / (app + ".lock")
+
+    def _skopeo_invoke(self, *, extra_env=None):
+        log = self.root / "skopeo.log"
+        environment = self._environment(
+            extra_env={"FLY_TEST_SKOPEO_LOG": str(log), **(extra_env or {})}
+        )
+        result = subprocess.run(
+            [
+                str(self.skopeo_package),
+                "--spec",
+                str(self._spec(self._derivation_spec(), "skopeo-spec.json")),
+            ],
+            env=environment,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        entries = (
+            [
+                json.loads(line)
+                for line in log.read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            if log.exists()
+            else []
+        )
+        return result, entries
+
+    def test_skopeo_transport_reads_the_final_archive_reuses_it_and_refuses_republish(self):
+        result, entries = self._skopeo_invoke()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(entries), 1)
+        entry = entries[0]
+        self.assertEqual(entry["args"][0], "--policy")
+        self.assertEqual(
+            entry["args"][2:6],
+            ["--override-os", "linux", "--override-arch", "arm64"],
+        )
+        self.assertEqual(entry["args"][6:8], ["copy", "--authfile"])
+        self.assertTrue(entry["tls_verify_disabled"])
+        self.assertEqual(entry["args"][9], "oci-archive:" + str(self.archive))
+        self.assertEqual(
+            entry["reference"],
+            f"docker://{self.host}/fly-alpha:{self._tag()}",
+        )
+        self.assertEqual(entry["archive"], str(self.archive))
+        self.assertIn("insecureAcceptAnything", entry["policy_text"])
+        self.assertEqual(entry["auth"], DOCKER_AUTH)
+        self.assertEqual(entry["authfile_mode"], 0o600)
+        self.assertFalse(entry["token_in_environment"])
+        self.assertNotIn(TOKEN, json.dumps(entry))
+        state = self._state()
+        self.assertEqual(
+            state["images"][self._identity()]["digest"],
+            "sha256:"
+            + hashlib.sha256(
+                self.state.read_manifest("fly-alpha", self._tag())
+            ).hexdigest(),
+        )
+
+        result, entries = self._skopeo_invoke()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(entries), 1, "unchanged image must not be republished")
+        self.assertIn("unchanged", result.stderr)
+
+        manifest = self.state.manifest_file("fly-alpha", self._tag())
+        original = manifest.read_bytes()
+        manifest.unlink()
+        result, entries = self._skopeo_invoke()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("refusing to republish", result.stderr)
+        self.assertEqual(len(entries), 1)
+
+        manifest.write_bytes(original)
+        manifest.write_bytes(original + b" ")
+        result, entries = self._skopeo_invoke()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("does not match the recorded publication digest", result.stderr)
+        self.assertEqual(len(entries), 1)
 
     def _completed(self, process):
         stdout, stderr = process.communicate(timeout=120)

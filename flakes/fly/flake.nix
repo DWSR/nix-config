@@ -17,14 +17,52 @@
       ...
     }:
     let
-      system = "aarch64-linux";
-      pkgs = import nixpkgs { inherit system; };
+      inherit (nixpkgs) lib;
+      systems = [
+        "aarch64-darwin"
+        "aarch64-linux"
+      ];
+      imageSystem = "aarch64-linux";
       imagePkgs = import nixpkgs {
-        inherit system;
+        system = imageSystem;
         overlays = [ nix-snapshotter.overlays.default ];
       };
-      publisher = imagePkgs.callPackage ./scripts/fly-app-publish.nix { };
-      reconciler = imagePkgs.callPackage ./scripts/fly-app-reconcile.nix { };
+      perSystem =
+        system:
+        let
+          pkgs = import nixpkgs { inherit system; };
+          # The launcher, publisher, and reconciler run on the deploy host.
+          # Linux keeps the pinned snapshotter overlay for its nix2container
+          # push transport; Darwin uses native Bash/Python/coreutils/flyctl
+          # and skopeo. Image derivations still target aarch64-linux.
+          deployPkgs = if system == imageSystem then imagePkgs else pkgs;
+          deploy = deployPkgs.callPackage ./scripts/fly-app-deploy.nix {
+            publisher = deployPkgs.callPackage ./scripts/fly-app-publish.nix { };
+            reconciler = deployPkgs.callPackage ./scripts/fly-app-reconcile.nix { };
+          };
+          checks =
+            if system == imageSystem then
+              {
+                fly-app-module = import ./tests/module.test.nix { inherit pkgs; };
+                fly-app-image = import ./tests/image.test.nix {
+                  pkgs = imagePkgs;
+                  nixSnapshotter = imagePkgs.nix-snapshotter;
+                };
+                # Small area-local consumer with its own locked graph. Root also
+                # evaluates its public consumer fixture; both share the assertion
+                # function under tests/consumer rather than each other's lock.
+                fly-app-consumer =
+                  ((import ./tests/consumer/flake.nix).outputs { fly = self; }).checks.${system}.fly-app-consumer;
+              }
+            else
+              { };
+        in
+        {
+          packages = {
+            fly-app-deploy = deploy;
+          };
+          inherit checks;
+        };
     in
     {
       lib = {
@@ -33,21 +71,8 @@
         mkFlyApps = import ./lib/fly-apps.nix;
       };
 
-      packages.${system}.fly-app-deploy = imagePkgs.callPackage ./scripts/fly-app-deploy.nix {
-        inherit publisher reconciler;
-      };
+      packages = lib.genAttrs systems (system: (perSystem system).packages);
 
-      checks.${system} = {
-        fly-app-module = import ./tests/module.test.nix { inherit pkgs; };
-        fly-app-image = import ./tests/image.test.nix {
-          pkgs = imagePkgs;
-          nixSnapshotter = imagePkgs.nix-snapshotter;
-        };
-        # Small area-local consumer with its own locked graph. Root also
-        # evaluates its public consumer fixture; both share the assertion
-        # function under tests/consumer rather than each other's lock.
-        fly-app-consumer =
-          ((import ./tests/consumer/flake.nix).outputs { fly = self; }).checks.${system}.fly-app-consumer;
-      };
+      checks = lib.genAttrs systems (system: (perSystem system).checks);
     };
 }

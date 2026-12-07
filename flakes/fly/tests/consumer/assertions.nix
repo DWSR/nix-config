@@ -7,6 +7,7 @@
 {
   lib,
   pkgs,
+  deployPkgs ? pkgs,
   mkFlyApps,
   flyAppModule,
   mkFlyAppImage,
@@ -21,7 +22,7 @@ let
   mkApps =
     deployProgram: modules:
     mkFlyApps {
-      inherit lib pkgs;
+      inherit lib pkgs deployPkgs;
       appModules = modules;
       inherit deployProgram;
     };

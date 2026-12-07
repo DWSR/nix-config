@@ -362,6 +362,24 @@ let
   alphaProgram = apps.deploy-alpha.program;
   betaProgram = apps.deploy-beta.program;
 
+  # The declaration package set must not write the launcher or specification.
+  # A deploy package set with a throwing writeText proves the generator uses
+  # deployPkgs for both, while direct module consumers keep the pkgs default.
+  deployPkgsSeparation =
+    let
+      detached = import generatorPath {
+        inherit lib deployProgram;
+        pkgs = {
+          writeText = _name: _text: throw "declaration writeText must not write the spec";
+        };
+        deployPkgs = pkgs;
+        appModules = {
+          inherit (generatorApps) alpha;
+        };
+      };
+    in
+    builtins.deepSeq detached.deploy-alpha.program true;
+
   # A broken declaration in one app must not make another app's command look
   # successful.
   mixedApps = mkApps {
@@ -539,6 +557,8 @@ assert lib.assertMsg (
 assert lib.assertMsg (
   apps.deploy-alpha.type == "app" && apps.deploy-beta.type == "app"
 ) "each generated fly-app output must have flake app type.";
+assert lib.assertMsg deployPkgsSeparation
+  "the generator must use deployPkgs for the launcher and specification.";
 assert lib.assertMsg (
   alphaProgram != betaProgram && alphaSpec != betaSpec
 ) "each generated fly-app output must carry its own specification.";

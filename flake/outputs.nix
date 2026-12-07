@@ -200,13 +200,15 @@ in
       };
     }
     # Declared Fly apps (spec nix-module-for-fly-io-app): each entry in
-    # `fly-apps/` becomes a `deploy-<name>` flake app backed by the Linux
-    # deployment runtime. The generator asserts a Linux package set, so
-    # the apps stay absent on the Darwin systems.
-    // pkgs.lib.optionalAttrs (system == "aarch64-linux") (
+    # `fly-apps/` becomes a `deploy-<name>` flake app backed by the
+    # deployment runtime for the caller's ARM host. The app specification
+    # and launcher use this host-native package set; derivation-backed
+    # images remain aarch64-linux artifacts.
+    // pkgs.lib.optionalAttrs (system == "aarch64-linux" || system == "aarch64-darwin") (
       outputs.lib.mkFlyApps {
         inherit pkgs;
         inherit (pkgs) lib;
+        deployPkgs = pkgs;
         appModules = import ../fly-apps;
         deployProgram = self.packages.${system}.fly-app-deploy;
       }
@@ -939,6 +941,20 @@ in
               touch "$out"
             '';
       };
+
+      # The consumer fixture consumes the repository's public `lib` and
+      # `packages.<system>.fly-app-deploy` outputs, exactly as an external
+      # flake would. Evaluating its `outputs` here keeps `nix flake check`
+      # pure (a `path:` flake reference is unlocked) while still building
+      # the fixture's declared-app selection check. The same fixture emits
+      # an existing-image-only app set on both supported ARM systems, so
+      # the Darwin check needs no Linux image build.
+      flyAppGeneratorCheck =
+        ((import ../tests/fly-app/fixture/flake.nix).outputs {
+          inherit self;
+          inherit (inputs) nixpkgs;
+          repo = self;
+        }).checks.${system}.fly-app-generator;
     in
     # Compose the root check set through the checked merger. The legacy
     # inline block remains the origin `legacy`, so a duplicate between it
@@ -2335,13 +2351,12 @@ in
         linux = pkgs.lib.optionalAttrs (system == "aarch64-linux") {
         /*nixfmt:disable*/
       # Fly app checks (spec nix-module-for-fly-io-app, task 5.4;
-      # Requirements 3.2, 4.1, 4.2, 4.4). The pinned nix-snapshotter
-      # builder and the deployment runtime only exist on Linux, so these
-      # checks stay absent on the Darwin systems instead of claiming a
-      # native Darwin publisher. The module and image entries alias the
-      # Fly area checks under the root pin context; the generator entry
-      # builds the consumer fixture and the deploy entry runs the
-      # deployment suite:
+      # Requirements 3.2, 4.1, 4.2, 4.4). The pinned nix-snapshotter image
+      # builder and the deployment runtime suites stay on aarch64-linux;
+      # the Darwin generator check is composed separately. The module and
+      # image entries alias the Fly area checks under the root pin context;
+      # the generator entry builds the consumer fixture and the deploy entry
+      # runs the deployment suite:
       #   - module: declaration evaluation, option errors, serialization,
       #     and token-free output isolation
       #     (flakes/fly/tests/module.test.nix);
@@ -2361,17 +2376,7 @@ in
 
       fly-app-image = inputs.area-fly.checks.${system}.fly-app-image;
 
-      # The consumer fixture consumes the repository's public `lib` and
-      # `packages.<system>.fly-app-deploy` outputs, exactly as an external
-      # flake would. Evaluating its `outputs` here keeps `nix flake check`
-      # pure (a `path:` flake reference is unlocked) while still building
-      # the fixture's two-app selection check.
-      fly-app-generator =
-        ((import ../tests/fly-app/fixture/flake.nix).outputs {
-          inherit self;
-          inherit (inputs) nixpkgs;
-          repo = self;
-        }).checks.${system}.fly-app-generator;
+      fly-app-generator = flyAppGeneratorCheck;
 
       # Deployment runtime suite (spec nix-module-for-fly-io-app, Tasks
       # 5.2/5.3 wired by task 5.4; Requirements 1.3, 1.4, 2.1-2.4, 3.1,
@@ -2480,6 +2485,12 @@ in
           roleNames = pkgs.lib.attrNames declaration.roles;
         };
         /*nixfmt:enable*/
+        };
+        # Native Fly app coverage on the deploy host. The generator and the
+        # named app programs run against the Darwin package set; only the
+        # derivation-backed image fixture needs an ARM Linux builder.
+        fly-darwin = pkgs.lib.optionalAttrs (system == "aarch64-darwin") {
+          fly-app-generator = flyAppGeneratorCheck;
         };
       };
     }
@@ -2650,9 +2661,13 @@ in
   # this package reads the runtime `FLY_API_TOKEN` and orchestrates the
   # publisher and reconciler. The Fly area owns the runtime; root re-exports
   # the package so the app generator and downstream consumers keep their
-  # existing selector. The pinned nix-snapshotter overlay supplies the
-  # publisher's `nix2container`; no token is part of the derivation.
+  # existing selector. The deploy host is native: Linux keeps the pinned
+  # nix-snapshotter `nix2container` push transport, while Darwin uses its
+  # native toolchain plus skopeo. Image derivations still target
+  # aarch64-linux; no token is part of the derivation.
   packages.aarch64-linux.fly-app-deploy = inputs.area-fly.packages.aarch64-linux.fly-app-deploy;
+
+  packages.aarch64-darwin.fly-app-deploy = inputs.area-fly.packages.aarch64-darwin.fly-app-deploy;
 
   darwinConfigurations = {
     "Brandons-MacBook-Pro" = inputs.darwin.lib.darwinSystem {

@@ -436,6 +436,7 @@ function deployPackageExpression(registryHost, reconcilerBindings) {
       publisher = import ${publishScript} {
         inherit pkgs;
         nixSnapshotter = snapshotter;
+        publishBackend = "nix2container";
         registryScheme = "http";
         registryHost = ${nixLiteral(registryHost)};
       };

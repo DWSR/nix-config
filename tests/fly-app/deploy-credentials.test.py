@@ -45,6 +45,7 @@ record = {
     "payload": payload,
     "token_present": "FLY_API_TOKEN" in os.environ,
     "docker_config": os.environ.get("DOCKER_CONFIG"),
+    "state_dir": os.environ.get("FLY_APP_STATE_DIR"),
 }
 Path(os.environ["FLY_TEST_PUBLISH_LOG"]).write_text(
     json.dumps(record), encoding="utf-8"
@@ -359,6 +360,7 @@ class FlyDeployOrchestrationTests(unittest.TestCase):
     def _environment(self, **overrides):
         env = os.environ.copy()
         env.pop("FLY_API_TOKEN", None)
+        env.pop("FLY_APP_STATE_DIR", None)
         env.update(
             {
                 "FLY_API_TOKEN": TOKEN,
@@ -415,6 +417,36 @@ class FlyDeployOrchestrationTests(unittest.TestCase):
         self.assertTrue(reconcile["token_present"])
         self.assertFalse(Path(reconcile["images_path"]).exists())
         self.assertEqual(list(self.root.glob("fly-app-deploy.*")), [])
+
+    def test_publication_state_location_follows_the_caller_before_isolated_home(self):
+        caller_home = self.root / "caller-home"
+        caller_home.mkdir()
+        xdg_state = self.root / "caller-xdg-state"
+
+        result = self._invoke(HOME=str(caller_home), XDG_STATE_HOME=str(xdg_state))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        publish = json.loads(self.publish_log.read_text(encoding="utf-8"))
+        self.assertEqual(publish["state_dir"], str(xdg_state / "fly-app"))
+        self.assertTrue(publish["docker_config"])
+        self.assertNotEqual(
+            publish["state_dir"],
+            str(Path(publish["docker_config"]).parent / "home/.local/state/fly-app"),
+        )
+
+        result = self._invoke(HOME=str(caller_home), XDG_STATE_HOME="")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        publish = json.loads(self.publish_log.read_text(encoding="utf-8"))
+        self.assertEqual(
+            publish["state_dir"], str(caller_home / ".local/state/fly-app")
+        )
+
+        explicit = self.root / "explicit-state"
+        result = self._invoke(
+            HOME=str(caller_home), FLY_APP_STATE_DIR=str(explicit)
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        publish = json.loads(self.publish_log.read_text(encoding="utf-8"))
+        self.assertEqual(publish["state_dir"], str(explicit))
 
     def test_publisher_failure_propagates_status_without_running_the_reconciler(self):
         result = self._invoke(FLY_TEST_PUBLISH_STATUS="23")
