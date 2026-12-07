@@ -24,6 +24,12 @@ SCHEMA_VERSION = 1
 MAX_PLAN_BYTES = 60_000
 ZERO_SHA = "0" * 40
 LANES = ("root", "excluded", "lima-config", "fly-shell")
+ROOT_SYSTEMS = ("aarch64-darwin", "aarch64-linux")
+DEFAULT_ROOT_SYSTEM = "aarch64-darwin"
+
+
+def root_system(entry):
+    return entry.get("system", DEFAULT_ROOT_SYSTEM)
 
 
 def load_json(path):
@@ -59,8 +65,9 @@ def validate_inventory(inventory, system="aarch64-darwin"):
         return ["root check inventory is not an object"]
     if inventory.get("schemaVersion") != SCHEMA_VERSION:
         failures.append("root check inventory schemaVersion must be %d" % SCHEMA_VERSION)
-    if inventory.get("system") != system:
-        failures.append("root check inventory system must be %s" % system)
+    if inventory.get("system") not in ROOT_SYSTEMS:
+        failures.append("root check inventory system must be one of %s"
+                        % ", ".join(ROOT_SYSTEMS))
     if not isinstance(inventory.get("buildFilter"), str) or not inventory.get("buildFilter"):
         failures.append("root check inventory buildFilter must be a nonempty string")
     else:
@@ -90,9 +97,21 @@ def validate_inventory(inventory, system="aarch64-darwin"):
         triggers = entry.get("triggers")
         if lane == "root" and (not isinstance(triggers, list) or not triggers):
             failures.append("root selector '%s' has no triggers" % name)
+        if lane == "root" and root_system(entry) not in ROOT_SYSTEMS:
+            failures.append("root selector '%s' has invalid system %r"
+                            % (name, root_system(entry)))
         if lane in ("excluded", "lima-config", "fly-shell"):
             if not isinstance(entry.get("reason"), str) or not entry["reason"]:
                 failures.append("selector '%s' has no reason" % name)
+    ignored = inventory.get("linuxIgnored")
+    if not isinstance(ignored, dict):
+        failures.append("root check inventory linuxIgnored must be an object")
+    else:
+        for name, reason in sorted(ignored.items()):
+            if not isinstance(name, str) or not name:
+                failures.append("root check inventory linuxIgnored has an empty name")
+            if not isinstance(reason, str) or not reason:
+                failures.append("linuxIgnored check '%s' has no reason" % name)
     lanes = inventory.get("lanes")
     if not isinstance(lanes, dict):
         failures.append("root check inventory lanes must be an object")
@@ -479,9 +498,24 @@ def blocked_plan(failures):
     return {"schemaVersion": SCHEMA_VERSION, "status": "fail", "failures": failures}
 
 
-def full_plan(report, inventory, mode, reason, paths):
+def root_lists(inventory, names=None):
     selectors = inventory["selectors"]
-    root = sorted(name for name, entry in selectors.items() if entry["lane"] == "root")
+    candidates = selectors.keys() if names is None else names
+    darwin, linux = [], []
+    for name in sorted(candidates):
+        entry = selectors.get(name)
+        if not isinstance(entry, dict) or entry.get("lane") != "root":
+            continue
+        system = root_system(entry)
+        if system == "aarch64-linux":
+            linux.append(name)
+        elif system == "aarch64-darwin":
+            darwin.append(name)
+    return darwin, linux
+
+
+def full_plan(report, inventory, mode, reason, paths):
+    root, root_linux = root_lists(inventory)
     rows = report["include"]
     areas = sorted({row["area"] for row in rows})
     return {
@@ -495,6 +529,9 @@ def full_plan(report, inventory, mode, reason, paths):
         "areaChecks": bool(rows),
         "rootMode": "full",
         "rootSelectors": root,
+        "rootSelectorsLinux": root_linux,
+        "rootDarwin": bool(root),
+        "rootLinux": bool(root_linux),
         "limaConfig": True,
         "flyShell": True,
         "rowCount": len(rows),
@@ -521,7 +558,7 @@ def scoped_plan(report, inventory, dag, paths, reason):
         filtered, policy["conditional"], paths)
     static_omissions = [entry for entry in policy["omissions"]
                         if entry.get("area") in selected]
-    root = sorted(root_names)
+    root, root_linux = root_lists(inventory, root_names)
     return {
         "schemaVersion": SCHEMA_VERSION,
         "status": "pass",
@@ -532,8 +569,11 @@ def scoped_plan(report, inventory, dag, paths, reason):
                   "selected": sorted(selected)},
         "matrix": {"include": filtered},
         "areaChecks": bool(filtered),
-        "rootMode": "scoped" if root else "none",
+        "rootMode": "scoped" if (root or root_linux) else "none",
         "rootSelectors": root,
+        "rootSelectorsLinux": root_linux,
+        "rootDarwin": bool(root),
+        "rootLinux": bool(root_linux),
         "limaConfig": "lima-config" in lanes,
         "flyShell": "fly-shell" in lanes,
         "rowCount": len(filtered),
@@ -566,7 +606,9 @@ def plan(args):
             "reason": payload.get("reason", "Nix work is disabled"),
             "paths": [], "areas": {"direct": [], "dependents": [], "selected": []},
             "matrix": {"include": []}, "areaChecks": False, "rootMode": "none",
-            "rootSelectors": [], "limaConfig": False, "flyShell": False,
+            "rootSelectors": [], "rootSelectorsLinux": [],
+            "rootDarwin": False, "rootLinux": False,
+            "limaConfig": False, "flyShell": False,
             "rowCount": 0, "omissions": [], "fallback": None,
         }
     elif requested == "full":
@@ -592,6 +634,10 @@ def plan(args):
             write_output(handle, "root-mode", result["rootMode"])
             write_output(handle, "root-selectors",
                          json.dumps(result["rootSelectors"], separators=(",", ":")))
+            write_output(handle, "root-selectors-linux",
+                         json.dumps(result["rootSelectorsLinux"], separators=(",", ":")))
+            write_output(handle, "root-darwin", str(result["rootDarwin"]).lower())
+            write_output(handle, "root-linux", str(result["rootLinux"]).lower())
             write_output(handle, "lima-config", str(result["limaConfig"]).lower())
             write_output(handle, "fly-shell", str(result["flyShell"]).lower())
     if args.output:
@@ -626,10 +672,14 @@ def summary_lines(payload, result, inventory):
         result["rowCount"],
         ", ".join("%s/%s" % (row["area"], row["system"]) for row in result["matrix"]["include"])
         or "none"))
-    lines.append("- Root mode: `%s` (%d selectors)" % (
-        result["rootMode"], len(result["rootSelectors"])))
+    lines.append("- Root mode: `%s` (%d Darwin, %d Linux selectors)" % (
+        result["rootMode"], len(result["rootSelectors"]),
+        len(result.get("rootSelectorsLinux", []))))
     if result["rootSelectors"]:
-        lines.append("- Root selectors: %s" % ", ".join(result["rootSelectors"]))
+        lines.append("- Darwin root selectors: %s" % ", ".join(result["rootSelectors"]))
+    if result.get("rootSelectorsLinux"):
+        lines.append("- Linux root selectors: %s"
+                     % ", ".join(result["rootSelectorsLinux"]))
     lines.append("- Dedicated lanes: %s" % (", ".join(
         lane for lane, enabled in (("lima-config", result["limaConfig"]),
                                    ("fly-shell", result["flyShell"])) if enabled) or "none"))
@@ -659,10 +709,21 @@ def check_inventory(args):
         live = []
     selectors = inventory.get("selectors", {}) if isinstance(inventory, dict) else {}
     live_set = set(live)
-    for name in sorted(live_set - set(selectors)):
+    ignored = set()
+    if args.system == "aarch64-linux":
+        ignored = set(inventory.get("linuxIgnored", {}))
+        for name in sorted(ignored - live_set):
+            failures.append("linuxIgnored check '%s' is not live on aarch64-linux" % name)
+    for name in sorted((live_set - set(selectors)) - ignored):
         failures.append("live check '%s' is missing from the root check inventory" % name)
-    for name in sorted(set(selectors) - live_set):
-        failures.append("inventory selector '%s' is not a live check" % name)
+    target = {
+        name for name, entry in selectors.items()
+        if isinstance(entry, dict) and entry.get("lane") == "root"
+        and root_system(entry) == args.system
+    }
+    for name in sorted(target - live_set):
+        failures.append("inventory selector '%s' is not live on %s"
+                        % (name, args.system))
     try:
         build_filter = re.compile(inventory.get("buildFilter", "$^"))
     except (re.error, TypeError):

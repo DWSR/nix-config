@@ -672,25 +672,35 @@ class InventoryCrossCheckTests(unittest.TestCase):
         for lane in ("lima-config", "fly-shell"):
             self.assertTrue(inventory["lanes"][lane]["triggers"])
         pattern = re.compile(inventory["buildFilter"])
-        root = []
+        root = {}
         for name, entry in inventory["selectors"].items():
             self.assertTrue(entry["owner"], name)
             if entry["lane"] == "root":
-                root.append(name)
+                root[name] = entry.get("system", "aarch64-darwin")
                 self.assertFalse(pattern.match(name), name)
                 self.assertTrue(entry["triggers"], name)
             else:
                 self.assertTrue(entry["reason"], name)
                 self.assertTrue(pattern.match(name), name)
         self.assertEqual(len(root), 65)
+        self.assertEqual(sum(1 for system in root.values()
+                             if system == "aarch64-darwin"), 57)
+        self.assertEqual(sum(1 for system in root.values()
+                             if system == "aarch64-linux"), 8)
+        self.assertIn("dependency-cooldown", root)
+        self.assertEqual(root["dependency-cooldown"], "aarch64-linux")
+        self.assertEqual(root["nixvim-config"], "aarch64-darwin")
+        self.assertIn("fly-app-generator", inventory["linuxIgnored"])
+        self.assertIn("litellm-db-init", inventory["linuxIgnored"])
+        self.assertIn("postgres-scratch", inventory["linuxIgnored"])
         self.assertIn("sqlite-backup-verify-wiring", root)
         self.assertIn("nixvim-config", root)
         self.assertIn("sops-single-file-per-config", root)
         self.assertIn("sops-store-closure", root)
         self.assertNotIn("lima-vm-config-validate", root)
-        # The full-mode build expression and the inventory filter must stay
-        # byte-identical, so full mode covers the captured build set.
-        self.assertIn(inventory["buildFilter"], CI.read_text())
+        # The full build uses the inventory-filtered selector list instead of
+        # a second regex, so a migrated check cannot reappear on macOS.
+        self.assertIn("root-selectors", CI.read_text())
 
     def test_check_inventory_fails_by_name_on_drift(self):
         inventory = load(ROOT_CHECKS)
@@ -712,13 +722,41 @@ class InventoryCrossCheckTests(unittest.TestCase):
             self.assertNotEqual(missing.returncode, 0)
             self.assertIn("ghost-check", missing.stderr)
 
-            live_path.write_text(json.dumps(live[:-1]))
+            missing_darwin = [name for name in live if name != "nixvim-config"]
+            live_path.write_text(json.dumps(missing_darwin))
             extra = subprocess.run(
                 [sys.executable, str(PLAN_SCRIPT), "check-inventory",
                  "--inventory", str(ROOT_CHECKS), "--live", str(live_path)],
                 capture_output=True, text=True)
             self.assertNotEqual(extra.returncode, 0)
-            self.assertIn(live[-1], extra.stderr)
+            self.assertIn("nixvim-config", extra.stderr)
+
+            live_linux = sorted(set(live) | set(inventory["linuxIgnored"]))
+            missing_linux = [name for name in live_linux if name != "dependency-cooldown"]
+            live_path.write_text(json.dumps(missing_linux))
+            live_path.with_name("darwin.json").write_text(json.dumps(
+                [name for name in live if name != "dependency-cooldown"]))
+            darwin_view = subprocess.run(
+                [sys.executable, str(PLAN_SCRIPT), "check-inventory",
+                 "--inventory", str(ROOT_CHECKS), "--live",
+                 str(live_path.with_name("darwin.json"))],
+                capture_output=True, text=True)
+            self.assertEqual(darwin_view.returncode, 0, darwin_view.stderr)
+            linux_view = subprocess.run(
+                [sys.executable, str(PLAN_SCRIPT), "check-inventory",
+                 "--inventory", str(ROOT_CHECKS), "--system", "aarch64-linux",
+                 "--live", str(live_path)],
+                capture_output=True, text=True)
+            self.assertNotEqual(linux_view.returncode, 0)
+            self.assertIn("dependency-cooldown", linux_view.stderr)
+
+            live_path.with_name("linux.json").write_text(json.dumps(live_linux))
+            complete_linux = subprocess.run(
+                [sys.executable, str(PLAN_SCRIPT), "check-inventory",
+                 "--inventory", str(ROOT_CHECKS), "--system", "aarch64-linux",
+                 "--live", str(live_path.with_name("linux.json"))],
+                capture_output=True, text=True)
+            self.assertEqual(complete_linux.returncode, 0, complete_linux.stderr)
 
     def test_area_inventories_match_workflow_and_root_scope(self):
         checks, dag = workflow_area_inventory(CI.read_text())
@@ -1010,10 +1048,8 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("github/codeql-action/analyze@v4.39.5", self.text)
         self.assertIn("if: github.event_name == 'push'", self.text)
         self.assertIn("nix flake check --no-build --show-trace --keep-going", self.text)
-        self.assertIn(
-            "^(opencode|agentmemory-opencode|lima-vm-config-validate|fabro-workflows-validate|formatting|pre-commit-check).*",
-            self.text,
-        )
+        self.assertIn("flake-check-linux:", self.text)
+        self.assertIn("root-selectors-linux", self.text)
         self.assertIn("build-users-group =", self.text)
         lima = self.text.split("\n  lima-config:\n", 1)[1].split("\n  scope-matrix:\n", 1)[0]
         self.assertNotIn("build-users-group", lima)
@@ -1125,13 +1161,16 @@ class WorkflowContractTests(unittest.TestCase):
         }
 
     def scope(self, root_mode="full", area=True, lima=True, fly=True,
-              root_selectors=("nixvim-config",)):
+              root_selectors=("nixvim-config",), linux_selectors=()):
         include = [{"area": "nixvim", "system": "aarch64-darwin"}] if area else []
         return {
             "matrix": json.dumps({"include": include}),
             "area-checks": str(area).lower(),
             "root-mode": root_mode,
             "root-selectors": json.dumps(list(root_selectors)),
+            "root-selectors-linux": json.dumps(list(linux_selectors)),
+            "root-darwin": str(bool(root_selectors)).lower(),
+            "root-linux": str(bool(linux_selectors)).lower(),
             "lima-config": str(lima).lower(),
             "fly-shell": str(fly).lower(),
         }
@@ -1140,8 +1179,8 @@ class WorkflowContractTests(unittest.TestCase):
         plan = planned or self.planned()
         needs = {"dispatch": {"result": "success", "outputs": plan}}
         for job in ("commit-count", "size", "analyze", "prek", "gitleaks",
-                    "flake-check", "lima-config", "scope-matrix", "area-checks",
-                    "fly-shell"):
+                    "flake-check", "flake-check-linux", "lima-config",
+                    "scope-matrix", "area-checks", "fly-shell"):
             needs[job] = {"result": results.get(job, "skipped"), "outputs": {}}
         if plan.get("nix-mode") in ("scoped", "full"):
             needs["scope-matrix"]["outputs"] = scope or self.scope()
@@ -1150,9 +1189,11 @@ class WorkflowContractTests(unittest.TestCase):
     def test_shard_failure_propagates_to_the_required_result(self):
         results = {job: "success" for job in (
             "commit-count", "size", "analyze", "prek", "gitleaks", "flake-check",
-            "lima-config", "scope-matrix", "area-checks", "fly-shell")}
+            "flake-check-linux", "lima-config", "scope-matrix", "area-checks",
+            "fly-shell")}
         self.assertEqual(self.aggregate(self.needs(results)).returncode, 0)
-        for job in ("scope-matrix", "area-checks", "fly-shell", "flake-check"):
+        for job in ("scope-matrix", "area-checks", "fly-shell", "flake-check",
+                    "flake-check-linux"):
             result = self.aggregate(self.needs(dict(results, **{job: "failure"})))
             self.assertNotEqual(result.returncode, 0, job)
             self.assertIn(job, result.stdout + result.stderr)
@@ -1160,7 +1201,8 @@ class WorkflowContractTests(unittest.TestCase):
     def test_unavailable_shard_cannot_be_skipped_green(self):
         results = {job: "success" for job in (
             "commit-count", "size", "analyze", "prek", "gitleaks", "flake-check",
-            "lima-config", "scope-matrix", "area-checks", "fly-shell")}
+            "flake-check-linux", "lima-config", "scope-matrix", "area-checks",
+            "fly-shell")}
         for missing in ("scope-matrix", "area-checks", "fly-shell", "flake-check",
                         "lima-config"):
             result = self.aggregate(self.needs(dict(results, **{missing: "skipped"})))
@@ -1170,8 +1212,10 @@ class WorkflowContractTests(unittest.TestCase):
     def test_missing_or_invalid_planner_output_fails_the_required_result(self):
         results = {job: "success" for job in (
             "commit-count", "size", "analyze", "prek", "gitleaks", "flake-check",
-            "lima-config", "scope-matrix", "area-checks", "fly-shell")}
+            "flake-check-linux", "lima-config", "scope-matrix", "area-checks",
+            "fly-shell")}
         for key in ("matrix", "area-checks", "root-mode", "root-selectors",
+                    "root-selectors-linux", "root-darwin", "root-linux",
                     "lima-config", "fly-shell"):
             scope = self.scope()
             del scope[key]
@@ -1183,9 +1227,23 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertNotEqual(
             self.aggregate(self.needs(results, scope=broken)).returncode, 0)
 
+    def test_linux_only_root_selector_requires_the_linux_job(self):
+        results = {job: "success" for job in (
+            "commit-count", "size", "analyze", "prek", "gitleaks", "flake-check",
+            "flake-check-linux", "lima-config", "scope-matrix", "area-checks",
+            "fly-shell")}
+        results["flake-check"] = "skipped"
+        scope = self.scope(root_mode="scoped", area=False, lima=False, fly=False,
+                           root_selectors=(), linux_selectors=("dependency-cooldown",))
+        self.assertEqual(self.aggregate(self.needs(results, scope=scope)).returncode, 0)
+        results["flake-check-linux"] = "skipped"
+        self.assertNotEqual(
+            self.aggregate(self.needs(results, scope=scope)).returncode, 0)
+
     def test_unplanned_jobs_may_skip_and_unplanned_failures_still_fail(self):
         skipped = {job: "skipped" for job in (
-            "flake-check", "lima-config", "scope-matrix", "area-checks", "fly-shell")}
+            "flake-check", "flake-check-linux", "lima-config", "scope-matrix",
+            "area-checks", "fly-shell")}
         skipped.update({job: "success" for job in (
             "commit-count", "size", "analyze", "prek", "gitleaks")})
         result = self.aggregate(self.needs(skipped, planned=self.planned("off")))
@@ -1269,12 +1327,21 @@ class PlanTests(unittest.TestCase):
         self.assertNotIn("macos-desktop", selected)
         self.assertEqual(plan["rowCount"], 19)
 
+    def test_dependency_cooldown_plans_only_the_linux_root_job(self):
+        result, plan = self.plan(["tests/dependency-cooldown/cooldown.test.py"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(plan["rootMode"], "scoped")
+        self.assertEqual(plan["rootSelectors"], [])
+        self.assertIn("dependency-cooldown", plan["rootSelectorsLinux"])
+        self.assertFalse(plan["rootDarwin"])
+        self.assertTrue(plan["rootLinux"])
+
     def test_area_local_lock_edit_selects_the_area_closure(self):
         result, plan = self.plan(["flakes/nixvim/flake.lock"])
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual({row["area"] for row in plan["matrix"]["include"]}, {"nixvim"})
         self.assertEqual(plan["rowCount"], 1)
-        self.assertIn("dependency-cooldown", plan["rootSelectors"])
+        self.assertIn("dependency-cooldown", plan["rootSelectorsLinux"])
 
     def test_sdd_omits_the_darwin_area_row_and_keeps_root_checks(self):
         result, plan = self.plan(["flakes/sdd/scripts/kiro-spec/src/main.rs"])
@@ -1567,7 +1634,8 @@ class PlanTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(plan["rowCount"], 22, path)
             self.assertEqual(plan["rootMode"], "full", path)
-            self.assertEqual(len(plan["rootSelectors"]), 65, path)
+            self.assertEqual(len(plan["rootSelectors"]), 57, path)
+            self.assertEqual(len(plan["rootSelectorsLinux"]), 8, path)
             self.assertTrue(plan["limaConfig"])
             self.assertTrue(plan["flyShell"])
 

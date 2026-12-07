@@ -4,15 +4,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-const { nixEvalJson, repoRoot } = require('./helpers');
+const { nixEvalJson, nixpkgsPath, repoRoot } = require('./helpers');
 
 // One bulk evaluation caches both client projections and the deployment table
 // they must agree with. The table supplies the group limits each Fabro record
 // is compared against.
 const clientExpr = `
   let
-    flake = builtins.getFlake (toString ${repoRoot});
-    lib = flake.inputs.nixpkgs.lib;
+    lib = import ${nixpkgsPath}/lib;
     catalog = (import ${repoRoot}/flakes/litellm/catalog.nix { inherit lib; }).catalog;
   in
   {

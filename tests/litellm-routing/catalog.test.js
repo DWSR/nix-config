@@ -3,15 +3,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { nixEvalFailure, nixEvalJson, repoRoot } = require('./helpers');
+const { nixEvalFailure, nixEvalJson, nixpkgsPath, repoRoot } = require('./helpers');
 
 const catalogPath = `${repoRoot}/flakes/litellm/catalog.nix`;
 
 // Fixture tables are deliberately small: providers `p` and `q` disagree only on
 // the field under test, and `chatgpt` exists to exercise provider-token ids.
 const fixturePrelude = `
-  flake = builtins.getFlake (toString ${repoRoot});
-  lib = flake.inputs.nixpkgs.lib;
+  lib = import ${nixpkgsPath}/lib;
   catalog = import ${catalogPath} { inherit lib; };
   p = {
     modelPrefix = "p/";
@@ -67,8 +66,7 @@ function fixtureExpr({
 function realCatalogExpr(attributePath) {
   return `
     let
-      flake = builtins.getFlake (toString ${repoRoot});
-      lib = flake.inputs.nixpkgs.lib;
+      lib = import ${nixpkgsPath}/lib;
       catalog = import ${catalogPath} { inherit lib; };
     in
     catalog.${attributePath}
