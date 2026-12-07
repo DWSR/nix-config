@@ -220,6 +220,29 @@
           }
         }
       }
+    },
+    "omlx": {
+      "checks": {
+        "aarch64-darwin": {
+          "omlx-service": {
+            "run": false,
+            "coverage": "the aarch64-linux area row runs the stub service render fixture natively"
+          },
+          "omlx-package": {
+            "run": false,
+            "triggers": [
+              "flakes/omlx/overlays/omlx/**",
+              "flakes/omlx/pkgs/**",
+              "flakes/omlx/uv.lock",
+              "flakes/omlx/flake.nix",
+              "flakes/omlx/flake.lock",
+              "flakes/packages/**",
+              "flake.lock"
+            ],
+            "coverage": "the Darwin package proof stays for package, upstream source, uv lock, shared pin, and full-plan changes"
+          }
+        }
+      }
     }
   }
 }
