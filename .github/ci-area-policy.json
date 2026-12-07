@@ -8,6 +8,14 @@
           "coverage": "root kiro-spec, kiro-spec-corpus, and kiro-spec-wiring checks cover the Mac package and host/image installation"
         }
       }
+    },
+    "fabro": {
+      "systems": {
+        "aarch64-darwin": {
+          "run": false,
+          "coverage": "root fabro-service and fabro-tailscale-reconcile selectors cover the composed Darwin checks; the aarch64-linux area row runs both suites natively"
+        }
+      }
     }
   }
 }

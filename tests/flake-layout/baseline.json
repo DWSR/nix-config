@@ -127,6 +127,11 @@
         "reason": "The area execution policy omits the SDD Darwin row; the root kiro-spec, kiro-spec-corpus, and kiro-spec-wiring checks cover the Mac package and host/image installation."
       },
       {
+        "checks": [ "fabro-service", "fabro-tailscale-reconcile" ],
+        "systems": [ "aarch64-darwin" ],
+        "reason": "The area execution policy omits the Fabro Darwin row; the identically named root selectors cover the composed Darwin checks and the aarch64-linux area row runs both suites natively."
+      },
+      {
         "checks": [ "agentmemory-opencode-matrix", "opencode-nono-audit-tests", "opencode-nono-audit-validate-check", "opencode-nono-disabled-equiv", "opencode-nono-launch-equiv", "opencode-nono-tests", "opencode-nono-validate-check", "opencode-turn-timestamps-hosts", "opencode-turn-timestamps-package", "opencode-turn-timestamps-tests" ],
         "reason": "Cold OpenCode builds exceed the two-hour flake-check runner budget; the filtered build skips them, so they are neither built nor reported as passed there."
       },

@@ -118,12 +118,17 @@ in
         NIXPKGS_PATH = nixpkgs.outPath;
         HOME_MANAGER_PATH = home-manager.outPath;
         FABRO_SERVICE_RENDER = renderJson;
-        # The negative assertion only needs a read-only evaluator: the
-        # undeclared keychain secret fails before instantiating derivations.
-        FABRO_NIX_STORE = "local?read-only=true";
+        # The negative assertion needs a store it can write to when evaluation
+        # creates a helper path before the module assertion fires. The sandbox
+        # has no daemon or store database, so use a temporary chroot store and
+        # expose the fixture sources through it.
       }
       ''
         export HOME=$(mktemp -d)
+        export FABRO_NIX_STORE="local?root=$HOME/nix-store"
+        for path in "$NIXPKGS_PATH" "$HOME_MANAGER_PATH" "$FABRO_ROOT"; do
+          nix-store --store "$FABRO_NIX_STORE" --add "$path" >/dev/null
+        done
         export NIX_CONFIG="experimental-features = nix-command flakes"
         node --test ${root}/tests/fabro-service/
         touch $out

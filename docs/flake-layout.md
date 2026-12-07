@@ -37,7 +37,7 @@ nix flake check --no-build 'path:.'
 | --- | --- | --- | --- |
 | `agentmemory` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder) | `agentmemory-importer-fixture`, `agentmemory-module-fixture`, `agentmemory-package-fixture` | `nix build --no-link 'path:.?dir=flakes/agentmemory#checks.<system>.<check>'` |
 | `builders` | `aarch64-darwin`; `aarch64-linux` | `builder-roles-fixture`, `lima-vm-fixture` | `nix build --no-link 'path:.?dir=flakes/builders#checks.<system>.<check>'` |
-| `fabro` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `fabro-service`, `fabro-tailscale-reconcile` | `nix build --no-link 'path:.?dir=flakes/fabro#checks.<system>.<check>'` |
+| `fabro` | `aarch64-darwin` (standalone row omitted by the area execution policy; root selectors cover the composed Darwin checks); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `fabro-service`, `fabro-tailscale-reconcile` | `nix build --no-link 'path:.?dir=flakes/fabro#checks.<system>.<check>'` |
 | `fabro-vm` | `aarch64-darwin`; `aarch64-linux` (the iii engine publishes no x86 artifacts) | `boot-image-fixture`, `fabro-service-fixture`, `iii-packages`, `sandbox-loader-fixture`, `sandbox-pin-fixture`, `sandbox-rules-fixture` | `nix build --no-link 'path:.?dir=flakes/fabro-vm#checks.<system>.<check>'` |
 | `fly` | `aarch64-linux` | `fly-app-consumer`, `fly-app-image`, `fly-app-module` | `nix build --no-link 'path:.?dir=flakes/fly#checks.<system>.<check>'` |
 | `home-base` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `git-cache-clone`, `git-cache-clone-package`, `git-clone-isolation`, `git-clone-isolation-package`, `shell-render`, `tailscale-serve-render` | `nix build --no-link 'path:.?dir=flakes/home-base#checks.<system>.<check>'` |
@@ -169,6 +169,11 @@ omits the standalone Darwin row because the root `kiro-spec`,
 `kiro-spec-corpus`, and `kiro-spec-wiring` checks cover the Mac package and
 host/image installation.
 
+The Fabro area keeps its Darwin declaration and checks, but the policy omits
+its standalone Darwin row because the identically named root selectors cover
+the composed Darwin checks and the `aarch64-linux` area row runs both suites
+natively.
+
 ### Known builder blockers
 
 - `x86_64-darwin` is evaluate-only: there is no Intel builder and no
@@ -191,6 +196,10 @@ host/image installation.
   `.github/ci-area-policy.json`; the root `kiro-spec`, `kiro-spec-corpus`, and
   `kiro-spec-wiring` checks cover the Mac package and host/image installation.
   The area still declares Darwin and keeps both checks in the inventory.
+- `fabro`'s standalone `aarch64-darwin` row is omitted by
+  `.github/ci-area-policy.json`; the identically named root selectors cover the
+  composed Darwin checks, and the `aarch64-linux` area row runs both suites
+  natively, including the negative Keychain reference case.
 - `agentmemory-opencode-matrix` is not a pass: the sandboxed check hits the
   nested evaluator/daemon limitation, and AgentMemory 0.9.29 with `iii-sdk`
   0.26.0 fails at `registerTrigger` (package drvPath identical at HEAD).
