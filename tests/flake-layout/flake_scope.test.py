@@ -930,6 +930,16 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
         report = SCOPE.validate_repo(REPO, checks=self.checks, dag=self.dag, policy=policy)
         self.assertEqual(report["status"], "pass", "\n".join(report["failures"]))
 
+    def test_area_policy_routes_portable_builder_roles(self):
+        policy = load(REPO / ".github" / "ci-area-policy.json")
+        darwin = policy["areas"]["builders"]["checks"]["aarch64-darwin"]
+        self.assertFalse(darwin["builder-roles-fixture"]["run"])
+        self.assertTrue(darwin["builder-roles-fixture"]["coverage"])
+        self.assertFalse(darwin["lima-vm-fixture"]["run"])
+        self.assertTrue(darwin["lima-vm-fixture"]["triggers"])
+        report = SCOPE.validate_repo(REPO, checks=self.checks, dag=self.dag, policy=policy)
+        self.assertEqual(report["status"], "pass", "\n".join(report["failures"]))
+
     def test_shared_pins_match_root_and_distinct_leaves_stay_exempt(self):
         root_names = set(SCOPE.direct_inputs(self.root_lock))
         self.assertEqual(set(DISTINCT_PINS), set(SCOPE.DISTINCT_PINS))
