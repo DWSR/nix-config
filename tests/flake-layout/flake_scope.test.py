@@ -858,6 +858,18 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
         self.assertNotIn(("home-base", "aarch64-darwin"), rows)
         self.assertIn(("home-base", "aarch64-linux"), rows)
 
+    def test_area_policy_omits_the_nixvim_darwin_row(self):
+        policy = load(REPO / ".github" / "ci-area-policy.json")
+        self.assertFalse(policy["areas"]["nixvim"]["systems"]["aarch64-darwin"]["run"])
+        self.assertTrue(policy["areas"]["nixvim"]["systems"]["aarch64-darwin"]["coverage"])
+        report = SCOPE.validate_repo(REPO, checks=self.checks, dag=self.dag, policy=policy)
+        self.assertEqual(report["status"], "pass", "\n".join(report["failures"]))
+        matrix = SCOPE.matrix_rows(REPO, checks=self.checks, dag=self.dag, policy=policy)
+        self.assertEqual(matrix["status"], "pass", "\n".join(matrix["failures"]))
+        rows = {(row["area"], row["system"]) for row in matrix["include"]}
+        self.assertNotIn(("nixvim", "aarch64-darwin"), rows)
+        self.assertIn(("nixvim", "aarch64-linux"), rows)
+
     def test_shared_pins_match_root_and_distinct_leaves_stay_exempt(self):
         root_names = set(SCOPE.direct_inputs(self.root_lock))
         self.assertEqual(set(DISTINCT_PINS), set(SCOPE.DISTINCT_PINS))

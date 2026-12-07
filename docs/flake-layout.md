@@ -44,7 +44,7 @@ nix flake check --no-build 'path:.'
 | `litellm` | `aarch64-darwin` (standalone row omitted by the area execution policy; root routing, affinity, and service selectors cover the composed Darwin service); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `litellm-affinity-bridge-fixture`, `litellm-catalog-fixture`, `litellm-gateway-fixture`, `litellm-home-manager-fixture`, `litellm-package-provenance` (the home-manager fixture is omitted on x86_64-darwin and the provenance check is Linux-only) | `nix build --no-link 'path:.?dir=flakes/litellm#checks.<system>.<check>'` |
 | `macos-desktop` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `deskflow-render`, `hammerspoon-annotations`, `hammerspoon-brightness-ac-semantic`, `hammerspoon-caffeinate-semantic`, `hammerspoon-config-semantic`, `hammerspoon-config-semantic-rejects-bogus`, `hammerspoon-deskflow-watchdog-render`, `hammerspoon-deskflow-watchdog-semantic`, `hammerspoon-deskflow-watchdog-tests`, `hammerspoon-keybindings`, `hammerspoon-package`, `hammerspoon-timezone-menubar-semantic`, `hammerspoon-timezone-menubar-tests` (the aarch64-darwin set is full; x86_64-darwin and aarch64-linux run subsets) | `nix build --no-link 'path:.?dir=flakes/macos-desktop#checks.<system>.<check>'` |
 | `mcp` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `github-mcp-server`, `mcp-packages`, `git-mcp-fixture`, `gh-stack-mcp-fixture`, `grep-app-mcp-fixture`, `ast-grep-mcp-fixture`, `mcp-sops-bridge-fixture` (the gh-stack and SOPS-bridge fixtures are Darwin-only; Linux runs the portable subset) | `nix build --no-link 'path:.?dir=flakes/mcp#checks.<system>.<check>'` |
-| `nixvim` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `nixvim-config-fixture`, `nixvim-integration-fixture`, `nixvim-smoke-fixture`, `nixvim-textobjects-keymaps-fixture` | `nix build --no-link 'path:.?dir=flakes/nixvim#checks.<system>.<check>'` |
+| `nixvim` | `aarch64-darwin` (standalone row omitted by the area execution policy; root Nixvim selectors still test the deployed Mac configuration); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `nixvim-config-fixture`, `nixvim-integration-fixture`, `nixvim-smoke-fixture`, `nixvim-textobjects-keymaps-fixture` | `nix build --no-link 'path:.?dir=flakes/nixvim#checks.<system>.<check>'` |
 | `omlx` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `omlx-package`, `omlx-service` (the package proof is aarch64-darwin-only) | `nix build --no-link 'path:.?dir=flakes/omlx#checks.<system>.<check>'` |
 | `opencode` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `opencode-cost-diagnosis-tests`, `opencode-nono-audit-tests`, `opencode-nono-audit-validate-check`, `opencode-nono-fixture`, `opencode-nono-validate-check`, `opencode-turn-timestamps-package`, `opencode-turn-timestamps-tests`, `opencode-web-fixture`, `rtk-opencode-fixture`, `rtk-opencode-validate-check`, `session-compaction-tests`, `subagent-context-budget-tests` (the nono fixture/validate checks are aarch64-darwin-only and the turn-timestamp package runs where the upstream artifact evaluates) | `nix build --no-link 'path:.?dir=flakes/opencode#checks.<system>.<check>'` |
 | `packages` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `overlay-metadata` | `nix build --no-link 'path:.?dir=flakes/packages#checks.<system>.<check>'` |
@@ -194,6 +194,12 @@ and `personal-tailscale-service` cover the personal-host wiring, while the
 `aarch64-linux` area row runs the portable Git suite and the shell and Tailscale
 render fixtures natively.
 
+The Nixvim area keeps its Darwin declaration and all four checks, but the
+policy omits its standalone Darwin row because root `nixvim-config`,
+`nixvim-integration`, `nixvim-smoke`, and `nixvim-textobjects-keymaps` test the
+deployed Mac configuration, while the `aarch64-linux` area row runs the
+standalone Home Manager fixture natively.
+
 ### Known builder blockers
 
 - `x86_64-darwin` is evaluate-only: there is no Intel builder and no
@@ -233,6 +239,11 @@ render fixtures natively.
   `.github/ci-area-policy.json`; root `git-clone-isolation-host` and
   `personal-tailscale-service` cover the personal-host wiring, and the
   `aarch64-linux` area row runs all six portable fixtures natively.
+- `nixvim`'s standalone `aarch64-darwin` row is omitted by
+  `.github/ci-area-policy.json`; root `nixvim-config`, `nixvim-integration`,
+  `nixvim-smoke`, and `nixvim-textobjects-keymaps` still test the deployed Mac
+  configuration, and the `aarch64-linux` area row runs all four fixtures
+  natively.
 - `agentmemory-opencode-matrix` is not a pass: the sandboxed check hits the
   nested evaluator/daemon limitation, and AgentMemory 0.9.29 with `iii-sdk`
   0.26.0 fails at `registerTrigger` (package drvPath identical at HEAD).
