@@ -48,6 +48,10 @@
           flyApp.settings = {
             primary_region = "ord";
           };
+          flyApp.sops = {
+            defaultSopsFile = ./secrets/fly/fly-alpha.yaml;
+            secrets.DATABASE_URL.key = "database-url";
+          };
         };
         beta = {
           flyApp.name = "fly-beta";
@@ -61,6 +65,10 @@
           attr = "deploy-alpha";
           name = "fly-alpha";
           settings.primary_region = "ord";
+          sops = {
+            defaultSopsFile = "${./secrets/fly/fly-alpha.yaml}";
+            secrets.DATABASE_URL = "database-url";
+          };
         }
         {
           attr = "deploy-beta";

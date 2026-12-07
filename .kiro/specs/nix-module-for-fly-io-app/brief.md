@@ -26,7 +26,8 @@ Nix users otherwise maintain Fly.io app settings and image/build declarations se
 - An app can use an existing container image or a container image built locally from a Nix derivation with `nix-snapshotter` and pushed to Fly using Nix.
 - The module supports multi-container machine configurations and the Fly app settings needed to operate the app.
 - Users can deploy each Fly app with `nix run '.#deploy-<app>'`; an external script may orchestrate multiple app commands.
-- Authentication requires only a Fly.io access token; it does not depend on an interactive `flyctl auth login` session or a separate credential service.
+- Fly authentication requires only a Fly.io access token; it does not depend on an interactive `flyctl auth login` session or a separate credential service.
+- An app can opt in to app-wide environment secrets from a SOPS-encrypted store; the deploy runner decrypts and stages them before the Fly deploy.
 
 ## Approach
 
@@ -43,8 +44,8 @@ This uses an existing pinned image-builder dependency while adding the missing l
 
 ## Scope
 
-- **In**: A reusable Nix module for Fly app configuration; comprehensive Machines API configuration, including multi-container machines; existing images and local `nix-snapshotter` image builds pushed to Fly only when the derivation changes; token-only authentication; an independently invokable flake app per Fly app.
-- **Out**: Native deploy-rs/Colmena host integration; a required NixOps4 resource; multi-app orchestration beyond independently callable flake apps; managing Fly organizations, users, or unrelated Fly resources; a general-purpose Nix-to-OCI platform; changes to the Fly operations skill or personal `flyctl` installation.
+- **In**: A reusable Nix module for Fly app configuration; comprehensive Machines API configuration, including multi-container machines; existing images and local `nix-snapshotter` image builds pushed to Fly only when the derivation changes; token-only Fly authentication; opt-in SOPS app-secret staging; an independently invokable flake app per Fly app.
+- **Out**: Native deploy-rs/Colmena host integration; a required NixOps4 resource; multi-app orchestration beyond independently callable flake apps; managing Fly organizations, users, or unrelated Fly resources; provisioning SOPS ciphertext or age identities; deleting Fly secrets removed from a declaration; a general-purpose Nix-to-OCI platform; changes to the Fly operations skill or personal `flyctl` installation.
 
 ## Boundary Candidates
 
@@ -58,7 +59,8 @@ This uses an existing pinned image-builder dependency while adding the missing l
 
 - Fly account and organization lifecycle management.
 - General-purpose orchestration across non-Fly hosting providers.
-- A separate secrets-management system; the deployment requires a supplied Fly access token.
+- Provisioning SOPS ciphertext or age identities; an opt-in SOPS deployment additionally requires an operator-supplied age key.
+- Deleting Fly secrets after their declarations are removed.
 - Replacing Fly's Machines API or its supported app behavior.
 
 ## Upstream / Downstream

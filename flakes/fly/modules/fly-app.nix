@@ -67,6 +67,29 @@ let
     };
   };
 
+  sopsSecretType = lib.types.submodule {
+    options.key = lib.mkOption {
+      type = lib.types.str;
+      description = "The SOPS key that supplies this environment value.";
+    };
+  };
+
+  sopsType = lib.types.submodule {
+    options = {
+      defaultSopsFile = lib.mkOption {
+        type = lib.types.nullOr lib.types.path;
+        default = null;
+        description = "The encrypted SOPS file that supplies every declared secret.";
+      };
+
+      secrets = lib.mkOption {
+        type = lib.types.attrsOf sopsSecretType;
+        default = { };
+        description = "Fly environment names mapped to their SOPS keys.";
+      };
+    };
+  };
+
   hasExactlyOneImageSource =
     source:
     (source.existingImage != null) != (source.derivation != null)
@@ -120,11 +143,81 @@ let
     // (if hasContainers then { } else { image = serializedImage; })
     // (if machine.deployContainer == null then { } else { inherit (machine) deployContainer; });
 
+  sopsCfg = config.flyApp.sops;
+  sopsEnabled = sopsCfg.defaultSopsFile != null || sopsCfg.secrets != { };
+  sopsReference = if sopsCfg.defaultSopsFile == null then "" else "${sopsCfg.defaultSopsFile}";
+  sopsSecretNames = builtins.attrNames sopsCfg.secrets;
+
+  envNames = value: if builtins.isAttrs value then builtins.attrNames value else [ ];
+
+  plaintextEnv =
+    lib.optional (config.flyApp.settings ? env) {
+      names = envNames config.flyApp.settings.env;
+      where = "settings.env";
+    }
+    ++ lib.concatLists (
+      lib.mapAttrsToList (
+        machineName: machine:
+        lib.optional (machine.config ? env) {
+          names = envNames machine.config.env;
+          where = "machines.${machineName}.config.env";
+        }
+        ++ lib.concatLists (
+          lib.mapAttrsToList (
+            containerName: container:
+            lib.optional (container.config ? env) {
+              names = envNames container.config.env;
+              where = "machines.${machineName}.containers.${containerName}.config.env";
+            }
+          ) machine.containers
+        )
+      ) config.flyApp.machines
+    );
+
+  invalidSopsNames = builtins.filter (
+    name: builtins.match "[A-Za-z_][A-Za-z0-9_]*" name == null
+  ) sopsSecretNames;
+  emptySopsKeys = builtins.filter (name: sopsCfg.secrets.${name}.key == "") sopsSecretNames;
+  sopsOverlaps = builtins.concatLists (
+    map (
+      entry:
+      map (name: "${name} (${entry.where})") (
+        builtins.filter (name: builtins.elem name sopsSecretNames) entry.names
+      )
+    ) plaintextEnv
+  );
+
+  sopsAssertions =
+    assert lib.asserts.assertMsg (
+      !sopsEnabled || sopsCfg.defaultSopsFile != null
+    ) "Fly SOPS declarations require flyApp.sops.defaultSopsFile when secrets are declared.";
+    assert lib.asserts.assertMsg (
+      !sopsEnabled || sopsCfg.secrets != { }
+    ) "Fly SOPS declarations must declare at least one secret.";
+    assert lib.asserts.assertMsg (invalidSopsNames == [ ])
+      "Fly SOPS secret names must be valid environment variable names: ${lib.concatStringsSep ", " invalidSopsNames}.";
+    assert lib.asserts.assertMsg (
+      emptySopsKeys == [ ]
+    ) "Fly SOPS secrets must declare non-empty keys: ${lib.concatStringsSep ", " emptySopsKeys}.";
+    assert lib.asserts.assertMsg (sopsOverlaps == [ ])
+      "Fly SOPS secrets must not overlap plaintext environment values: ${lib.concatStringsSep ", " sopsOverlaps}.";
+    true;
+
   spec = {
     name = config.flyApp.name;
     settings = config.flyApp.settings;
     machines = builtins.mapAttrs serializeMachine config.flyApp.machines;
+  }
+  // lib.optionalAttrs sopsEnabled {
+    sops = {
+      defaultSopsFile = sopsReference;
+      secrets = builtins.mapAttrs (_: secret: secret.key) sopsCfg.secrets;
+    };
   };
+
+  specText = builtins.appendContext (builtins.toJSON spec + "\n") (
+    if sopsEnabled then builtins.getContext sopsReference else { }
+  );
 in
 {
   options.flyApp = {
@@ -145,6 +238,16 @@ in
       description = "Machines keyed by stable logical identity.";
     };
 
+    sops = lib.mkOption {
+      type = sopsType;
+      default = { };
+      description = ''
+        Opt-in SOPS-encrypted app environment values. A declaration serializes
+        only the encrypted file reference and the environment-to-key mapping;
+        decryption happens on the deploy runner.
+      '';
+    };
+
     spec = lib.mkOption {
       type = lib.types.path;
       readOnly = true;
@@ -152,5 +255,7 @@ in
     };
   };
 
-  config.flyApp.spec = specPkgs.writeText "fly-app-spec.json" (builtins.toJSON spec + "\n");
+  config.flyApp.spec =
+    assert sopsAssertions;
+    specPkgs.writeText "fly-app-spec.json" specText;
 }

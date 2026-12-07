@@ -30,6 +30,7 @@
       url = "path:./flakes/fly";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.nix-snapshotter.follows = "nix-snapshotter";
+      inputs.sops-nix.follows = "sops-nix";
     };
 
     # Shared packages area (spec flake-repository-layout, task 13): the stable

@@ -644,6 +644,28 @@ class FlyPublishTests(unittest.TestCase):
             first["images"][0]["digest"],
         )
 
+    def test_sops_ciphertext_rotation_does_not_republish_an_unchanged_image(self):
+        first_spec = self._derivation_spec()
+        first_spec["sops"] = {
+            "defaultSopsFile": "/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-alpha.yaml",
+            "secrets": {"DATABASE_URL": "database-url"},
+        }
+        second_spec = json.loads(json.dumps(first_spec))
+        second_spec["sops"]["defaultSopsFile"] = (
+            "/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-alpha.yaml"
+        )
+
+        first = self._result(self._invoke(spec=first_spec, spec_name="first.json"))
+        second = self._result(self._invoke(spec=second_spec, spec_name="second.json"))
+        self.assertTrue(first["images"][0]["published"])
+        self.assertFalse(second["images"][0]["published"])
+        self.assertEqual(first["images"][0]["digest"], second["images"][0]["digest"])
+        self.assertEqual(len(self._pushes()), 1)
+        self.assertNotIn(
+            "database-url",
+            self._state_file().read_text(encoding="utf-8"),
+        )
+
     def test_publication_persists_identity_reference_and_digest_without_secrets(self):
         payload = self._result(self._invoke(spec=self._derivation_spec()))
         state_file = self._state_file()

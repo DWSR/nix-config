@@ -6,9 +6,9 @@ The Fly App Module declares and deploys Fly apps from Nix. Problem, chosen image
 
 ## Boundary Context
 
-- **In scope**: Configuration and deployment of an existing Fly app; image references or locally built derivation-backed images; Machines API configuration, including multi-container Machines; token-only deployment authentication.
-- **Out of scope**: Creating or deleting Fly apps; provisioning application secrets, Fly accounts, or tokens; deploying to other providers.
-- **Adjacent expectations**: Fly authorizes deployment and supplies its registry/runtime; the operator supplies the token, an existing app, and a Nix build environment. External scripts and NixOps4 may invoke app commands; this spec does not integrate with their internals.
+- **In scope**: Configuration and deployment of an existing Fly app; image references or locally built derivation-backed images; Machines API configuration, including multi-container Machines; token-only Fly authentication; opt-in staging of SOPS-encrypted app environment values on the deploy runner.
+- **Out of scope**: Creating or deleting Fly apps; provisioning Fly accounts, tokens, or the age identity that decrypts an app secret store; deleting Fly secrets removed from a declaration; deploying to other providers.
+- **Adjacent expectations**: Fly authorizes deployment and supplies its registry/runtime; the operator supplies the Fly token, an existing app, a Nix build environment, and, only when an app declares SOPS secrets, a protected age-key file. External scripts and NixOps4 may invoke app commands; this spec does not integrate with their internals.
 
 ## Requirements
 
@@ -62,7 +62,7 @@ The Fly App Module declares and deploys Fly apps from Nix. Problem, chosen image
 
 #### Acceptance Criteria
 1. When the operator supplies a Fly access token, the Fly App Module shall use it for Fly authentication during publication and deployment.
-2. The Fly App Module shall not require interactive `flyctl auth login` or a second credential.
+2. The Fly App Module shall not require interactive `flyctl auth login` or a second Fly credential.
 3. If the token is missing, empty, or rejected, the Fly App Module shall report authentication failure instead of success.
 
 ### Requirement 6: Token confidentiality
@@ -73,3 +73,17 @@ The Fly App Module declares and deploys Fly apps from Nix. Problem, chosen image
 1. The Fly App Module shall not include the Fly token in Nix derivation inputs or store paths.
 2. The Fly App Module shall not write the Fly token into generated app or Machine configurations or persistent publication state.
 3. The Fly App Module shall not expose the Fly token in deployment command arguments or diagnostic output.
+
+### Requirement 7: Opt-in SOPS-managed app secrets
+
+**Objective:** As a Fly app owner, I want to declare app environment secrets from an encrypted SOPS store, so that third-party images receive them without plaintext entering Nix outputs, images, configuration, arguments, or diagnostics.
+
+#### Acceptance Criteria
+1. Where an app declares SOPS secrets, the Fly App Module shall serialize only the encrypted store reference and the mapping from Fly environment names to SOPS keys.
+2. Where an app does not declare SOPS secrets, the Fly App Module shall emit no SOPS block and require no age key.
+3. When a user declares a SOPS secret, the Fly App Module shall reject an empty SOPS key, an invalid environment name, or a name that is also declared as plaintext app, Machine, or container environment.
+4. When a SOPS-enabled deployment reaches the pre-deploy stage, the Fly App Module shall decrypt every declared value on the deploy runner and shall stop without deploying if decryption, validation, or staging fails.
+5. The Fly App Module shall stage declared values through one Fly secrets import operation targeted at the selected app before the Fly CLI deploy and shall keep plaintext out of Nix store paths, images, generated configuration, command arguments, and diagnostic output.
+6. If a later deployment step fails after staging, the Fly App Module shall report an incomplete rollout without claiming rollback, and it shall not delete unrelated Fly secrets.
+7. When encrypted values change without an image-source change, the Fly App Module shall stage the updated values without republishing an unchanged image.
+8. The Fly App Module shall use the same Fly access token for authentication before and after staging and shall not require a second Fly credential.

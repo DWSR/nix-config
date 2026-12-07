@@ -50,9 +50,16 @@
 {
   pkgs,
   flyctl ? pkgs.flyctl,
+  sopsInstallSecrets ? null,
 }:
 let
   inherit (pkgs) lib;
+
+  sopsInstallSecretsProgram =
+    if sopsInstallSecrets == null then
+      ""
+    else
+      lib.escapeShellArg "${sopsInstallSecrets}/bin/sops-install-secrets";
 
   python = pkgs.python3;
 
@@ -68,6 +75,8 @@ let
     import os
     import re
     import shutil
+    import signal
+    import stat
     import subprocess
     import sys
     import tempfile
@@ -77,11 +86,15 @@ let
 
     APP_NAME = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
     BARE_KEY = re.compile(r"^[A-Za-z0-9_-]+$")
+    SECRET_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
     MODULE_IDENTITY_KEY = "fly_app_module_key"
     LAUNCH_IDENTITY_KEY = "fly_process_group"
     MACHINES_API_ENV = "FLY_MACHINES_API"
     MACHINES_API_DEFAULT = "https://api.machines.dev"
     MACHINES_API_TIMEOUT_SECONDS = 30
+    SOPS_AGE_KEY_ENV = "FLY_APP_SOPS_AGE_KEY_FILE"
+    SOPS_INSTALLER_ENV = "FLY_RECONCILE_SOPS_INSTALL_SECRETS"
+    MAX_SECRET_LINE_BYTES = 60 * 1024
     USAGE = (
         "usage: fly-app-reconcile --spec <secret-free-spec> "
         "--images <resolved-images>"
@@ -135,6 +148,81 @@ let
         return document
 
 
+    def environment_names(value):
+        return sorted(value) if isinstance(value, dict) else []
+
+
+    def plaintext_environment(settings, machines):
+        entries = [("settings.env", environment_names(settings.get("env", {})))]
+        for machine_name in sorted(machines):
+            machine = machines[machine_name]
+            if not isinstance(machine, dict):
+                continue
+            config = machine.get("config", {})
+            if isinstance(config, dict):
+                entries.append(
+                    (
+                        "machines.{}.config.env".format(machine_name),
+                        environment_names(config.get("env", {})),
+                    )
+                )
+            containers = machine.get("containers", {})
+            if not isinstance(containers, dict):
+                continue
+            for container_name in sorted(containers):
+                container = containers[container_name]
+                if not isinstance(container, dict):
+                    continue
+                container_config = container.get("config", {})
+                if isinstance(container_config, dict):
+                    entries.append(
+                        (
+                            "machines.{}.containers.{}.config.env".format(
+                                machine_name, container_name
+                            ),
+                            environment_names(container_config.get("env", {})),
+                        )
+                    )
+        return entries
+
+
+    def validate_sops(sops, settings, machines):
+        if sops is None:
+            return None
+        if not isinstance(sops, dict):
+            fail("the app specification sops value must be a JSON object")
+        default_sops_file = sops.get("defaultSopsFile")
+        if not isinstance(default_sops_file, str) or not default_sops_file:
+            fail("a SOPS-enabled app must declare defaultSopsFile")
+        if not os.path.isabs(default_sops_file):
+            fail("the SOPS defaultSopsFile must be an absolute path")
+        secrets = sops.get("secrets")
+        if not isinstance(secrets, dict) or not secrets:
+            fail("a SOPS-enabled app must declare at least one secret")
+        normalized = {}
+        for name in sorted(secrets):
+            key = secrets[name]
+            if SECRET_NAME.match(name) is None:
+                fail(
+                    "the SOPS secret name '{}' is not a valid environment "
+                    "variable name".format(name)
+                )
+            if not isinstance(key, str) or not key:
+                fail("the SOPS secret '{}' must declare a non-empty key".format(name))
+            normalized[name] = key
+        for where, names in plaintext_environment(settings, machines):
+            for name in names:
+                if name in normalized:
+                    fail(
+                        "the SOPS secret '{}' overlaps the plaintext "
+                        "environment value at {}".format(name, where)
+                    )
+        return {
+            "defaultSopsFile": default_sops_file,
+            "secrets": normalized,
+        }
+
+
     def load_spec(path):
         spec = load_json(path, "app specification")
         name = spec.get("name")
@@ -146,7 +234,8 @@ let
         machines = spec.get("machines", {})
         if not isinstance(machines, dict):
             fail("the app specification machines must be a JSON object")
-        return name, settings, machines
+        sops = validate_sops(spec.get("sops"), settings, machines)
+        return name, settings, machines, sops
 
 
     def load_images(path):
@@ -1184,6 +1273,294 @@ let
         return path
 
 
+    def write_private_json(path, document):
+        serialized = json.dumps(document, sort_keys=True) + "\n"
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(serialized)
+            handle.flush()
+            os.fsync(handle.fileno())
+
+
+    def redact_secret_values(text, values):
+        for value in sorted((value for value in values if value), key=len, reverse=True):
+            text = text.replace(value, "[REDACTED]")
+        return text
+
+
+    # Mirrors the pinned flyctl import parser (v0.5.5
+    # internal/command/secrets/parser.go) closely enough to reject a value
+    # before upload when the parser would not return it unchanged.
+    def parse_secret_payload(payload):
+        secrets = {}
+        multiline = False
+        parsed_key = ""
+        parsed_value = []
+        lines = payload.split("\n")
+        if lines and lines[-1] == "":
+            lines.pop()
+        for line in lines:
+            if line.endswith("\r"):
+                line = line[:-1]
+            if not multiline:
+                if line.startswith("#") or not line.strip():
+                    continue
+                key, separator, value = line.partition("=")
+                if not separator:
+                    return None
+                key = key.strip()
+                value = value.lstrip(" ")
+                before_comment, comment, _ = value.partition("#")
+                if comment and before_comment.count('"') % 2 == 0:
+                    value = before_comment.rstrip(" ")
+                if (
+                    value.startswith('"""')
+                    and value.endswith('"""')
+                    and len(value) >= 6
+                ):
+                    secrets[key] = value[3:-3]
+                elif value.startswith('"""'):
+                    multiline = True
+                    parsed_key = key
+                    parsed_value = [value[3:], "\n"]
+                else:
+                    if (
+                        len(value) >= 2
+                        and value.startswith('"')
+                        and value.endswith('"')
+                    ):
+                        value = value[1:-1]
+                    elif (
+                        len(value) >= 2
+                        and value.startswith("'")
+                        and value.endswith("'")
+                    ):
+                        value = value[1:-1]
+                    secrets[key] = value
+            else:
+                if line.endswith('"""'):
+                    parsed_value.append(line[:-3])
+                    secrets[parsed_key] = "".join(parsed_value)
+                    parsed_value = []
+                    parsed_key = ""
+                    multiline = False
+                else:
+                    parsed_value.append(line + "\n")
+        if multiline:
+            return None
+        return secrets
+
+
+    def encode_secret_line(name, value):
+        if "\x00" in value:
+            fail("the SOPS secret '{}' contains a NUL byte".format(name))
+        if "\r" in value:
+            fail(
+                "the SOPS secret '{}' contains a carriage return, which the "
+                "pinned Fly import parser drops".format(name)
+            )
+        lines = value.split("\n")
+        if any(len(line.encode("utf-8")) > MAX_SECRET_LINE_BYTES for line in lines):
+            fail(
+                "the SOPS secret '{}' exceeds the Fly import line limit".format(
+                    name
+                )
+            )
+        if "#" in lines[0]:
+            before_comment = lines[0].split("#", 1)[0]
+            if before_comment.count('"') % 2 == 1:
+                fail(
+                    "the SOPS secret '{}' contains a '#' that the pinned Fly "
+                    "import parser would treat as a comment".format(name)
+                )
+        if len(lines) > 1 and any(line.endswith('"""') for line in lines[:-1]):
+            fail(
+                "the SOPS secret '{}' contains a line ending in three double "
+                "quotes, which the pinned Fly import parser would treat as a "
+                "multiline terminator".format(name)
+            )
+        encoded_lines = [name + '="""' + lines[0]]
+        encoded_lines.extend(lines[1:-1])
+        if len(lines) > 1:
+            encoded_lines.append(lines[-1] + '"""')
+        else:
+            encoded_lines[0] += '"""'
+        return "\n".join(encoded_lines)
+
+
+    def secret_payload(secrets, values):
+        lines = []
+        for name in sorted(secrets):
+            lines.append(encode_secret_line(name, values[name]))
+        payload = "\n".join(lines) + "\n"
+        parsed = parse_secret_payload(payload)
+        if parsed != values:
+            fail(
+                "a declared SOPS value cannot be represented exactly by the "
+                "pinned Fly import parser"
+            )
+        return payload
+
+
+    def stage_secrets(flyctl, app, sops, environment, token, runtime_dir):
+        age_key_file = environment.get(SOPS_AGE_KEY_ENV, "")
+        if not age_key_file:
+            fail(
+                "{} is required to decrypt the declared app secrets".format(
+                    SOPS_AGE_KEY_ENV
+                )
+            )
+        if not os.path.isabs(age_key_file):
+            fail("{} must be an absolute path".format(SOPS_AGE_KEY_ENV))
+        try:
+            key_stat = os.lstat(age_key_file)
+        except OSError as error:
+            fail("the SOPS age key file is not readable: {}".format(error))
+        if not stat.S_ISREG(key_stat.st_mode):
+            fail("the SOPS age key file must be a regular file, not a symlink")
+        if key_stat.st_mode & 0o077:
+            fail("the SOPS age key file must not be accessible by group or others")
+
+        installer = environment.get(SOPS_INSTALLER_ENV, "")
+        if not installer or not os.path.isfile(installer):
+            fail("the pinned SOPS installer is unavailable")
+
+        sops_file = sops["defaultSopsFile"]
+        try:
+            sops_stat = os.stat(sops_file)
+        except OSError as error:
+            fail("the encrypted SOPS file is not readable: {}".format(error))
+        if not stat.S_ISREG(sops_stat.st_mode):
+            fail("the encrypted SOPS file must be a regular file")
+
+        sops_runtime = os.path.join(runtime_dir, "sops-runtime")
+        os.mkdir(sops_runtime, 0o700)
+        manifest = {
+            "secrets": [
+                {
+                    "format": "yaml",
+                    "gid": os.getgid(),
+                    "key": sops["secrets"][name],
+                    "mode": "0400",
+                    "name": name,
+                    "path": "%r/fly-secrets/" + name,
+                    "sopsFile": sops_file,
+                    "uid": os.getuid(),
+                }
+                for name in sorted(sops["secrets"])
+            ],
+            "templates": [],
+            "placeholderBySecretName": {},
+            "secretsMountPoint": "%r/secrets.d",
+            "symlinkPath": "%r/secrets",
+            "keepGenerations": 0,
+            "sshKeyPaths": [],
+            "gnupgHome": "",
+            "ageKeyFile": age_key_file,
+            "ageSshKeyFile": "",
+            "ageSshKeyCmd": "",
+            "ageSshKeyPaths": [],
+            "useTmpfs": False,
+            "userMode": True,
+            "logging": {
+                "keyImport": False,
+                "secretChanges": False,
+            },
+        }
+        write_private_json(os.path.join(sops_runtime, "manifest.json"), manifest)
+
+        installer_environment = {
+            key: value
+            for key, value in environment.items()
+            if key not in ("FLY_API_TOKEN", SOPS_AGE_KEY_ENV)
+        }
+        installer_environment["XDG_RUNTIME_DIR"] = sops_runtime
+        result = subprocess.run(
+            [installer, os.path.join(sops_runtime, "manifest.json")],
+            env=installer_environment,
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode != 0:
+            diagnostics = (result.stdout + result.stderr).strip()
+            fail(
+                "SOPS secret materialization failed (sops-install-secrets "
+                "exit status {}): {}".format(
+                    result.returncode,
+                    redact(diagnostics, token) or "no diagnostics",
+                )
+            )
+
+        values = {}
+        secret_directory = os.path.join(sops_runtime, "fly-secrets")
+        for name in sorted(sops["secrets"]):
+            secret_path = os.path.join(secret_directory, name)
+            try:
+                secret_stat = os.stat(secret_path)
+            except OSError as error:
+                fail(
+                    "SOPS did not materialize the secret '{}': {}".format(
+                        name, error
+                    )
+                )
+            if not stat.S_ISREG(secret_stat.st_mode):
+                fail("SOPS materialized a non-file secret '{}'".format(name))
+            if stat.S_IMODE(secret_stat.st_mode) != 0o400:
+                fail(
+                    "SOPS materialized the secret '{}' with mode {:04o} "
+                    "instead of 0400".format(
+                        name, stat.S_IMODE(secret_stat.st_mode)
+                    )
+                )
+            try:
+                with open(secret_path, "rb") as handle:
+                    encoded = handle.read()
+            except OSError as error:
+                fail("could not read the SOPS secret '{}': {}".format(name, error))
+            try:
+                values[name] = encoded.decode("utf-8")
+            except UnicodeDecodeError:
+                fail("the SOPS secret '{}' is not valid UTF-8".format(name))
+
+        payload = secret_payload(sops["secrets"], values)
+        shutil.rmtree(sops_runtime, ignore_errors=True)
+
+        result = subprocess.run(
+            [flyctl, "secrets", "import", "--stage", "--app", app],
+            input=payload,
+            env=environment,
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode != 0:
+            diagnostics = (result.stdout + result.stderr).strip()
+            fail(
+                "staging app secrets failed (flyctl exit status {}): {}. "
+                "Deployment stopped before flyctl deploy; no rollback was "
+                "attempted.".format(
+                    result.returncode,
+                    redact(
+                        redact_secret_values(diagnostics, values.values()),
+                        token,
+                    )
+                    or "no diagnostics",
+                )
+            )
+        print(
+            "fly-app-reconcile: staged {} declared secrets for app '{}'".format(
+                len(values), app
+            ),
+            file=sys.stderr,
+        )
+
+
+    def incomplete_rollout_note():
+        return (
+            " The declared secrets were staged but the rollout is incomplete; "
+            "a later deploy may apply them and no rollback was attempted."
+        )
+
+
     def main(argv):
         token = os.environ.get("FLY_API_TOKEN", "")
         if not token:
@@ -1205,9 +1582,16 @@ let
             print("fly-app-reconcile: " + USAGE, file=sys.stderr)
             return 2
 
+        def interrupt(signum, _frame):
+            raise SystemExit(128 + signum)
+
+        for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            signal.signal(signum, interrupt)
+
         runtime_dir = None
+        secrets_staged = False
         try:
-            name, settings, machines = load_spec(argv[1])
+            name, settings, machines, sops = load_spec(argv[1])
             payload_app, resolved_machines = load_images(argv[3])
             if payload_app != name:
                 fail(
@@ -1236,6 +1620,16 @@ let
             config_path = write_config(runtime_dir, rendered)
             existing_machines = list_machines(flyctl, name, environment, token)
             first_deploy = not has_managed_identity(name, existing_machines)
+            if sops is not None:
+                stage_secrets(
+                    flyctl,
+                    name,
+                    sops,
+                    environment,
+                    token,
+                    runtime_dir,
+                )
+                secrets_staged = True
             deploy(
                 flyctl,
                 name,
@@ -1320,28 +1714,32 @@ let
             )
             return 0
         except DeployRejected as error:
+            note = incomplete_rollout_note() if secrets_staged else ""
             print(
-                "fly-app-reconcile: " + redact(str(error), token),
+                "fly-app-reconcile: " + redact(str(error) + note, token),
                 file=sys.stderr,
             )
             return error.status
         except ReplacementRequired as error:
+            note = incomplete_rollout_note() if secrets_staged else ""
             print(
                 "fly-app-reconcile: replacement-required: "
-                + redact(str(error), token),
+                + redact(str(error) + note, token),
                 file=sys.stderr,
             )
             return 1
         except ReconcileError as error:
+            note = incomplete_rollout_note() if secrets_staged else ""
             print(
-                "fly-app-reconcile: " + redact(str(error), token),
+                "fly-app-reconcile: " + redact(str(error) + note, token),
                 file=sys.stderr,
             )
             return 1
         except OSError as error:
+            note = incomplete_rollout_note() if secrets_staged else ""
             print(
                 "fly-app-reconcile: "
-                + redact("runtime failure: {}".format(error), token),
+                + redact("runtime failure: {}".format(error) + note, token),
                 file=sys.stderr,
             )
             return 1
@@ -1367,6 +1765,7 @@ pkgs.writeShellApplication {
 
     exec env \
       FLY_RECONCILE_FLYCTL=${lib.escapeShellArg "${flyctl}/bin/flyctl"} \
+      FLY_RECONCILE_SOPS_INSTALL_SECRETS=${sopsInstallSecretsProgram} \
       ${python}/bin/python3 ${program} "$@"
   '';
 }

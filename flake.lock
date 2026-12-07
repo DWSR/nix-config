@@ -156,6 +156,9 @@
         ],
         "nixpkgs": [
           "nixpkgs"
+        ],
+        "sops-nix": [
+          "sops-nix"
         ]
       },
       "locked": {

@@ -991,6 +991,7 @@ jobs:
             python3 tests/fly-app/publish.test.py
             python3 tests/fly-app/reconcile.test.py
             python3 tests/fly-app/deploy-credentials.test.py
+            python3 tests/fly-app/sops-secrets.test.py
           '
 
   # The tested merge commit is built on a native Apple Silicon runner so the

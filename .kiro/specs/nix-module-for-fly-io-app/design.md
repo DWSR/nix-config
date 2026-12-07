@@ -7,14 +7,15 @@ Each declared Fly app becomes an independently callable flake app on either ARM 
 ## Boundary Commitments
 
 ### This Spec Owns
-- A reusable, non-NixOS Nix module for app settings, complete Machine declarations, per-image source selection, and secret-free evaluation.
+- A reusable, non-NixOS Nix module for app settings, complete Machine declarations, per-image source selection, secret-free evaluation, and opt-in SOPS secret declarations.
 - A flake output generator exporting `apps.<arm-system>.deploy-<app>` from a caller's declared app set; each app command has an independent target and exit code.
 - Local OCI packaging through a self-contained `dockerTools` base plus pinned `nix-snapshotter.buildImage`, host-specific registry publication, publication state, and Fly deployment/reconciliation.
-- Runtime credential handling for Fly CLI, registry, and Machines API; deterministic tests and an operator-run compatibility gate.
+- Decryption and staging of declared SOPS values on the deploy runner before the Fly CLI deploy.
+- Runtime credential handling for Fly CLI, registry, Machines API, and the optional SOPS age key; deterministic tests and an operator-run compatibility gate.
 
 ### Out of Boundary
 - Stock deploy-rs/Colmena host deployment, NixOS activation, a NixOps4 provider, and multi-app scheduling/rollback. External scripts and NixOps4 resources may call the per-app commands without integration changes.
-- Fly app/account lifecycle, Fly application secrets, token issuance, a general-purpose OCI builder, deleting undeclared Fly Machines, Intel Mac deploy hosts, and enforcement against out-of-band `flyctl deploy`.
+- Fly app/account lifecycle, provisioning SOPS ciphertext or age identities, deleting Fly secrets removed from a declaration, token issuance, a general-purpose OCI builder, deleting undeclared Fly Machines, Intel Mac deploy hosts, and enforcement against out-of-band `flyctl deploy`.
 
 ### Allowed Dependencies
 - Repository-pinned nixpkgs and `pdtpartners/nix-snapshotter`; `dockerTools` supplies the complete runtime closure before the pinned OCI build/push API is used.
@@ -90,6 +91,7 @@ No existing Fabro VM image or loader file is changed; those paths are examples, 
 | Deploy runtime | Read selected spec and runtime token, invoke publisher then reconciler; return failure synchronously | 4, 5, 6 |
 | Publisher and local state | Track `(app, image identity, registry reference, published digest)` without secrets; inspect/push through registry | 3.1-3.5, 3.8, 4.3, 5.1, 6.2 |
 | Reconciler | Apply app settings through Fly CLI, then fully apply/verify all declared Machines through API | 1, 2, 4.3-4.4 |
+| SOPS staging | Decrypt declared values into a private runtime directory and stage them through one app-targeted secrets import before deploy | 7 |
 
 ### Module and app generator
 
@@ -116,6 +118,7 @@ fly-app-deploy --spec <secret-free-store-path>
 - The publisher scopes persistent state per app and protects it against concurrent runs of the same app. The deploy wrapper captures the caller's `FLY_APP_STATE_DIR`, `$XDG_STATE_HOME/fly-app`, or `$HOME/.local/state/fly-app` before it replaces HOME with the temporary credential home. State contains no credential and cannot be trusted as proof of remote presence. Missing, malformed, or migrated records are treated as first deployment; registry inspection auth/network failure is a hard failure, never interpreted as absence.
 - Registry publication uses the host transport: Linux invokes the pinned `nix2container push`; Darwin invokes the pinned `skopeo` to copy `oci-archive:<final-archive>` to `docker://<reference>` with the explicit Nix-provided trust policy and Docker auth file paths. The raw token stays out of the push process arguments and environment. Registry digest confirmation, `nix-<store-hash>` tags, locking, existing-image bypass, and reconcile/exit status stay in shared code.
 - Create private temporary runtime Docker credentials from `FLY_API_TOKEN` using stdin and an isolated runtime home, with cleanup on failure; Fly CLI and Machines API use the same token. Never embed it in store paths, command arguments, generated config, persistent state, or diagnostics.
+- When the spec carries a `sops` block, the reconciler writes a user-mode `sops-install-secrets` manifest into a private per-run `XDG_RUNTIME_DIR`, materializes every declared value as a 0400 file, validates the exact pinned `flyctl secrets import` encoding and size limits, and stages all values through one `flyctl secrets import --stage --app <app>` call before deploy. Inline import and deploy share the private Fly CLI config. The runtime directory is removed on success, failure, or interruption. A failure after staging reports an incomplete rollout and never claims rollback; a declaration without `sops` omits the block and requires no age key.
 - The reconciler renders app settings into a runtime `fly.toml` and invokes `flyctl deploy --app <existing-app> --image <primary-reference>` without a Fly remote build. Disable automatic first-deploy HA when it would create undeclared replicas; retain the declared process-group counts on later deploys. Afterwards enumerate the module-managed Machine set (declaration keys and Fly Launch process groups), match stable declaration identities to Fly IDs, create missing ones where Fly allows, then fully update and verify every declared Machine through the Machines API. Managed count, identity, image and supported config fields must match; ambiguous matches or surplus Machines in the managed set cause failure rather than silent success or deletion. Preserve Fly Launch ownership metadata for managed Machines. Unrelated unmanaged Machines are outside this set. Direct API reconciliation always follows `flyctl`, including on repeated deployments; the operator is responsible for not running other `flyctl deploy` commands outside this workflow. Do not delete undeclared Machines or implement an enforcement guard.
 - A failed partial deployment returns failure with the affected app/Machine; it does not claim rollback. Retries re-enumerate stable identities and reuse already-published unchanged images. Changes to immutable Machine fields fail with an actionable replacement-required error rather than silently deleting/recreating Machines.
 
@@ -131,6 +134,7 @@ fly-app-deploy --spec <secret-free-store-path>
 | 4.1-4.4 | Named independent flake apps; single-app targeting and synchronous failure |
 | 5.1-5.3 | Runtime token shared across registry/CLI/API; fail-fast authentication |
 | 6.1-6.3 | Secret-free Nix outputs, private temporary credentials, redacted arguments/output and state |
+| 7.1-7.8 | Opt-in SOPS serialization, runtime decryption/staging order, encoding validation, cleanup, rotation, and incomplete-rollout reporting |
 
 ## Testing Strategy
 
@@ -141,9 +145,11 @@ fly-app-deploy --spec <secret-free-store-path>
 - Host separation: the public fixture builds `checks.aarch64-darwin.fly-app-generator` from a Darwin deploy package set while keeping images aarch64-linux; a derivation-backed fixture proves the archive platform and store identity.
 - API/CLI stubs: prove app settings render, full arbitrary Machine fields survive a lossy CLI stage through final API reconciliation on two consecutive deployments, stable ID retries, managed metadata retention, first-deploy HA and surplus detection, multi-container Pilot behavior, rejection/partial failure and nonzero exit.
 - Token fixture: validate missing/rejected token, registry authentication with only that token, cleanup and no fixture value in derivations, generated artifacts, arguments, persistent state, or logs.
+- SOPS fixture: generate a disposable age identity and ciphertext, stub the Fly CLI, and verify app targeting, import-before-deploy ordering, exact quote/# round-trips, size rejection, staging/deploy failure semantics, interruption cleanup, absence of plaintext in outputs/artifacts, and rotation without image republication.
 - Operator-run acceptance: on an existing Fly app with a supplied token, prove a standalone image boots, the managed Machine count and multi-container/app settings survive two deployments, a recorded missing image fails without republish, and a caller script sees nonzero status. Without this evidence, live compatibility remains unverified.
 
 ## Security Considerations
 
 - The deployment host's `FLY_API_TOKEN` is operator-managed and scoped to the app. Temporary Docker-compatible authentication is private and removed after every run; no additional Fly credential is required.
 - Fly API errors are redacted before logging. Image/state metadata are non-secret; runtime secrets are never passed to Nix evaluation.
+- SOPS plaintext exists only in the deploy process and its private per-run runtime directory; materialized files are 0400 and removed on success, failure, or interruption. The age key is a separate operator credential only for apps that opt in, and Fly authentication remains one app-scoped token.

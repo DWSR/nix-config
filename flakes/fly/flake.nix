@@ -7,6 +7,13 @@
       url = "github:pdtpartners/nix-snapshotter/8e875fb8eeb28947e2b4c3e7552f511d8d1f405a";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Match the root sops-nix pin so the standalone installer and the host
+    # module share one locked source. Root also forces this input to follow
+    # its own sops-nix through `area-fly.inputs.sops-nix`.
+    sops-nix = {
+      url = "github:Mic92/sops-nix/d5abe5e53200ad48254e8e6bd95e6cef94e66577";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -14,6 +21,7 @@
       self,
       nixpkgs,
       nix-snapshotter,
+      sops-nix,
       ...
     }:
     let
@@ -31,6 +39,7 @@
         system:
         let
           pkgs = import nixpkgs { inherit system; };
+          sopsInstallSecrets = sops-nix.packages.${system}.sops-install-secrets;
           # The launcher, publisher, and reconciler run on the deploy host.
           # Linux keeps the pinned snapshotter overlay for its nix2container
           # push transport; Darwin uses native Bash/Python/coreutils/flyctl
@@ -38,7 +47,9 @@
           deployPkgs = if system == imageSystem then imagePkgs else pkgs;
           deploy = deployPkgs.callPackage ./scripts/fly-app-deploy.nix {
             publisher = deployPkgs.callPackage ./scripts/fly-app-publish.nix { };
-            reconciler = deployPkgs.callPackage ./scripts/fly-app-reconcile.nix { };
+            reconciler = deployPkgs.callPackage ./scripts/fly-app-reconcile.nix {
+              inherit sopsInstallSecrets;
+            };
           };
           checks =
             if system == imageSystem then
@@ -60,6 +71,7 @@
         {
           packages = {
             fly-app-deploy = deploy;
+            sops-install-secrets = sopsInstallSecrets;
           };
           inherit checks;
         };

@@ -39,6 +39,10 @@
           "repo",
           "nixpkgs-unstable"
         ],
+        "nixtest": [
+          "repo",
+          "nixtest"
+        ],
         "packages": [
           "repo",
           "area-packages"
@@ -69,6 +73,10 @@
         "nixpkgs-unstable": [
           "repo",
           "nixpkgs-unstable"
+        ],
+        "nixtest": [
+          "repo",
+          "nixtest"
         ],
         "packages": [
           "repo",
@@ -101,6 +109,10 @@
           "repo",
           "nixpkgs-unstable"
         ],
+        "nixtest": [
+          "repo",
+          "nixtest"
+        ],
         "packages": [
           "repo",
           "area-packages"
@@ -128,6 +140,10 @@
           "repo",
           "nixpkgs-unstable"
         ],
+        "nixtest": [
+          "repo",
+          "nixtest"
+        ],
         "packages": [
           "repo",
           "area-packages"
@@ -154,6 +170,10 @@
         "nixpkgs": [
           "repo",
           "nixpkgs"
+        ],
+        "sops-nix": [
+          "repo",
+          "sops-nix"
         ]
       },
       "locked": {
@@ -247,6 +267,10 @@
         "nixpkgs": [
           "repo",
           "nixpkgs"
+        ],
+        "nixtest": [
+          "repo",
+          "nixtest"
         ]
       },
       "locked": {
@@ -278,6 +302,10 @@
         "nixpkgs-unstable": [
           "repo",
           "nixpkgs-unstable"
+        ],
+        "nixtest": [
+          "repo",
+          "nixtest"
         ],
         "packages": [
           "repo",
@@ -361,6 +389,10 @@
           "repo",
           "nixpkgs-unstable"
         ],
+        "nixtest": [
+          "repo",
+          "nixtest"
+        ],
         "opencode": [
           "repo",
           "opencode"
@@ -418,6 +450,10 @@
         "nixpkgs-unstable": [
           "repo",
           "nixpkgs-unstable"
+        ],
+        "nixtest": [
+          "repo",
+          "nixtest"
         ],
         "packages": [
           "repo",
