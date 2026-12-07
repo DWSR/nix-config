@@ -38,7 +38,7 @@ nix flake check --no-build 'path:.'
 | `agentmemory` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder) | `agentmemory-importer-fixture`, `agentmemory-module-fixture`, `agentmemory-package-fixture` | `nix build --no-link 'path:.?dir=flakes/agentmemory#checks.<system>.<check>'` |
 | `builders` | `aarch64-darwin`; `aarch64-linux` | `builder-roles-fixture`, `lima-vm-fixture` | `nix build --no-link 'path:.?dir=flakes/builders#checks.<system>.<check>'` |
 | `fabro` | `aarch64-darwin` (standalone row omitted by the area execution policy; root selectors cover the composed Darwin checks); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `fabro-service`, `fabro-tailscale-reconcile` | `nix build --no-link 'path:.?dir=flakes/fabro#checks.<system>.<check>'` |
-| `fabro-vm` | `aarch64-darwin`; `aarch64-linux` (the iii engine publishes no x86 artifacts) | `boot-image-fixture`, `fabro-service-fixture`, `iii-packages`, `sandbox-loader-fixture`, `sandbox-pin-fixture`, `sandbox-rules-fixture` | `nix build --no-link 'path:.?dir=flakes/fabro-vm#checks.<system>.<check>'` |
+| `fabro-vm` | `aarch64-darwin` (standalone row omitted by the area execution policy; root guest and sandbox selectors cover the real Darwin guest); `aarch64-linux` (the iii engine publishes no x86 artifacts) | `boot-image-fixture`, `fabro-service-fixture`, `iii-packages`, `sandbox-loader-fixture`, `sandbox-pin-fixture`, `sandbox-rules-fixture` | `nix build --no-link 'path:.?dir=flakes/fabro-vm#checks.<system>.<check>'` |
 | `fly` | `aarch64-linux` | `fly-app-consumer`, `fly-app-image`, `fly-app-module` | `nix build --no-link 'path:.?dir=flakes/fly#checks.<system>.<check>'` |
 | `home-base` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `git-cache-clone`, `git-cache-clone-package`, `git-clone-isolation`, `git-clone-isolation-package`, `shell-render`, `tailscale-serve-render` | `nix build --no-link 'path:.?dir=flakes/home-base#checks.<system>.<check>'` |
 | `litellm` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `litellm-affinity-bridge-fixture`, `litellm-catalog-fixture`, `litellm-gateway-fixture`, `litellm-home-manager-fixture`, `litellm-package-provenance` (the home-manager fixture is omitted on x86_64-darwin and the provenance check is Linux-only) | `nix build --no-link 'path:.?dir=flakes/litellm#checks.<system>.<check>'` |
@@ -174,6 +174,13 @@ its standalone Darwin row because the identically named root selectors cover
 the composed Darwin checks and the `aarch64-linux` area row runs both suites
 natively.
 
+The Fabro VM area keeps its Darwin declaration and all six checks, but the
+policy omits its standalone Darwin row because root `fabro-vm-guest-eval`
+compares the real guest to the Mac host's Lima mount tags, root
+`fabro-sandbox-pinned` and `fabro-sandbox-tests` cover the sandbox integration,
+root `iii-packages` covers the Darwin metadata, and the `aarch64-linux` area row
+runs all six fixtures natively.
+
 ### Known builder blockers
 
 - `x86_64-darwin` is evaluate-only: there is no Intel builder and no
@@ -200,6 +207,11 @@ natively.
   `.github/ci-area-policy.json`; the identically named root selectors cover the
   composed Darwin checks, and the `aarch64-linux` area row runs both suites
   natively, including the negative Keychain reference case.
+- `fabro-vm`'s standalone `aarch64-darwin` row is omitted by
+  `.github/ci-area-policy.json`; root `fabro-vm-guest-eval`,
+  `fabro-sandbox-pinned`, `fabro-sandbox-tests`, and `iii-packages` cover the
+  real Darwin guest and sandbox integration, and the `aarch64-linux` area row
+  runs all six fixtures natively.
 - `agentmemory-opencode-matrix` is not a pass: the sandboxed check hits the
   nested evaluator/daemon limitation, and AgentMemory 0.9.29 with `iii-sdk`
   0.26.0 fails at `registerTrigger` (package drvPath identical at HEAD).

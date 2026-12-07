@@ -1267,7 +1267,7 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(len(selected), 14)
         self.assertNotIn("fly", selected)
         self.assertNotIn("macos-desktop", selected)
-        self.assertEqual(plan["rowCount"], 25)
+        self.assertEqual(plan["rowCount"], 24)
 
     def test_area_local_lock_edit_selects_the_area_closure(self):
         result, plan = self.plan(["flakes/nixvim/flake.lock"])
@@ -1296,7 +1296,7 @@ class PlanTests(unittest.TestCase):
         rows = {(row["area"], row["system"]) for row in full["matrix"]["include"]}
         self.assertNotIn(("sdd", "aarch64-darwin"), rows)
         self.assertNotIn(("fabro", "aarch64-darwin"), rows)
-        self.assertEqual(full["rowCount"], 28)
+        self.assertEqual(full["rowCount"], 27)
 
     def test_fabro_omits_the_darwin_area_row(self):
         result, plan = self.plan(["flakes/fabro/checks/default.nix"])
@@ -1305,6 +1305,16 @@ class PlanTests(unittest.TestCase):
         self.assertIn(("fabro", "aarch64-linux"), rows)
         self.assertNotIn(("fabro", "aarch64-darwin"), rows)
         self.assertTrue(any(entry.get("area") == "fabro"
+                            and entry.get("system") == "aarch64-darwin"
+                            for entry in plan["omissions"]))
+
+    def test_fabro_vm_omits_the_darwin_area_row(self):
+        result, plan = self.plan(["flakes/fabro-vm/checks/default.nix"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = {(row["area"], row["system"]) for row in plan["matrix"]["include"]}
+        self.assertIn(("fabro-vm", "aarch64-linux"), rows)
+        self.assertNotIn(("fabro-vm", "aarch64-darwin"), rows)
+        self.assertTrue(any(entry.get("area") == "fabro-vm"
                             and entry.get("system") == "aarch64-darwin"
                             for entry in plan["omissions"]))
 
@@ -1378,7 +1388,7 @@ class PlanTests(unittest.TestCase):
         for path in ("flake.lock", "flake.nix", "flake/outputs.nix"):
             result, plan = self.plan([path])
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(plan["rowCount"], 28, path)
+            self.assertEqual(plan["rowCount"], 27, path)
             self.assertEqual(plan["rootMode"], "full", path)
             self.assertEqual(len(plan["rootSelectors"]), 65, path)
             self.assertTrue(plan["limaConfig"])
@@ -1387,7 +1397,7 @@ class PlanTests(unittest.TestCase):
     def test_unknown_path_and_broken_matrix_are_explicit(self):
         result, plan = self.plan(["unclassified/blob.bin"])
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(plan["rowCount"], 28)
+        self.assertEqual(plan["rowCount"], 27)
         self.assertEqual(plan["fallback"], "unclassified path")
 
         broken = json.loads(json.dumps(self.report))
