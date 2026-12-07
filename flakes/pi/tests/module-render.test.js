@@ -18,7 +18,7 @@ function readFile(variable) {
 }
 
 const rendered = readJson('PI_MODULE_RENDER');
-const { enabled, disabled, agentmemoryDisabled } = rendered;
+const { enabled, disabled, agentmemoryDisabled, darwin } = rendered;
 const system = process.env.PI_AREA_SYSTEM;
 const instructions = readFile('PI_INSTRUCTIONS');
 const kiroAgent = readFile('PI_KIRO_AGENT');
@@ -36,6 +36,7 @@ test('enabled rendering uses the active coding-agent API with AgentMemory and SD
   assert.equal(enabled.enable, true);
   assert.ok(enabled.packageNames.includes('pi'), 'the wrapped pi package is installed');
   assert.equal(enabled.hasCsharpLs, system === 'aarch64-linux');
+  assert.equal(darwin.hasCsharpLs, false, 'the Darwin-target package set omits csharp-ls');
 
   assert.match(enabled.rules.path, /\/assets\/instructions\.md$/);
   for (const pattern of [

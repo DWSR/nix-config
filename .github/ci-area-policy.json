@@ -56,6 +56,14 @@
           "coverage": "the aarch64-linux overlay-metadata check evaluates the aarch64-darwin package set for the mas re-export identity, gh-stack pin, and graphite-cli fixup override; no Darwin binary build is implied"
         }
       }
+    },
+    "pi": {
+      "systems": {
+        "aarch64-darwin": {
+          "run": false,
+          "coverage": "the aarch64-linux pi-module-fixture evaluates the aarch64-darwin package set and asserts csharp-ls is absent; the Linux checks keep module rendering, Keychain text, and package provenance"
+        }
+      }
     }
   }
 }

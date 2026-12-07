@@ -157,6 +157,11 @@
         "reason": "The area execution policy omits the Packages Darwin row; the aarch64-linux overlay-metadata check evaluates the aarch64-darwin package set for the mas re-export identity, the gh-stack pin, and the graphite-cli fixup override without building a Darwin closure."
       },
       {
+        "checks": [ "pi-module-fixture", "pi-packages-fixture" ],
+        "systems": [ "aarch64-darwin" ],
+        "reason": "The area execution policy omits the Pi Darwin row; the aarch64-linux pi-module-fixture evaluates the aarch64-darwin package set and asserts csharp-ls is absent, while the Linux checks keep module rendering, Keychain text, and package provenance."
+      },
+      {
         "checks": [ "agentmemory-opencode-matrix", "opencode-nono-audit-tests", "opencode-nono-audit-validate-check", "opencode-nono-disabled-equiv", "opencode-nono-launch-equiv", "opencode-nono-tests", "opencode-nono-validate-check", "opencode-turn-timestamps-hosts", "opencode-turn-timestamps-package", "opencode-turn-timestamps-tests" ],
         "reason": "Cold OpenCode builds exceed the two-hour flake-check runner budget; the filtered build skips them, so they are neither built nor reported as passed there."
       },
