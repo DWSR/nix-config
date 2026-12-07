@@ -40,6 +40,14 @@
           "coverage": "root git-clone-isolation-host and personal-tailscale-service selectors cover the personal-host wiring; the aarch64-linux area row runs all six portable Git, shell, and Tailscale fixtures"
         }
       }
+    },
+    "nixvim": {
+      "systems": {
+        "aarch64-darwin": {
+          "run": false,
+          "coverage": "root nixvim-config, nixvim-integration, nixvim-smoke, and nixvim-textobjects-keymaps selectors still test the deployed Mac configuration; the aarch64-linux area row runs all four fixtures"
+        }
+      }
     }
   }
 }
