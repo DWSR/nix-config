@@ -894,6 +894,27 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
         self.assertNotIn(("pi", "aarch64-darwin"), rows)
         self.assertIn(("pi", "aarch64-linux"), rows)
 
+    def test_area_policy_routes_portable_opencode_checks(self):
+        policy = load(REPO / ".github" / "ci-area-policy.json")
+        darwin = policy["areas"]["opencode"]["checks"]["aarch64-darwin"]
+        for name in (
+            "opencode-cost-diagnosis-tests",
+            "opencode-nono-audit-validate-check",
+            "opencode-turn-timestamps-tests",
+            "opencode-web-fixture",
+            "rtk-opencode-fixture",
+            "rtk-opencode-validate-check",
+            "session-compaction-tests",
+            "subagent-context-budget-tests",
+        ):
+            with self.subTest(check=name):
+                self.assertFalse(darwin[name]["run"])
+                self.assertTrue(darwin[name]["coverage"])
+        self.assertFalse(darwin["opencode-turn-timestamps-package"]["run"])
+        self.assertTrue(darwin["opencode-turn-timestamps-package"]["triggers"])
+        report = SCOPE.validate_repo(REPO, checks=self.checks, dag=self.dag, policy=policy)
+        self.assertEqual(report["status"], "pass", "\n".join(report["failures"]))
+
     def test_shared_pins_match_root_and_distinct_leaves_stay_exempt(self):
         root_names = set(SCOPE.direct_inputs(self.root_lock))
         self.assertEqual(set(DISTINCT_PINS), set(SCOPE.DISTINCT_PINS))
