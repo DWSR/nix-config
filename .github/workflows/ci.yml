@@ -821,6 +821,43 @@ jobs:
             exit 1
           fi
 
+      # Test-only staging for the Home Base pilot. Deployment prewarm excludes
+      # the exact `nixtest` input (task 2.3), so this connected step stages the
+      # locked test source and the focused check/app paths in a runner-local
+      # cache before any offline validation can use them. The step is generic
+      # for the area row; routing the focused check/app in the lane is task 3.
+      - name: Stage test inputs
+        if: matrix.area == 'home-base'
+        env:
+          SYSTEM: ${{ matrix.system }}
+        run: |
+          set -euo pipefail
+          python3 scripts/nixtest-stage-inputs.py stage --root . --system "$SYSTEM" --cache-dir "$RUNNER_TEMP/nixtest-stage"
+
+      - name: Preflight staged test inputs
+        if: matrix.area == 'home-base'
+        env:
+          SYSTEM: ${{ matrix.system }}
+        run: |
+          set -euo pipefail
+          python3 scripts/nixtest-stage-inputs.py check --root . --system "$SYSTEM" --cache-dir "$RUNNER_TEMP/nixtest-stage"
+
+      # The real two-phase proof is gated in the test module so local unit
+      # runs stay fast. This connected step runs it on every Home Base row:
+      # deployment prewarm alone must satisfy the non-test host/metadata
+      # commands in a separated cold store, and the focused offline check
+      # must fail there until the locked test source is staged. A failing
+      # proof fails this step and the area job.
+      - name: Prove isolated test staging
+        if: matrix.area == 'home-base'
+        env:
+          SYSTEM: ${{ matrix.system }}
+          NIXTEST_STAGING_INTEGRATION: "1"
+          NIXTEST_STAGING_SYSTEM: ${{ matrix.system }}
+        run: |
+          set -euo pipefail
+          python3 tests/nixtest-migration/staging.test.py
+
       - name: Build area checks
         env:
           AREA: ${{ matrix.area }}

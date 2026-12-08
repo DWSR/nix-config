@@ -250,6 +250,17 @@ def step_run(text, name):
     raise AssertionError("no run block for workflow step %r" % name)
 
 
+def workflow_step_block(text, name):
+    """Return the YAML block for the named area-checks workflow step."""
+    marker = "      - name: " + name + "\n"
+    start = text.find(marker)
+    if start == -1:
+        raise AssertionError("no workflow step %r" % name)
+    block = text[start + len(marker):]
+    end = block.find("\n      - name:")
+    return marker + (block if end == -1 else block[:end])
+
+
 def workflow_area_inventory(text):
     """Return the ``AREA_CHECKS``/``AREA_DAG`` JSON env literals from the job."""
     checks = text.split("      AREA_CHECKS: |\n", 1)[1].split("      AREA_DAG: |", 1)[0]
@@ -1105,6 +1116,86 @@ class WorkflowContractTests(unittest.TestCase):
         for harness in ("publish.test.py", "reconcile.test.py", "deploy-credentials.test.py"):
             self.assertIn(harness, shell)
         self.assertIn("fly-python-harness-fixture-fetch", shell)
+
+    def test_home_base_row_stages_test_inputs_before_the_build_loop(self):
+        area = self.text.split("\n  area-checks:\n", 1)[1].split("\n  fly-shell:\n", 1)[0]
+        stage = workflow_step_block(self.text, "Stage test inputs")
+        preflight = workflow_step_block(self.text, "Preflight staged test inputs")
+        for block in (stage, preflight):
+            self.assertIn("if: matrix.area == 'home-base'", block)
+            self.assertNotIn("continue-on-error", block)
+        self.assertIn(
+            'python3 scripts/nixtest-stage-inputs.py stage --root . --system "$SYSTEM" '
+            '--cache-dir "$RUNNER_TEMP/nixtest-stage"',
+            stage,
+        )
+        self.assertIn(
+            'python3 scripts/nixtest-stage-inputs.py check --root . --system "$SYSTEM" '
+            '--cache-dir "$RUNNER_TEMP/nixtest-stage"',
+            preflight,
+        )
+        self.assertLess(area.index("Stage test inputs"),
+                        area.index("Preflight staged test inputs"))
+        self.assertLess(area.index("Preflight staged test inputs"),
+                        area.index("Build area checks"))
+        checks, _ = workflow_area_inventory(self.text)
+        self.assertNotIn("nixtest-tailscale-serve",
+                         checks["home-base"]["aarch64-darwin"])
+
+        self.shell.stub(
+            "python3",
+            "#!/usr/bin/env bash\n"
+            "set -euo pipefail\n"
+            "printf '%s\\n' \"$*\" >> \"$PYTHON_LOG\"\n"
+            "exit \"${FAKE_PYTHON_STATUS:-0}\"\n",
+        )
+        log = self.shell.root / "python-args"
+        env = {
+            "SYSTEM": "aarch64-darwin",
+            "RUNNER_TEMP": str(self.shell.root / "tmp"),
+            "PYTHON_LOG": str(log),
+            "FAKE_PYTHON_STATUS": "1",
+        }
+        script = step_run(self.text, "Stage test inputs")
+        failed, _ = self.shell.run(script, env)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("nixtest-stage-inputs.py stage", log.read_text())
+        passed, _ = self.shell.run(script, dict(env, FAKE_PYTHON_STATUS="0"))
+        self.assertEqual(passed.returncode, 0, passed.stderr)
+
+    def test_home_base_row_runs_the_gated_isolated_staging_proof(self):
+        area = self.text.split("\n  area-checks:\n", 1)[1].split("\n  fly-shell:\n", 1)[0]
+        proof = workflow_step_block(self.text, "Prove isolated test staging")
+        self.assertIn("if: matrix.area == 'home-base'", proof)
+        self.assertNotIn("continue-on-error", proof)
+        self.assertIn('NIXTEST_STAGING_INTEGRATION: "1"', proof)
+        self.assertIn("NIXTEST_STAGING_SYSTEM: ${{ matrix.system }}", proof)
+        self.assertIn("python3 tests/nixtest-migration/staging.test.py", proof)
+        self.assertLess(area.index("Preflight staged test inputs"),
+                        area.index("Prove isolated test staging"))
+        self.assertLess(area.index("Prove isolated test staging"),
+                        area.index("Build area checks"))
+
+        self.shell.stub(
+            "python3",
+            "#!/usr/bin/env bash\n"
+            "set -euo pipefail\n"
+            "printf '%s\\n' \"$*\" >> \"$PYTHON_LOG\"\n"
+            "exit \"${FAKE_PYTHON_STATUS:-0}\"\n",
+        )
+        log = self.shell.root / "proof-python-args"
+        env = {
+            "SYSTEM": "aarch64-linux",
+            "RUNNER_TEMP": str(self.shell.root / "tmp"),
+            "PYTHON_LOG": str(log),
+            "FAKE_PYTHON_STATUS": "1",
+        }
+        script = step_run(self.text, "Prove isolated test staging")
+        failed, _ = self.shell.run(script, env)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("tests/nixtest-migration/staging.test.py", log.read_text())
+        passed, _ = self.shell.run(script, dict(env, FAKE_PYTHON_STATUS="0"))
+        self.assertEqual(passed.returncode, 0, passed.stderr)
 
     def test_platform_guard_executes_with_impure_current_system(self):
         script = step_run(self.text, "Verify the mapped platform")
