@@ -40,6 +40,27 @@
       ];
       forAllSystems = nixpkgs.lib.genAttrs systems;
 
+      evaluatorApps = forAllSystems (
+        system:
+        let
+          pkgs = import nixpkgs { inherit system; };
+        in
+        {
+          nixtest-eval-tailscale-serve = {
+            type = "app";
+            program = "${import ./scripts/nixtest-eval-tailscale-serve.nix {
+              inherit
+                pkgs
+                nixpkgs
+                home-manager
+                system
+                ;
+              areaRoot = ./.;
+            }}";
+          };
+        }
+      );
+
       homeManagerModules = {
         atuin = ./modules/atuin.nix;
         gh-cli = ./modules/gh-cli.nix;
@@ -73,6 +94,8 @@
     in
     {
       inherit homeManagerModules overlays;
+
+      apps = evaluatorApps;
 
       packages = forAllSystems (system: {
         git-cache-clone = gitIsolation.${system}.gitCacheClone;

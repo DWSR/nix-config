@@ -35,6 +35,31 @@
         "aarch64-linux"
       ],
       "state": "ported"
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/tailscale-serve/hm-render.test.js",
+        "test": "standalone Tailscale Serve module rejects unsupported exposure declarations",
+        "variant": "listener port below range"
+      },
+      "subject": "flakes/home-base/modules/tailscale-serve.nix",
+      "expectedBehavior": "Evaluating the fixed listener port below range fixture with home.tailscaleServe.entries.badPort.listen.port = 0 exits nonzero with the option path home.tailscaleServe.entries.badPort.listen.port and the TCP port from 1 through 65535 type diagnostic, while the valid control fixture renders the web https 443 command. Process start, timeout, signal, unexpected success, activation diagnostics, and unrelated Nix/store/daemon failures are rejected.",
+      "replacement": {
+        "selector": "home-base/tailscale-serve",
+        "case": "standalone Tailscale Serve module rejects unsupported exposure declarations (listener port below range)",
+        "evaluatorApp": "nixtest-eval-tailscale-serve"
+      },
+      "evidence": {
+        "app": "nixtest-eval-tailscale-serve",
+        "result": "status 1 with required option diagnostic; valid control passed",
+        "routing": "CI lane routing is task 3"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported"
     }
   ]
 }
