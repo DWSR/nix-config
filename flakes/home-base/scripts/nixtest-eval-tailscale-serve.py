@@ -190,16 +190,22 @@ def read_tail(handle):
     return handle.read().decode("utf-8", "replace")
 
 
-def run_nix(nix_bin, expression, env, work_dir, timeout):
+def run_nix(nix_bin, expression, env, work_dir, timeout, offline=False):
     argv = [
         nix_bin,
         "eval",
         "--impure",
         "--no-write-lock-file",
-        "--json",
-        "--expr",
-        expression,
     ]
+    if offline:
+        argv.append("--offline")
+    argv.extend(
+        [
+            "--json",
+            "--expr",
+            expression,
+        ]
+    )
     with tempfile.TemporaryFile() as stdout_file, tempfile.TemporaryFile() as stderr_file:
         try:
             process = subprocess.Popen(
@@ -247,6 +253,7 @@ def evaluate_control(args, env, work_dir, fixture):
         env,
         work_dir,
         args.timeout,
+        args.offline,
     )
     if status != 0:
         raise EvalAppFailure(
@@ -334,6 +341,7 @@ def collect_observations(args):
             env,
             work_dir,
             args.timeout,
+            args.offline,
         )
     if status == 0:
         raise EvalAppFailure(
@@ -386,6 +394,13 @@ def default_timeout():
         raise EvalAppFailure("NIXTEST_TIMEOUT is not a number: %r" % raw)
 
 
+def default_offline():
+    raw = os.environ.get("NIXTEST_NIX_OFFLINE")
+    if raw is None:
+        return False
+    return raw.strip().lower() in ("1", "true", "yes")
+
+
 def parse_args(argv):
     parser = argparse.ArgumentParser(
         description="Evaluate the fixed Home Base Tailscale Serve diagnostic fixture."
@@ -420,6 +435,12 @@ def parse_args(argv):
         type=float,
         default=None,
         help="evaluation timeout in seconds (default: %g)" % DEFAULT_TIMEOUT_SECONDS,
+    )
+    parser.add_argument(
+        "--offline",
+        action="store_true",
+        default=default_offline(),
+        help="pass --offline to the nested nix evaluation (or set NIXTEST_NIX_OFFLINE=1)",
     )
     parser.add_argument(
         "--output",

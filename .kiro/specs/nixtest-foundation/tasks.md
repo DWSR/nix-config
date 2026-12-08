@@ -51,7 +51,7 @@
   - _Boundary: Production registry and prewarm_
   - _Depends: 1.1_
 
-- [ ] 2.4 Stage test sources outside deployment prewarm
+- [x] 2.4 Stage test sources outside deployment prewarm
   - Stage the locked test source and required paths in the connected validation worker's local store/cache, keyed by system and lock identity.
   - Prove non-test metadata/host operations work offline with deployment prewarm alone, then run the pilot offline with separate test staging.
   - **Observable completion:** missing staged inputs fail preflight; staged and non-test offline probes pass without adding test paths to a deployed closure.
@@ -74,4 +74,5 @@
 - Observation input is a JSON list of `{suite, case, actual}`; only `unit` cases with `actual = null` are slots. Missing observations fail even when the expected value is null; null values are allowed for declared slots and compared by the pinned CLI.
 - The Home Base evaluator app is `nixtest-eval-tailscale-serve`; it emits a collector-compatible observation for the listener-port-below-range diagnostic. Task 3 must declare the diagnostic slot and route the check plus app in the Home Base lane.
 - Registry and Fabro prewarm skip only the exact `nixtest` name (recursively, including the Home Base follows edge); `nixtest-*` siblings and unrelated inputs stay, and the filter must not force the test input during name discovery.
+- `scripts/nixtest-stage-inputs.py` keys the runner-local manifest on system plus both lock identities (schema 2); the CI home-base row stages and preflights before builds and runs the gated isolated-store integration proof. The evaluator app's `--offline` flag is opt-in and default-off.
 

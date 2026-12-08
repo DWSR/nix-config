@@ -70,6 +70,9 @@ def load_collector_module():
 
 def fake_nix_source(control_result):
     source = """#!/bin/sh
+if [ -n "${FAKE_NIX_ARGS_LOG:-}" ]; then
+  printf '%s\\n' "$*" >> "$FAKE_NIX_ARGS_LOG"
+fi
 mode="${FAKE_NIX_MODE:-expected}"
 expression=""
 previous=""
@@ -180,7 +183,7 @@ class EvaluatorAppTests(unittest.TestCase):
         self.fake_nix.write_text(fake_nix_source(self.control_result))
         self.fake_nix.chmod(0o755)
 
-    def run_app(self, mode, timeout="30"):
+    def run_app(self, mode, timeout="30", extra=()):
         argv = [
             "--nix-bin",
             str(self.fake_nix),
@@ -194,9 +197,9 @@ class EvaluatorAppTests(unittest.TestCase):
             "aarch64-darwin",
             "--timeout",
             timeout,
-            "--output",
-            str(self.output),
         ]
+        argv.extend(extra)
+        argv.extend(["--output", str(self.output)])
         stdout = io.StringIO()
         stderr = io.StringIO()
         with mock.patch.dict(os.environ, {"FAKE_NIX_MODE": mode}):
@@ -291,6 +294,37 @@ class EvaluatorAppTests(unittest.TestCase):
         payload = json.loads(stdout.getvalue())
         self.assertEqual(payload[0]["actual"]["diagnostic"], EXPECTED_DIAGNOSTIC)
         self.assertFalse(self.output.exists())
+
+    def test_offline_flag_is_passed_to_nested_evaluation(self):
+        log = self.root / "nix-args"
+        with mock.patch.dict(os.environ, {"FAKE_NIX_ARGS_LOG": str(log)}):
+            status, _, stderr = self.run_app("expected", extra=["--offline"])
+        self.assertEqual(status, 0, stderr)
+        calls = [
+            line
+            for line in log.read_text(encoding="utf-8").splitlines()
+            if line.startswith("eval ")
+        ]
+        self.assertEqual(len(calls), 2)
+        for call in calls:
+            self.assertIn("--offline", call)
+
+    def test_offline_env_is_passed_to_nested_evaluation(self):
+        log = self.root / "nix-args"
+        with mock.patch.dict(
+            os.environ,
+            {"FAKE_NIX_ARGS_LOG": str(log), "NIXTEST_NIX_OFFLINE": "1"},
+        ):
+            status, _, stderr = self.run_app("expected")
+        self.assertEqual(status, 0, stderr)
+        calls = [
+            line
+            for line in log.read_text(encoding="utf-8").splitlines()
+            if line.startswith("eval ")
+        ]
+        self.assertEqual(len(calls), 2)
+        for call in calls:
+            self.assertIn("--offline", call)
 
     def test_unexpected_success_fails(self):
         status, _, stderr = self.run_app("unexpected-success")
