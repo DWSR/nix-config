@@ -23,7 +23,6 @@ fixtures
   iii-podman-sandbox = import ./iii-podman-sandbox.nix {
     inherit
       pkgs
-      nixpkgs
       sandboxPodman
       sandboxPodmanImage
       ;

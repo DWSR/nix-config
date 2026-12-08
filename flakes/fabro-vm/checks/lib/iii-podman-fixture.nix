@@ -67,11 +67,13 @@ let
     export CONTAINERS_CONF=${etc}/containers.conf
     export CONTAINERS_STORAGE_CONF=${etc}/storage.conf
     unset CONTAINERS_CONF_OVERRIDE CONTAINERS_CONF_MODULES 2>/dev/null || true
-    export PATH=/run/wrappers/bin:/run/current-system/sw/bin:${lib.makeBinPath [
-      pkgs.podman
-      pkgs.coreutils
-      pkgs.bashInteractive
-    ]}:$PATH
+    export PATH=/run/wrappers/bin:/run/current-system/sw/bin:${
+      lib.makeBinPath [
+        pkgs.podman
+        pkgs.coreutils
+        pkgs.bashInteractive
+      ]
+    }:$PATH
   '';
 in
 {

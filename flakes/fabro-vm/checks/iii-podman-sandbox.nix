@@ -7,7 +7,6 @@
 # probe instead of introducing a second backend or a mock.
 {
   pkgs,
-  nixpkgs,
   sandboxPodman,
   sandboxPodmanImage,
   iiiPackage,
