@@ -31,6 +31,14 @@
 # store and the harness project file are pinned under the state directory,
 # while the per-session transcript stays in session-manager.
 #
+# The `worktree` worker manages the git worktrees agents work in: mint,
+# claim, and track them per repository, then land branches through a per-repo
+# FIFO queue after a rebase and test gate. It reads state, drives the queue's
+# `worktree-land` jobs, observes cron for its prune sweep, and runs the test
+# gate through the ide worker's `shell::exec`. Its `worktree` configuration
+# entry pins the worktree root under the state directory; git comes from the
+# unit PATH.
+#
 # The project also runs the pinned `kanban` worker: a file-backed board whose
 # `kanban::*` functions and `kanban::on-change`/`kanban::on-comment` events
 # back the factory's tickets. Its settings live in the `kanban` configuration
@@ -103,6 +111,7 @@ let
     "queue"
     "context-manager"
     "harness"
+    "worktree"
     "cron"
     "github"
     "kanban"
@@ -250,6 +259,27 @@ let
         config_name = "harness";
         scripts.run = lib.getExe cfg.harnessPackage;
         config_override.projects_file_path = "/var/lib/${stateDir}/harness-projects.json";
+      };
+
+      # The worktree worker mints and tracks git worktrees per repository and
+      # lands branches through the queue's `worktree-land` jobs. It needs
+      # state, the queue, cron for its prune sweep, and the ide worker's
+      # shell for the land test gate. The worktree root is absolute so the
+      # checkouts survive the per-start project copy.
+      worktree = {
+        worker = "path://./worktree";
+        required = true;
+        restart = "always";
+        startup_timeout = "60s";
+        start_after = [
+          "state"
+          "queue"
+          "cron"
+          "ide"
+        ];
+        config_name = "worktree";
+        scripts.run = lib.getExe cfg.worktreePackage;
+        config_override.worktree_root = "/var/lib/${stateDir}/worktrees";
       };
 
       # The cron worker hosts `cron::on-tick`, so factory functions can run on
@@ -426,6 +456,15 @@ in
       default = pkgs.iii-workers.harness;
       description = ''
         Pinned harness worker package providing the durable agent turn loop.
+      '';
+    };
+
+    worktreePackage = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.iii-workers.worktree;
+      description = ''
+        Pinned worktree worker package managing per-repository git worktrees
+        and their land queue.
       '';
     };
 
