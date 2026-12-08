@@ -151,13 +151,22 @@ def protected_group(path, groups=PROTECTED):
     return None
 
 
-def claimed_groups(spec, task_block, groups=PROTECTED):
+def claimed_groups(spec, task_block, groups=PROTECTED, changed=()):
     # A task claims a group when the spec or the task entry names the concern as
     # its deliverable; a validation-only mention (for example running
     # `nix flake check`) does not claim the files that hold the concern.
     text = (spec + "\n" + task_block).lower()
     # Naming an area entrypoint must not claim the root files of the same name.
     root_text = re.sub(r"%s/[^/\s]+/\S*" % FLAKES_DIR, " ", text)
+    # "Package them through the area flake" owns the entrypoint of the one area
+    # the task edits, but the phrase does not name the area. Only claim when
+    # exactly one area's entrypoint changed, so a sibling edit is still reverted.
+    area_flake = "through the area flake" in text
+    changed_areas = set()
+    for path in changed:
+        group = protected_group(path, groups)
+        if group is not None and group.get("area"):
+            changed_areas.add(group["area"])
     claimed = set()
     for group in groups:
         haystack = text if group.get("area") else root_text
@@ -166,6 +175,8 @@ def claimed_groups(spec, task_block, groups=PROTECTED):
         elif any(
             re.search(pattern, haystack) for pattern in group.get("claim_patterns", ())
         ):
+            claimed.add(group["name"])
+        elif group.get("area") and area_flake and changed_areas == {group["area"]}:
             claimed.add(group["name"])
         elif any(path.rstrip("/") in haystack for path in group["paths"]):
             claimed.add(group["name"])
@@ -196,7 +207,7 @@ def boundary(spec, task, baseline):
 
     changed = sorted(changed_paths(baseline))
     groups = protected_groups(changed)
-    claimed = claimed_groups(spec, task_text(spec, task, baseline), groups)
+    claimed = claimed_groups(spec, task_text(spec, task, baseline), groups, changed)
     reverted, kept = [], []
     for path in changed:
         group = protected_group(path, groups)

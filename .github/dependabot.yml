@@ -4,6 +4,7 @@ updates:
     directories:
       - /flakes/fabro-vm/api-bridge
       - /flakes/fabro-vm/iii-supervisor
+      - /flakes/fabro-vm/sandbox-podman
       - /flakes/sdd/scripts/kiro-spec
     schedule:
       interval: weekly
