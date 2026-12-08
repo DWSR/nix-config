@@ -35,7 +35,7 @@
   - _Boundary: Observation collector_
   - _Depends: 1.2_
 
-- [ ] 2.2 Add the Home Base evaluator companion
+- [x] 2.2 Add the Home Base evaluator companion
   - Evaluate one fixed invalid Tailscale Serve fixture outside the check derivation and return its actual status and diagnostic streams.
   - Use only the locked fixture and a temporary environment; fail on process-start errors, timeout, signal, unexpected success, or unrelated Nix/store errors.
   - **Observable completion:** the pilot result matches the intended invalid-option diagnostic and rejects an unrelated evaluator failure.
@@ -72,4 +72,5 @@
 - Do not expose a nested-evaluator store URL through an env var named `NIX_STORE`; the Nix CLI consumes that name. Tasks 1.2/2.2 use `NIX_TEST_STORE`.
 - The Home Base adapter is a self-contained, byte-identical copy of the root adapter; standalone area captures cannot see root files. Keep the two in sync when the contract changes.
 - Observation input is a JSON list of `{suite, case, actual}`; only `unit` cases with `actual = null` are slots. Missing observations fail even when the expected value is null; null values are allowed for declared slots and compared by the pinned CLI.
+- The Home Base evaluator app is `nixtest-eval-tailscale-serve`; it emits a collector-compatible observation for the listener-port-below-range diagnostic. Task 3 must declare the diagnostic slot and route the check plus app in the Home Base lane.
 
