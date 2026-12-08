@@ -11,9 +11,12 @@
   treefmtEval,
   gitHooks,
   fabroOverlay,
+  nixtest,
 }:
 {
   formatting = treefmtEval.config.build.check self;
+
+  nixtest-conformance = import ./nixtest-conformance.nix { inherit pkgs nixtest; };
 
   pre-commit-check = gitHooks.lib.${system}.run {
     inherit src;

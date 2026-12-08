@@ -1,0 +1,7 @@
+{
+  suites = {
+    "Empty Suite" = {
+      tests = [ ];
+    };
+  };
+}
