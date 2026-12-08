@@ -239,6 +239,7 @@ in
         treefmtEval = treefmtEval.${system};
         gitHooks = inputs.git-hooks;
         fabroOverlay = outputs.overlays.fabro;
+        inherit (inputs) nixtest;
       };
 
       desktopIntegration = import ../checks/integration/desktop.nix {

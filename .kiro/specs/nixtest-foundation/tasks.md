@@ -9,7 +9,7 @@
   - _Requirements: 3.1, 3.2_
   - _Boundary: Root and Home Base test-only inputs_
 
-- [ ] 1.2 (P) Add a root contract adapter and conformance cases
+- [x] 1.2 (P) Add a root contract adapter and conformance cases
   - Serialize normalized cases as literal JSON and run the pinned comparison tool.
   - Cover a passing case, mismatch, export failure, empty/duplicate selection, apostrophe/newline round-trip, and a null-valued observation.
   - **Observable completion:** the focused root conformance check passes valid cases and fails every invalid fixture with its selector or case identified.
@@ -66,3 +66,8 @@
   - **Observable completion:** the existing Home Base lane reports the focused check and app; either failure makes that lane fail.
   - _Requirements: 1.5, 2.2, 4.1, 4.4, 5.1, 5.2, 5.3, 5.4_
   - _Boundary: Home Base pilot CI route_
+
+## Implementation Notes
+
+- Do not expose a nested-evaluator store URL through an env var named `NIX_STORE`; the Nix CLI consumes that name. Tasks 1.2/2.2 use `NIX_TEST_STORE`.
+

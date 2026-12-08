@@ -368,6 +368,11 @@
       "system": "aarch64-darwin",
       "triggers": ["flakes/builders/**", "checks/integration/builders.nix", "tests/mac-nix-remote-builder/**"]
     },
+    "nixtest-conformance": {
+      "lane": "root",
+      "owner": "checks/nixtest-conformance.nix",
+      "triggers": ["flake.lock", "checks/lib/nixtest.nix", "checks/nixtest-conformance.nix", "tests/nixtest-migration/**"]
+    },
     "nixvim-config": {
       "lane": "root",
       "owner": "flakes/nixvim",
