@@ -2,7 +2,7 @@
 
 - [ ] 1. Establish the runner and owner adapters
 
-- [ ] 1.1 Pin the test runner for root and Home Base
+- [x] 1.1 Pin the test runner for root and Home Base
   - Add the immutable Nixtest source to the root and Home Base standalone inputs.
   - Make the composed Home Base input follow the root pin; preserve the `lib` directory identity.
   - Add an assertion that standalone and composed records agree on source identity and `narHash`.

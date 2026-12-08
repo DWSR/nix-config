@@ -16,7 +16,8 @@ lock+manifest pairs under ``flakes/`` (for example an area-owned consumer
 fixture) must also be Dependabot-covered. Lock edges
 resolve through each graph's ``root``, input names, ``follows`` chains, and
 local ``parent`` edges. Identities compare type, repository or URL, rev when
-present, and narHash -- never generated node labels. Missing pins, ambiguous
+present, subdirectory ``dir``, and narHash -- never generated node labels.
+Missing pins, ambiguous
 local edges, dependencies on root, reversed DAG edges, unregistered production
 areas, unsupported systems, and uncovered manifests fail with an actionable
 name. Intentional distinct pins are not normalized.
@@ -59,7 +60,7 @@ MATRIX_LANE = "area"
 # Design "Lock handling" keeps these leaves distinct by design; only the
 # first three can appear as direct area inputs, the rest stay nested.
 DISTINCT_PINS = frozenset(("nixpkgs-image", "rsync34", "nix-stock"))
-IDENTITY_KEYS = ("type", "owner", "repo", "url", "rev", "narHash")
+IDENTITY_KEYS = ("type", "owner", "repo", "url", "rev", "dir", "narHash")
 
 
 def read_json(path):
@@ -109,6 +110,8 @@ def describe_identity(identity):
     details = [source]
     if identity.get("rev"):
         details.append("rev=%s" % identity["rev"])
+    if identity.get("dir"):
+        details.append("dir=%s" % identity["dir"])
     if identity.get("narHash"):
         details.append("narHash=%s" % identity["narHash"])
     return " ".join(details)

@@ -75,6 +75,24 @@
         "type": "github"
       }
     },
+    "nixtest": {
+      "locked": {
+        "dir": "lib",
+        "lastModified": 1796325664,
+        "narHash": "sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g=",
+        "owner": "TECHNOFAB",
+        "repo": "nixtest",
+        "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+        "type": "gitlab"
+      },
+      "original": {
+        "dir": "lib",
+        "owner": "TECHNOFAB",
+        "repo": "nixtest",
+        "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+        "type": "gitlab"
+      }
+    },
     "packages": {
       "inputs": {
         "nixpkgs": [
@@ -100,6 +118,7 @@
         "home-manager": "home-manager",
         "nixpkgs": "nixpkgs",
         "nixpkgs-unstable": "nixpkgs-unstable",
+        "nixtest": "nixtest",
         "packages": "packages"
       }
     },
