@@ -10,7 +10,7 @@ Use the [file structure plan](design.md#file-structure-plan) for task ownership.
   - _Boundary: Rust workspace, worker package export_
   - _Requirements: 7.1_
 
-- [ ] 1.2 Define helper framing and build the offline reference image
+- [x] 1.2 Define helper framing and build the offline reference image
   - Deliver sized helper request and response frames for keeper, exec, and file operations, plus a fixed keeper entry point.
   - Include the helper and the reference interpreters without host mounts. Export the image and manifest identity.
   - A local preload resolves the documented image digest and the image can start the keeper offline.
