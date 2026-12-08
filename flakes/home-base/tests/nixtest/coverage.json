@@ -1,0 +1,40 @@
+{
+  "rows": [
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/tailscale-serve/hm-render.test.js",
+        "test": "standalone Tailscale Serve module normalizes supported local proxy entries"
+      },
+      "subject": "flakes/home-base/modules/tailscale-serve.nix",
+      "expectedBehavior": "The database, metrics, rawTcp, and web entries normalize to their declared listeners and local targets, and _renderedCommands emits the sorted serve --bg --yes argv using the configured CLI path without funnel, reset, tailscaled, file:, dir:, or text: arguments.",
+      "replacement": {
+        "selector": "home-base/tailscale-serve",
+        "case": "standalone Tailscale Serve module normalizes supported local proxy entries"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported"
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/tailscale-serve/hm-render.test.js",
+        "test": "standalone Tailscale Serve module exposes dormant option namespace"
+      },
+      "subject": "flakes/home-base/modules/tailscale-serve.nix",
+      "expectedBehavior": "Disabled, disabled-with-declared-entry, and enabled-empty configurations keep the dormant defaults, render no commands, and register no Tailscale activation entries.",
+      "replacement": {
+        "selector": "home-base/tailscale-serve",
+        "case": "standalone Tailscale Serve module exposes dormant option namespace"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported"
+    }
+  ]
+}
