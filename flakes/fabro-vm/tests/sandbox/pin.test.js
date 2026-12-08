@@ -164,9 +164,23 @@ test('the walk covers transitive inputs that skip the root nixpkgs', { skip: pre
     '/fixture/fly-src',
     '/fixture/homebrew',
     '/fixture/root-other',
+    '/fixture/nixtest-other',
   ]) {
     assert.ok(prewarm.walk.includes(expected), `walk must include ${expected}: ${JSON.stringify(prewarm.walk)}`);
   }
+});
+
+test('the walk skips the exact test-only nixtest input and its child graph at any depth', { skip: prewarm == null || prewarm.walk == null }, () => {
+  for (const excluded of ['/fixture/nixtest', '/fixture/nixtest-src', '/fixture/nixtest-followed-src']) {
+    assert.ok(
+      !prewarm.walk.includes(excluded),
+      `the test-only source must not be prewarmed: ${excluded}: ${JSON.stringify(prewarm.walk)}`,
+    );
+  }
+  assert.ok(
+    prewarm.walk.includes('/fixture/nixtest-other'),
+    `a sibling sharing only the nixtest name prefix must be prewarmed: ${JSON.stringify(prewarm.walk)}`,
+  );
 });
 
 test('the walk traverses local area nodes without collecting the checkout', { skip: prewarm == null || prewarm.walk == null }, () => {
@@ -208,4 +222,21 @@ test('the real prewarm closure stays local-node-aware', { skip: prewarm == null 
   assert.equal(prewarm.unique, true);
   assert.equal(prewarm.containsRoot, false);
   assert.ok(!prewarm.sources.includes(prewarm.rootOutPath));
+});
+
+test('the real prewarm excludes the nixtest source and keeps unrelated sources', {
+  skip: prewarm == null || prewarm.sources == null || prewarm.nixtestOutPath == null,
+}, () => {
+  assert.ok(prewarm.nixtestOutPath, 'the report must record the root nixtest source');
+  assert.ok(
+    !prewarm.sources.includes(prewarm.nixtestOutPath),
+    `the root nixtest source must not be prewarmed: ${prewarm.nixtestOutPath}`,
+  );
+  assert.ok(prewarm.count > 0, 'unrelated prewarm sources must remain');
+  if (prewarm.nixpkgsOutPath != null) {
+    assert.ok(
+      prewarm.sources.includes(prewarm.nixpkgsOutPath),
+      `an unrelated root input must remain prewarmed: ${prewarm.nixpkgsOutPath}`,
+    );
+  }
 });

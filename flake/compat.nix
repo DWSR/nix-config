@@ -131,13 +131,23 @@ let
   # incumbent flake input name registered and withhold the reserved namespace.
   isAreaInput = name: substring 0 5 name == "area-";
 
+  # The exact test-only Nixtest edge is withheld from host registry/search-path
+  # aliases. Only that name is skipped; a sibling input whose name merely
+  # shares the prefix (for example `nixtest-other`) stays registered.
+  isTestOnlyInput = name: name == "nixtest";
+
   registryInputs =
     inputs:
+    let
+      registered = filter (
+        name: !(isAreaInput name) && !(isTestOnlyInput name) && isFlake inputs.${name}
+      ) (attrNames inputs);
+    in
     listToAttrs (
       map (name: {
         inherit name;
         value = inputs.${name};
-      }) (filter (name: !(isAreaInput name) && isFlake inputs.${name}) (attrNames inputs))
+      }) registered
     );
 in
 {

@@ -56,6 +56,8 @@ let
   # instead of re-fetching the pinned archives from GitHub. Local area
   # inputs are traversed for their external dependencies but their
   # checkout-derived sources are excluded; `self.outPath` identifies them.
+  # The exact test-only `nixtest` input and its child graph are skipped by
+  # name, while sibling and unrelated sources stay in the prewarm.
   # The walk is part of the fabro-vm area's sandbox/prewarm surface; root
   # supplies its own input graph and checkout path.
   flakeInputSources = (import "${inputs.area-fabro-vm}/scripts/fabro-flake-inputs.nix") {
@@ -1220,6 +1222,12 @@ in
             prewarm = {
               sources = flakeInputSources;
               rootOutPath = self.outPath;
+              nixtestOutPath = builtins.unsafeDiscardStringContext (
+                toString inputs.nixtest.outPath
+              );
+              nixpkgsOutPath = builtins.unsafeDiscardStringContext (
+                toString inputs.nixpkgs.outPath
+              );
               count = builtins.length flakeInputSources;
               unique =
                 builtins.length flakeInputSources
@@ -1501,6 +1509,7 @@ in
             chmod -R u+w tests
             export PYTHONDONTWRITEBYTECODE=1
             python3 tests/baseline.test.py
+            python3 tests/registry_isolation.test.py
             python3 tests/compat.test.py \
               --nix ${pkgs.nix}/bin/nix \
               --compat "$compat" \

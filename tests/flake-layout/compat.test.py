@@ -534,11 +534,13 @@ class CompatTests(unittest.TestCase):
               my-area = {{ _type = "flake"; }};
               "area-fly" = {{ _type = "flake"; }};
               "area-opencode" = throw "area input value was forced";
+              nixtest = throw "test-only input value was forced";
+              "nixtest-other" = {{ _type = "flake"; }};
               not-a-flake = {{ }};
             }})
             """
         )
-        self.assertEqual(names, ["my-area", "nixpkgs", "self"])
+        self.assertEqual(names, ["my-area", "nixpkgs", "nixtest-other", "self"])
 
 
 def main(argv=None):
