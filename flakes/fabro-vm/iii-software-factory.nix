@@ -11,14 +11,25 @@
 # absolute store path is the container's `gh_executable` setting, and the
 # GitHub PAT reaches each child gh process as `GH_TOKEN` from the sops
 # `iii-software-factory-env` template. PR webhooks stay disabled (the upstream
-# default), so the project does not run the `http` or `queue` workers that path
-# would need; the `cron` worker is included separately for scheduled functions.
+# default), so the project does not run the `http` worker; the `queue` worker
+# is included for the durable harness turn queue and workflow jobs, and the
+# `cron` worker for scheduled functions.
 #
 # The `session-manager` worker is the durable conversation store: an
 # append-only, typed transcript with the `session::*` functions and
 # `session::on-*` events. Its `session-manager` configuration entry pins the
 # JSONL store under the state directory instead of the per-start project
 # copy.
+#
+# The harness triple: the pinned `queue` worker hosts the durable function
+# queues, the pinned `context-manager` worker does token budgeting and
+# compaction over llm-router, and the pinned `harness` worker is the durable
+# turn loop that wires session-manager, context-manager, and llm-router into
+# an agent. Harness fails its own startup unless the queue worker can define
+# its `harness-turn` queue, so queue starts first; context-manager is a soft
+# dependency and is included for the full loop. The queue's builtin file
+# store and the harness project file are pinned under the state directory,
+# while the per-session transcript stays in session-manager.
 #
 # The project also runs the pinned `kanban` worker: a file-backed board whose
 # `kanban::*` functions and `kanban::on-change`/`kanban::on-comment` events
@@ -60,13 +71,17 @@
 # Runtime state lives in the systemd state directory
 # `/var/lib/iii-software-factory`: Compose's per-project state
 # (`III_COMPOSE_STATE_DIR`), the copied `software-factory` project (so Compose
-# can write `worker-compose.lock` beside the compose file), and the state
-# worker's file-backed `kv` store at `/var/lib/iii-software-factory/state`
-# (the default `data/state` path is relative to `III_COMPOSE_DIR`, which is
-# re-copied on every start; the absolute path keeps the llm-router registry and
-# provider registration tokens across restarts), and the kanban worker's
-# `board.json` at `/var/lib/iii-software-factory/kanban` (the default
-# `data/kanban` path would be re-copied blank on every start).
+# can write `worker-compose.lock` beside the compose file), the state worker's
+# file-backed `kv` store at `/var/lib/iii-software-factory/state`, the
+# session-manager transcript at
+# `/var/lib/iii-software-factory/session-manager`, the queue's builtin file
+# store at `/var/lib/iii-software-factory/queue`, the harness project file at
+# `/var/lib/iii-software-factory/harness-projects.json`, the ide worker's
+# turn history at `/var/lib/iii-software-factory/shell/turns`, and
+# the kanban worker's `board.json` at
+# `/var/lib/iii-software-factory/kanban`. Every default `data/*` path is
+# relative to `III_COMPOSE_DIR`, which is re-copied on every start; the
+# absolute paths keep the state across restarts.
 {
   config,
   lib,
@@ -85,6 +100,9 @@ let
     "provider-openai"
     "state"
     "session-manager"
+    "queue"
+    "context-manager"
+    "harness"
     "cron"
     "github"
     "kanban"
@@ -113,6 +131,29 @@ let
             config = {
               store_method = "file_based";
               file_path = "/var/lib/${stateDir}/state";
+            };
+          };
+        };
+      };
+
+      # The queue worker provides the durable function queues the harness and
+      # workflows use. Its builtin adapter keeps a file-backed store so queued
+      # turns and jobs survive a restart; the path is absolute because the
+      # default `data/queue` is relative to the per-start project copy.
+      queue = {
+        worker = "path://./queue";
+        required = true;
+        restart = "always";
+        startup_timeout = "60s";
+        config_name = "queue";
+        scripts.run = lib.getExe cfg.queuePackage;
+        config_override = {
+          adapter = {
+            name = "builtin";
+            config = {
+              store_method = "file_based";
+              file_path = "/var/lib/${stateDir}/queue";
+              save_interval_ms = 5000;
             };
           };
         };
@@ -149,6 +190,23 @@ let
         scripts.run = lib.getExe cfg.providerOpenaiPackage;
       };
 
+      # context-manager is harness's soft dependency: it turns the raw
+      # transcript into a model-ready context with token counting, function
+      # result pruning, and compaction. It reads llm-router, so it starts
+      # after the router and its provider have registered.
+      context-manager = {
+        worker = "path://./context-manager";
+        required = true;
+        restart = "always";
+        startup_timeout = "60s";
+        start_after = [
+          "llm-router"
+          "provider-openai"
+        ];
+        config_name = "context-manager";
+        scripts.run = lib.getExe cfg.contextManagerPackage;
+      };
+
       # The session-manager worker is the durable conversation store the
       # agent loop writes through. Its `session-manager` configuration entry
       # pins the append-only JSONL store under the state directory instead of
@@ -166,6 +224,32 @@ let
             config.data_dir = "/var/lib/${stateDir}/session-manager";
           };
         };
+      };
+
+      # The harness worker is the durable turn loop. It wires session-manager,
+      # context-manager, and llm-router into an agent and needs the queue
+      # worker's `harness-turn` queue before it reports ready. It also uses
+      # the ide worker's shell surface, state for durable run data, cron for
+      # its pending-call sweep, and the openai provider behind llm-router. Its
+      # project file is pinned under the state directory.
+      harness = {
+        worker = "path://./harness";
+        required = true;
+        restart = "always";
+        startup_timeout = "60s";
+        start_after = [
+          "state"
+          "cron"
+          "queue"
+          "llm-router"
+          "provider-openai"
+          "session-manager"
+          "context-manager"
+          "ide"
+        ];
+        config_name = "harness";
+        scripts.run = lib.getExe cfg.harnessPackage;
+        config_override.projects_file_path = "/var/lib/${stateDir}/harness-projects.json";
       };
 
       # The cron worker hosts `cron::on-tick`, so factory functions can run on
@@ -316,6 +400,32 @@ in
       description = ''
         Pinned session-manager worker package hosting the durable conversation
         store and its `session::*` functions and events.
+      '';
+    };
+
+    queuePackage = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.iii-workers.queue;
+      description = ''
+        Pinned queue worker package hosting the durable function queues used
+        by the harness and workflows.
+      '';
+    };
+
+    contextManagerPackage = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.iii-workers.context-manager;
+      description = ''
+        Pinned context-manager worker package providing token budgeting,
+        pruning, and compaction over llm-router.
+      '';
+    };
+
+    harnessPackage = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.iii-workers.harness;
+      description = ''
+        Pinned harness worker package providing the durable agent turn loop.
       '';
     };
 

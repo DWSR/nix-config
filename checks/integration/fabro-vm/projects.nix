@@ -1,8 +1,8 @@
 # Console and software-factory project assertions for the actual Fabro guest:
 # the `iii` console Compose project (pinned ade worker on loopback 3113) and
 # the software-factory Compose project (llm-router, provider-openai, state,
-# session-manager, cron, github, ide, kanban, and the judge pair routed
-# through the loopback LiteLLM proxy),
+# session-manager, queue, context-manager, harness, cron, github, ide, kanban,
+# and the judge pair routed through the loopback LiteLLM proxy),
 # with the evaluated project values they compare against. The function takes
 # the evaluated `nixosConfigurations.fabro-vm.config` and its package set;
 # `default.nix` composes this family after the Tailscale network family and
@@ -37,6 +37,9 @@ let
   factoryProvider = factoryContainers.provider-openai or { };
   factoryState = factoryContainers.state or { };
   factorySessionManager = factoryContainers.session-manager or { };
+  factoryQueue = factoryContainers.queue or { };
+  factoryContextManager = factoryContainers.context-manager or { };
+  factoryHarness = factoryContainers.harness or { };
   factoryCron = factoryContainers.cron or { };
   factoryGithub = factoryContainers.github or { };
   factoryIde = factoryContainers.ide or { };
@@ -53,6 +56,8 @@ let
   factoryJudgeOpenaiOverride = factoryJudgeOpenai.config_override or { };
   factoryStateAdapter = factoryState.config_override.adapter or { };
   factorySessionManagerAdapter = factorySessionManager.config_override.adapter or { };
+  factoryQueueAdapter = factoryQueue.config_override.adapter or { };
+  factoryHarnessOverride = factoryHarness.config_override or { };
   expectedFactoryExecStart = lib.escapeShellArgs [
     (lib.getExe guest.fabro.iii.package)
     "compose"
@@ -129,9 +134,9 @@ in
     ) "fabro-vm: iii-console must put bash on PATH so Compose can run scripts.run through sh -c.";
     # The software-factory Compose project (configurations/fabro-vm/
     # iii-software-factory.nix): llm-router + provider-openai +
-    # state + session-manager + cron + github + ide + kanban + the judge
-    # pair, connected to the existing loopback engine and routed through the
-    # loopback LiteLLM proxy.
+    # state + session-manager + queue + context-manager + harness + cron +
+    # github + ide + kanban + the judge pair, connected to the existing
+    # loopback engine and routed through the loopback LiteLLM proxy.
     assert lib.assertMsg (
       guest.systemd.services ? iii-software-factory
     ) "fabro-vm: systemd.services.iii-software-factory must be defined (the llm-router project).";
@@ -184,6 +189,13 @@ in
     assert lib.assertMsg ((factorySessionManager.worker or "") == "path://./session-manager")
       "fabro-vm: the software-factory project must declare session-manager as the path worker path://./session-manager.";
     assert lib.assertMsg (
+      (factoryQueue.worker or "") == "path://./queue"
+    ) "fabro-vm: the software-factory project must declare queue as the path worker path://./queue.";
+    assert lib.assertMsg ((factoryContextManager.worker or "") == "path://./context-manager")
+      "fabro-vm: the software-factory project must declare context-manager as the path worker path://./context-manager.";
+    assert lib.assertMsg ((factoryHarness.worker or "") == "path://./harness")
+      "fabro-vm: the software-factory project must declare harness as the path worker path://./harness.";
+    assert lib.assertMsg (
       (factoryCron.worker or "") == "path://./cron"
     ) "fabro-vm: the software-factory project must declare cron as the path worker path://./cron.";
     assert lib.assertMsg (
@@ -205,6 +217,9 @@ in
       && (factoryProvider.required or false)
       && (factoryState.required or false)
       && (factorySessionManager.required or false)
+      && (factoryQueue.required or false)
+      && (factoryContextManager.required or false)
+      && (factoryHarness.required or false)
       && (factoryCron.required or false)
       && (factoryGithub.required or false)
       && (factoryIde.required or false)
@@ -215,6 +230,9 @@ in
       && (factoryProvider.restart or "") == "always"
       && (factoryState.restart or "") == "always"
       && (factorySessionManager.restart or "") == "always"
+      && (factoryQueue.restart or "") == "always"
+      && (factoryContextManager.restart or "") == "always"
+      && (factoryHarness.restart or "") == "always"
       && (factoryCron.restart or "") == "always"
       && (factoryGithub.restart or "") == "always"
       && (factoryIde.restart or "") == "always"
@@ -290,6 +308,18 @@ in
       "fabro-vm: the session-manager container must own the `session-manager` configuration entry (config_name), got '${
         toString (factorySessionManager.config_name or null)
       }'.";
+    assert lib.assertMsg ((factoryQueue.config_name or "") == "queue")
+      "fabro-vm: the queue container must own the `queue` configuration entry (config_name), got '${
+        toString (factoryQueue.config_name or null)
+      }'.";
+    assert lib.assertMsg ((factoryContextManager.config_name or "") == "context-manager")
+      "fabro-vm: the context-manager container must own the `context-manager` configuration entry (config_name), got '${
+        toString (factoryContextManager.config_name or null)
+      }'.";
+    assert lib.assertMsg ((factoryHarness.config_name or "") == "harness")
+      "fabro-vm: the harness container must own the `harness` configuration entry (config_name), got '${
+        toString (factoryHarness.config_name or null)
+      }'.";
     assert lib.assertMsg
       (
         (factoryStateAdapter.name or "") == "kv"
@@ -307,6 +337,19 @@ in
       "fabro-vm: the session-manager worker must persist its transcript at /var/lib/iii-software-factory/session-manager (not the per-start project copy).";
     assert lib.assertMsg
       (
+        (factoryQueueAdapter.name or "") == "builtin"
+        && (factoryQueueAdapter.config.store_method or "") == "file_based"
+        && (factoryQueueAdapter.config.file_path or "") == "/var/lib/iii-software-factory/queue"
+      )
+      "fabro-vm: the queue worker must persist its builtin store at /var/lib/iii-software-factory/queue (not the per-start project copy).";
+    assert lib.assertMsg
+      (
+        (factoryHarnessOverride.projects_file_path or "")
+        == "/var/lib/iii-software-factory/harness-projects.json"
+      )
+      "fabro-vm: the harness worker must persist its project file under /var/lib/iii-software-factory (not the per-start project copy).";
+    assert lib.assertMsg
+      (
         toString guest.fabro.iiiSoftwareFactory.llmRouterPackage
         == toString guestPkgs.iii-workers.llm-router
         &&
@@ -316,6 +359,11 @@ in
         &&
           toString guest.fabro.iiiSoftwareFactory.sessionManagerPackage
           == toString guestPkgs.iii-workers.session-manager
+        && toString guest.fabro.iiiSoftwareFactory.queuePackage == toString guestPkgs.iii-workers.queue
+        &&
+          toString guest.fabro.iiiSoftwareFactory.contextManagerPackage
+          == toString guestPkgs.iii-workers.context-manager
+        && toString guest.fabro.iiiSoftwareFactory.harnessPackage == toString guestPkgs.iii-workers.harness
         && toString guest.fabro.iiiSoftwareFactory.cronPackage == toString guestPkgs.iii-workers.cron
         && toString guest.fabro.iiiSoftwareFactory.githubPackage == toString guestPkgs.iii-workers.github
         && toString guest.fabro.iiiSoftwareFactory.idePackage == toString guestPkgs.iii-workers.ide
@@ -325,7 +373,7 @@ in
         &&
           toString guest.fabro.iiiSoftwareFactory.judgeOpenaiPackage == toString guestPkgs.judgeOpenAiLitellm
       )
-      "fabro-vm: fabro.iiiSoftwareFactory must use the pinned pkgs.iii-workers.{llm-router,provider-openai,state,session-manager,cron,github,ide,kanban,judge} packages, pkgs.gh, and the source-built pkgs.judgeOpenAiLitellm.";
+      "fabro-vm: fabro.iiiSoftwareFactory must use the pinned pkgs.iii-workers.{llm-router,provider-openai,state,session-manager,queue,context-manager,harness,cron,github,ide,kanban,judge} packages, pkgs.gh, and the source-built pkgs.judgeOpenAiLitellm.";
     assert lib.assertMsg
       (lib.hasInfix ("GH_TOKEN" + "=") guest.sops.templates."iii-software-factory-env".content)
       "fabro-vm: the iii-software-factory-env template must export GH_TOKEN for the github worker's child gh processes.";
