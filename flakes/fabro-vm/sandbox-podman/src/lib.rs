@@ -6,6 +6,7 @@
 //! runtime dependencies.
 
 pub mod helper_wire;
+pub mod wire;
 
 /// Name of the iii worker this package registers.
 pub const WORKER_NAME: &str = "sandbox-podman";

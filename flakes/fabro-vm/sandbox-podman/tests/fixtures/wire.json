@@ -1,0 +1,559 @@
+{
+  "requests": [
+    {
+      "operation": "create",
+      "input": {
+        "image": "python",
+        "cpus": 1,
+        "memory_mb": 512,
+        "name": "probe",
+        "network": false,
+        "idle_timeout_secs": 120,
+        "env": { "B": "2", "A": "1" }
+      },
+      "canonical": {
+        "image": "python",
+        "cpus": 1,
+        "memory_mb": 512,
+        "name": "probe",
+        "network": false,
+        "idle_timeout_secs": 120,
+        "env": { "A": "1", "B": "2" }
+      }
+    },
+    {
+      "operation": "create",
+      "input": { "image": "python" },
+      "canonical": {
+        "image": "python",
+        "cpus": null,
+        "memory_mb": null,
+        "name": null,
+        "network": null,
+        "idle_timeout_secs": null,
+        "env": []
+      }
+    },
+    {
+      "operation": "exec",
+      "input": {
+        "sandbox_id": "sbx-1",
+        "argv": ["python", "-V"],
+        "timeout_ms": 10000
+      },
+      "canonical": {
+        "sandbox_id": "sbx-1",
+        "cmd": "",
+        "args": [],
+        "argv": ["python", "-V"],
+        "stdin": null,
+        "env": [],
+        "timeout_ms": 10000,
+        "workdir": null
+      }
+    },
+    {
+      "operation": "exec",
+      "input": {
+        "sandbox_id": "sbx-1",
+        "cmd": "python",
+        "args": ["-V"],
+        "env": ["LANG=C"],
+        "workdir": "/workspace"
+      },
+      "canonical": {
+        "sandbox_id": "sbx-1",
+        "cmd": "python",
+        "args": ["-V"],
+        "argv": [],
+        "stdin": null,
+        "env": ["LANG=C"],
+        "timeout_ms": null,
+        "workdir": "/workspace"
+      }
+    },
+    {
+      "operation": "stop",
+      "input": { "sandbox_id": "sbx-1" },
+      "canonical": { "sandbox_id": "sbx-1", "wait": false }
+    },
+    {
+      "operation": "list",
+      "input": {},
+      "canonical": {}
+    },
+    {
+      "operation": "catalog::list",
+      "input": {},
+      "canonical": {}
+    },
+    {
+      "operation": "run",
+      "input": {
+        "image": "python",
+        "code": "print(1)",
+        "lang": "python",
+        "files": [{ "path": "/workspace/lib.py", "content": "x = 1\n" }],
+        "env": { "A": "1" },
+        "stdin": "aGk=",
+        "timeout_ms": 5000,
+        "keep_sandbox": true
+      },
+      "canonical": {
+        "image": "python",
+        "code": "print(1)",
+        "lang": "python",
+        "files": [{ "path": "/workspace/lib.py", "content": "x = 1\n" }],
+        "env": { "A": "1" },
+        "stdin": "aGk=",
+        "timeout_ms": 5000,
+        "keep_sandbox": true
+      }
+    },
+    {
+      "operation": "run",
+      "input": { "image": "python", "code": "print(1)", "lang": "python" },
+      "canonical": {
+        "image": "python",
+        "code": "print(1)",
+        "lang": "python",
+        "files": [],
+        "env": [],
+        "stdin": null,
+        "timeout_ms": null,
+        "keep_sandbox": false
+      }
+    },
+    {
+      "operation": "fs::ls",
+      "input": { "sandbox_id": "sbx-1", "path": "/workspace" },
+      "canonical": { "sandbox_id": "sbx-1", "path": "/workspace" }
+    },
+    {
+      "operation": "fs::stat",
+      "input": { "sandbox_id": "sbx-1", "path": "/workspace/a.txt" },
+      "canonical": { "sandbox_id": "sbx-1", "path": "/workspace/a.txt" }
+    },
+    {
+      "operation": "fs::mkdir",
+      "input": { "sandbox_id": "sbx-1", "path": "/workspace/d" },
+      "canonical": {
+        "sandbox_id": "sbx-1",
+        "path": "/workspace/d",
+        "mode": "0755",
+        "parents": false
+      }
+    },
+    {
+      "operation": "fs::rm",
+      "input": { "sandbox_id": "sbx-1", "path": "/workspace/d" },
+      "canonical": {
+        "sandbox_id": "sbx-1",
+        "path": "/workspace/d",
+        "recursive": false
+      }
+    },
+    {
+      "operation": "fs::chmod",
+      "input": {
+        "sandbox_id": "sbx-1",
+        "path": "/workspace/a.txt",
+        "mode": "0644"
+      },
+      "canonical": {
+        "sandbox_id": "sbx-1",
+        "path": "/workspace/a.txt",
+        "mode": "0644",
+        "uid": null,
+        "gid": null,
+        "recursive": false
+      }
+    },
+    {
+      "operation": "fs::mv",
+      "input": {
+        "sandbox_id": "sbx-1",
+        "src": "/workspace/a.txt",
+        "dst": "/workspace/b.txt"
+      },
+      "canonical": {
+        "sandbox_id": "sbx-1",
+        "src": "/workspace/a.txt",
+        "dst": "/workspace/b.txt",
+        "overwrite": false
+      }
+    },
+    {
+      "operation": "fs::grep",
+      "input": {
+        "sandbox_id": "sbx-1",
+        "path": "/workspace",
+        "pattern": "needle"
+      },
+      "canonical": {
+        "sandbox_id": "sbx-1",
+        "path": "/workspace",
+        "pattern": "needle",
+        "recursive": true,
+        "ignore_case": false,
+        "include_glob": [],
+        "exclude_glob": [],
+        "max_matches": 10000,
+        "max_line_bytes": 4096
+      }
+    },
+    {
+      "operation": "fs::sed",
+      "input": {
+        "sandbox_id": "sbx-1",
+        "path": "/workspace",
+        "pattern": "a",
+        "replacement": "b"
+      },
+      "canonical": {
+        "sandbox_id": "sbx-1",
+        "files": [],
+        "path": "/workspace",
+        "recursive": true,
+        "include_glob": [],
+        "exclude_glob": [],
+        "pattern": "a",
+        "replacement": "b",
+        "regex": true,
+        "first_only": false,
+        "ignore_case": false
+      }
+    },
+    {
+      "operation": "fs::write",
+      "input": {
+        "sandbox_id": "sbx-1",
+        "path": "/workspace/a.txt",
+        "content": "hi\n"
+      },
+      "canonical": {
+        "sandbox_id": "sbx-1",
+        "path": "/workspace/a.txt",
+        "mode": "0644",
+        "parents": false,
+        "content": "hi\n",
+        "content_b64": null
+      }
+    },
+    {
+      "operation": "fs::read",
+      "input": { "sandbox_id": "sbx-1", "path": "/workspace/a.txt" },
+      "canonical": { "sandbox_id": "sbx-1", "path": "/workspace/a.txt" }
+    }
+  ],
+  "responses": [
+    {
+      "operation": "create",
+      "example": { "sandbox_id": "sbx-1", "image": "python" }
+    },
+    {
+      "operation": "exec",
+      "example": {
+        "stdout": "hi\n",
+        "stderr": "",
+        "exit_code": 0,
+        "timed_out": false,
+        "duration_ms": 12,
+        "success": true,
+        "stdout_truncated": false,
+        "stderr_truncated": false
+      }
+    },
+    {
+      "operation": "exec",
+      "example": {
+        "stdout": "",
+        "stderr": "",
+        "exit_code": null,
+        "timed_out": true,
+        "duration_ms": 20000,
+        "success": false,
+        "stdout_truncated": false,
+        "stderr_truncated": false
+      }
+    },
+    {
+      "operation": "stop",
+      "example": { "sandbox_id": "sbx-1", "stopped": true }
+    },
+    {
+      "operation": "list",
+      "example": {
+        "sandboxes": [
+          {
+            "sandbox_id": "sbx-1",
+            "name": "probe",
+            "image": "python",
+            "age_secs": 5,
+            "exec_in_progress": false,
+            "exec_in_flight": 0,
+            "exec_slots_free": 1,
+            "stopped": false
+          }
+        ]
+      }
+    },
+    {
+      "operation": "catalog::list",
+      "example": {
+        "images": [
+          {
+            "name": "python",
+            "oci_ref": "localhost/sandbox-podman-reference:latest",
+            "kind": "custom"
+          }
+        ]
+      }
+    },
+    {
+      "operation": "run",
+      "example": {
+        "stdout": "1\n",
+        "stderr": "",
+        "exit_code": 0,
+        "timed_out": false,
+        "duration_ms": 40,
+        "success": true,
+        "stdout_truncated": false,
+        "stderr_truncated": false
+      }
+    },
+    {
+      "operation": "run",
+      "example": {
+        "stdout": "1\n",
+        "stderr": "",
+        "exit_code": 0,
+        "timed_out": false,
+        "duration_ms": 40,
+        "success": true,
+        "stdout_truncated": false,
+        "stderr_truncated": false,
+        "sandbox_id": "sbx-1"
+      }
+    },
+    {
+      "operation": "fs::ls",
+      "example": {
+        "entries": [
+          {
+            "name": "a.txt",
+            "is_dir": false,
+            "size": 3,
+            "mode": "0644",
+            "mtime": 1700000000,
+            "is_symlink": false
+          }
+        ]
+      }
+    },
+    {
+      "operation": "fs::stat",
+      "example": {
+        "name": "a.txt",
+        "is_dir": false,
+        "size": 3,
+        "mode": "0644",
+        "mtime": 1700000000,
+        "is_symlink": false
+      }
+    },
+    {
+      "operation": "fs::mkdir",
+      "example": { "created": true }
+    },
+    {
+      "operation": "fs::rm",
+      "example": { "removed": true }
+    },
+    {
+      "operation": "fs::chmod",
+      "example": { "updated": 2 }
+    },
+    {
+      "operation": "fs::mv",
+      "example": { "moved": true }
+    },
+    {
+      "operation": "fs::grep",
+      "example": {
+        "matches": [{ "path": "/workspace/a.txt", "line": 1, "content": "needle" }],
+        "truncated": false
+      }
+    },
+    {
+      "operation": "fs::sed",
+      "example": {
+        "results": [
+          {
+            "path": "/workspace/a.txt",
+            "replacements": 1,
+            "success": true
+          }
+        ],
+        "total_replacements": 1
+      }
+    },
+    {
+      "operation": "fs::write",
+      "example": { "bytes_written": 3, "path": "/workspace/a.txt" }
+    },
+    {
+      "operation": "fs::read",
+      "example": {
+        "content": {
+          "channel_id": "channel-1",
+          "access_key": "fixture-key",
+          "direction": "read"
+        },
+        "body": "hi\n",
+        "size": 3,
+        "mode": "0644",
+        "mtime": 1700000000
+      }
+    }
+  ],
+  "exec_forms": [
+    {
+      "name": "a nonempty argv wins over cmd and args",
+      "input": {
+        "sandbox_id": "sbx-1",
+        "cmd": "sh -c true",
+        "args": ["-x"],
+        "argv": ["python", "-V"]
+      },
+      "form": "argv"
+    },
+    {
+      "name": "explicit args select the cmd + args form",
+      "input": { "sandbox_id": "sbx-1", "cmd": "python", "args": ["-V"] },
+      "form": "cmd_args"
+    },
+    {
+      "name": "whitespace without args selects the shell line form",
+      "input": { "sandbox_id": "sbx-1", "cmd": "python -V" },
+      "form": "shell_line"
+    },
+    {
+      "name": "a single token cmd is a binary with no args",
+      "input": { "sandbox_id": "sbx-1", "cmd": "python" },
+      "form": "cmd_args"
+    },
+    {
+      "name": "no command input",
+      "input": { "sandbox_id": "sbx-1" },
+      "form": null
+    }
+  ],
+  "env_forms": [
+    {
+      "input": ["A=1", "B=2"],
+      "kv": ["A=1", "B=2"]
+    },
+    {
+      "input": { "B": "2", "A": "1" },
+      "kv": ["A=1", "B=2"]
+    },
+    {
+      "input": { "_ok": "1", "a1": "2" },
+      "kv": ["_ok=1", "a1=2"]
+    },
+    {
+      "input": { "1BAD": "x" },
+      "error": "1BAD"
+    },
+    {
+      "input": { "bad-name": "x" },
+      "error": "bad-name"
+    }
+  ],
+  "write_forms": [
+    {
+      "input": {
+        "sandbox_id": "sbx-1",
+        "path": "/workspace/a.txt",
+        "content": "hi\n"
+      },
+      "body": "utf8",
+      "text": "hi\n"
+    },
+    {
+      "input": {
+        "sandbox_id": "sbx-1",
+        "path": "/workspace/a.bin",
+        "content": {
+          "channel_id": "channel-1",
+          "access_key": "fixture-key",
+          "direction": "write"
+        }
+      },
+      "body": "stream",
+      "channel": "channel-1"
+    },
+    {
+      "input": {
+        "sandbox_id": "sbx-1",
+        "path": "/workspace/a.bin",
+        "content_b64": "aGk="
+      },
+      "body": "base64",
+      "text": "aGk="
+    },
+    {
+      "input": {
+        "sandbox_id": "sbx-1",
+        "path": "/workspace/a.bin",
+        "content": "hi",
+        "content_b64": "aGk="
+      },
+      "body": "error"
+    },
+    {
+      "input": { "sandbox_id": "sbx-1", "path": "/workspace/a.bin" },
+      "body": "error"
+    }
+  ],
+  "sed_forms": [
+    {
+      "input": {
+        "sandbox_id": "sbx-1",
+        "path": "/workspace",
+        "pattern": "a",
+        "replacement": "b"
+      },
+      "selection": "path"
+    },
+    {
+      "input": {
+        "sandbox_id": "sbx-1",
+        "files": ["/workspace/a.txt"],
+        "pattern": "a",
+        "replacement": "b"
+      },
+      "selection": "files"
+    },
+    {
+      "input": {
+        "sandbox_id": "sbx-1",
+        "path": "/workspace",
+        "files": ["/workspace/a.txt"],
+        "pattern": "a",
+        "replacement": "b"
+      },
+      "selection": "error"
+    },
+    {
+      "input": {
+        "sandbox_id": "sbx-1",
+        "pattern": "a",
+        "replacement": "b"
+      },
+      "selection": "error"
+    }
+  ]
+}
