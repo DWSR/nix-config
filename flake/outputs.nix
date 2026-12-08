@@ -1787,6 +1787,7 @@ in
                       "boot-image-fixture"
                       "fabro-service-fixture"
                       "iii-packages"
+                      "iii-podman-sandbox"
                       "sandbox-loader-fixture"
                       "sandbox-pin-fixture"
                       "sandbox-rules-fixture"

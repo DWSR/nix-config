@@ -17,7 +17,7 @@ Use the [file structure plan](design.md#file-structure-plan) for task ownership.
   - _Boundary: Helper protocol, image package_
   - _Requirements: 2.2, 3.2, 5.2, 7.1_
 
-- [ ] 1.3 Provide the disposable rootless Podman and iii fixture
+- [x] 1.3 Provide the disposable rootless Podman and iii fixture
   - Create the mapped account, user session, isolated config/store, preloaded image, and private worker listener from the design.
   - Add a reusable invocation probe and expose the Linux-only check.
   - The independent canary starts in real rootless Podman; the private engine's public sandbox call returns `S301` before the adapter connects.
