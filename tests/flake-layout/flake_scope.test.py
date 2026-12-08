@@ -143,6 +143,65 @@ class FlakeScopeTests(unittest.TestCase):
         self.save_root_lock(lock)
         self.assert_failure_names(self.validate(), "packages", "'nixpkgs'", "drift")
 
+    def test_shared_pin_dir_drift_fails_with_owner_and_pin(self):
+        root, area = self.root_lock(), self.area_lock("packages")
+        for lock in (root, area):
+            lock["nodes"]["nixtest"] = {
+                "locked": {
+                    "type": "gitlab",
+                    "owner": "TECHNOFAB",
+                    "repo": "nixtest",
+                    "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+                    "dir": "lib",
+                    "narHash": "sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g=",
+                },
+                "original": {
+                    "type": "gitlab",
+                    "owner": "TECHNOFAB",
+                    "repo": "nixtest",
+                    "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+                    "dir": "lib",
+                },
+            }
+            lock["nodes"][lock["root"]]["inputs"]["nixtest"] = "nixtest"
+        self.assertEqual(SCOPE.shared_pin_errors("packages", area, root), [])
+        area["nodes"]["nixtest"]["locked"]["dir"] = "lsp"
+        standalone = SCOPE.resolve_input(area, "root", "nixtest")["identity"]
+        root_pin = SCOPE.resolve_input(root, "root", "nixtest")["identity"]
+        self.assertEqual(
+            {key: value for key, value in standalone.items() if key != "dir"},
+            {key: value for key, value in root_pin.items() if key != "dir"},
+        )
+        errors = SCOPE.shared_pin_errors("packages", area, root)
+        self.assertTrue(
+            any("packages" in error and "'nixtest'" in error and "drift" in error
+                for error in errors), errors)
+        self.assertIn("dir=lsp", "\n".join(errors))
+
+    def test_composed_shared_pin_dir_drift_fails_with_owner_and_pin(self):
+        root = self.root_lock()
+        pin = {
+            "type": "gitlab",
+            "owner": "TECHNOFAB",
+            "repo": "nixtest",
+            "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+            "dir": "lib",
+            "narHash": "sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g=",
+        }
+        for node in ("nixtest", "nixtest_2"):
+            root["nodes"][node] = {"locked": dict(pin), "original": dict(pin)}
+            root["nodes"][node]["original"].pop("narHash")
+        root["nodes"]["root"]["inputs"]["nixtest"] = "nixtest"
+        root["nodes"]["area-packages"]["inputs"]["nixtest"] = "nixtest_2"
+        self.assertEqual(
+            SCOPE.composed_shared_pin_errors("packages", root, "area-packages"), [])
+        root["nodes"]["nixtest_2"]["locked"]["dir"] = "lsp"
+        errors = SCOPE.composed_shared_pin_errors("packages", root, "area-packages")
+        self.assertTrue(
+            any("packages" in error and "'nixtest'" in error and "drift" in error
+                for error in errors), errors)
+        self.assertIn("dir=lsp", "\n".join(errors))
+
     def test_missing_pin_fails_by_name(self):
         lock = self.area_lock("packages")
         del lock["nodes"]["nixpkgs"]
@@ -1001,6 +1060,22 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
                     )
                     if standalone.get("identity") and root_pin.get("identity"):
                         self.assertEqual(standalone["identity"], root_pin["identity"], name)
+
+    def test_nixtest_pin_matches_standalone_and_composed_source_identity(self):
+        root = self.root_lock
+        home_base_lock = load(REPO / "flakes" / "home-base" / "flake.lock")
+        root_pin = SCOPE.resolve_input(root, root.get("root", "root"), "nixtest")
+        standalone = SCOPE.resolve_input(
+            home_base_lock, home_base_lock.get("root", "root"), "nixtest")
+        composed = SCOPE.resolve_input(root, "area-home-base", "nixtest")
+        self.assertNotIn("error", root_pin)
+        self.assertNotIn("error", standalone)
+        self.assertNotIn("error", composed)
+        self.assertEqual(root_pin["identity"], standalone["identity"])
+        self.assertEqual(root_pin["identity"], composed["identity"])
+        self.assertEqual(root_pin["identity"].get("dir"), "lib")
+        self.assertTrue(root_pin["identity"].get("narHash"))
+        self.assertEqual(root["nodes"]["area-home-base"]["inputs"]["nixtest"], ["nixtest"])
 
     def test_root_entrypoint_stays_within_the_line_cap_without_inline_suites(self):
         root = (REPO / "flake.nix").read_text()

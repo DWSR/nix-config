@@ -43,6 +43,14 @@
       inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
     };
 
+    # Test-only Nixtest runner source (spec nixtest-foundation, task 1.1):
+    # the immutable upstream flake at the committed revision. `dir=lib`
+    # selects the runner library while the same checkout root still supplies
+    # `package.nix` for the CLI. This pin is kept exact (no nixpkgs follows)
+    # so the recorded source identity is reproducible; Home Base follows it
+    # in composition and `scripts/flake-scope.py` compares the full identity.
+    nixtest.url = "gitlab:TECHNOFAB/nixtest/c4ab29d7964ac1fabca4960aad12fe8c71242077?dir=lib";
+
     # Shared shell/terminal Home Manager area (spec flake-repository-layout,
     # task 14): reusable zsh, starship, atuin, SSH, Git/GH/hook, Zellij, and
     # Tailscale Serve modules plus the Zellij plug-in overlay live in
@@ -58,6 +66,7 @@
       inputs.home-manager.follows = "home-manager";
       inputs.fenix.follows = "fenix";
       inputs.packages.follows = "area-packages";
+      inputs.nixtest.follows = "nixtest";
     };
 
     # Nixvim area (spec flake-repository-layout, task 16): the reusable

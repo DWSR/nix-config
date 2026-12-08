@@ -153,6 +153,9 @@
         "nixpkgs-unstable": [
           "nixpkgs-unstable"
         ],
+        "nixtest": [
+          "nixtest"
+        ],
         "packages": [
           "area-packages"
         ]
@@ -1355,6 +1358,24 @@
         "type": "github"
       }
     },
+    "nixtest": {
+      "locked": {
+        "dir": "lib",
+        "lastModified": 1796325664,
+        "narHash": "sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g=",
+        "owner": "TECHNOFAB",
+        "repo": "nixtest",
+        "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+        "type": "gitlab"
+      },
+      "original": {
+        "dir": "lib",
+        "owner": "TECHNOFAB",
+        "repo": "nixtest",
+        "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+        "type": "gitlab"
+      }
+    },
     "nixvim": {
       "inputs": {
         "flake-parts": "flake-parts_3",
@@ -1617,6 +1638,7 @@
         "nixpkgs": "nixpkgs",
         "nixpkgs-image": "nixpkgs-image",
         "nixpkgs-unstable": "nixpkgs-unstable",
+        "nixtest": "nixtest",
         "nixvim": "nixvim",
         "omlx": "omlx",
         "op-shell-plugins": "op-shell-plugins",
