@@ -19,6 +19,14 @@
 # back the factory's tickets. Its settings live in the `kanban` configuration
 # entry.
 #
+# The pinned `ide` worker (upstream's renamed `shell` worker) hosts the
+# `shell::*` exec/filesystem functions and the `coder::*` helpers. Upstream
+# registers its configuration entry as `shell`, so the container keeps that
+# entry id and explicitly opts in to the worker's unjailed host mode: the
+# systemd unit (ProtectSystem=strict, ProtectHome) is the boundary, and its
+# per-session turn history is pinned under the state directory. The unit PATH
+# carries coreutils and git for the worker's child commands.
+#
 # The same project runs the evaluation pair: the pinned `judge` hub and a
 # source-built `judge-openai` provider whose fixed OpenAI Decisions endpoint
 # is patched to LiteLLM's `/v1/decisions` (flakes/fabro-vm/overlays/iii.nix). judge-openai
@@ -73,6 +81,7 @@ let
     "cron"
     "github"
     "kanban"
+    "ide"
     "judge"
     "judge-openai"
   ];
@@ -156,6 +165,25 @@ let
         config_name = "github";
         scripts.run = lib.getExe cfg.githubPackage;
         config_override.gh_executable = lib.getExe cfg.ghPackage;
+      };
+
+      # The ide worker hosts `shell::*` exec/filesystem and `coder::*`
+      # helpers. Upstream registers its configuration entry as `shell`;
+      # without this name Compose would use `software-factory-ide`. The
+      # worker requires an explicit unjailed opt-in, and its turn history
+      # must live under the state directory rather than the per-start project
+      # copy.
+      ide = {
+        worker = "path://./ide";
+        required = true;
+        restart = "always";
+        startup_timeout = "60s";
+        config_name = "shell";
+        scripts.run = lib.getExe cfg.idePackage;
+        config_override = {
+          fs.allow_unjailed = true;
+          turns.data_dir = "/var/lib/${stateDir}/shell/turns";
+        };
       };
 
       # The kanban worker hosts the file-backed board and its `kanban::*`
@@ -273,6 +301,15 @@ in
       '';
     };
 
+    idePackage = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.iii-workers.ide;
+      description = ''
+        Pinned ide worker package hosting the `shell::*` exec/filesystem
+        functions and `coder::*` helpers (upstream's renamed shell worker).
+      '';
+    };
+
     ghPackage = lib.mkOption {
       type = lib.types.package;
       default = pkgs.gh;
@@ -384,8 +421,13 @@ in
       # Compose runs each container's `scripts.run` through `sh -c`; the
       # default unit PATH has no shell, so the pinned binaries die at spawn
       # with ENOENT before they are executed. bashInteractive supplies
-      # the bin/sh those scripts need.
-      path = [ pkgs.bashInteractive ];
+      # the bin/sh those scripts need; coreutils and git give the ide
+      # worker's child commands the ordinary host tools.
+      path = [
+        pkgs.bashInteractive
+        pkgs.coreutils
+        pkgs.gitMinimal
+      ];
       # A bounded start limit ends a permanently broken project in `failed`
       # instead of retrying forever at RestartSec=2.
       unitConfig.StartLimitIntervalSec = 120;
