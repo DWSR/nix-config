@@ -29,6 +29,7 @@
       fenix,
       home-manager,
       packages,
+      nixtest,
       ...
     }:
     let
@@ -100,6 +101,15 @@
               home-manager
               ;
             root = ./.;
+          };
+
+          nixtest-tailscale-serve = import ./checks/nixtest-tailscale-serve.nix {
+            inherit
+              system
+              nixpkgs
+              home-manager
+              nixtest
+              ;
           };
         }
       );

@@ -17,7 +17,7 @@
   - _Boundary: Root contract adapter_
   - _Depends: 1.1_
 
-- [ ] 1.3 (P) Add the Home Base adapter and valid pilot seed
+- [x] 1.3 (P) Add the Home Base adapter and valid pilot seed
   - Add an owner-local adapter that follows the root conformance contract.
   - Add the valid Tailscale Serve fixture and record it as the first Home Base parity row.
   - **Observable completion:** the standalone Home Base selector compares the expected rendered values without evaluating a root host or unrelated area suite.
@@ -70,4 +70,5 @@
 ## Implementation Notes
 
 - Do not expose a nested-evaluator store URL through an env var named `NIX_STORE`; the Nix CLI consumes that name. Tasks 1.2/2.2 use `NIX_TEST_STORE`.
+- The Home Base adapter is a self-contained, byte-identical copy of the root adapter; standalone area captures cannot see root files. Keep the two in sync when the contract changes.
 
