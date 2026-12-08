@@ -40,6 +40,19 @@ let
       outPath = "/fixture/nixpkgs";
       inputs = { };
     };
+    nixtest = {
+      outPath = "/fixture/nixtest";
+      inputs = {
+        nixtest-src = {
+          outPath = "/fixture/nixtest-src";
+          inputs = { };
+        };
+      };
+    };
+    nixtest-other = {
+      outPath = "/fixture/nixtest-other";
+      inputs = { };
+    };
     fenix = {
       outPath = "/fixture/fenix";
       inputs = {
@@ -76,6 +89,15 @@ let
         fly-src = {
           outPath = "/fixture/fly-src";
           inputs = { };
+        };
+        nixtest = {
+          outPath = "/fixture/nixtest";
+          inputs = {
+            followed = {
+              outPath = "/fixture/nixtest-followed-src";
+              inputs = { };
+            };
+          };
         };
       };
     };

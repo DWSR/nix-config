@@ -8,6 +8,12 @@
 # --no-build` inputs offline instead of re-fetching the pinned archives from
 # GitHub.
 #
+# The walk preserves input attribute names so it can skip the exact test-only
+# `nixtest` input and its whole child graph at any depth (the root edge and
+# the Home Base follows child both use that name). Only the exact name is
+# skipped: a sibling such as `nixtest-other` and every unrelated input source
+# stay in the prewarm.
+#
 # `inputs` is the flake's root `inputs` attrset (minus `self`). `rootOutPath`
 # is the root flake's own source path (`self.outPath`). Local inputs -- the
 # `flakes/<area>` relative path inputs the repository layout adds -- are
@@ -39,7 +45,7 @@
 { inputs, rootOutPath }:
 let
   inherit (builtins)
-    attrValues
+    attrNames
     concatMap
     elem
     foldl'
@@ -57,15 +63,21 @@ let
       outPath == rootOutPath || substring 0 (stringLength rootOutPath + 1) outPath == "${rootOutPath}/"
     );
 
-  walk =
-    flake:
-    let
-      outPath = flake.outPath or null;
-      children = attrValues (flake.inputs or { });
-    in
-    (if outPath == null || isLocal flake then [ ] else [ outPath ]) ++ concatMap walk children;
+  isTestOnlyInput = name: name == "nixtest";
 
-  all = concatMap walk (attrValues inputs);
+  walk =
+    name: flake:
+    if isTestOnlyInput name then
+      [ ]
+    else
+      let
+        outPath = flake.outPath or null;
+        children = flake.inputs or { };
+      in
+      (if outPath == null || isLocal flake then [ ] else [ outPath ])
+      ++ concatMap (child: walk child children.${child}) (attrNames children);
+
+  all = concatMap (name: walk name inputs.${name}) (attrNames inputs);
 in
 # Only collected external source paths are deduplicated; local nodes never
 # enter the list.

@@ -43,7 +43,7 @@
   - _Boundary: Home Base evaluator app_
   - _Depends: 1.3, 2.1_
 
-- [ ] 2.3 Exclude the runner from deployed outputs
+- [x] 2.3 Exclude the runner from deployed outputs
   - Exclude only the `nixtest` input from Darwin registry/search-path generation and the recursive Fabro prewarm traversal.
   - Add regression coverage proving unrelated registry inputs and prewarmed sources remain unchanged.
   - **Observable completion:** the lock remains usable for tests while registry and deployment-prewarm outputs contain no Nixtest source.
@@ -73,4 +73,5 @@
 - The Home Base adapter is a self-contained, byte-identical copy of the root adapter; standalone area captures cannot see root files. Keep the two in sync when the contract changes.
 - Observation input is a JSON list of `{suite, case, actual}`; only `unit` cases with `actual = null` are slots. Missing observations fail even when the expected value is null; null values are allowed for declared slots and compared by the pinned CLI.
 - The Home Base evaluator app is `nixtest-eval-tailscale-serve`; it emits a collector-compatible observation for the listener-port-below-range diagnostic. Task 3 must declare the diagnostic slot and route the check plus app in the Home Base lane.
+- Registry and Fabro prewarm skip only the exact `nixtest` name (recursively, including the Home Base follows edge); `nixtest-*` siblings and unrelated inputs stay, and the filter must not force the test input during name discovery.
 
