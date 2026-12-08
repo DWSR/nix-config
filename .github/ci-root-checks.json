@@ -371,7 +371,7 @@
     "nixtest-conformance": {
       "lane": "root",
       "owner": "checks/nixtest-conformance.nix",
-      "triggers": ["flake.lock", "checks/lib/nixtest.nix", "checks/nixtest-conformance.nix", "tests/nixtest-migration/**"]
+      "triggers": ["flake.lock", "checks/lib/nixtest.nix", "checks/lib/nixtest-observe.py", "checks/nixtest-conformance.nix", "tests/nixtest-migration/**"]
     },
     "nixvim-config": {
       "lane": "root",

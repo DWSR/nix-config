@@ -27,7 +27,7 @@
 
 - [ ] 2. Add observations and preserve production isolation
 
-- [ ] 2.1 Validate the observation collector
+- [x] 2.1 Validate the observation collector
   - Accept only declared `(suite, case)` slots and replace only a `null` actual-value placeholder in a temporary manifest.
   - Reject missing, extra, duplicate, malformed, and null-valued observations that do not match the declared mapping; preserve a success-with-warning observation and its structured result.
   - **Observable completion:** collector conformance cases prove invalid mappings fail and leave unselected cases unchanged.
@@ -71,4 +71,5 @@
 
 - Do not expose a nested-evaluator store URL through an env var named `NIX_STORE`; the Nix CLI consumes that name. Tasks 1.2/2.2 use `NIX_TEST_STORE`.
 - The Home Base adapter is a self-contained, byte-identical copy of the root adapter; standalone area captures cannot see root files. Keep the two in sync when the contract changes.
+- Observation input is a JSON list of `{suite, case, actual}`; only `unit` cases with `actual = null` are slots. Missing observations fail even when the expected value is null; null values are allowed for declared slots and compared by the pinned CLI.
 

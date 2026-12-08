@@ -1,0 +1,25 @@
+[
+  {
+    "suite": "Observer Suite",
+    "case": "filled by observation",
+    "actual": { "answer": 42 }
+  },
+  {
+    "suite": "Observer Suite",
+    "case": "warning observation",
+    "actual": {
+      "status": "success",
+      "warnings": [
+        {
+          "code": "missing-builder-pin",
+          "message": "using the default builder",
+          "streams": { "stderr": "warning: no pin\n" }
+        }
+      ],
+      "result": {
+        "pinned": false,
+        "value": [1, { "nested": null }]
+      }
+    }
+  }
+]
