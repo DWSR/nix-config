@@ -5,6 +5,8 @@
 //! frame types can be shared with the driver without importing the worker's
 //! runtime dependencies.
 
+pub mod helper_wire;
+
 /// Name of the iii worker this package registers.
 pub const WORKER_NAME: &str = "sandbox-podman";
 
