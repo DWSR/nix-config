@@ -39,6 +39,12 @@
 # entry pins the worktree root under the state directory; git comes from the
 # unit PATH.
 #
+# The `workflow` worker is the deterministic DAG orchestrator over harness
+# turns: it persists run state in state, fans nodes out as child harness
+# sessions with deterministic ids, and uses the queue for its tick and notify
+# jobs plus cron for scheduling. It starts after the harness it drives and
+# reads the `workflow` configuration entry.
+#
 # The project also runs the pinned `kanban` worker: a file-backed board whose
 # `kanban::*` functions and `kanban::on-change`/`kanban::on-comment` events
 # back the factory's tickets. Its settings live in the `kanban` configuration
@@ -112,6 +118,7 @@ let
     "context-manager"
     "harness"
     "worktree"
+    "workflow"
     "cron"
     "github"
     "kanban"
@@ -280,6 +287,25 @@ let
         config_name = "worktree";
         scripts.run = lib.getExe cfg.worktreePackage;
         config_override.worktree_root = "/var/lib/${stateDir}/worktrees";
+      };
+
+      # The workflow worker orchestrates deterministic DAG runs over harness
+      # turns. It starts after the harness, queue, cron, and state it drives,
+      # and reads the `workflow` configuration entry for its inject_guidance
+      # switch.
+      workflow = {
+        worker = "path://./workflow";
+        required = true;
+        restart = "always";
+        startup_timeout = "60s";
+        start_after = [
+          "state"
+          "queue"
+          "cron"
+          "harness"
+        ];
+        config_name = "workflow";
+        scripts.run = lib.getExe cfg.workflowPackage;
       };
 
       # The cron worker hosts `cron::on-tick`, so factory functions can run on
@@ -465,6 +491,15 @@ in
       description = ''
         Pinned worktree worker package managing per-repository git worktrees
         and their land queue.
+      '';
+    };
+
+    workflowPackage = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.iii-workers.workflow;
+      description = ''
+        Pinned workflow worker package orchestrating deterministic DAG runs
+        over harness turns.
       '';
     };
 
