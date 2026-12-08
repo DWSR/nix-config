@@ -148,6 +148,7 @@ let
       selector,
       modules,
       args ? { },
+      observations ? null,
     }:
     let
       digest = nameDigest selector;
@@ -155,10 +156,37 @@ let
       manifestFile = pkgs.writeText "nixtest-manifest-${digest}.json" manifest.json;
       runner = mkRunner { inherit selector; };
     in
-    pkgs.runCommand "nixtest-contract-${digest}" { } ''
-      ${runner} ${manifestFile}
-      touch $out
-    '';
+    if observations == null then
+      pkgs.runCommand "nixtest-contract-${digest}" { } ''
+        ${runner} ${manifestFile}
+        touch $out
+      ''
+    else
+      let
+        # `observations` accepts a JSON list or attrset (serialized literally),
+        # a string file path, a path value, or a derivation/path-like attrset
+        # with `outPath` (e.g. `"${app}/observations.json"` or `app.outPath`).
+        # Path and derivation inputs select the observations file; only plain
+        # data values are serialized as JSON.
+        observationsFile =
+          if builtins.isString observations then
+            observations
+          else if builtins.isPath observations then
+            "${observations}"
+          else if builtins.isAttrs observations && observations ? outPath then
+            "${observations.outPath}"
+          else
+            pkgs.writeText "nixtest-observations-${digest}.json" (builtins.toJSON observations);
+      in
+      pkgs.runCommand "nixtest-contract-${digest}" { } ''
+        work=$(mktemp -d)
+        ${pkgs.python3}/bin/python3 ${./nixtest-observe.py} \
+          --manifest ${manifestFile} \
+          --observations ${lib.escapeShellArg observationsFile} \
+          --output "$work/manifest.json"
+        ${runner} "$work/manifest.json"
+        touch $out
+      '';
 in
 {
   inherit mkContractCheck mkManifest mkRunner;

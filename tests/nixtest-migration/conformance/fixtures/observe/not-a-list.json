@@ -1,0 +1,5 @@
+{
+  "suite": "Observer Suite",
+  "case": "filled by observation",
+  "actual": { "answer": 42 }
+}
