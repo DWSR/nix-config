@@ -231,7 +231,10 @@ class KiroTaskBoundaryGateTests(unittest.TestCase):
             "  - Describe the fly area rollout in the runbook.\n"
             "  - _Boundary: docs/flake-layout.md_\n"
             "- [ ] 17. Package the widget through the area flake\n"
-            "  - Package the widget through the area flake.\n",
+            "  - Package the widget through the area flake.\n"
+            "- [ ] 18. Export the widget image package\n"
+            "  - Include the widget and its manifest identity.\n"
+            "  - _Boundary: Helper protocol, image package_\n",
         )
         self.write(
             ".kiro/specs/personal-host/tasks.md",
@@ -353,11 +356,34 @@ class KiroTaskBoundaryGateTests(unittest.TestCase):
         self.assertEqual(updates["boundary_reverted"], "")
         self.assertEqual(self.read("flakes/fly/flake.nix"), "task fly flake\n")
 
+    def test_keeps_the_area_entrypoint_a_task_packages_a_boundary_deliverable(self):
+        self.write("flakes/fly/flake.nix", "task fly flake\n")
+
+        updates = self.boundary(task="18")
+
+        self.assertEqual(updates["boundary_status"], "claimed")
+        self.assertEqual(updates["boundary_protected"], "flakes/fly/flake.nix")
+        self.assertEqual(updates["boundary_reverted"], "")
+        self.assertEqual(self.read("flakes/fly/flake.nix"), "task fly flake\n")
+
     def test_does_not_guess_the_area_when_two_area_flakes_change(self):
         self.write("flakes/fly/flake.nix", "task fly flake\n")
         self.write("flakes/other/flake.nix", "collateral other flake\n")
 
         updates = self.boundary(task="17")
+
+        self.assertEqual(updates["boundary_status"], "reverted")
+        self.assertEqual(updates["boundary_protected"], "")
+        self.assertEqual(
+            updates["boundary_reverted"].split(","),
+            ["flakes/fly/flake.nix", "flakes/other/flake.nix"],
+        )
+
+    def test_does_not_guess_a_package_area_when_two_area_flakes_change(self):
+        self.write("flakes/fly/flake.nix", "task fly flake\n")
+        self.write("flakes/other/flake.nix", "collateral other flake\n")
+
+        updates = self.boundary(task="18")
 
         self.assertEqual(updates["boundary_status"], "reverted")
         self.assertEqual(updates["boundary_protected"], "")

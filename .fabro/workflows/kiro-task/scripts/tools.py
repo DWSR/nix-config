@@ -159,9 +159,21 @@ def claimed_groups(spec, task_block, groups=PROTECTED, changed=()):
     # Naming an area entrypoint must not claim the root files of the same name.
     root_text = re.sub(r"%s/[^/\s]+/\S*" % FLAKES_DIR, " ", text)
     # "Package them through the area flake" owns the entrypoint of the one area
-    # the task edits, but the phrase does not name the area. Only claim when
-    # exactly one area's entrypoint changed, so a sibling edit is still reverted.
-    area_flake = "through the area flake" in text
+    # the task edits, but the phrase does not name the area. A `_Boundary:` that
+    # names a package or image output is the same case: the deliverable lives in
+    # the area flake even when the entry does not spell out the area. Only claim
+    # when exactly one area's entrypoint changed, so a sibling edit is still
+    # reverted.
+    boundary_text = " ".join(
+        line.split("_boundary:", 1)[1]
+        for line in task_block.lower().splitlines()
+        if "_boundary:" in line
+    )
+    area_flake = (
+        "through the area flake" in text
+        or re.search(r"\b(?:image|output|outputs|package|packages)\b", boundary_text)
+        is not None
+    )
     changed_areas = set()
     for path in changed:
         group = protected_group(path, groups)

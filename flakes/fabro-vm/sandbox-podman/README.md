@@ -3,8 +3,8 @@
 The Fabro area flake exports two `aarch64-linux` artifacts:
 
 ```sh
-nix build path:flakes/fabro-vm#packages.aarch64-linux.sandbox-podman
-nix build path:flakes/fabro-vm#packages.aarch64-linux.sandbox-podman-image
+nix build './flakes/fabro-vm#packages.aarch64-linux.sandbox-podman'
+nix build './flakes/fabro-vm#packages.aarch64-linux.sandbox-podman-image'
 ```
 
 `sandbox-podman-image` is self-contained: one OCI layer carries the fixed
