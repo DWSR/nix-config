@@ -92,6 +92,7 @@ HOME_BASE_CHECKS = [
     "git-cache-clone-package",
     "git-clone-isolation",
     "git-clone-isolation-package",
+    "nixtest-tailscale-serve",
     "shell-render",
     "tailscale-serve-render",
 ]
@@ -1139,8 +1140,8 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertLess(area.index("Preflight staged test inputs"),
                         area.index("Build area checks"))
         checks, _ = workflow_area_inventory(self.text)
-        self.assertNotIn("nixtest-tailscale-serve",
-                         checks["home-base"]["aarch64-darwin"])
+        self.assertIn("nixtest-tailscale-serve",
+                      checks["home-base"]["aarch64-darwin"])
 
         self.shell.stub(
             "python3",
@@ -1195,6 +1196,62 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertNotEqual(failed.returncode, 0)
         self.assertIn("tests/nixtest-migration/staging.test.py", log.read_text())
         passed, _ = self.shell.run(script, dict(env, FAKE_PYTHON_STATUS="0"))
+        self.assertEqual(passed.returncode, 0, passed.stderr)
+
+    def test_home_base_lane_routes_the_focused_check_and_evaluator_app(self):
+        area = self.text.split("\n  area-checks:\n", 1)[1].split("\n  fly-shell:\n", 1)[0]
+        checks, _ = workflow_area_inventory(self.text)
+        for system in ("aarch64-darwin", "aarch64-linux"):
+            self.assertIn("nixtest-tailscale-serve", checks["home-base"][system])
+        with tempfile.TemporaryDirectory() as workdir:
+            report, _ = full_matrix_report(workdir)
+        rows = {(row["area"], row["system"]): row for row in report["include"]}
+        self.assertIn("nixtest-tailscale-serve",
+                      rows[("home-base", "aarch64-linux")]["checks"])
+        # The reviewed area execution policy omits the standalone Home Base
+        # Darwin row; root clone-isolation and personal Tailscale selectors
+        # cover the composed Darwin wiring. The pilot check and app run on the
+        # native ARM Linux row.
+        self.assertNotIn(("home-base", "aarch64-darwin"), rows)
+        self.assertNotIn(("home-base", "x86_64-darwin"), rows)
+
+        app = workflow_step_block(self.text, "Run the Home Base evaluator app")
+        self.assertIn("if: matrix.area == 'home-base'", app)
+        self.assertNotIn("continue-on-error", app)
+        self.assertNotIn("|| true", app)
+        self.assertIn(
+            "nix run 'path:.?dir=flakes/home-base#nixtest-eval-tailscale-serve'",
+            app,
+        )
+        self.assertIn('--output "$RUNNER_TEMP/nixtest-eval-observation.json"', app)
+        for earlier in (
+            "Stage test inputs",
+            "Preflight staged test inputs",
+            "Prove isolated test staging",
+            "Build area checks",
+        ):
+            self.assertLess(area.index(earlier),
+                            area.index("Run the Home Base evaluator app"), earlier)
+
+        self.shell.stub(
+            "nix",
+            "#!/usr/bin/env bash\n"
+            "set -euo pipefail\n"
+            "printf '%s\\n' \"$*\" >> \"$NIX_LOG\"\n"
+            "exit \"${FAKE_NIX_STATUS:-0}\"\n",
+        )
+        log = self.shell.root / "app-nix-args"
+        env = {
+            "RUNNER_TEMP": str(self.shell.root / "tmp"),
+            "NIX_LOG": str(log),
+            "FAKE_NIX_STATUS": "1",
+        }
+        script = step_run(self.text, "Run the Home Base evaluator app")
+        failed, _ = self.shell.run(script, env)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("nixtest-eval-tailscale-serve", log.read_text())
+        self.assertIn("--output", log.read_text())
+        passed, _ = self.shell.run(script, dict(env, FAKE_NIX_STATUS="0"))
         self.assertEqual(passed.returncode, 0, passed.stderr)
 
     def test_platform_guard_executes_with_impure_current_system(self):
