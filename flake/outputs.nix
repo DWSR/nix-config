@@ -1592,6 +1592,7 @@ in
                       "git-cache-clone-package"
                       "git-clone-isolation"
                       "git-clone-isolation-package"
+                      "nixtest-tailscale-serve"
                       "shell-render"
                       "tailscale-serve-render"
                     ];
@@ -1600,6 +1601,7 @@ in
                       "git-cache-clone-package"
                       "git-clone-isolation"
                       "git-clone-isolation-package"
+                      "nixtest-tailscale-serve"
                       "shell-render"
                       "tailscale-serve-render"
                     ];
@@ -1608,6 +1610,7 @@ in
                       "git-cache-clone-package"
                       "git-clone-isolation"
                       "git-clone-isolation-package"
+                      "nixtest-tailscale-serve"
                       "shell-render"
                       "tailscale-serve-render"
                     ];

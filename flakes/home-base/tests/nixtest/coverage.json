@@ -53,7 +53,7 @@
       "evidence": {
         "app": "nixtest-eval-tailscale-serve",
         "result": "status 1 with required option diagnostic; valid control passed",
-        "routing": "CI lane routing is task 3"
+        "routing": "Home Base area lane step 'Run the Home Base evaluator app' (nixtest-foundation task 3)"
       },
       "systems": [
         "aarch64-darwin",

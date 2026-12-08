@@ -59,7 +59,7 @@
   - _Boundary: Validation-worker staging_
   - _Depends: 2.1, 2.2, 2.3_
 
-- [ ] 3. Route the foundation pilot
+- [x] 3. Route the foundation pilot
 
   - Select the focused Home Base check and its declared evaluator app on the supported native ARM rows.
   - Verify both the valid render and expected invalid diagnostic complete on `aarch64-darwin` and `aarch64-linux`.
@@ -75,4 +75,5 @@
 - The Home Base evaluator app is `nixtest-eval-tailscale-serve`; it emits a collector-compatible observation for the listener-port-below-range diagnostic. Task 3 must declare the diagnostic slot and route the check plus app in the Home Base lane.
 - Registry and Fabro prewarm skip only the exact `nixtest` name (recursively, including the Home Base follows edge); `nixtest-*` siblings and unrelated inputs stay, and the filter must not force the test input during name discovery.
 - `scripts/nixtest-stage-inputs.py` keys the runner-local manifest on system plus both lock identities (schema 2); the CI home-base row stages and preflights before builds and runs the gated isolated-store integration proof. The evaluator app's `--offline` flag is opt-in and default-off.
+- The Home Base area lane runs `nixtest-tailscale-serve` plus `nixtest-eval-tailscale-serve` on both native ARM rows, with unmasked failure propagation; no x86 row is emitted and the legacy `tailscale-serve-render` check remains.
 
