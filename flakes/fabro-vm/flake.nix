@@ -82,16 +82,6 @@
         mkSandboxVerifyFixture = args: import ./checks/lib/sandbox-verify-fixture.nix args;
       };
 
-      # Area-only Linux artifact for the private Podman sandbox adapter
-      # (spec iii-podman-sandbox, task 1.1). The worker and its fixed guest
-      # helper are built together; the output stays out of the official iii
-      # worker catalog, the deployed guest, and the host configuration.
-      packages = {
-        aarch64-linux = {
-          sandbox-podman = (pkgsFor "aarch64-linux").callPackage ./sandbox-podman/package.nix { };
-        };
-      };
-
       checks = forAllSystems (
         system:
         import ./checks/default.nix {
