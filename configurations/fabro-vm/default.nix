@@ -81,9 +81,10 @@ in
     # engine, with its state in /var/lib/iii-console.
     areaFabroVm.nixosModules.iii-console
     # The `software-factory` iii Compose project: the pinned `llm-router`,
-    # `provider-openai`, `state`, `cron`, `github`, `ide`, `kanban`, `judge`,
-    # and source-built `judge-openai` workers, pointed at the loopback LiteLLM
-    # proxy, with its state in /var/lib/iii-software-factory.
+    # `provider-openai`, `state`, `session-manager`, `cron`, `github`, `ide`,
+    # `kanban`, `judge`, and source-built `judge-openai` workers, pointed at
+    # the loopback LiteLLM proxy, with its state in
+    # /var/lib/iii-software-factory.
     areaFabroVm.nixosModules.iii-software-factory
     # Tailnet registration (OAuth credential auth key) and advertisement
     # of the fabro, litellm, opencode, iii, and iii-console services

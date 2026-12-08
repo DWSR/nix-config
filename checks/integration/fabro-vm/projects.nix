@@ -1,8 +1,8 @@
 # Console and software-factory project assertions for the actual Fabro guest:
 # the `iii` console Compose project (pinned ade worker on loopback 3113) and
 # the software-factory Compose project (llm-router, provider-openai, state,
-# cron, github, ide, kanban, and the judge pair routed through the loopback
-# LiteLLM proxy),
+# session-manager, cron, github, ide, kanban, and the judge pair routed
+# through the loopback LiteLLM proxy),
 # with the evaluated project values they compare against. The function takes
 # the evaluated `nixosConfigurations.fabro-vm.config` and its package set;
 # `default.nix` composes this family after the Tailscale network family and
@@ -36,6 +36,7 @@ let
   factoryRouter = factoryContainers.llm-router or { };
   factoryProvider = factoryContainers.provider-openai or { };
   factoryState = factoryContainers.state or { };
+  factorySessionManager = factoryContainers.session-manager or { };
   factoryCron = factoryContainers.cron or { };
   factoryGithub = factoryContainers.github or { };
   factoryIde = factoryContainers.ide or { };
@@ -51,6 +52,7 @@ let
   factoryJudgeOverride = factoryJudge.config_override or { };
   factoryJudgeOpenaiOverride = factoryJudgeOpenai.config_override or { };
   factoryStateAdapter = factoryState.config_override.adapter or { };
+  factorySessionManagerAdapter = factorySessionManager.config_override.adapter or { };
   expectedFactoryExecStart = lib.escapeShellArgs [
     (lib.getExe guest.fabro.iii.package)
     "compose"
@@ -127,9 +129,9 @@ in
     ) "fabro-vm: iii-console must put bash on PATH so Compose can run scripts.run through sh -c.";
     # The software-factory Compose project (configurations/fabro-vm/
     # iii-software-factory.nix): llm-router + provider-openai +
-    # state + cron + github + ide + kanban + the judge pair, connected to
-    # the existing loopback engine and routed through the loopback
-    # LiteLLM proxy.
+    # state + session-manager + cron + github + ide + kanban + the judge
+    # pair, connected to the existing loopback engine and routed through the
+    # loopback LiteLLM proxy.
     assert lib.assertMsg (
       guest.systemd.services ? iii-software-factory
     ) "fabro-vm: systemd.services.iii-software-factory must be defined (the llm-router project).";
@@ -179,6 +181,8 @@ in
     assert lib.assertMsg (
       (factoryState.worker or "") == "path://./state"
     ) "fabro-vm: the software-factory project must declare state as the path worker path://./state.";
+    assert lib.assertMsg ((factorySessionManager.worker or "") == "path://./session-manager")
+      "fabro-vm: the software-factory project must declare session-manager as the path worker path://./session-manager.";
     assert lib.assertMsg (
       (factoryCron.worker or "") == "path://./cron"
     ) "fabro-vm: the software-factory project must declare cron as the path worker path://./cron.";
@@ -200,6 +204,7 @@ in
       (factoryRouter.required or false)
       && (factoryProvider.required or false)
       && (factoryState.required or false)
+      && (factorySessionManager.required or false)
       && (factoryCron.required or false)
       && (factoryGithub.required or false)
       && (factoryIde.required or false)
@@ -209,6 +214,7 @@ in
       && (factoryRouter.restart or "") == "always"
       && (factoryProvider.restart or "") == "always"
       && (factoryState.restart or "") == "always"
+      && (factorySessionManager.restart or "") == "always"
       && (factoryCron.restart or "") == "always"
       && (factoryGithub.restart or "") == "always"
       && (factoryIde.restart or "") == "always"
@@ -280,6 +286,10 @@ in
       }'.";
     assert lib.assertMsg (!(factoryRouterOpenai ? api_key))
       "fabro-vm: the llm-router openai provider slice must not embed an api_key; the LiteLLM master key arrives as OPENAI_API_KEY from the sops template.";
+    assert lib.assertMsg ((factorySessionManager.config_name or "") == "session-manager")
+      "fabro-vm: the session-manager container must own the `session-manager` configuration entry (config_name), got '${
+        toString (factorySessionManager.config_name or null)
+      }'.";
     assert lib.assertMsg
       (
         (factoryStateAdapter.name or "") == "kv"
@@ -289,12 +299,23 @@ in
       "fabro-vm: the state worker must persist its kv store at /var/lib/iii-software-factory/state (not the per-start project copy).";
     assert lib.assertMsg
       (
+        (factorySessionManagerAdapter.name or "") == "fs"
+        &&
+          (factorySessionManagerAdapter.config.data_dir or "")
+          == "/var/lib/iii-software-factory/session-manager"
+      )
+      "fabro-vm: the session-manager worker must persist its transcript at /var/lib/iii-software-factory/session-manager (not the per-start project copy).";
+    assert lib.assertMsg
+      (
         toString guest.fabro.iiiSoftwareFactory.llmRouterPackage
         == toString guestPkgs.iii-workers.llm-router
         &&
           toString guest.fabro.iiiSoftwareFactory.providerOpenaiPackage
           == toString guestPkgs.iii-workers.provider-openai
         && toString guest.fabro.iiiSoftwareFactory.statePackage == toString guestPkgs.iii-workers.state
+        &&
+          toString guest.fabro.iiiSoftwareFactory.sessionManagerPackage
+          == toString guestPkgs.iii-workers.session-manager
         && toString guest.fabro.iiiSoftwareFactory.cronPackage == toString guestPkgs.iii-workers.cron
         && toString guest.fabro.iiiSoftwareFactory.githubPackage == toString guestPkgs.iii-workers.github
         && toString guest.fabro.iiiSoftwareFactory.idePackage == toString guestPkgs.iii-workers.ide
@@ -304,7 +325,7 @@ in
         &&
           toString guest.fabro.iiiSoftwareFactory.judgeOpenaiPackage == toString guestPkgs.judgeOpenAiLitellm
       )
-      "fabro-vm: fabro.iiiSoftwareFactory must use the pinned pkgs.iii-workers.{llm-router,provider-openai,state,cron,github,ide,kanban,judge} packages, pkgs.gh, and the source-built pkgs.judgeOpenAiLitellm.";
+      "fabro-vm: fabro.iiiSoftwareFactory must use the pinned pkgs.iii-workers.{llm-router,provider-openai,state,session-manager,cron,github,ide,kanban,judge} packages, pkgs.gh, and the source-built pkgs.judgeOpenAiLitellm.";
     assert lib.assertMsg
       (lib.hasInfix ("GH_TOKEN" + "=") guest.sops.templates."iii-software-factory-env".content)
       "fabro-vm: the iii-software-factory-env template must export GH_TOKEN for the github worker's child gh processes.";

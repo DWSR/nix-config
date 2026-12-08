@@ -14,6 +14,12 @@
 # default), so the project does not run the `http` or `queue` workers that path
 # would need; the `cron` worker is included separately for scheduled functions.
 #
+# The `session-manager` worker is the durable conversation store: an
+# append-only, typed transcript with the `session::*` functions and
+# `session::on-*` events. Its `session-manager` configuration entry pins the
+# JSONL store under the state directory instead of the per-start project
+# copy.
+#
 # The project also runs the pinned `kanban` worker: a file-backed board whose
 # `kanban::*` functions and `kanban::on-change`/`kanban::on-comment` events
 # back the factory's tickets. Its settings live in the `kanban` configuration
@@ -78,6 +84,7 @@ let
     "llm-router"
     "provider-openai"
     "state"
+    "session-manager"
     "cron"
     "github"
     "kanban"
@@ -140,6 +147,25 @@ let
           "llm-router"
         ];
         scripts.run = lib.getExe cfg.providerOpenaiPackage;
+      };
+
+      # The session-manager worker is the durable conversation store the
+      # agent loop writes through. Its `session-manager` configuration entry
+      # pins the append-only JSONL store under the state directory instead of
+      # the per-start project copy in III_COMPOSE_DIR.
+      session-manager = {
+        worker = "path://./session-manager";
+        required = true;
+        restart = "always";
+        startup_timeout = "60s";
+        config_name = "session-manager";
+        scripts.run = lib.getExe cfg.sessionManagerPackage;
+        config_override = {
+          adapter = {
+            name = "fs";
+            config.data_dir = "/var/lib/${stateDir}/session-manager";
+          };
+        };
       };
 
       # The cron worker hosts `cron::on-tick`, so factory functions can run on
@@ -281,6 +307,15 @@ in
       description = ''
         Pinned state worker package backing llm-router's registry and the
         provider registration tokens.
+      '';
+    };
+
+    sessionManagerPackage = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.iii-workers.session-manager;
+      description = ''
+        Pinned session-manager worker package hosting the durable conversation
+        store and its `session::*` functions and events.
       '';
     };
 
