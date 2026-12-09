@@ -101,8 +101,8 @@ const IMPL_PATH = resolve(
 //
 // Mock client shape (impl reads):
 //   - session.summarize(params) — captured into summarizeCalls
-//   - session.get({ path: { id } }) — returns the pre-registered
-//     `{ parentID, agent, time: { compacting } }` for that id,
+//   - session.get({ path: { id } }) — wraps the pre-registered
+//     `{ parentID, agent, time: { compacting } }` for that id in `data`,
 //     or a benign main-thread default. The `parentID` field is
 //     the discriminator: non-null → subagent (impl line ~1492).
 //   - app.log(params) — accepted (presence required for self-
@@ -136,12 +136,11 @@ function makeMockClient() {
     session: {
       summarize: async (params) => {
         summarizeCalls.push({ id: params.path.id, body: params.body })
-        return true
+        return { data: true }
       },
       get: async (params) => {
-        const m = sessionGetReturns.get(params.path.id)
-        if (m) return m
-        return { parentID: null, agent: null, time: { compacting: null } }
+        const data = sessionGetReturns.get(params.path.id) ?? { parentID: null, agent: null, time: {} }
+        return { data }
       },
     },
     app: {
@@ -159,6 +158,8 @@ function assistantMessage(sessionID, messageID) {
     id: messageID,
     sessionID,
     role: "assistant",
+    providerID: "fixture-provider",
+    modelID: "fixture-model",
     tokens: {
       input: 100,
       output: 50,

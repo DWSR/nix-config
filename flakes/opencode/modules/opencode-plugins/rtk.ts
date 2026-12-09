@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process"
 import type { Plugin } from "@opencode-ai/plugin"
 
-export const RTK_PLUGIN_SERVICE = "rtk-opencode"
+const RTK_PLUGIN_SERVICE = "rtk-opencode"
 
 type StartupState =
   | "enabled"

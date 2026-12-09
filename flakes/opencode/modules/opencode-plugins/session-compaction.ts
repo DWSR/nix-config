@@ -5,10 +5,9 @@
 // SessionCompactionPlugin / Plugin File Export Constraint and
 // `tasks.md` task 3.7: any file under `~/.config/opencode/plugins/`
 // is loaded by opencode's user-plugin loader as a candidate plugin
-// module, and the loader walks every named export of the module
-// and invokes each function-shaped value with the `PluginInput`.
-// Therefore this file MUST expose **exactly one** function-shaped
-// named export — `SessionCompactionPlugin`. Every seam
+// module. The legacy loader rejects non-plugin exports and calls
+// each plugin it finds with `PluginInput`, so this file exports
+// only `SessionCompactionPlugin`. Every seam
 // (SessionTokenTracker, ThresholdEvaluator, CompactionInvoker,
 // SessionCompactionLogger, PluginSelfCheck, the config loader,
 // the ignore set, and the hook handler
@@ -36,5 +35,24 @@ export const SessionCompactionPlugin: Plugin = async (ctx) => {
   // nominally unrelated — `@opencode-ai/plugin` does not re-export
   // its SDK Client type.
   const client = ctx.client as unknown as PluginClient
-  return createHooks(client)
+  const handlers = createHooks(client)
+
+  return {
+    event: async ({ event }) => {
+      // Bus events arrive in this envelope; individual event names
+      // are not OpenCode plugin hook names.
+      switch (event.type) {
+        case "session.created":
+          return handlers["session.created"](event.properties)
+        case "message.updated":
+          return handlers["message.updated"](event.properties)
+        case "command.executed":
+          return handlers["command.executed"](event.properties)
+        case "session.idle":
+          return handlers["session.idle"](event.properties)
+        case "session.compacted":
+          return handlers["session.compacted"](event.properties)
+      }
+    },
+  }
 }

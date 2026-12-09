@@ -1,5 +1,13 @@
 # Roadmap
 
+## Historical status
+
+`updated_at`: 2026-12-09.
+
+The [main roadmap](roadmap.md#current-repository-status) superseded this plan.
+Managed OpenCode and Pi now use AgentMemory. The Cavemem and Obsidian workflow
+below records the original decisions and is not a current setup guide.
+
 ## Overview
 
 Adopt JuliusBrussee/cavemem as the ambient capture layer for opencode

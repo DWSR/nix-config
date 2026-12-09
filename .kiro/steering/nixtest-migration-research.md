@@ -5,7 +5,7 @@
 `origin/main` at `32aa847c1c607a51364f8ecd52775059c3c4dee0`. The source survey found 144 standalone `.test.js`, `.test.mjs`, and `.test.ts` files: 56 in root `tests/` and 88 in area flakes. It also found 33 JS/MJS support files in those trees and 16 private test-directory `package.json` files. Counts are a discovery census, not a count of executed or in-scope cases. Directory `main` fields, test registrations generated in loops, and legacy gates can make the execution set differ from the filenames.
 
 | Owner | Baseline suite families | Gap to close |
-|---|---|---|
+| --- | --- | --- |
 | Root builders and host setup | Linux/Mac remote builders, Fabro Darwin builds, Lima, personal Tailscale | The Linux [combined check](../../checks/integration/builders.nix) passes a projection; [the index](../../tests/linux-nix-remote-builder/index.js) only loads the combined suite in that mode. The direct suite has distinct diagnostics, fixtures, and script tests. |
 | Root applications and MCP | AgentMemory–OpenCode, Pi, LiteLLM routing and service, Fly, Git MCP, GH Stack, grep.app, ast-grep, RTK | Host render, pin/source contracts, and package identity share files with real byte, permission, CLI, and daemon checks. The AgentMemory [matrix dispatcher](../../tests/agentmemory-opencode/index.js) pulls in area compaction cases but does not load every root test. The Fly CLI shell lane is distinct from the area flake. |
 | Area modules | `agentmemory`, `pi`, `builders`, `fabro`, `fabro-vm`, `home-base`, `macos-desktop`, `mcp`, `omlx`; shared fixtures in `litellm` and `fly` | Module/metadata projections and platform-specific cases live beside runtime harnesses. [Sandbox pin cases](../../flakes/fabro-vm/tests/sandbox/pin.test.js) have both standalone-fixture and real-guest check subjects; the wrapper-negative cases only apply to the fixture. |
@@ -14,12 +14,22 @@
 ## Requirement gaps
 
 | Requirements | Existing asset | Missing or constrained |
-|---|---|---|
+| --- | --- | --- |
 | 1, 5 | Native `checks.<system>`; Node projections, fixtures, and direct entrypoints | **Missing:** case-level ownership and coverage map. Account for registered, skipped, and direct-only cases as well as already-native checks and surviving Node consumers. The [layout spec](../specs/flake-repository-layout/requirements.md) preserves existing subjects and selectors. |
 | 1.3, 2 | Production assertion records, pure Nix fixture tests, Fly's [store-free diagnostic replay](../../flakes/fly/tests/module.test.nix) | **Constraint:** some legacy cases need actual evaluator stderr and status, including a zero-exit warning. Some render projections read generated files via import from derivation (IFD). Unrelated evaluator/store failure is not the expected failure. |
 | 3 | [Layout commands](../../docs/flake-layout.md), root origin merger and compatibility aliases | **Constraint:** standalone area URI must capture the repo with `?dir=flakes/<area>` when it needs a declared sibling. Alias the composed area check, not a derivation from a separate lock context. `attrNames` is discovery, `.drvPath` and `--no-build` evaluate, and `nix build` executes a check. |
 | 4 | Direct root inputs, per-area locks, root `follows`, [pin validation](../../scripts/flake-scope.py) | **Missing:** Nixtest edge checks including `dir`, required edges, and `narHash`. Current root [registry filter](../../flake/compat.nix) would register Nixtest; [prewarm traversal](../../flakes/fabro-vm/scripts/fabro-flake-inputs.nix) would retain it through an area edge as well as directly. The downstream [Fly consumer lock](../../tests/fly-app/fixture/flake.lock) composes root. |
 | 5 | [CI plan](../../scripts/ci-plan.py), [root inventory](../../.github/ci-root-checks.json), [native lanes and `Required result`](../../.github/workflows/ci.yml) | **Constraint:** new attrs do not schedule themselves; some root names are excluded from the full PR build loop. Root `no-direct-sops-unit-paths` is declared but absent from the current Darwin routing inventory; verify on the implementation base and track separately rather than attributing its failure to Nixtest. |
+
+`updated_at`: 2026-12-09.
+
+The CI inventory now routes `no-direct-sops-unit-paths` to the
+`aarch64-darwin` root lane. The gap above describes the surveyed baseline
+only. The test-only Nixtest foundation and Home Base pilot are now wired;
+the [migration roadmap](roadmap-nixtest-migration.md) tracks the remaining work.
+See the [reviewed root inventory][root-ci] for check routing.
+
+[root-ci]: ../../.github/ci-root-checks.json
 
 ### Representative parity traps
 
@@ -40,7 +50,7 @@
 ## Options and risk
 
 | Option | Effort / risk | Trade-off |
-|---|---|---|
+| --- | --- | --- |
 | Use upstream wrapper directly in top-level CI | M / high | Fewer adapters; changes the check execution contract and needs new routing wherever check derivations currently gate coverage. |
 | Add a separate shared support flake | L / medium | One adapter source. A support edge outside `flakes/<area>` needs resolver, lock, cache-key, and discovery support; making it a new area changes the reviewed inventory. |
 | Extend current check derivations with thin owner-local adapters and a top-level diagnostic exception | L / medium | Preserves area ownership and existing build lanes; requires a common contract, two runner conformance paths, and explicit staging for test sources outside deployed closures. |

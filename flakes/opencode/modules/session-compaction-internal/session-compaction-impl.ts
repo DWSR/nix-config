@@ -5,13 +5,12 @@
 // ignore-set helpers, and hook handler bodies live in
 // this file. The plugin entry at
 // `flakes/opencode/modules/opencode-plugins/session-compaction.ts`
-// imports `createHooks` and `PluginClient` from here and is
-// otherwise a five-line passthrough.
+// imports `createHooks` and dispatches OpenCode bus events here.
 //
 // Why a separate file: opencode's user-plugin loader walks every
 // named export of files under `~/.config/opencode/plugins/` and
-// invokes each function-shaped value as a candidate `Plugin` entry
-// point. Co-locating these 20+ helper exports with the plugin entry
+// requires each export to be a plugin entry. Co-locating helper
+// exports with the plugin entry
 // (the original layout) caused opencode to call `evaluateThreshold`
 // and `recordMessage` with the `PluginInput` as their first
 // argument, which threw because the subsequent parameters were
@@ -38,6 +37,8 @@ export interface MessageInfo {
   readonly id: string
   readonly sessionID: string
   readonly role: "user" | "assistant"
+  readonly providerID?: string
+  readonly modelID?: string
   readonly tokens?: {
     readonly input: number
     readonly output: number
@@ -47,6 +48,11 @@ export interface MessageInfo {
       readonly write: number
     }
   }
+}
+
+interface CompactionModel {
+  readonly providerID: string
+  readonly modelID: string
 }
 
 // MessageTokens is the per-message cumulative snapshot retained
@@ -79,6 +85,8 @@ export interface SessionState {
   messageTokens: Map<string, MessageTokens>
   turnCount: number
   lastSelfCheckResult: "ok" | "failed" | null
+  lastModel?: CompactionModel
+  lastCompactionAt?: number
 }
 
 // Module-scoped state map. One entry per opencode session this
@@ -145,6 +153,9 @@ export function recordMessage(
     cacheWrite: message.tokens.cache.write,
   })
   state.turnCount = state.messageTokens.size
+  if (message.role === "assistant" && message.providerID && message.modelID) {
+    state.lastModel = { providerID: message.providerID, modelID: message.modelID }
+  }
 }
 
 /**
@@ -198,13 +209,8 @@ export function resetStartedAt(sessionID: string, now: number): void {
   const existing = sessionStates.get(sessionID)
   if (!existing) return
   sessionStates.set(sessionID, {
-    sessionID: existing.sessionID,
-    parentID: existing.parentID,
-    agentName: existing.agentName,
+    ...existing,
     startedAt: now,
-    messageTokens: existing.messageTokens,
-    turnCount: existing.turnCount,
-    lastSelfCheckResult: existing.lastSelfCheckResult,
   })
 }
 
@@ -401,11 +407,19 @@ export interface PluginClient {
   readonly session: {
     readonly summarize: (params: {
       readonly path: { readonly id: string }
-      readonly body: Record<string, unknown>
-    }) => Promise<boolean>
+      readonly body: CompactionModel
+      readonly throwOnError: true
+    }) => Promise<{ readonly data: boolean }>
     readonly get: (params: {
       readonly path: { readonly id: string }
-    }) => Promise<unknown>
+      readonly throwOnError: true
+    }) => Promise<{
+      readonly data: {
+        readonly parentID?: string | null
+        readonly agent?: string | null
+        readonly time?: { readonly compacting?: number | null }
+      }
+    }>
   }
   readonly app: {
     readonly log: (params: {
@@ -415,7 +429,7 @@ export interface PluginClient {
         readonly message: string
         readonly extra?: Record<string, unknown>
       }
-    }) => Promise<boolean>
+    }) => Promise<unknown>
   }
   readonly tui: {
     readonly showToast: (params: {
@@ -424,7 +438,7 @@ export interface PluginClient {
         readonly variant: "info" | "success" | "warning" | "error"
         readonly title?: string
       }
-    }) => Promise<boolean>
+    }) => Promise<unknown>
   }
 }
 
@@ -530,14 +544,8 @@ export async function runSelfCheckIfNeeded(
 // Failure semantics (R2.9, R7.5):
 //   - Errors are caught, recorded, and surfaced via the
 //     `CompactionResult` return value; they never propagate to
-//     opencode's main loop.
-//   - One `app.log` entry per outcome (info on success, error on
-//     failure). No retry inside this function — R7.5's
-//     "no retry within cooldown" is enforced upstream by
-//     `evaluateThreshold` reading `Session.time.compacting`. The
-//     `lastErrorAt` Map is exposed so the manual-compaction
-//     handler (task 3.3) and any future suppression-log path can
-//     attribute or rate-limit on per-session error history.
+//     opencode's main loop. Automatic evaluation applies the
+//     cooldown to failures as well as to successful compactions.
 
 // CompactionTrigger discriminated union. Three observable sources;
 // the plugin must attribute every `session.compacted` event to
@@ -548,10 +556,7 @@ export type CompactionTrigger =
   | "manual"
   | "external"
 
-// CompactionAttempt is the record stored in `inFlightAttempts`
-// between `invokeCompaction` succeeding and `session.compacted`
-// firing. Task 3.6 consumes it for trigger attribution. Shape
-// matches design §Service Interface byte-for-byte.
+// The completion event consumes this record for trigger attribution.
 export interface CompactionAttempt {
   readonly sessionID: string
   readonly trigger: CompactionTrigger
@@ -570,20 +575,15 @@ export interface CompactionResult {
   readonly error: string | null
 }
 
-// Module-scoped in-flight attempts. Keyed by sessionID; one entry
-// at most per session because opencode serializes plugin handlers
-// per session and `session.compacted` consumes the entry as soon
-// as it fires. Set ONLY on successful `session.summarize` calls
-// (failed compactions intentionally do NOT register an attempt:
-// if a failed call were registered, the next opencode-native
-// compaction for the same session would be mis-attributed to
-// `"automatic"` / `"manual"` instead of `"external"`).
+// OpenCode can publish `session.compacted` before the SDK call
+// returns. Reserve attribution before the call and roll it back
+// on failure. Track the live request separately: completion can
+// consume the attribution while another message update is in flight.
 const inFlightAttempts: Map<string, CompactionAttempt> = new Map()
+const activeCompactions = new Set<string>()
 
-// Module-scoped per-session error timestamps. Set ONLY on
-// failure. Exposed via `getLastErrorAt` for callers that want to
-// inspect per-session error history without granting them write
-// access to the Map.
+// Failure timestamps enforce the automatic retry cooldown even if
+// OpenCode returns no compaction time for a rejected request.
 const lastErrorAt: Map<string, number> = new Map()
 
 /**
@@ -592,26 +592,9 @@ const lastErrorAt: Map<string, number> = new Map()
  * task 3.2 (automatic) and task 3.3 (manual) call this and
  * inspect the returned `CompactionResult`.
  *
- * Outcome paths (mutually exclusive — exactly one `app.log` per
- * call):
- *
- *   - SDK accepts the call → register a `CompactionAttempt` in
- *     `inFlightAttempts` for task 3.6 to consume on the
- *     subsequent `session.compacted` event; emit info-level
- *     `app.log` `"compaction triggered"` with `trigger` and
- *     `reason`; return `{ attempt, succeeded: true, error: null }`.
- *   - SDK rejects → extract `errorMessage` defensively
- *     (`Error.message` or `String(e)` for non-Error throws);
- *     set `lastErrorAt[sessionID] = now`; emit error-level
- *     `app.log` `"compaction failed"` with `errorMessage`;
- *     return `{ attempt, succeeded: false, error: errorMessage }`.
- *
- * R2.9: failures are recorded and surfaced via the return value;
- * they never propagate to opencode's main loop.
- * R7.5: this function never retries. The cooldown gate is enforced
- * by `evaluateThreshold` reading `Session.time.compacting`; the
- * `lastErrorAt` Map is for callers that want per-session error
- * attribution, not for re-entry suppression.
+ * Callers suppress overlapping requests. SDK failures are returned
+ * and logged so they don't propagate to OpenCode or masquerade as
+ * an accepted compaction.
  */
 export async function invokeCompaction(
   client: PluginClient,
@@ -627,30 +610,35 @@ export async function invokeCompaction(
     timestamp: now,
   }
 
+  activeCompactions.add(sessionID)
+  inFlightAttempts.set(sessionID, attempt)
   try {
-    await client.session.summarize({
+    const body = sessionStates.get(sessionID)?.lastModel
+    if (!body) throw new Error("No model recorded for this session.")
+
+    const result = await client.session.summarize({
       path: { id: sessionID },
-      body: {},
+      body,
+      throwOnError: true,
     })
+    if (result.data !== true) throw new Error("OpenCode did not accept compaction.")
+
+    const state = sessionStates.get(sessionID)
+    if (state) state.lastCompactionAt = Date.now()
   } catch (e: unknown) {
-    // Defensive extraction: opencode's SDK throws Error in the
-    // common path, but the runtime can surface non-Error throws
-    // (string rejections, undefined, etc.). String(e) is the
-    // last-resort coercion that never throws.
+    if (inFlightAttempts.get(sessionID) === attempt) inFlightAttempts.delete(sessionID)
     const errorMessage =
       e instanceof Error ? e.message : String(e)
-    lastErrorAt.set(sessionID, now)
+    lastErrorAt.set(sessionID, Date.now())
     await logError(client, sessionID, {
       message: errorMessage,
       context: "invokeCompaction",
     })
     return { attempt, succeeded: false, error: errorMessage }
+  } finally {
+    activeCompactions.delete(sessionID)
   }
 
-  // Success path: register the attempt FIRST so the consume-side
-  // (task 3.6) can attribute correctly even if the
-  // `session.compacted` event races the info log.
-  inFlightAttempts.set(sessionID, attempt)
   await logTrigger(client, attempt)
   return { attempt, succeeded: true, error: null }
 }
@@ -660,7 +648,7 @@ export async function invokeCompaction(
  * session, if any. Returns the attempt and removes it from the
  * Map in a single call so only one consumer can succeed per
  * attempt; subsequent calls for the same sessionID return `null`
- * until a new `invokeCompaction` succeeds.
+ * until a new `invokeCompaction` starts.
  *
  * Called by task 3.6's `session.compacted` handler: presence of
  * an attempt means the plugin initiated the compaction
@@ -677,11 +665,7 @@ export function consumeInFlightAttempt(
 }
 
 /**
- * Read-only accessor for the per-session last-error timestamp.
- * Returns `null` if the session has never had a recorded
- * compaction failure. Exposed for the manual-compaction handler
- * (task 3.3) and any future suppression-log path that wants to
- * attribute or rate-limit on error history.
+ * Return the last request failure, or `null` if none was observed.
  */
 export function getLastErrorAt(sessionID: string): number | null {
   const value = lastErrorAt.get(sessionID)
@@ -1220,13 +1204,10 @@ export function createHooks(client: PluginClient) {
       let parentID: string | null = null
       let agentName: string | null = null
       try {
-        const result = await client.session.get({
+        const { data: session } = await client.session.get({
           path: { id: input.info.id },
+          throwOnError: true,
         })
-        const session = result as {
-          readonly parentID?: string | null
-          readonly agent?: string | null
-        }
         parentID = session.parentID ?? null
         agentName = session.agent ?? null
       } catch {
@@ -1307,15 +1288,9 @@ export function createHooks(client: PluginClient) {
     //      (task 2.1). UserMessages are no-ops inside `recordMessage`;
     //      only AssistantMessages with a `tokens` payload advance the
     //      per-session aggregates and turnCount.
-    //   4. Reads `Session.time.compacting` via `client.session.get`
-    //      to source the cooldown signal (Decision D.7 in design
-    //      §Implementation Notes — the cooldown is anchored to the
-    //      most recent compaction tracked by opencode itself, not to
-    //      a plugin-side counter). A missing field, a null value, or
-    //      a thrown SDK error are all treated as "never compacted":
-    //      `lastCompactionAt = null` so `evaluateThreshold` does not
-    //      apply a cooldown window. Per R2.9, the SDK failure must
-    //      not block the handler.
+    //   4. Reads `Session.time.compacting` and combines it with the
+    //      last locally observed compaction or request failure for
+    //      the automatic cooldown.
     //   5. Runs `evaluateThreshold` (task 2.2) — the pure decision
     //      function — with a single `now = Date.now()` captured once
     //      and passed verbatim to `invokeCompaction` so the threshold
@@ -1357,33 +1332,28 @@ export function createHooks(client: PluginClient) {
       // `session.created` (out-of-order events, plugin reload mid-
       // session, etc.) has no SessionState to evaluate against.
       // Skip rather than fabricate a synthetic state.
-      const state = sessionStates.get(sessionID)
-      if (!state) return
-
       const config = getOrLoadConfig()
+      if (!sessionStates.has(sessionID) || activeCompactions.has(sessionID)) return
 
-      // Decision D.7 (design §Implementation Notes): the cooldown
-      // signal is sourced from `Session.time.compacting` rather than
-      // a plugin-side timestamp so it survives plugin reload and so
-      // multiple plugin instances cannot disagree about the cooldown
-      // window. A read failure, a missing `time` field, or a missing
-      // `compacting` sub-field are all treated as "never compacted"
-      // (null) — graceful per R2.9; the threshold evaluator simply
-      // skips the cooldown clause.
-      let lastCompactionAt: number | null = null
+      let sdkCompactingAt: number | undefined
       try {
-        const result = await client.session.get({
+        const { data: session } = await client.session.get({
           path: { id: sessionID },
+          throwOnError: true,
         })
-        const session = result as {
-          readonly time?: {
-            readonly compacting?: number | null
-          }
-        }
-        lastCompactionAt = session.time?.compacting ?? null
+        sdkCompactingAt = session.time?.compacting ?? undefined
       } catch {
-        lastCompactionAt = null
+        // The local cooldown still applies if the SDK read fails.
       }
+
+      // Event callbacks can overlap while the SDK read is pending.
+      const state = sessionStates.get(sessionID)
+      if (!state || activeCompactions.has(sessionID)) return
+      const lastCompactionAt = Math.max(
+        sdkCompactingAt ?? 0,
+        state.lastCompactionAt ?? 0,
+        getLastErrorAt(sessionID) ?? 0,
+      )
 
       // Capture `now` once so the evaluator and any resulting
       // `invokeCompaction` attempt agree on the timestamp.
@@ -1391,7 +1361,7 @@ export function createHooks(client: PluginClient) {
       const decision = evaluateThreshold(
         state,
         config,
-        lastCompactionAt,
+        lastCompactionAt || null,
         now,
       )
 
@@ -1502,6 +1472,7 @@ export function createHooks(client: PluginClient) {
         }
         return
       }
+      if (activeCompactions.has(input.sessionID)) return
 
       // R4.2: invoke compaction. The SAME seam as the automatic
       // path (task 3.2), so session.compacted attribution (task 3.6)
@@ -1646,17 +1617,6 @@ export function createHooks(client: PluginClient) {
     // just compacted would still trip the wall-time threshold
     // immediately on the next message.updated.
     //
-    // Empirical caveat (design open item): the design assumes
-    // `Session.time.compacting` persists post-compaction so the
-    // task-3.2 message.updated handler's cooldown read continues
-    // to see it. If empirical observation shows the field is
-    // cleared at the end of the compacting phase, the fallback is
-    // to record `lastCompactionAt` in a module-scoped Map here and
-    // have `evaluateThreshold` prefer that over
-    // `Session.time.compacting`. v1 implements the designed path;
-    // any deviation will be recorded in the steering doc and
-    // implemented as a follow-up.
-    //
     // Order of guards mirrors every other handler in this plugin:
     //
     //   1. Self-check short-circuit (R7.4). If the startup probe
@@ -1690,19 +1650,11 @@ export function createHooks(client: PluginClient) {
       const attempt = consumeInFlightAttempt(input.sessionID)
       const trigger: CompactionTrigger = attempt?.trigger ?? "external"
 
-      // R6.1: post-compaction observation. Exactly one entry per
-      // compaction event with `extra.trigger` set to one of the
-      // three CompactionTrigger variants so the operator can grep
-      // for compaction provenance.
+      const now = Date.now()
+      const state = sessionStates.get(input.sessionID)
+      if (state) state.lastCompactionAt = now
+      resetStartedAt(input.sessionID, now)
       await logCompacted(client, input.sessionID, trigger)
-
-      // Re-anchor the session's wall-clock so the next threshold
-      // evaluation (task 3.2 message.updated) measures from this
-      // compaction event. resetStartedAt is a no-op for unknown
-      // sessions, so an out-of-order session.compacted (no prior
-      // session.created seen by this plugin) is silently
-      // tolerated.
-      resetStartedAt(input.sessionID, Date.now())
     },
   }
 }

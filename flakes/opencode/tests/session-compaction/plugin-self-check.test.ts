@@ -177,8 +177,8 @@ describe("PluginSelfCheck", () => {
         summarize: async (_params: {
           readonly path: { readonly id: string }
           readonly body: Record<string, unknown>
-        }) => true,
-        get: async (_params: { readonly path: { readonly id: string } }) => ({}),
+        }) => ({ data: true }),
+        get: async (_params: { readonly path: { readonly id: string } }) => ({ data: {} }),
       },
       app: {
         log: async (params: { readonly body: CapturedLog }) => {
