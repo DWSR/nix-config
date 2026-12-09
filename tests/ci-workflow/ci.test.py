@@ -99,6 +99,8 @@ AGENTMEMORY_CHECKS = [
     "agentmemory-importer-fixture",
     "agentmemory-module-fixture",
     "agentmemory-package-fixture",
+    "nixtest-module-render",
+    "nixtest-package-contract",
 ]
 AGENTMEMORY_SYSTEMS = ["aarch64-darwin", "x86_64-darwin"]
 HOME_BASE_CHECKS = [

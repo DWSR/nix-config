@@ -156,6 +156,7 @@
       inputs.home-manager.follows = "home-manager";
       inputs.packages.follows = "area-packages";
       inputs.agentmemory.follows = "agentmemory";
+      inputs.nixtest.follows = "nixtest";
     };
 
     # Pi area (task 28): active `programs.pi.coding-agent` wrapper, assets,
