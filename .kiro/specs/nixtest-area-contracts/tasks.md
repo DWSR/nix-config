@@ -18,7 +18,7 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 5.1_
   - _Boundary: Home Base and Desktop census_
 
-- [ ] 1.3 (P) Inventory AgentMemory and Pi area suites
+- [x] 1.3 (P) Inventory AgentMemory and Pi area suites
   - Classify module/package provenance cases separately from importer, extension, and plugin runtime behavior.
   - Record enabled/disabled fixtures, platform gates, and expected negative cases.
   - **Observable completion:** the owner coverage files account for every registered case in both suites.

@@ -1,0 +1,194 @@
+{
+  "owner": "agentmemory",
+  "rows": [
+    {
+      "owner": "agentmemory",
+      "baselineCase": {
+        "file": "flakes/agentmemory/tests/module-render.test.js",
+        "test": "enabled rendering installs the runtime inventory and launchd service"
+      },
+      "registration": "flakes/agentmemory/checks/default.nix:agentmemory-module-fixture",
+      "subject": "flakes/agentmemory/modules/agentmemory.nix",
+      "fixture": "agentmemory-module-fixture JSON rendered at evaluation from modules/agentmemory.nix with a fixture agentmemory package (bin/agentmemory plus the opencode capture plugin source), home.username agentmemory-fixture, home.homeDirectory /Users/agentmemory-fixture, home.stateVersion 26.05, and programs.agentmemory enabled at dataDir /tmp/agentmemory-fixture/data, runtimeDir /tmp/agentmemory-fixture/runtime, logDir /tmp/agentmemory-fixture/logs, restPort 35111, streamPort 35112, viewerPort 35113, enginePort 61134, bm25MaxEntries 1234, bm25PersistMaxEntries 567, and bearerReference fixture-bearer; the enabled and mkForce-disabled summaries are passed as AGENTMEMORY_MODULE_RENDER.",
+      "gate": "agentmemory-module-fixture node check builds on the area's declared systems (aarch64-darwin, x86_64-darwin); the fixture exercises launchd, so the module contract is Darwin-only, and x86_64-darwin is evaluate-only with no Intel builder or CI lane.",
+      "expectedOutcome": "pass on aarch64-darwin; x86_64-darwin evaluates only (no CI lane) and is never reported as passed",
+      "expectedBehavior": "The enabled fixture reports enable true; installs agentmemory, agentmemory-import-obsidian, agentmemory-reap-sessions, agentmemory-status, opencode-cache-validate, and restart-agentmemory; writes runtimeDir/.env with the fixture data and runtime directories, REST and viewer URLs, bearer reference, core tools, BM25 caps, auto-compress off, iii 0.11.5, OTEL off, and the REST, stream, viewer, and engine ports; registers the dev.dwsr.agentmemory launchd agent with the launcher as its last program argument, RunAtLoad, KeepAlive, runtimeDir working directory, and the environment without AGENTMEMORY_URL and AGENTMEMORY_VIEWER_URL; wires the packaged opencode capture plugin source; and registers the session-reaper agent with label dev.dwsr.agentmemory.session-reaper and its reaper program argument.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "agentmemory/module-render",
+        "check": "nixtest-module-render",
+        "case": "enabled rendering installs the runtime inventory and launchd service"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "agentmemory",
+      "baselineCase": {
+        "file": "flakes/agentmemory/tests/module-render.test.js",
+        "test": "disabled rendering contributes no runtime files, packages, or service"
+      },
+      "registration": "flakes/agentmemory/checks/default.nix:agentmemory-module-fixture",
+      "subject": "flakes/agentmemory/modules/agentmemory.nix",
+      "fixture": "agentmemory-module-fixture JSON rendered at evaluation from modules/agentmemory.nix with a fixture agentmemory package (bin/agentmemory plus the opencode capture plugin source), home.username agentmemory-fixture, home.homeDirectory /Users/agentmemory-fixture, home.stateVersion 26.05, and programs.agentmemory enabled at dataDir /tmp/agentmemory-fixture/data, runtimeDir /tmp/agentmemory-fixture/runtime, logDir /tmp/agentmemory-fixture/logs, restPort 35111, streamPort 35112, viewerPort 35113, enginePort 61134, bm25MaxEntries 1234, bm25PersistMaxEntries 567, and bearerReference fixture-bearer; the enabled and mkForce-disabled summaries are passed as AGENTMEMORY_MODULE_RENDER.",
+      "gate": "agentmemory-module-fixture node check builds on the area's declared systems (aarch64-darwin, x86_64-darwin); the fixture exercises launchd, so the module contract is Darwin-only, and x86_64-darwin is evaluate-only with no Intel builder or CI lane.",
+      "expectedOutcome": "pass on aarch64-darwin; x86_64-darwin evaluates only (no CI lane) and is never reported as passed",
+      "expectedBehavior": "The disabled fixture reports enable false, no package matching agentmemory, restart-agentmemory, or opencode-cache-validate, and null settings text, launchd agents, plugin source, reaper label, and reaper program arguments, so a disabled instance contributes no runtime files, packages, or services.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "agentmemory/module-render",
+        "check": "nixtest-module-render",
+        "case": "disabled rendering contributes no runtime files, packages, or service"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "agentmemory",
+      "baselineCase": {
+        "file": "flakes/agentmemory/tests/package-contract.test.js",
+        "test": "dependency manifest and lock retain the selected upstream package contract"
+      },
+      "registration": "flakes/agentmemory/checks/default.nix:agentmemory-package-fixture",
+      "subject": "flakes/agentmemory/pkgs/agentmemory-deps/package.json, flakes/agentmemory/pkgs/agentmemory-deps/package-lock.json",
+      "fixture": "agentmemory-package-fixture evaluates the area overlay and renders package, engine, and obsidian metadata to agentmemory-package-metadata.json, passed as AGENTMEMORY_PACKAGE_METADATA with AGENTMEMORY_AREA_ROOT set to the area tree and AGENTMEMORY_AREA_SYSTEM set to the current system; this case reads the vendored package.json and package-lock.json directly from AGENTMEMORY_AREA_ROOT.",
+      "gate": "agentmemory-package-fixture node check builds on the area's declared systems (aarch64-darwin, x86_64-darwin) with nodejs; x86_64-darwin is evaluate-only with no Intel builder or CI lane.",
+      "expectedOutcome": "pass on aarch64-darwin; x86_64-darwin evaluates only (no CI lane) and is never reported as passed",
+      "expectedBehavior": "The vendored dependency manifest is @agentmemory/agentmemory 0.9.29 from https://github.com/DWSR/agentmemory with type module, license Apache-2.0, iii-sdk 0.26.0, and files dist/, plugin/, integrations/, iii-config.yaml, iii-config.docker.yaml, docker-compose.yml, .env.example, LICENSE, README.md, and AGENTS.md; the lockfileVersion 3 root repeats the manifest name, version, license, dependencies, optionalDependencies, devDependencies, engines, and bin fields, and node_modules/iii-sdk is 0.26.0.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "agentmemory/package-contract",
+        "check": "nixtest-package-contract",
+        "case": "dependency manifest and lock retain the selected upstream package contract"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "agentmemory",
+      "baselineCase": {
+        "file": "flakes/agentmemory/tests/package-contract.test.js",
+        "test": "the runtime overlay keeps the patched source, npm tree, and passthru metadata"
+      },
+      "registration": "flakes/agentmemory/checks/default.nix:agentmemory-package-fixture",
+      "subject": "flakes/agentmemory/pkgs/agentmemory.nix, flakes/agentmemory/pkgs/agentmemory-deps/package.json, flakes/agentmemory/pkgs/agentmemory-deps/package-lock.json",
+      "fixture": "agentmemory-package-fixture evaluates the area overlay and renders package, engine, and obsidian metadata to agentmemory-package-metadata.json, passed as AGENTMEMORY_PACKAGE_METADATA with AGENTMEMORY_AREA_ROOT set to the area tree and AGENTMEMORY_AREA_SYSTEM set to the current system; this case reads pkgs/agentmemory.nix and compares it with the package metadata.",
+      "gate": "agentmemory-package-fixture node check builds on the area's declared systems (aarch64-darwin, x86_64-darwin) with nodejs; x86_64-darwin is evaluate-only with no Intel builder or CI lane.",
+      "expectedOutcome": "pass on aarch64-darwin; x86_64-darwin evaluates only (no CI lane) and is never reported as passed",
+      "expectedBehavior": "The overlay overrides the upstream agentmemory package with the four area patches, copies the vendored agentmemory-deps package.json and package-lock.json in postPatch, uses final.importNpmLock npmDeps and npmConfigHook while filtering the upstream npm-config-hook from nativeBuildInputs and re-adding importNpmLock.npmConfigHook; the evaluated metadata reports pname agentmemory, version equal to upstreamVersion, sourceRevision 0d9306db408b1243a5b27dfa0d0c3c2790d9f6a6, iiiVersion 0.11.5, iiiRevision iii/v0.11.5, patch basenames opencode-capture.patch, opencode-cache-stability.patch, bm25-index-cap.patch, and disable-otel.patch, an npmDeps name containing agentmemory-agentmemory-0.9.29, npmConfigHook name npm-config-hook, and npm-config-hook present in nativeBuildInputs.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "agentmemory/package-contract",
+        "check": "nixtest-package-contract",
+        "case": "the runtime overlay keeps the patched source, npm tree, and passthru metadata"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "agentmemory",
+      "baselineCase": {
+        "file": "flakes/agentmemory/tests/package-contract.test.js",
+        "test": "iii-engine keeps its Darwin-only 0.11.5 pin and platform gate"
+      },
+      "registration": "flakes/agentmemory/checks/default.nix:agentmemory-package-fixture",
+      "subject": "flakes/agentmemory/pkgs/iii-engine.nix",
+      "fixture": "agentmemory-package-fixture evaluates the area overlay and renders package, engine, and obsidian metadata to agentmemory-package-metadata.json, passed as AGENTMEMORY_PACKAGE_METADATA with AGENTMEMORY_AREA_ROOT set to the area tree and AGENTMEMORY_AREA_SYSTEM set to the current system; this case reads pkgs/iii-engine.nix and the engine metadata, including the aarch64-linux gate rejection computed in checks/default.nix.",
+      "gate": "agentmemory-package-fixture node check builds on the area's declared systems (aarch64-darwin, x86_64-darwin) with nodejs; x86_64-darwin is evaluate-only with no Intel builder or CI lane.",
+      "expectedOutcome": "pass on aarch64-darwin; x86_64-darwin evaluates only (no CI lane); the negative platform gate expects linuxGateRejected true on Darwin because the aarch64-linux evaluation through the area overlay is rejected",
+      "expectedBehavior": "The overlay aliases iii-engine to the pinned engine derivation, sets pname iii-engine and version 0.11.5, selects the iii/v0.11.5 aarch64-apple-darwin or x86_64-apple-darwin release URL for the host system, lists platforms [aarch64-darwin, x86_64-darwin], and throws Unsupported iii-engine system outside them; the evaluated metadata reports sourceRevision iii/v0.11.5, the host-matching sourceUrl, system equal to AGENTMEMORY_AREA_SYSTEM, and linuxGateRejected true. The overlay source contains no buildNpmPackage or agentmemory assignment.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "agentmemory/package-contract",
+        "check": "nixtest-package-contract",
+        "case": "iii-engine keeps its Darwin-only 0.11.5 pin and platform gate"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "agentmemory",
+      "baselineCase": {
+        "file": "flakes/agentmemory/tests/package-contract.test.js",
+        "test": "the obsidian importer dependency tree stays independent and vendored"
+      },
+      "registration": "flakes/agentmemory/checks/default.nix:agentmemory-package-fixture",
+      "subject": "flakes/agentmemory/pkgs/obsidian-importer-deps.nix, flakes/agentmemory/pkgs/obsidian-importer-deps/package.json, flakes/agentmemory/pkgs/obsidian-importer-deps/package-lock.json",
+      "fixture": "agentmemory-package-fixture evaluates the area overlay and renders package, engine, and obsidian metadata to agentmemory-package-metadata.json, passed as AGENTMEMORY_PACKAGE_METADATA with AGENTMEMORY_AREA_ROOT set to the area tree and AGENTMEMORY_AREA_SYSTEM set to the current system; this case reads the obsidian-importer-deps overlay and vendored manifest and lock files.",
+      "gate": "agentmemory-package-fixture node check builds on the area's declared systems (aarch64-darwin, x86_64-darwin) with nodejs; x86_64-darwin is evaluate-only with no Intel builder or CI lane.",
+      "expectedOutcome": "pass on aarch64-darwin; x86_64-darwin evaluates only (no CI lane) and is never reported as passed",
+      "expectedBehavior": "The vendored importer dependency manifest declares only js-yaml 4.3.2, the lockfile repeats that dependency and contains exactly the root, node_modules/argparse, and node_modules/js-yaml packages, and the overlay is a buildNpmPackage named obsidian-importer-deps 0.0.1 whose src basename is obsidian-importer-deps; the evaluated metadata reports pname obsidian-importer-deps, version 0.0.1, and sourceDirectory obsidian-importer-deps.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "agentmemory/package-contract",
+        "check": "nixtest-package-contract",
+        "case": "the obsidian importer dependency tree stays independent and vendored"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "agentmemory",
+      "baselineCase": {
+        "file": "flakes/agentmemory/tests/package-contract.test.js",
+        "test": "the runtime patch keeps iii exporters disabled and BM25 bounds enforced"
+      },
+      "registration": "flakes/agentmemory/checks/default.nix:agentmemory-package-fixture",
+      "subject": "flakes/agentmemory/patches/disable-otel.patch, flakes/agentmemory/patches/bm25-index-cap.patch",
+      "fixture": "agentmemory-package-fixture evaluates the area overlay and renders package, engine, and obsidian metadata to agentmemory-package-metadata.json, passed as AGENTMEMORY_PACKAGE_METADATA with AGENTMEMORY_AREA_ROOT set to the area tree and AGENTMEMORY_AREA_SYSTEM set to the current system; this case reads the disable-otel and bm25-index-cap patch files directly from AGENTMEMORY_AREA_ROOT.",
+      "gate": "agentmemory-package-fixture node check builds on the area's declared systems (aarch64-darwin, x86_64-darwin) with nodejs; x86_64-darwin is evaluate-only with no Intel builder or CI lane.",
+      "expectedOutcome": "pass on aarch64-darwin; x86_64-darwin evaluates only (no CI lane) and is never reported as passed",
+      "expectedBehavior": "disable-otel.patch contains enabled: false, metrics_enabled: false, and logs_enabled: false for the iii exporters; bm25-index-cap.patch contains the AGENTMEMORY_BM25_MAX_ENTRIES and AGENTMEMORY_BM25_PERSIST_MAX_ENTRIES settings, the this.entries.size >= this.maxEntries bound, the persistence limit, and the oldest-entry eviction.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "agentmemory/package-contract",
+        "check": "nixtest-package-contract",
+        "case": "the runtime patch keeps iii exporters disabled and BM25 bounds enforced"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "agentmemory",
+      "baselineCase": {
+        "file": "flakes/agentmemory/checks/default.nix",
+        "test": "agentmemory-importer-fixture"
+      },
+      "registration": "flakes/agentmemory/checks/default.nix:agentmemory-importer-fixture",
+      "subject": "flakes/agentmemory/scripts/agentmemory-import-obsidian.nix, flakes/agentmemory/scripts/agentmemory-import-obsidian.ts, flakes/agentmemory/pkgs/obsidian-importer-deps.nix",
+      "fixture": "agentmemory-importer-fixture native runCommand instantiates the importer with bearerReference fixture-bearer, restEndpoint http://127.0.0.1:3111, and keychainPath null; it writes a one-note memories vault, an executable security shim that logs invocation and exits 1, and runs the packaged importer with --help and --dry-run before grepping the built importer script.",
+      "gate": "agentmemory-importer-fixture builds on the area's declared systems (aarch64-darwin, x86_64-darwin) with coreutils, gnugrep, and python3; x86_64-darwin is evaluate-only with no Intel builder or CI lane.",
+      "expectedOutcome": "pass in the existing native Nix check; retained, not migrated",
+      "expectedBehavior": "The importer help text advertises Usage: agentmemory-import-obsidian and --dry-run; the dry run writes a report with dryRun true, counts discovered 1 and eligible 1 with imported, alreadyPresent, skipped, and failed 0, batches submitted, succeeded, and failed 0, and no security-shim invocation; the built script contains find-generic-password -s mcpproxy -a fixture-bearer, obsidian-importer-deps, and agentmemory-import-obsidian.ts.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "reason": "Importer CLI and dry-run runtime behavior: the check executes the packaged importer's --help and --dry-run paths and inspects its launcher script, not declarative Nix module or package metadata."
+    }
+  ]
+}
