@@ -1,0 +1,462 @@
+{
+  "owner": "macos-desktop",
+  "rows": [
+    {
+      "owner": "macos-desktop",
+      "baselineCase": {
+        "file": "flakes/macos-desktop/tests/hammerspoon-keybindings/render.test.js",
+        "test": "representative set renders header, every action type, binds, and the reload watcher (4.2)"
+      },
+      "registration": "flakes/macos-desktop/checks/default.nix:hammerspoon-keybindings",
+      "subject": "flakes/macos-desktop/modules/hammerspoon-keybindings/render.nix",
+      "fixture": "tests/hammerspoon-keybindings/fixtures.nix validMulti imported by renderExpr and evaluated with the pure renderer through nix eval --json; the check copies the area tree, supplies NIXPKGS_PATH from the locked nixpkgs input, and runs node --test tests/hammerspoon-keybindings/.",
+      "gate": "hammerspoon-keybindings runCommand exists on all declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux) and provides nix, nodejs, and lua5_4; the pure nix eval runs host-free and Darwin evaluates against a read-only local store.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "The validMulti render contains hs.automaticallyCheckForUpdates(false), hs.accessibilityState(true) and Accessibility, the verbatim operator extra-config comment, per-action Lua for command (hs.execute with login-shell true), AppleScript (hs.osascript.applescript with escaped quotes), and inline lua (hs.reload()), exactly three ordered hs.hotkey.bind mods/key calls, the Toggle microphone mute description comment above its bind, and the hs.pathwatcher.new(hs.configdir, hs.reload):start() reload watcher.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "macos-desktop/hammerspoon-keybindings",
+        "check": "nixtest-hammerspoon-keybindings",
+        "case": "representative set renders header, every action type, binds, and the reload watcher (4.2)"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "macos-desktop",
+      "baselineCase": {
+        "file": "flakes/macos-desktop/tests/hammerspoon-keybindings/render.test.js",
+        "test": "empty set renders a valid header-only config with no binds (4.2)"
+      },
+      "registration": "flakes/macos-desktop/checks/default.nix:hammerspoon-keybindings",
+      "subject": "flakes/macos-desktop/modules/hammerspoon-keybindings/render.nix",
+      "fixture": "tests/hammerspoon-keybindings/fixtures.nix empty imported by renderExpr and evaluated with the pure renderer through nix eval --json; the check copies the area tree, supplies NIXPKGS_PATH from the locked nixpkgs input, and runs node --test tests/hammerspoon-keybindings/.",
+      "gate": "hammerspoon-keybindings runCommand exists on all declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux) and provides nix, nodejs, and lua5_4; the pure nix eval runs host-free and Darwin evaluates against a read-only local store.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "The empty fixture renders only the header (Sparkle disabled, Accessibility prompt) with no hs.hotkey.bind calls and no hs.pathwatcher, and still produces a valid header-only config.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "macos-desktop/hammerspoon-keybindings",
+        "check": "nixtest-hammerspoon-keybindings",
+        "case": "empty set renders a valid header-only config with no binds (4.2)"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "macos-desktop",
+      "baselineCase": {
+        "file": "flakes/macos-desktop/tests/hammerspoon-keybindings/render.test.js",
+        "test": "renderer + syntax gate run host-free: no host, no Hammerspoon app, no Accessibility (4.4)"
+      },
+      "registration": "flakes/macos-desktop/checks/default.nix:hammerspoon-keybindings",
+      "subject": "flakes/macos-desktop/modules/hammerspoon-keybindings/render.nix",
+      "fixture": "tests/hammerspoon-keybindings/fixtures.nix validMulti imported by renderExpr with the source expression available for inspection; the check copies the area tree, supplies NIXPKGS_PATH from the locked nixpkgs input, and runs node --test tests/hammerspoon-keybindings/.",
+      "gate": "hammerspoon-keybindings runCommand exists on all declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux) and provides nix, nodejs, and lua5_4; the pure nix eval runs host-free and Darwin evaluates against a read-only local store.",
+      "expectedOutcome": "pass on the source/purity contract",
+      "expectedBehavior": "The renderExpr imports only nixpkgs lib, never references darwinConfigurations or pkgs.hammerspoon, and nix eval of validMulti produces a non-empty config, proving the renderer and syntax gate need no host, Hammerspoon app, or Accessibility grant.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "macos-desktop/hammerspoon-keybindings",
+        "check": "nixtest-hammerspoon-keybindings",
+        "case": "renderer + syntax gate run host-free: no host, no Hammerspoon app, no Accessibility (4.4)"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "macos-desktop",
+      "baselineCase": {
+        "file": "flakes/macos-desktop/tests/hammerspoon-keybindings/validation.test.js",
+        "test": "malformed set \"duplicate\" aborts renderer evaluation naming the offence (4.3)",
+        "variant": "duplicate"
+      },
+      "registration": "flakes/macos-desktop/checks/default.nix:hammerspoon-keybindings",
+      "subject": "flakes/macos-desktop/modules/hammerspoon-keybindings/render.nix",
+      "fixture": "tests/hammerspoon-keybindings/fixtures.nix duplicate imported by renderExpr and forced through nix eval --impure with the locked nixpkgs lib; nixEvalFailure captures stderr and the check runs node --test tests/hammerspoon-keybindings/.",
+      "gate": "hammerspoon-keybindings runCommand exists on all declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux) and provides nix, nodejs, and lua5_4; the malformed fixture is evaluated in the same check that runs the render cases.",
+      "expectedOutcome": "fails with evaluation rejection; stderr must match /hammerspoon-keybindings:/ plus the duplicate offence; owner-scoped evaluator app/observation required to observe the evaluator status",
+      "expectedBehavior": "Evaluating the duplicate fixture aborts nix eval with the renderer's own hammerspoon-keybindings: throw naming duplicate hotkey 'cmd+ctrl+a' (intent regex /duplicate hotkey 'cmd\\+ctrl\\+a'/) after normalizing modifier order and key case, not an unrelated evaluation error.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "macos-desktop/hammerspoon-keybindings",
+        "check": "nixtest-hammerspoon-keybindings",
+        "case": "malformed set \"duplicate\" aborts renderer evaluation naming the offence (4.3)"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "macos-desktop",
+      "baselineCase": {
+        "file": "flakes/macos-desktop/tests/hammerspoon-keybindings/validation.test.js",
+        "test": "malformed set \"zeroAction\" aborts renderer evaluation naming the offence (4.3)",
+        "variant": "zeroAction"
+      },
+      "registration": "flakes/macos-desktop/checks/default.nix:hammerspoon-keybindings",
+      "subject": "flakes/macos-desktop/modules/hammerspoon-keybindings/render.nix",
+      "fixture": "tests/hammerspoon-keybindings/fixtures.nix zeroAction imported by renderExpr and forced through nix eval --impure with the locked nixpkgs lib; nixEvalFailure captures stderr and the check runs node --test tests/hammerspoon-keybindings/.",
+      "gate": "hammerspoon-keybindings runCommand exists on all declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux) and provides nix, nodejs, and lua5_4; the malformed fixture is evaluated in the same check that runs the render cases.",
+      "expectedOutcome": "fails with evaluation rejection; stderr must match /hammerspoon-keybindings:/ plus the zero-action offence; owner-scoped evaluator app/observation required to observe the evaluator status",
+      "expectedBehavior": "Evaluating the zeroAction fixture aborts nix eval with the renderer's own hammerspoon-keybindings: throw naming declares no action (intent regex /declares no action/) for the binding whose command, applescript, and lua are all null.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "macos-desktop/hammerspoon-keybindings",
+        "check": "nixtest-hammerspoon-keybindings",
+        "case": "malformed set \"zeroAction\" aborts renderer evaluation naming the offence (4.3)"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "macos-desktop",
+      "baselineCase": {
+        "file": "flakes/macos-desktop/tests/hammerspoon-keybindings/validation.test.js",
+        "test": "malformed set \"twoAction\" aborts renderer evaluation naming the offence (4.3)",
+        "variant": "twoAction"
+      },
+      "registration": "flakes/macos-desktop/checks/default.nix:hammerspoon-keybindings",
+      "subject": "flakes/macos-desktop/modules/hammerspoon-keybindings/render.nix",
+      "fixture": "tests/hammerspoon-keybindings/fixtures.nix twoAction imported by renderExpr and forced through nix eval --impure with the locked nixpkgs lib; nixEvalFailure captures stderr and the check runs node --test tests/hammerspoon-keybindings/.",
+      "gate": "hammerspoon-keybindings runCommand exists on all declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux) and provides nix, nodejs, and lua5_4; the malformed fixture is evaluated in the same check that runs the render cases.",
+      "expectedOutcome": "fails with evaluation rejection; stderr must match /hammerspoon-keybindings:/ plus the two-action offence; owner-scoped evaluator app/observation required to observe the evaluator status",
+      "expectedBehavior": "Evaluating the twoAction fixture aborts nix eval with the renderer's own hammerspoon-keybindings: throw naming declares 2 actions (intent regex /declares 2 actions/) for the binding that sets both command and lua.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "macos-desktop/hammerspoon-keybindings",
+        "check": "nixtest-hammerspoon-keybindings",
+        "case": "malformed set \"twoAction\" aborts renderer evaluation naming the offence (4.3)"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "macos-desktop",
+      "baselineCase": {
+        "file": "flakes/macos-desktop/tests/hammerspoon-keybindings/validation.test.js",
+        "test": "malformed set \"emptyKey\" aborts renderer evaluation naming the offence (4.3)",
+        "variant": "emptyKey"
+      },
+      "registration": "flakes/macos-desktop/checks/default.nix:hammerspoon-keybindings",
+      "subject": "flakes/macos-desktop/modules/hammerspoon-keybindings/render.nix",
+      "fixture": "tests/hammerspoon-keybindings/fixtures.nix emptyKey imported by renderExpr and forced through nix eval --impure with the locked nixpkgs lib; nixEvalFailure captures stderr and the check runs node --test tests/hammerspoon-keybindings/.",
+      "gate": "hammerspoon-keybindings runCommand exists on all declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux) and provides nix, nodejs, and lua5_4; the malformed fixture is evaluated in the same check that runs the render cases.",
+      "expectedOutcome": "fails with evaluation rejection; stderr must match /hammerspoon-keybindings:/ plus the missing-key offence; owner-scoped evaluator app/observation required to observe the evaluator status",
+      "expectedBehavior": "Evaluating the emptyKey fixture aborts nix eval with the renderer's own hammerspoon-keybindings: throw naming is missing its key (intent regex /is missing its key/) for the incomplete binding with key = \"\".",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "macos-desktop/hammerspoon-keybindings",
+        "check": "nixtest-hammerspoon-keybindings",
+        "case": "malformed set \"emptyKey\" aborts renderer evaluation naming the offence (4.3)"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "macos-desktop",
+      "baselineCase": {
+        "file": "flakes/macos-desktop/tests/hammerspoon-keybindings/validation.test.js",
+        "test": "malformed set \"badMod\" aborts renderer evaluation naming the offence (4.3)",
+        "variant": "badMod"
+      },
+      "registration": "flakes/macos-desktop/checks/default.nix:hammerspoon-keybindings",
+      "subject": "flakes/macos-desktop/modules/hammerspoon-keybindings/render.nix",
+      "fixture": "tests/hammerspoon-keybindings/fixtures.nix badMod imported by renderExpr and forced through nix eval --impure with the locked nixpkgs lib; nixEvalFailure captures stderr and the check runs node --test tests/hammerspoon-keybindings/.",
+      "gate": "hammerspoon-keybindings runCommand exists on all declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux) and provides nix, nodejs, and lua5_4; the malformed fixture is evaluated in the same check that runs the render cases.",
+      "expectedOutcome": "fails with evaluation rejection; stderr must match /hammerspoon-keybindings:/ plus the unsupported-modifier offence; owner-scoped evaluator app/observation required to observe the evaluator status",
+      "expectedBehavior": "Evaluating the badMod fixture aborts nix eval with the renderer's own hammerspoon-keybindings: throw naming unsupported modifier(s) hyper (intent regex /unsupported modifier\\(s\\) hyper/) and the allowed cmd, ctrl, alt, and shift modifiers.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "macos-desktop/hammerspoon-keybindings",
+        "check": "nixtest-hammerspoon-keybindings",
+        "case": "malformed set \"badMod\" aborts renderer evaluation naming the offence (4.3)"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "macos-desktop",
+      "baselineCase": {
+        "file": "flakes/macos-desktop/tests/hammerspoon-keybindings/validation.test.js",
+        "test": "malformed set \"badKey\" aborts renderer evaluation naming the offence (4.3)",
+        "variant": "badKey"
+      },
+      "registration": "flakes/macos-desktop/checks/default.nix:hammerspoon-keybindings",
+      "subject": "flakes/macos-desktop/modules/hammerspoon-keybindings/render.nix",
+      "fixture": "tests/hammerspoon-keybindings/fixtures.nix badKey imported by renderExpr and forced through nix eval --impure with the locked nixpkgs lib; nixEvalFailure captures stderr and the check runs node --test tests/hammerspoon-keybindings/.",
+      "gate": "hammerspoon-keybindings runCommand exists on all declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux) and provides nix, nodejs, and lua5_4; the malformed fixture is evaluated in the same check that runs the render cases.",
+      "expectedOutcome": "fails with evaluation rejection; stderr must match /hammerspoon-keybindings:/ plus the unsupported-key offence; owner-scoped evaluator app/observation required to observe the evaluator status",
+      "expectedBehavior": "Evaluating the badKey fixture aborts nix eval with the renderer's own hammerspoon-keybindings: throw naming unsupported key 'F21' (intent regex /unsupported key 'F21'/) just past the F1-F20 allowlist and the named-key allowlist.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "macos-desktop/hammerspoon-keybindings",
+        "check": "nixtest-hammerspoon-keybindings",
+        "case": "malformed set \"badKey\" aborts renderer evaluation naming the offence (4.3)"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "macos-desktop",
+      "baselineCase": {
+        "file": "flakes/macos-desktop/tests/hammerspoon-keybindings/validation.test.js",
+        "test": "valid rendered config passes the luac -p syntax gate (5.1)"
+      },
+      "registration": "flakes/macos-desktop/checks/default.nix:hammerspoon-keybindings",
+      "subject": "flakes/macos-desktop/modules/hammerspoon-keybindings/render.nix",
+      "fixture": "tests/hammerspoon-keybindings/fixtures.nix validMulti rendered through nix eval --raw, written to a throwaway file, and parse-checked with luac -p; the check provides lua5_4.",
+      "gate": "hammerspoon-keybindings runCommand exists on all declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux); luac -p runs as a subprocess against the rendered config, the same mechanism checked-config.nix uses.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "The validMulti rendered Lua is accepted by luac -p with status 0 and no luac availability error, proving the delivery gate accepts the representative config.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "luac process behavior in the existing check gate: the case runs the Lua compiler parser subprocess against rendered config in a throwaway temp file, testing the delivery gate's mechanism rather than a Nix evaluation contract."
+    },
+    {
+      "owner": "macos-desktop",
+      "baselineCase": {
+        "file": "flakes/macos-desktop/tests/hammerspoon-keybindings/validation.test.js",
+        "test": "rendered config with a Lua syntax error fails the luac -p syntax gate (5.3)"
+      },
+      "registration": "flakes/macos-desktop/checks/default.nix:hammerspoon-keybindings",
+      "subject": "flakes/macos-desktop/modules/hammerspoon-keybindings/render.nix",
+      "fixture": "tests/hammerspoon-keybindings/fixtures.nix syntaxError rendered through nix eval --raw, written to a throwaway file, and parse-checked with luac -p; the check provides lua5_4.",
+      "gate": "hammerspoon-keybindings runCommand exists on all declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux); luac -p runs as a subprocess against the rendered config, the same mechanism checked-config.nix uses.",
+      "expectedOutcome": "pass (the case expects luac to reject the rendered config)",
+      "expectedBehavior": "The syntaxError rendered Lua makes luac -p exit nonzero with a luac parse diagnostic naming a syntax error, unexpected symbol, or near token.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "luac process behavior in the existing check gate: the case runs the Lua compiler parser subprocess to reject rendered config, testing the delivery gate's mechanism rather than a Nix evaluation contract."
+    },
+    {
+      "owner": "macos-desktop",
+      "baselineCase": {
+        "file": "flakes/macos-desktop/tests/deskflow/render.test.nix",
+        "test": "(native file)"
+      },
+      "registration": "flakes/macos-desktop/checks/default.nix:deskflow-render",
+      "subject": "flakes/macos-desktop/modules/deskflow/render.nix, flakes/macos-desktop/tests/deskflow/fixtures.nix",
+      "fixture": "tests/deskflow/fixtures.nix client, server, trusted, invalid, trustedFingerprint, and modalSuppressionLines fixtures imported by the native test.",
+      "gate": "deskflow-render native Nix check builds on all declared systems and forces the renderer output through evaluation; it is not a JS/TS suite.",
+      "expectedOutcome": "pass in the existing native Nix check; not migrated",
+      "expectedBehavior": "The renderer output contains coreMode=1, quoted remoteHost=\"myserver\", all modal-suppression lines, the server section screens deskhub and laptop with section: links and right = laptop, no empty-valued curated key lines, the v2:sha256 trust line, and the malformed fingerprint fixture fails evaluation.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "out-of-scope",
+      "reason": "existing native Nix check input, not a JS/TS migration target (design.md Non-Goals)"
+    },
+    {
+      "owner": "macos-desktop",
+      "baselineCase": {
+        "file": "flakes/macos-desktop/tests/hammerspoon-deskflow-watchdog/module.test.nix",
+        "test": "(native file)"
+      },
+      "registration": "flakes/macos-desktop/checks/default.nix:hammerspoon-deskflow-watchdog-render",
+      "subject": "flakes/macos-desktop/modules/hammerspoon-deskflow-watchdog/default.nix",
+      "fixture": "Home Manager configurations over modules/hammerspoon-keybindings/default.nix, modules/deskflow/default.nix, and the watchdog module with disabled, client, server, and missing-prerequisite variants.",
+      "gate": "hammerspoon-deskflow-watchdog-render native Nix check is gated to aarch64-darwin and forces the module test derivation at evaluation; not a JS/TS suite.",
+      "expectedOutcome": "pass in the existing native Nix check; not migrated",
+      "expectedBehavior": "The module exposes only the enable option, keeps disabled Lua empty, renders one sentinel and role/snapshot line per client and server binding with the helper context, and fails exactly one prerequisite assertion for missing Hammerspoon, Deskflow, or role.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "out-of-scope",
+      "reason": "existing native Nix check input, not a JS/TS migration target (design.md Non-Goals)"
+    },
+    {
+      "owner": "macos-desktop",
+      "baselineCase": {
+        "file": "flakes/macos-desktop/tests/hammerspoon-deskflow-watchdog/render.test.nix",
+        "test": "(native file)"
+      },
+      "registration": "flakes/macos-desktop/checks/default.nix:hammerspoon-deskflow-watchdog-render",
+      "subject": "flakes/macos-desktop/modules/hammerspoon-deskflow-watchdog/render.nix",
+      "fixture": "The trusted process-snapshot helper, renderer source, and client/server/forged/aliased/injected snapshotCommand variants constructed in the native test; the rendered Lua is parse-checked by luac -p.",
+      "gate": "hammerspoon-deskflow-watchdog-render native Nix check is gated to aarch64-darwin and forces the render test derivation at evaluation; not a JS/TS suite.",
+      "expectedOutcome": "pass in the existing native Nix check; not migrated",
+      "expectedBehavior": "The client and server renders differ only by role, match an equivalent command form, carry exactly one sentinel, start call, role line, and snapshot line, read no runtime files, preserve only the trusted helper context, reject forged/aliased/overridden/contextless/injected snapshot commands, and both outputs pass luac -p and the runtime test.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "out-of-scope",
+      "reason": "existing native Nix check input, not a JS/TS migration target (design.md Non-Goals)"
+    },
+    {
+      "owner": "macos-desktop",
+      "baselineCase": {
+        "file": "flakes/macos-desktop/tests/hammerspoon-timezone-menubar/module.test.nix",
+        "test": "(native file)"
+      },
+      "registration": "flakes/macos-desktop/checks/default.nix:hammerspoon-timezone-menubar-tests",
+      "subject": "flakes/macos-desktop/modules/hammerspoon-timezone-menubar/default.nix",
+      "fixture": "Home Manager configurations over the keybindings and timezone modules with disabled, enabled (Toronto and UTC), empty, duplicate-label, and missing-Hammerspoon variants.",
+      "gate": "hammerspoon-timezone-menubar-tests native Nix check is gated to aarch64-darwin and forces both native test derivations at evaluation; not a JS/TS suite.",
+      "expectedOutcome": "pass in the existing native Nix check; not migrated",
+      "expectedBehavior": "The module defaults disabled with empty timezones and no extra config, renders the Toronto/America-Toronto contribution when enabled, and reports exactly one assertion failure for missing Hammerspoon, empty timezones, or duplicate labels.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "out-of-scope",
+      "reason": "existing native Nix check input, not a JS/TS migration target (design.md Non-Goals)"
+    },
+    {
+      "owner": "macos-desktop",
+      "baselineCase": {
+        "file": "flakes/macos-desktop/tests/hammerspoon-timezone-menubar/render.test.nix",
+        "test": "(native file)"
+      },
+      "registration": "flakes/macos-desktop/checks/default.nix:hammerspoon-timezone-menubar-tests",
+      "subject": "flakes/macos-desktop/modules/hammerspoon-timezone-menubar/render.nix",
+      "fixture": "Toronto/UTC/Vancouver and quote-and-slash timezone fixtures rendered by the native test; the rendered Lua is parse-checked by luac -p and exercised by runtime.test.lua with fake-hs.lua.",
+      "gate": "hammerspoon-timezone-menubar-tests native Nix check is gated to aarch64-darwin and forces both native test derivations at evaluation; not a JS/TS suite.",
+      "expectedOutcome": "pass in the existing native Nix check; not migrated",
+      "expectedBehavior": "The render has the compact world clocks header, renders Toronto/America/Toronto content, escapes quotes and backslashes in labels, passes luac -p, and passes the fake-Hammerspoon runtime test.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "out-of-scope",
+      "reason": "existing native Nix check input, not a JS/TS migration target (design.md Non-Goals)"
+    },
+    {
+      "owner": "macos-desktop",
+      "baselineCase": {
+        "file": "flakes/macos-desktop/tests/hammerspoon-deskflow-watchdog/fixtures.test.lua",
+        "test": "(suite: fixtures.test.lua)"
+      },
+      "registration": "flakes/macos-desktop/checks/default.nix:hammerspoon-deskflow-watchdog-tests",
+      "subject": "flakes/macos-desktop/tests/hammerspoon-deskflow-watchdog/fixtures.lua",
+      "fixture": "tests/hammerspoon-deskflow-watchdog/fixtures.lua loaded by fixtures.test.lua under lua5_4.",
+      "gate": "hammerspoon-deskflow-watchdog-tests runCommand runs lua fixtures.test.lua, model.test.lua, fake-hs.test.lua, and runtime.test.lua with lua5_4 and is gated to aarch64-darwin.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "The fixture module loads as a table; constants match the Deskflow bundle, GUI, and core paths; every process fixture parses to the expected TSV records, classification, role, and GUI records; and every menu fixture yields the expected enabled/disabled Command-S candidate paths or selected path.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "retained",
+      "reason": "Lua process/runtime behavior in the existing check gate"
+    },
+    {
+      "owner": "macos-desktop",
+      "baselineCase": {
+        "file": "flakes/macos-desktop/tests/hammerspoon-deskflow-watchdog/model.test.lua",
+        "test": "(suite: model.test.lua)"
+      },
+      "registration": "flakes/macos-desktop/checks/default.nix:hammerspoon-deskflow-watchdog-tests",
+      "subject": "flakes/macos-desktop/modules/hammerspoon-deskflow-watchdog/model.lua",
+      "fixture": "modules/hammerspoon-deskflow-watchdog/model.lua and tests/hammerspoon-deskflow-watchdog/fixtures.lua loaded by model.test.lua under lua5_4.",
+      "gate": "hammerspoon-deskflow-watchdog-tests runCommand runs lua fixtures.test.lua, model.test.lua, fake-hs.test.lua, and runtime.test.lua with lua5_4 and is gated to aarch64-darwin.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "The model module exposes parseSnapshot, classify, findStartAction, new, observe, advanceRecovery, recoveryResult, and lifecycle functions and passes its Lua assertion suite for parsing, classification, menu resolution, policy bounds, recovery sequencing, sleep/wake, retry, and cooldown behavior.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "retained",
+      "reason": "Lua process/runtime behavior in the existing check gate"
+    },
+    {
+      "owner": "macos-desktop",
+      "baselineCase": {
+        "file": "flakes/macos-desktop/tests/hammerspoon-deskflow-watchdog/fake-hs.test.lua",
+        "test": "(suite: fake-hs.test.lua)"
+      },
+      "registration": "flakes/macos-desktop/checks/default.nix:hammerspoon-deskflow-watchdog-tests",
+      "subject": "flakes/macos-desktop/tests/hammerspoon-deskflow-watchdog/fake-hs.lua",
+      "fixture": "tests/hammerspoon-deskflow-watchdog/fake-hs.lua loaded by fake-hs.test.lua under lua5_4.",
+      "gate": "hammerspoon-deskflow-watchdog-tests runCommand runs lua fixtures.test.lua, model.test.lua, fake-hs.test.lua, and runtime.test.lua with lua5_4 and is gated to aarch64-darwin.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "The fake Hammerspoon harness exports only the allowed API families, advances deterministic timers, tasks, menus, and lifecycle events, preserves total effect order, and surfaces injected errors through its Lua smoke assertions.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "retained",
+      "reason": "Lua process/runtime behavior in the existing check gate"
+    },
+    {
+      "owner": "macos-desktop",
+      "baselineCase": {
+        "file": "flakes/macos-desktop/tests/hammerspoon-deskflow-watchdog/runtime.test.lua",
+        "test": "(suite: runtime.test.lua)"
+      },
+      "registration": "flakes/macos-desktop/checks/default.nix:hammerspoon-deskflow-watchdog-tests",
+      "subject": "flakes/macos-desktop/modules/hammerspoon-deskflow-watchdog/runtime.lua",
+      "fixture": "modules/hammerspoon-deskflow-watchdog/model.lua, modules/hammerspoon-deskflow-watchdog/runtime.lua, tests/hammerspoon-deskflow-watchdog/fake-hs.lua, and tests/hammerspoon-deskflow-watchdog/fixtures.lua loaded by runtime.test.lua under lua5_4.",
+      "gate": "hammerspoon-deskflow-watchdog-tests runCommand runs lua fixtures.test.lua, model.test.lua, fake-hs.test.lua, and runtime.test.lua with lua5_4 and is gated to aarch64-darwin.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "The runtime controller passes its Lua suite for snapshot-only polling, overlay prevention, classification fail-closed, reporting, Accessibility suppression, recovery activation/menu/verification, sleep/wake epochs, stale callbacks, and focus restoration.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "retained",
+      "reason": "Lua process/runtime behavior in the existing check gate"
+    }
+  ]
+}
