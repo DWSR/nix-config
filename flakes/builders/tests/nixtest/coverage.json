@@ -1,0 +1,605 @@
+{
+  "owner": "builders",
+  "rows": [
+    {
+      "owner": "builders",
+      "baselineCase": {
+        "file": "flakes/builders/tests/builder-roles/role-render.test.js",
+        "test": "linux builder role renders native platform and trust settings"
+      },
+      "registration": "flakes/builders/checks/default.nix:builder-roles-fixture",
+      "subject": "flakes/builders/modules/linux-builder.nix, flakes/builders/modules/linux-builder-options.nix",
+      "fixture": "builder-roles-fixture JSON rendered at evaluation from the linux-builder NixOS fixture (modules/linux-builder.nix + modules/linux-builder-options.nix with the test builder values) and the mac-builder-substituters fixture, passed as BUILDER_ROLES_FIXTURE.",
+      "gate": "builder-roles-fixture node check builds on both declared systems (aarch64-darwin, aarch64-linux); the fixture evaluates an aarch64-linux NixOS config on either host with no platform branch.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "The evaluated aarch64-linux linuxBuilder config renders hostPlatform aarch64-linux, hostName builder-test, Nix enabled with experimental-features [nix-command flakes], empty extra-platforms, max-jobs 4, build-users-group nixbld, trusted-users [builder], wheelNeedsPassword false, and the normal builder user in group builder.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "builders/builder-roles",
+        "check": "nixtest-builder-roles",
+        "case": "linux builder role renders native platform and trust settings"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "builders",
+      "baselineCase": {
+        "file": "flakes/builders/tests/builder-roles/role-render.test.js",
+        "test": "linux builder role renders SSH, secret runtime paths, and tailnet identity"
+      },
+      "registration": "flakes/builders/checks/default.nix:builder-roles-fixture",
+      "subject": "flakes/builders/modules/linux-builder.nix, flakes/builders/modules/linux-builder-options.nix",
+      "fixture": "builder-roles-fixture JSON rendered at evaluation from the linux-builder NixOS fixture (modules/linux-builder.nix + modules/linux-builder-options.nix with the test builder values) and the mac-builder-substituters fixture, passed as BUILDER_ROLES_FIXTURE.",
+      "gate": "builder-roles-fixture node check builds on both declared systems (aarch64-darwin, aarch64-linux); the fixture evaluates an aarch64-linux NixOS config on either host with no platform branch.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "The rendered OpenSSH settings (enabled, firewall closed, allow-groups builder and wheel, password authentication off, root login no, ed25519 host key /run/secrets/test-host-key), the eth0 and Tailscale interface port 22 firewall allowances, the authorized-keys and Tailscale-auth unit scripts resolving their SOPS paths and hostname and tag flags, enabled Tailscale with firewall, and daily gc and optimise settings match the declared builder identity.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "builders/builder-roles",
+        "check": "nixtest-builder-roles",
+        "case": "linux builder role renders SSH, secret runtime paths, and tailnet identity"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "builders",
+      "baselineCase": {
+        "file": "flakes/builders/tests/builder-roles/role-render.test.js",
+        "test": "mac builder cache policy uses the supplied public trusts only"
+      },
+      "registration": "flakes/builders/checks/default.nix:builder-roles-fixture",
+      "subject": "flakes/builders/modules/mac-builder-substituters.nix",
+      "fixture": "builder-roles-fixture JSON rendered at evaluation from the linux-builder NixOS fixture (modules/linux-builder.nix + modules/linux-builder-options.nix with the test builder values) and the mac-builder-substituters fixture, passed as BUILDER_ROLES_FIXTURE.",
+      "gate": "builder-roles-fixture node check builds on both declared systems (aarch64-darwin, aarch64-linux); the fixture evaluates an aarch64-linux NixOS config on either host with no platform branch.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "The aarch64-linux fixture renders exactly the supplied public substituter https://cache.example.test/ and trusted key cache.example.test-1:AAAA, with no extra-platforms setting and no mac-builder assertion failures.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "builders/builder-roles",
+        "check": "nixtest-builder-roles",
+        "case": "mac builder cache policy uses the supplied public trusts only"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "builders",
+      "baselineCase": {
+        "file": "flakes/builders/tests/builder-roles/role-render.test.js",
+        "test": "mac builder cache policy rejects private caches, wrong systems, and extra platforms"
+      },
+      "registration": "flakes/builders/checks/default.nix:builder-roles-fixture",
+      "subject": "flakes/builders/modules/mac-builder-substituters.nix",
+      "fixture": "builder-roles-fixture JSON rendered at evaluation from the linux-builder NixOS fixture (modules/linux-builder.nix + modules/linux-builder-options.nix with the test builder values) and the mac-builder-substituters fixture, passed as BUILDER_ROLES_FIXTURE.",
+      "gate": "builder-roles-fixture node check builds on both declared systems (aarch64-darwin, aarch64-linux); the fixture evaluates an aarch64-linux NixOS config on either host with no platform branch.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "Three negative fixtures (mkForce private substituter and key, mkForce x86_64-darwin cachePolicySystem, and extra-platforms x86_64-darwin) each surface their declared mac-builder assertion message, proving private caches, wrong systems, and extra platforms are rejected; the positive fixture above is the valid control.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "builders/builder-roles",
+        "check": "nixtest-builder-roles",
+        "case": "mac builder cache policy rejects private caches, wrong systems, and extra platforms"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "builders",
+      "baselineCase": {
+        "file": "flakes/builders/tests/builder-roles/role-render.test.js",
+        "test": "portable builder operator tools resolve from the area"
+      },
+      "registration": "flakes/builders/checks/default.nix:builder-roles-fixture",
+      "subject": "flakes/builders/scripts/mac-builder-deploy.nix, flakes/builders/scripts/mac-builder-readiness.nix, flakes/builders/scripts/mac-builder-sync-from-1password.nix, flakes/builders/scripts/mac-builder-tailscale-auth.nix, flakes/builders/scripts/linux-builder-sync-from-1password.nix, flakes/builders/scripts/linux-builder-live-validate.nix, flakes/builders/scripts/fabro-darwin-machines.nix, flakes/builders/scripts/fabro-darwin-build-smoke.nix",
+      "fixture": "builder-roles-fixture JSON rendered at evaluation from the linux-builder NixOS fixture (modules/linux-builder.nix + modules/linux-builder-options.nix with the test builder values) and the mac-builder-substituters fixture, passed as BUILDER_ROLES_FIXTURE.",
+      "gate": "builder-roles-fixture node check builds on both declared systems (aarch64-darwin, aarch64-linux); the fixture evaluates an aarch64-linux NixOS config on either host with no platform branch.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "The eight operator script derivations expose the expected binary names from the area: mac-builder-deploy, mac-builder-readiness, mac-builder-sync-from-1password, mac-builder-tailscale-auth, linux-builder-sync-from-1password, linux-builder-live-validate, fabro-darwin-machines, and fabro-darwin-build-smoke.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "builders/builder-roles",
+        "check": "nixtest-builder-roles",
+        "case": "portable builder operator tools resolve from the area"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "builders",
+      "baselineCase": {
+        "file": "flakes/builders/tests/lima-vm/hm-render.test.js",
+        "test": "builder adapter renders an independent NixOS Lima instance"
+      },
+      "registration": "flakes/builders/checks/default.nix:lima-vm-fixture",
+      "subject": "flakes/builders/modules/lima-linux-builder.nix",
+      "fixture": "lima-vm-fixture JSON rendered at evaluation by checks/default.nix: summarized limaVM (disabled plus Darwin-only variants defaults, portForwards, mounts, customName, hostname, guestSystem, extraConfig, customImage), summarized limaLinuxBuilder, tryEval rejection booleans, and the non-Darwin platform gate, passed as LIMA_VM_FIXTURE; helpers hydrate *Path entries into script text.",
+      "gate": "lima-vm-fixture node check builds on both declared systems (aarch64-darwin, aarch64-linux); this plain test runs on both.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "The rendered limaLinuxBuilder instance is enabled with name, hostname, and guestSystem linux-builder, a lima package, and a config YAML pinning the nixos-lima v0.2.2 aarch64 image with its sha512 digest, vmType vz, 4 cpus, 8GiB memory, 128GiB disk, and Lima's catch-all ignore forward with no guestPort 68.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "builders/lima-vm",
+        "check": "nixtest-lima-vm",
+        "case": "builder adapter renders an independent NixOS Lima instance"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "builders",
+      "baselineCase": {
+        "file": "flakes/builders/tests/lima-vm/hm-render.test.js",
+        "test": "builder adapter exposes its dedicated lifecycle and deployment wiring"
+      },
+      "registration": "flakes/builders/checks/default.nix:lima-vm-fixture",
+      "subject": "flakes/builders/modules/lima-linux-builder.nix",
+      "fixture": "lima-vm-fixture JSON rendered at evaluation by checks/default.nix: summarized limaVM (disabled plus Darwin-only variants defaults, portForwards, mounts, customName, hostname, guestSystem, extraConfig, customImage), summarized limaLinuxBuilder, tryEval rejection booleans, and the non-Darwin platform gate, passed as LIMA_VM_FIXTURE; helpers hydrate *Path entries into script text.",
+      "gate": "lima-vm-fixture node check builds on both declared systems (aarch64-darwin, aarch64-linux); this plain test runs on both.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "The builder registers a launchd agent labeled dev.dwsr.lima-linux-builder whose supervisor runs limactl create then foreground start, with RunAtLoad, KeepAlive.SuccessfulExit false, and Background process type; home.packages includes linux-builder-deploy, and the deploy text uses tar over ssh with system=linux-builder and nixos-rebuild switch without a repo clone.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "builders/lima-vm",
+        "check": "nixtest-lima-vm",
+        "case": "builder adapter exposes its dedicated lifecycle and deployment wiring"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "builders",
+      "baselineCase": {
+        "file": "flakes/builders/tests/lima-vm/hm-render.test.js",
+        "test": "builder guest identity cannot drift from its dedicated instance"
+      },
+      "registration": "flakes/builders/checks/default.nix:lima-vm-fixture",
+      "subject": "flakes/builders/modules/lima-linux-builder.nix",
+      "fixture": "lima-vm-fixture JSON rendered at evaluation by checks/default.nix: summarized limaVM (disabled plus Darwin-only variants defaults, portForwards, mounts, customName, hostname, guestSystem, extraConfig, customImage), summarized limaLinuxBuilder, tryEval rejection booleans, and the non-Darwin platform gate, passed as LIMA_VM_FIXTURE; helpers hydrate *Path entries into script text.",
+      "gate": "lima-vm-fixture node check builds on both declared systems (aarch64-darwin, aarch64-linux); this plain test runs on both.",
+      "expectedOutcome": "fails with evaluation rejection (builderGuestFailure is true for a foreign guestSystem); the valid linux-builder control must keep evaluating; owner-scoped evaluator app/observation required to observe the evaluator status",
+      "expectedBehavior": "A limaLinuxBuilder instance whose guestSystem is fabro-vm fails evaluation because the dedicated builder instance must not drift from its guest identity.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "builders/lima-vm",
+        "check": "nixtest-lima-vm",
+        "case": "builder guest identity cannot drift from its dedicated instance"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "builders",
+      "baselineCase": {
+        "file": "flakes/builders/tests/lima-vm/hm-render.test.js",
+        "test": "disabled configuration registers no launchd agent"
+      },
+      "registration": "flakes/builders/checks/default.nix:lima-vm-fixture",
+      "subject": "flakes/builders/modules/lima-vm.nix",
+      "fixture": "lima-vm-fixture JSON rendered at evaluation by checks/default.nix: summarized limaVM (disabled plus Darwin-only variants defaults, portForwards, mounts, customName, hostname, guestSystem, extraConfig, customImage), summarized limaLinuxBuilder, tryEval rejection booleans, and the non-Darwin platform gate, passed as LIMA_VM_FIXTURE; helpers hydrate *Path entries into script text.",
+      "gate": "lima-vm-fixture node check builds on both declared systems (aarch64-darwin, aarch64-linux); this plain test runs on both.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "The disabled limaVM fixture has no launchd agent and null agent, configYaml, and supervisorText, so a disabled instance renders nothing.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "builders/lima-vm",
+        "check": "nixtest-lima-vm",
+        "case": "disabled configuration registers no launchd agent"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "builders",
+      "baselineCase": {
+        "file": "flakes/builders/tests/lima-vm/hm-render.test.js",
+        "test": "enabled configuration registers the launchd agent on lima defaults"
+      },
+      "registration": "flakes/builders/checks/default.nix:lima-vm-fixture",
+      "subject": "flakes/builders/modules/lima-vm.nix",
+      "fixture": "lima-vm-fixture JSON rendered at evaluation by checks/default.nix: summarized limaVM (disabled plus Darwin-only variants defaults, portForwards, mounts, customName, hostname, guestSystem, extraConfig, customImage), summarized limaLinuxBuilder, tryEval rejection booleans, and the non-Darwin platform gate, passed as LIMA_VM_FIXTURE; helpers hydrate *Path entries into script text.",
+      "gate": "lima-vm-fixture node check builds on both declared systems; darwinTest runs only on aarch64-darwin and skips on aarch64-linux because lima.enabled is null.",
+      "expectedOutcome": "pass on aarch64-darwin; skipped on aarch64-linux (lima.enabled is null)",
+      "expectedBehavior": "Enabled lima defaults register the dev.dwsr.lima-fabro launchd agent with the lima-2.3.0 package, supervisor argument, RunAtLoad, KeepAlive.SuccessfulExit false, Background type, LIMA_HOME and HOME environment, a PATH carrying the lima and openssh packages before the fixed system tail, the lima-vm log paths, and lima and lima-vmctl in home.packages.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "builders/lima-vm",
+        "check": "nixtest-lima-vm",
+        "case": "enabled configuration registers the launchd agent on lima defaults"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "builders",
+      "baselineCase": {
+        "file": "flakes/builders/tests/lima-vm/hm-render.test.js",
+        "test": "rendered Lima YAML matches the module defaults"
+      },
+      "registration": "flakes/builders/checks/default.nix:lima-vm-fixture",
+      "subject": "flakes/builders/modules/lima-vm.nix",
+      "fixture": "lima-vm-fixture JSON rendered at evaluation by checks/default.nix: summarized limaVM (disabled plus Darwin-only variants defaults, portForwards, mounts, customName, hostname, guestSystem, extraConfig, customImage), summarized limaLinuxBuilder, tryEval rejection booleans, and the non-Darwin platform gate, passed as LIMA_VM_FIXTURE; helpers hydrate *Path entries into script text.",
+      "gate": "lima-vm-fixture node check builds on both declared systems; darwinTest runs only on aarch64-darwin and skips on aarch64-linux because lima.enabled is null.",
+      "expectedOutcome": "pass on aarch64-darwin; skipped on aarch64-linux (lima.enabled is null)",
+      "expectedBehavior": "The default Lima YAML renders the nixos-lima v0.2.2 image location for the host architecture with a sha512 digest, vmType vz, 8 cpus, 12GiB memory, 128GiB disk, empty mounts, disabled system and user containerd, and only the catch-all ignore port forward with no guestPort 68.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "builders/lima-vm",
+        "check": "nixtest-lima-vm",
+        "case": "rendered Lima YAML matches the module defaults"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "builders",
+      "baselineCase": {
+        "file": "flakes/builders/tests/lima-vm/hm-render.test.js",
+        "test": "explicit portForwards render before the catch-all ignore rule"
+      },
+      "registration": "flakes/builders/checks/default.nix:lima-vm-fixture",
+      "subject": "flakes/builders/modules/lima-vm.nix",
+      "fixture": "lima-vm-fixture JSON rendered at evaluation by checks/default.nix: summarized limaVM (disabled plus Darwin-only variants defaults, portForwards, mounts, customName, hostname, guestSystem, extraConfig, customImage), summarized limaLinuxBuilder, tryEval rejection booleans, and the non-Darwin platform gate, passed as LIMA_VM_FIXTURE; helpers hydrate *Path entries into script text.",
+      "gate": "lima-vm-fixture node check builds on both declared systems; darwinTest runs only on aarch64-darwin and skips on aarch64-linux because lima.enabled is null.",
+      "expectedOutcome": "pass on aarch64-darwin; skipped on aarch64-linux (lima.enabled is null)",
+      "expectedBehavior": "An explicit guestPort 4000 forward renders before the catch-all guestIPMustBeZero false rule, proving static forwards survive the dynamic-forwarding disable rule.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "builders/lima-vm",
+        "check": "nixtest-lima-vm",
+        "case": "explicit portForwards render before the catch-all ignore rule"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "builders",
+      "baselineCase": {
+        "file": "flakes/builders/tests/lima-vm/hm-render.test.js",
+        "test": "mounts entries render into the Lima YAML"
+      },
+      "registration": "flakes/builders/checks/default.nix:lima-vm-fixture",
+      "subject": "flakes/builders/modules/lima-vm.nix",
+      "fixture": "lima-vm-fixture JSON rendered at evaluation by checks/default.nix: summarized limaVM (disabled plus Darwin-only variants defaults, portForwards, mounts, customName, hostname, guestSystem, extraConfig, customImage), summarized limaLinuxBuilder, tryEval rejection booleans, and the non-Darwin platform gate, passed as LIMA_VM_FIXTURE; helpers hydrate *Path entries into script text.",
+      "gate": "lima-vm-fixture node check builds on both declared systems; darwinTest runs only on aarch64-darwin and skips on aarch64-linux because lima.enabled is null.",
+      "expectedOutcome": "pass on aarch64-darwin; skipped on aarch64-linux (lima.enabled is null)",
+      "expectedBehavior": "A declared mount renders location ~/.local/state/fabro, mountPoint /var/lib/fabro, and writable true into the Lima YAML, and the limaVmDirs activation data pre-creates the host share source under the configuring user's home.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "builders/lima-vm",
+        "check": "nixtest-lima-vm",
+        "case": "mounts entries render into the Lima YAML"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "builders",
+      "baselineCase": {
+        "file": "flakes/builders/tests/lima-vm/hm-render.test.js",
+        "test": "supervisor creates the instance on first run and supervises in the foreground"
+      },
+      "registration": "flakes/builders/checks/default.nix:lima-vm-fixture",
+      "subject": "flakes/builders/modules/lima-vm.nix",
+      "fixture": "lima-vm-fixture JSON rendered at evaluation by checks/default.nix: summarized limaVM (disabled plus Darwin-only variants defaults, portForwards, mounts, customName, hostname, guestSystem, extraConfig, customImage), summarized limaLinuxBuilder, tryEval rejection booleans, and the non-Darwin platform gate, passed as LIMA_VM_FIXTURE; helpers hydrate *Path entries into script text.",
+      "gate": "lima-vm-fixture node check builds on both declared systems; darwinTest runs only on aarch64-darwin and skips on aarch64-linux because lima.enabled is null.",
+      "expectedOutcome": "pass on aarch64-darwin; skipped on aarch64-linux (lima.enabled is null)",
+      "expectedBehavior": "The supervisor text exports LIMA_HOME, creates a missing instance from the module-rendered config instead of the default template, and then execs limactl start in the foreground with the instance name.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "builders/lima-vm",
+        "check": "nixtest-lima-vm",
+        "case": "supervisor creates the instance on first run and supervises in the foreground"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "builders",
+      "baselineCase": {
+        "file": "flakes/builders/tests/lima-vm/hm-render.test.js",
+        "test": "custom instance name propagates to the agent and plist label"
+      },
+      "registration": "flakes/builders/checks/default.nix:lima-vm-fixture",
+      "subject": "flakes/builders/modules/lima-vm.nix",
+      "fixture": "lima-vm-fixture JSON rendered at evaluation by checks/default.nix: summarized limaVM (disabled plus Darwin-only variants defaults, portForwards, mounts, customName, hostname, guestSystem, extraConfig, customImage), summarized limaLinuxBuilder, tryEval rejection booleans, and the non-Darwin platform gate, passed as LIMA_VM_FIXTURE; helpers hydrate *Path entries into script text.",
+      "gate": "lima-vm-fixture node check builds on both declared systems; darwinTest runs only on aarch64-darwin and skips on aarch64-linux because lima.enabled is null.",
+      "expectedOutcome": "pass on aarch64-darwin; skipped on aarch64-linux (lima.enabled is null)",
+      "expectedBehavior": "A custom name other-vm propagates to the single lima-other-vm agent, the dev.dwsr.lima-other-vm label, the lima-other-vm supervisor argument, and the lima-other-vm log path.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "builders/lima-vm",
+        "check": "nixtest-lima-vm",
+        "case": "custom instance name propagates to the agent and plist label"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "builders",
+      "baselineCase": {
+        "file": "flakes/builders/tests/lima-vm/hm-render.test.js",
+        "test": "enabling virtualisation.limaVM on a non-Darwin host fails the platform gate"
+      },
+      "registration": "flakes/builders/checks/default.nix:lima-vm-fixture",
+      "subject": "flakes/builders/modules/lima-vm.nix",
+      "fixture": "lima-vm-fixture JSON rendered at evaluation by checks/default.nix: summarized limaVM (disabled plus Darwin-only variants defaults, portForwards, mounts, customName, hostname, guestSystem, extraConfig, customImage), summarized limaLinuxBuilder, tryEval rejection booleans, and the non-Darwin platform gate, passed as LIMA_VM_FIXTURE; helpers hydrate *Path entries into script text.",
+      "gate": "lima-vm-fixture node check builds on both declared systems; linuxTest runs only on aarch64-linux and skips on aarch64-darwin.",
+      "expectedOutcome": "pass on aarch64-linux (the module's platform gate rejects enabling limaVM); skipped on aarch64-darwin; owner-scoped evaluation status observation required",
+      "expectedBehavior": "Enabling virtualisation.limaVM on a non-Darwin host fails the module's platform assertion, while the Darwin fixture remains the valid control.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "builders/lima-vm",
+        "check": "nixtest-lima-vm",
+        "case": "enabling virtualisation.limaVM on a non-Darwin host fails the platform gate"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "builders",
+      "baselineCase": {
+        "file": "flakes/builders/tests/lima-vm/hm-render.test.js",
+        "test": "invalid instance names fail the eval loudly"
+      },
+      "registration": "flakes/builders/checks/default.nix:lima-vm-fixture",
+      "subject": "flakes/builders/modules/lima-vm.nix",
+      "fixture": "lima-vm-fixture JSON rendered at evaluation by checks/default.nix: summarized limaVM (disabled plus Darwin-only variants defaults, portForwards, mounts, customName, hostname, guestSystem, extraConfig, customImage), summarized limaLinuxBuilder, tryEval rejection booleans, and the non-Darwin platform gate, passed as LIMA_VM_FIXTURE; helpers hydrate *Path entries into script text.",
+      "gate": "lima-vm-fixture node check builds on both declared systems; darwinTest runs only on aarch64-darwin and skips on aarch64-linux because lima.enabled is null.",
+      "expectedOutcome": "fails with evaluation rejection of name 'Bad Name!'; skipped on aarch64-linux (lima.enabled is null); owner-scoped evaluator app/observation required to observe the evaluator status",
+      "expectedBehavior": "A limaVM name Lima cannot manage ('Bad Name!') fails evaluation loudly instead of rendering an unusable instance.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "builders/lima-vm",
+        "check": "nixtest-lima-vm",
+        "case": "invalid instance names fail the eval loudly"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "builders",
+      "baselineCase": {
+        "file": "flakes/builders/tests/lima-vm/hm-render.test.js",
+        "test": "default configuration renders only the podman-group provision"
+      },
+      "registration": "flakes/builders/checks/default.nix:lima-vm-fixture",
+      "subject": "flakes/builders/modules/lima-vm.nix",
+      "fixture": "lima-vm-fixture JSON rendered at evaluation by checks/default.nix: summarized limaVM (disabled plus Darwin-only variants defaults, portForwards, mounts, customName, hostname, guestSystem, extraConfig, customImage), summarized limaLinuxBuilder, tryEval rejection booleans, and the non-Darwin platform gate, passed as LIMA_VM_FIXTURE; helpers hydrate *Path entries into script text.",
+      "gate": "lima-vm-fixture node check builds on both declared systems; darwinTest runs only on aarch64-darwin and skips on aarch64-linux because lima.enabled is null.",
+      "expectedOutcome": "pass on aarch64-darwin; skipped on aarch64-linux (lima.enabled is null)",
+      "expectedBehavior": "The default provision runs in system mode, creates the podman group with grep and usermod, identifies the cidata user through /run/host-services ownership, and contains neither LIMA_CIDATA nor a /proc/sys/kernel/hostname write.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "builders/lima-vm",
+        "check": "nixtest-lima-vm",
+        "case": "default configuration renders only the podman-group provision"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "builders",
+      "baselineCase": {
+        "file": "flakes/builders/tests/lima-vm/hm-render.test.js",
+        "test": "setting hostname adds a booted-every-boot provisioning script"
+      },
+      "registration": "flakes/builders/checks/default.nix:lima-vm-fixture",
+      "subject": "flakes/builders/modules/lima-vm.nix",
+      "fixture": "lima-vm-fixture JSON rendered at evaluation by checks/default.nix: summarized limaVM (disabled plus Darwin-only variants defaults, portForwards, mounts, customName, hostname, guestSystem, extraConfig, customImage), summarized limaLinuxBuilder, tryEval rejection booleans, and the non-Darwin platform gate, passed as LIMA_VM_FIXTURE; helpers hydrate *Path entries into script text.",
+      "gate": "lima-vm-fixture node check builds on both declared systems; darwinTest runs only on aarch64-darwin and skips on aarch64-linux because lima.enabled is null.",
+      "expectedOutcome": "pass on aarch64-darwin; skipped on aarch64-linux (lima.enabled is null)",
+      "expectedBehavior": "Setting hostname to fabro adds a system-mode provisioning script that writes fabro to /proc/sys/kernel/hostname, alongside the default provision.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "builders/lima-vm",
+        "check": "nixtest-lima-vm",
+        "case": "setting hostname adds a booted-every-boot provisioning script"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "builders",
+      "baselineCase": {
+        "file": "flakes/builders/tests/lima-vm/hm-render.test.js",
+        "test": "guestSystem unset ships no deploy script"
+      },
+      "registration": "flakes/builders/checks/default.nix:lima-vm-fixture",
+      "subject": "flakes/builders/modules/lima-vm.nix",
+      "fixture": "lima-vm-fixture JSON rendered at evaluation by checks/default.nix: summarized limaVM (disabled plus Darwin-only variants defaults, portForwards, mounts, customName, hostname, guestSystem, extraConfig, customImage), summarized limaLinuxBuilder, tryEval rejection booleans, and the non-Darwin platform gate, passed as LIMA_VM_FIXTURE; helpers hydrate *Path entries into script text.",
+      "gate": "lima-vm-fixture node check builds on both declared systems; darwinTest runs only on aarch64-darwin and skips on aarch64-linux because lima.enabled is null.",
+      "expectedOutcome": "pass on aarch64-darwin; skipped on aarch64-linux (lima.enabled is null)",
+      "expectedBehavior": "With guestSystem unset the fixture renders null deployText and no lima-vm-deploy package in home.packages, so no deploy script is shipped.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "builders/lima-vm",
+        "check": "nixtest-lima-vm",
+        "case": "guestSystem unset ships no deploy script"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "builders",
+      "baselineCase": {
+        "file": "flakes/builders/tests/lima-vm/hm-render.test.js",
+        "test": "guestSystem ships a deploy script with tar-over-ssh and no repo clone"
+      },
+      "registration": "flakes/builders/checks/default.nix:lima-vm-fixture",
+      "subject": "flakes/builders/modules/lima-vm.nix",
+      "fixture": "lima-vm-fixture JSON rendered at evaluation by checks/default.nix: summarized limaVM (disabled plus Darwin-only variants defaults, portForwards, mounts, customName, hostname, guestSystem, extraConfig, customImage), summarized limaLinuxBuilder, tryEval rejection booleans, and the non-Darwin platform gate, passed as LIMA_VM_FIXTURE; helpers hydrate *Path entries into script text.",
+      "gate": "lima-vm-fixture node check builds on both declared systems; darwinTest runs only on aarch64-darwin and skips on aarch64-linux because lima.enabled is null.",
+      "expectedOutcome": "pass on aarch64-darwin; skipped on aarch64-linux (lima.enabled is null)",
+      "expectedBehavior": "With guestSystem fabro-vm the deploy script prints the lima-vm-deploy usage, uses the instance ssh.config, tars the repo with .git excluded and no clone, and switches the guest with nixos-rebuild switch for system fabro-vm.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "builders/lima-vm",
+        "check": "nixtest-lima-vm",
+        "case": "guestSystem ships a deploy script with tar-over-ssh and no repo clone"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "builders",
+      "baselineCase": {
+        "file": "flakes/builders/tests/lima-vm/hm-render.test.js",
+        "test": "invalid hostnames fail the eval loudly"
+      },
+      "registration": "flakes/builders/checks/default.nix:lima-vm-fixture",
+      "subject": "flakes/builders/modules/lima-vm.nix",
+      "fixture": "lima-vm-fixture JSON rendered at evaluation by checks/default.nix: summarized limaVM (disabled plus Darwin-only variants defaults, portForwards, mounts, customName, hostname, guestSystem, extraConfig, customImage), summarized limaLinuxBuilder, tryEval rejection booleans, and the non-Darwin platform gate, passed as LIMA_VM_FIXTURE; helpers hydrate *Path entries into script text.",
+      "gate": "lima-vm-fixture node check builds on both declared systems; darwinTest runs only on aarch64-darwin and skips on aarch64-linux because lima.enabled is null.",
+      "expectedOutcome": "fails with evaluation rejection of hostname 'bad host'; skipped on aarch64-linux (lima.enabled is null); owner-scoped evaluator app/observation required to observe the evaluator status",
+      "expectedBehavior": "An invalid limaVM hostname ('bad host') fails evaluation loudly instead of rendering an invalid guest hostname.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "builders/lima-vm",
+        "check": "nixtest-lima-vm",
+        "case": "invalid hostnames fail the eval loudly"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "builders",
+      "baselineCase": {
+        "file": "flakes/builders/tests/lima-vm/hm-render.test.js",
+        "test": "extraLimaConfig merges over the rendered keys"
+      },
+      "registration": "flakes/builders/checks/default.nix:lima-vm-fixture",
+      "subject": "flakes/builders/modules/lima-vm.nix",
+      "fixture": "lima-vm-fixture JSON rendered at evaluation by checks/default.nix: summarized limaVM (disabled plus Darwin-only variants defaults, portForwards, mounts, customName, hostname, guestSystem, extraConfig, customImage), summarized limaLinuxBuilder, tryEval rejection booleans, and the non-Darwin platform gate, passed as LIMA_VM_FIXTURE; helpers hydrate *Path entries into script text.",
+      "gate": "lima-vm-fixture node check builds on both declared systems; darwinTest runs only on aarch64-darwin and skips on aarch64-linux because lima.enabled is null.",
+      "expectedOutcome": "pass on aarch64-darwin; skipped on aarch64-linux (lima.enabled is null)",
+      "expectedBehavior": "extraLimaConfig.memory 16GiB merges over the module default so the rendered YAML carries 16GiB and no longer carries 12GiB.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "builders/lima-vm",
+        "check": "nixtest-lima-vm",
+        "case": "extraLimaConfig merges over the rendered keys"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "builders",
+      "baselineCase": {
+        "file": "flakes/builders/tests/lima-vm/hm-render.test.js",
+        "test": "a custom image can point at a store path without a digest"
+      },
+      "registration": "flakes/builders/checks/default.nix:lima-vm-fixture",
+      "subject": "flakes/builders/modules/lima-vm.nix",
+      "fixture": "lima-vm-fixture JSON rendered at evaluation by checks/default.nix: summarized limaVM (disabled plus Darwin-only variants defaults, portForwards, mounts, customName, hostname, guestSystem, extraConfig, customImage), summarized limaLinuxBuilder, tryEval rejection booleans, and the non-Darwin platform gate, passed as LIMA_VM_FIXTURE; helpers hydrate *Path entries into script text.",
+      "gate": "lima-vm-fixture node check builds on both declared systems; darwinTest runs only on aarch64-darwin and skips on aarch64-linux because lima.enabled is null.",
+      "expectedOutcome": "pass on aarch64-darwin; skipped on aarch64-linux (lima.enabled is null)",
+      "expectedBehavior": "A custom image location under /nix/store renders into the Lima YAML without a digest line when digest is null.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "builders/lima-vm",
+        "check": "nixtest-lima-vm",
+        "case": "a custom image can point at a store path without a digest"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "builders",
+      "baselineCase": {
+        "file": "flakes/builders/tests/lima-vm/hm-render.test.js",
+        "test": "non-native image arch under the VZ driver fails the eval"
+      },
+      "registration": "flakes/builders/checks/default.nix:lima-vm-fixture",
+      "subject": "flakes/builders/modules/lima-vm.nix",
+      "fixture": "lima-vm-fixture JSON rendered at evaluation by checks/default.nix: summarized limaVM (disabled plus Darwin-only variants defaults, portForwards, mounts, customName, hostname, guestSystem, extraConfig, customImage), summarized limaLinuxBuilder, tryEval rejection booleans, and the non-Darwin platform gate, passed as LIMA_VM_FIXTURE; helpers hydrate *Path entries into script text.",
+      "gate": "lima-vm-fixture node check builds on both declared systems; darwinTest runs only on aarch64-darwin and skips on aarch64-linux because lima.enabled is null.",
+      "expectedOutcome": "fails with evaluation rejection of a foreign-architecture image under VZ; skipped on aarch64-linux (lima.enabled is null); owner-scoped evaluator app/observation required to observe the evaluator status",
+      "expectedBehavior": "The VZ driver rejects a guest image whose arch is foreign to the host, so a non-native image architecture fails evaluation.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "builders/lima-vm",
+        "check": "nixtest-lima-vm",
+        "case": "non-native image arch under the VZ driver fails the eval"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    }
+  ]
+}
