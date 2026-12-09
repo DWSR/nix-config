@@ -105,7 +105,7 @@ let
       type = "module";
       license = "Apache-2.0";
       repositoryUrl = "https://github.com/DWSR/agentmemory";
-      iiiSdk = "0.26.0";
+      iiiSdk = "0.27.1";
       missingFiles = [ ];
     };
     lockfileVersion = 3;
@@ -120,7 +120,7 @@ let
         }) lockRootKeys
       );
     };
-    iiiSdkVersion = "0.26.0";
+    iiiSdkVersion = "0.27.1";
   };
 
   agentmemoryOverlaySource = builtins.readFile ../../pkgs/agentmemory.nix;
