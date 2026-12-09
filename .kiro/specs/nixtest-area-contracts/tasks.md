@@ -56,7 +56,7 @@
   - _Boundary: Builders area_
   - _Depends: 1.1_
 
-- [ ] 2.2 (P) Migrate Fabro service contract cases
+- [x] 2.2 (P) Migrate Fabro service contract cases
   - Add area-owned Nix render cases for the cataloged service declarations and retain stubbed reconciliation behavior in its current runtime suite.
   - Preserve disabled-state and expected diagnostic assertions without treating a store-read error as a valid negative result.
   - **Observable completion:** the focused Fabro selector reports each migrated case and the existing runtime reconciliation suite remains runnable.
@@ -158,3 +158,5 @@
 - Builders establishes the area migration pattern: copy the byte-identical adapter and observer into `flakes/<area>/checks/lib/`, copy the `nixtest` lock node from an existing area lock, add the root `inputs.nixtest.follows` edge and lock edge, and register focused checks in the area `checks`, root `flake/outputs.nix` inventory, CI `AREA_CHECKS`, `tests/ci-workflow/ci.test.py`, and `docs/flake-layout.md`.
 - Select area checks with `path:.?dir=flakes/<area>#...`; the bare `path:flakes/<area>#...` form cannot resolve the area's `path:../packages` input from the copied flake source.
 - Preserve baseline platform splits by conditionally including cases: Darwin-only cases are absent from the non-Darwin manifest and the non-Darwin platform-gate case is absent from Darwin, so no excluded case is reported as passed.
+- Expected evaluator diagnostics use the Home Base evaluator-app pattern: a check cannot observe the stderr in its sandbox, so an owner-scoped app evaluates a fixed valid control and invalid fixture outside the sandbox, rejects unrelated store/daemon/read-only failures, and emits a collector-compatible observation; the coverage row links the check and app as one complete run.
+- The shared nixpkgs pin has dropped x86_64-darwin; record Intel lanes as blocked on that evaluation error, never passed. The fabro area lane omits its Darwin row by policy, so the new Fabro check's Darwin CI routing is deferred to `nixtest-ci-cutover`.

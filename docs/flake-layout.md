@@ -37,7 +37,7 @@ nix flake check --no-build 'path:.'
 | --- | --- | --- | --- |
 | `agentmemory` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder) | `agentmemory-importer-fixture`, `agentmemory-module-fixture`, `agentmemory-package-fixture` | `nix build --no-link 'path:.?dir=flakes/agentmemory#checks.<system>.<check>'` |
 | `builders` | `aarch64-darwin` (builder roles route to Linux; the positive Lima cases stay on change triggers); `aarch64-linux` | `builder-roles-fixture`, `lima-vm-fixture`, `nixtest-builder-roles`, `nixtest-lima-vm` | `nix build --no-link 'path:.?dir=flakes/builders#checks.<system>.<check>'` |
-| `fabro` | `aarch64-darwin` (standalone row omitted by the area execution policy; root selectors cover the composed Darwin checks); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `fabro-service`, `fabro-tailscale-reconcile` | `nix build --no-link 'path:.?dir=flakes/fabro#checks.<system>.<check>'` |
+| `fabro` | `aarch64-darwin` (standalone row omitted by the area execution policy; root selectors cover only the legacy composed Darwin suites, and `nixtest-fabro-service` Darwin routing is deferred to `nixtest-ci-cutover`); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `fabro-service`, `fabro-tailscale-reconcile`, `nixtest-fabro-service` | `nix build --no-link 'path:.?dir=flakes/fabro#checks.<system>.<check>'` |
 | `fabro-vm` | `aarch64-darwin` (standalone row omitted by the area execution policy; root guest and sandbox selectors cover the real Darwin guest); `aarch64-linux` (the iii engine publishes no x86 artifacts) | `boot-image-fixture`, `fabro-service-fixture`, `iii-packages`, `sandbox-loader-fixture`, `sandbox-pin-fixture`, `sandbox-rules-fixture` | `nix build --no-link 'path:.?dir=flakes/fabro-vm#checks.<system>.<check>'` |
 | `fly` | `aarch64-linux` | `fly-app-consumer`, `fly-app-image`, `fly-app-module` | `nix build --no-link 'path:.?dir=flakes/fly#checks.<system>.<check>'` |
 | `home-base` | `aarch64-darwin` (standalone row omitted by the area execution policy; root clone-isolation host and personal Tailscale selectors cover the personal-host wiring); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `git-cache-clone`, `git-cache-clone-package`, `git-clone-isolation`, `git-clone-isolation-package`, `nixtest-tailscale-serve`, `shell-render`, `tailscale-serve-render` | `nix build --no-link 'path:.?dir=flakes/home-base#checks.<system>.<check>'` |
@@ -248,8 +248,9 @@ host/image installation.
 
 The Fabro area keeps its Darwin declaration and checks, but the policy omits
 its standalone Darwin row because the identically named root selectors cover
-the composed Darwin checks and the `aarch64-linux` area row runs both suites
-natively.
+the legacy composed Darwin checks, `nixtest-fabro-service` Darwin routing is
+deferred to `nixtest-ci-cutover`, and the `aarch64-linux` area row runs all
+three suites natively.
 
 The Fabro VM area keeps its Darwin declaration and all six checks, but the
 policy omits its standalone Darwin row because root `fabro-vm-guest-eval`
@@ -345,8 +346,9 @@ edit therefore runs no desktop Darwin row.
   The area still declares Darwin and keeps both checks in the inventory.
 - `fabro`'s standalone `aarch64-darwin` row is omitted by
   `.github/ci-area-policy.json`; the identically named root selectors cover the
-  composed Darwin checks, and the `aarch64-linux` area row runs both suites
-  natively, including the negative Keychain reference case.
+  legacy composed Darwin checks, while `nixtest-fabro-service` Darwin routing is
+  deferred to `nixtest-ci-cutover`; the `aarch64-linux` area row runs all three
+  suites natively, including the negative Keychain reference case.
 - `fabro-vm`'s standalone `aarch64-darwin` row is omitted by
   `.github/ci-area-policy.json`; root `fabro-vm-guest-eval`,
   `fabro-sandbox-pinned`, `fabro-sandbox-tests`, and `iii-packages` cover the

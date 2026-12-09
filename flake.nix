@@ -211,6 +211,7 @@
       inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
       inputs.home-manager.follows = "home-manager";
       inputs.packages.follows = "area-packages";
+      inputs.nixtest.follows = "nixtest";
     };
 
     # Fabro VM guest area (spec flake-repository-layout, task 44): the guest

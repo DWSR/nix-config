@@ -13,6 +13,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
     };
+    # Test-only Nixtest runner source (spec nixtest-area-contracts, task 2.2).
+    # Keep this standalone pin at the same immutable revision and `dir=lib`
+    # as the root pin; the composed root edge follows the root `nixtest`.
+    nixtest.url = "gitlab:TECHNOFAB/nixtest/c4ab29d7964ac1fabca4960aad12fe8c71242077?dir=lib";
   };
 
   outputs =
@@ -20,6 +24,7 @@
       nixpkgs,
       home-manager,
       packages,
+      nixtest,
       ...
     }:
     let
@@ -45,9 +50,32 @@
             overlays.fabro
           ];
         };
+
+      evaluatorApps = forAllSystems (
+        system:
+        let
+          pkgs = import nixpkgs { inherit system; };
+        in
+        {
+          nixtest-eval-fabro-service = {
+            type = "app";
+            program = "${import ./scripts/nixtest-eval-fabro-service.nix {
+              inherit
+                pkgs
+                nixpkgs
+                home-manager
+                system
+                ;
+              areaRoot = ./.;
+            }}";
+          };
+        }
+      );
     in
     {
       inherit overlays;
+
+      apps = evaluatorApps;
 
       homeManagerModules.fabro = ./modules/fabro.nix;
 
@@ -74,10 +102,28 @@
 
       checks = forAllSystems (
         system:
-        import ./checks/default.nix {
-          inherit system nixpkgs home-manager;
-          root = ./.;
+        let
           pkgs = pkgsFor system;
+        in
+        import ./checks/default.nix {
+          inherit
+            system
+            nixpkgs
+            home-manager
+            pkgs
+            ;
+          root = ./.;
+        }
+        // {
+          nixtest-fabro-service = import ./checks/nixtest-fabro-service.nix {
+            inherit
+              pkgs
+              nixpkgs
+              nixtest
+              system
+              ;
+            homeManager = home-manager;
+          };
         }
       );
     };
