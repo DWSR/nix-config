@@ -4,6 +4,11 @@ const childProcess = require('node:child_process');
 const path = require('node:path');
 
 const repoRoot = path.resolve(__dirname, '../..');
+const nixpkgsPath = process.env.LITELLM_ROUTING_NIXPKGS;
+
+if (!nixpkgsPath) {
+  throw new Error('LITELLM_ROUTING_NIXPKGS must carry the pinned nixpkgs source');
+}
 
 function nixEvalJson(expr, options = {}) {
   return JSON.parse(childProcess.execFileSync(
@@ -40,5 +45,6 @@ function nixEvalFailure(expr, options = {}) {
 module.exports = {
   nixEvalFailure,
   nixEvalJson,
+  nixpkgsPath,
   repoRoot,
 };

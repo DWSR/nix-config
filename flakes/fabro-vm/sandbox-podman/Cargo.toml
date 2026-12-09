@@ -1,0 +1,29 @@
+[package]
+name = "sandbox-podman"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+publish = false
+
+[workspace]
+resolver = "2"
+
+[lib]
+name = "sandbox_podman"
+path = "src/lib.rs"
+
+[[bin]]
+name = "sandbox-podman"
+path = "src/main.rs"
+
+[[bin]]
+name = "sandbox-helper"
+path = "src/bin/sandbox-helper.rs"
+
+[dependencies]
+iii-sdk = "=0.26.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+strip = true

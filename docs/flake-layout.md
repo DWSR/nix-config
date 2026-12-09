@@ -117,25 +117,42 @@ indicated stack falls through the invalid-metadata fallback and runs full.
 
 1. Add the exact live selector name to `.github/ci-root-checks.json` with an
    `owner`, a `lane`, and either `triggers` or a `reason`.
-2. Use `lane: root` with `triggers` for a scoped root build, `lane: excluded`
-   with a `reason` for a deliberate filter, or a dedicated lane such as
-   `lima-config` when a separate runner setup is required.
+2. Use `lane: root` with `triggers` and a `system` (`aarch64-darwin` or
+   `aarch64-linux`) for a scoped root build, `lane: excluded` with a `reason`
+   for a deliberate filter, or a dedicated lane such as `lima-config` when a
+   separate runner setup is required.
 3. Add path globs to `fullTriggers` only when any change there must run the
    whole suite; keep area-local files out of that list.
-4. Add or extend a regression in `tests/ci-workflow/ci.test.py`. The
-   `flake-check` job evaluates live names only and fails by name when the
-   inventory drifts, without forcing unrelated derivations.
+4. Add or extend a regression in `tests/ci-workflow/ci.test.py`. The Darwin
+   `flake-check` and Linux `flake-check-linux` jobs evaluate live names only
+   for their own target and fail by name when the inventory drifts, without
+   forcing unrelated derivations.
 
 ### Reading the plan summary
 
 The Actions summary from `Plan jobs` logs the mode, reason, direct owners,
-reverse-DAG dependents, selected areas, area row count, root selectors, and
-dedicated lanes. `scope-matrix` publishes `matrix`, `area-checks`, `root-mode`,
-`root-selectors`, `lima-config`, and `fly-shell`; the consumer jobs gate on
-those outputs. A valid scoped plan may have zero area rows (for example a
-Fly fixture or Lima-only root edit). `Required result` rejects a failed,
+reverse-DAG dependents, selected areas, area row count, per-target root
+selectors, and dedicated lanes. `scope-matrix` publishes `matrix`,
+`area-checks`, `root-mode`, `root-selectors` (Darwin),
+`root-selectors-linux`, `root-darwin`, `root-linux`, `lima-config`, and
+`fly-shell`; the consumer jobs gate on those outputs. A valid scoped plan may
+have zero area rows (for example a Fly fixture or Lima-only root edit) and may
+have root selectors for only one target. `Required result` rejects a failed,
 skipped, cancelled, missing, or incomplete planned job; a skipped job is
 accepted only when the plan explicitly omitted it.
+
+The inventory's `linuxIgnored` map names Linux outputs that are covered
+elsewhere or outside the current build gate, such as the `fly-app-*` checks
+built by `fly-shell` and `litellm-db-init` and `postgres-scratch`. Those names
+are validated as live on Linux but are not scheduled by the Linux root job.
+
+The root inventory is the source of truth for both scoped and full plans.
+`flake-check` builds its Darwin selector list on macOS, and
+`flake-check-linux` builds its `aarch64-linux` list on `ubuntu-24.04-arm`.
+The Linux job runs the same live-name inventory check for its target, so a
+selector moved to Linux cannot remain silently on macOS. Pushes still run the
+main-only full Darwin derivation materialization and
+`nix flake check --no-build` in `flake-check`.
 
 The scoped planner is rolled back by forcing eligible PRs back to full mode
 while keeping the same `Required result` check and failure propagation. Live

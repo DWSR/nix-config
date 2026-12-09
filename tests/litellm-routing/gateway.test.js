@@ -1,48 +1,22 @@
 'use strict';
 
+const fs = require('node:fs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { nixEvalJson, repoRoot } = require('./helpers');
-
-// One bulk evaluation caches the real gateway value, the catalog projection,
-// the rendered YAML, and the service wiring. The YAML is rendered with the
-// current-system `pkgs.formats.yaml` so a Darwin host never builds an
-// aarch64-linux config directory.
-const gatewayExpr = `
-  let
-    flake = builtins.getFlake (toString ${repoRoot});
-    system = builtins.currentSystem;
-    pkgs = import flake.inputs.nixpkgs { inherit system; };
-    lib = flake.inputs.nixpkgs.lib;
-    vm = flake.nixosConfigurations.fabro-vm.config;
-    settings = vm.services.litellm.settings;
-    catalog = (import ${repoRoot}/flakes/litellm/catalog.nix { inherit lib; }).catalog;
-  in
-  {
-    inherit settings catalog;
-    yaml = builtins.readFile ((pkgs.formats.yaml { }).generate "config.yaml" settings);
-    sopsPlaceholder = vm.sops.placeholder."opencode-api-key";
-    execStart = vm.systemd.services.litellm.serviceConfig.ExecStart;
-    pythonpath = vm.services.litellm.environment.PYTHONPATH;
-    dontWrite = vm.services.litellm.environment.PYTHONDONTWRITEBYTECODE;
-    dynamicUser = vm.systemd.services.litellm.serviceConfig.DynamicUser or null;
-    privateUsers = vm.systemd.services.litellm.serviceConfig.PrivateUsers or null;
-    user = vm.systemd.services.litellm.serviceConfig.User or null;
-    group = vm.systemd.services.litellm.serviceConfig.Group or null;
-    databaseUrl = vm.services.litellm.environment.DATABASE_URL or null;
-    disableSchemaUpdate = vm.services.litellm.environment.DISABLE_SCHEMA_UPDATE or null;
-    queryEngine = vm.services.litellm.environment.PRISMA_QUERY_ENGINE_BINARY or null;
-    requires = vm.systemd.services.litellm.requires;
-    healthGate = vm.systemd.services.litellm.serviceConfig.ExecStartPost;
-  }
-`;
-
+// The gateway fixture is evaluated outside the build sandbox and passed in;
+// the YAML is rendered by the check derivation for the same system.
 let cachedGateway;
 
 function gateway() {
   if (cachedGateway === undefined) {
-    cachedGateway = nixEvalJson(gatewayExpr);
+    const configured = process.env.LITELLM_ROUTING_GATEWAY;
+    const yamlPath = process.env.LITELLM_ROUTING_YAML;
+    if (!configured || !yamlPath) {
+      throw new Error('LITELLM_ROUTING_GATEWAY and LITELLM_ROUTING_YAML must carry the gateway fixture');
+    }
+    cachedGateway = JSON.parse(configured);
+    cachedGateway.yaml = fs.readFileSync(yamlPath, 'utf8');
   }
   return cachedGateway;
 }

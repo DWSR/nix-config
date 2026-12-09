@@ -3,21 +3,21 @@
 Use the [file structure plan](design.md#file-structure-plan) for task ownership. Run the real-runtime checks on a disposable `aarch64-linux` builder. Report unavailable infrastructure as unverified; do not substitute a mock for the integration gate. No test or delivery step changes the deployed guest.
 
 - [ ] 1. Establish package and test foundations
-- [ ] 1.1 Pin the Rust workspace and expose the Linux worker package
+- [x] 1.1 Pin the Rust workspace and expose the Linux worker package
   - Declare the worker and helper build targets, lock `iii-sdk` and dependencies, and package them through the area flake.
   - Review the generated lock separately under the repository's implementation diff rule; do not assume an exception.
   - The area package builds both targets on `aarch64-linux` without changing the official catalog or host configuration.
   - _Boundary: Rust workspace, worker package export_
   - _Requirements: 7.1_
 
-- [ ] 1.2 Define helper framing and build the offline reference image
+- [x] 1.2 Define helper framing and build the offline reference image
   - Deliver sized helper request and response frames for keeper, exec, and file operations, plus a fixed keeper entry point.
   - Include the helper and the reference interpreters without host mounts. Export the image and manifest identity.
   - A local preload resolves the documented image digest and the image can start the keeper offline.
   - _Boundary: Helper protocol, image package_
   - _Requirements: 2.2, 3.2, 5.2, 7.1_
 
-- [ ] 1.3 Provide the disposable rootless Podman and iii fixture
+- [x] 1.3 Provide the disposable rootless Podman and iii fixture
   - Create the mapped account, user session, isolated config/store, preloaded image, and private worker listener from the design.
   - Add a reusable invocation probe and expose the Linux-only check.
   - The independent canary starts in real rootless Podman; the private engine's public sandbox call returns `S301` before the adapter connects.
