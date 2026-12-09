@@ -23,6 +23,10 @@
       inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
       inputs.packages.follows = "packages";
     };
+    # Test-only Nixtest runner source (spec nixtest-area-contracts, task 2.7).
+    # Keep this standalone pin at the same immutable revision and `dir=lib`
+    # as the root pin; the composed root edge follows the root `nixtest`.
+    nixtest.url = "gitlab:TECHNOFAB/nixtest/c4ab29d7964ac1fabca4960aad12fe8c71242077?dir=lib";
   };
 
   outputs =
@@ -32,6 +36,7 @@
       pi,
       packages,
       sdd,
+      nixtest,
       ...
     }:
     let
@@ -85,11 +90,33 @@
 
       checks = forAllSystems (
         system:
-        import ./checks/default.nix {
-          inherit system home-manager piModule;
+        let
           pkgs = pkgsFor system;
           darwinPkgs = pkgsFor "aarch64-darwin";
           piPackages = piPackagesFor system;
+        in
+        import ./checks/default.nix {
+          inherit
+            system
+            home-manager
+            piModule
+            pkgs
+            darwinPkgs
+            piPackages
+            ;
+        }
+        // {
+          nixtest-module-render = import ./checks/nixtest-module-render.nix {
+            inherit
+              pkgs
+              darwinPkgs
+              system
+              piModule
+              piPackages
+              nixtest
+              ;
+            homeManager = home-manager;
+          };
         }
       );
     };

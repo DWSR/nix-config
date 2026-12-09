@@ -61,7 +61,7 @@
       "systems": {
         "aarch64-darwin": {
           "run": false,
-          "coverage": "the aarch64-linux pi-module-fixture evaluates the aarch64-darwin package set and asserts csharp-ls is absent; the Linux checks keep module rendering, Keychain text, and package provenance"
+          "coverage": "the aarch64-linux pi-module-fixture evaluates the aarch64-darwin package set and asserts csharp-ls is absent; the Linux checks keep module rendering, Keychain text, and package provenance; Darwin routing for the migrated nixtest-module-render check is deferred to nixtest-ci-cutover"
         }
       }
     },

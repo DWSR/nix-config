@@ -1749,14 +1749,17 @@ in
                   };
                   pi = {
                     aarch64-darwin = [
+                      "nixtest-module-render"
                       "pi-module-fixture"
                       "pi-packages-fixture"
                     ];
                     x86_64-darwin = [
+                      "nixtest-module-render"
                       "pi-module-fixture"
                       "pi-packages-fixture"
                     ];
                     aarch64-linux = [
+                      "nixtest-module-render"
                       "pi-module-fixture"
                       "pi-packages-fixture"
                     ];

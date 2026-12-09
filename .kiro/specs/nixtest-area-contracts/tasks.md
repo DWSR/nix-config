@@ -96,7 +96,7 @@
   - _Boundary: AgentMemory area_
   - _Depends: 1.3_
 
-- [ ] 2.7 (P) Migrate Pi area module contracts
+- [x] 2.7 (P) Migrate Pi area module contracts
   - Port enabled/disabled HM render assertions using the area fixture.
   - Retain extension and plugin behavior in the current runtime harness.
   - **Observable completion:** focused Pi cases pass with the existing runtime suite still discoverable.
