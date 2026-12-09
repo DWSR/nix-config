@@ -1775,10 +1775,14 @@ in
                     aarch64-darwin = [
                       "builder-roles-fixture"
                       "lima-vm-fixture"
+                      "nixtest-builder-roles"
+                      "nixtest-lima-vm"
                     ];
                     aarch64-linux = [
                       "builder-roles-fixture"
                       "lima-vm-fixture"
+                      "nixtest-builder-roles"
+                      "nixtest-lima-vm"
                     ];
                   };
                   fabro = {

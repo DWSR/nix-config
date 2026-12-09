@@ -59,6 +59,9 @@
         "nixpkgs-unstable": [
           "nixpkgs-unstable"
         ],
+        "nixtest": [
+          "nixtest"
+        ],
         "packages": [
           "area-packages"
         ]

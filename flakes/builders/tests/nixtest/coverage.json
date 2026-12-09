@@ -23,7 +23,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-builder-roles",
+        "result": "focused check built on aarch64-darwin",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "builders",
@@ -47,7 +52,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-builder-roles",
+        "result": "focused check built on aarch64-darwin",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "builders",
@@ -71,7 +81,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-builder-roles",
+        "result": "focused check built on aarch64-darwin",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "builders",
@@ -95,7 +110,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-builder-roles",
+        "result": "focused check built on aarch64-darwin",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "builders",
@@ -119,7 +139,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-builder-roles",
+        "result": "focused check built on aarch64-darwin",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "builders",
@@ -143,7 +168,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-lima-vm",
+        "result": "focused check built on aarch64-darwin",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "builders",
@@ -167,7 +197,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-lima-vm",
+        "result": "focused check built on aarch64-darwin",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "builders",
@@ -179,7 +214,7 @@
       "subject": "flakes/builders/modules/lima-linux-builder.nix",
       "fixture": "lima-vm-fixture JSON rendered at evaluation by checks/default.nix: summarized limaVM (disabled plus Darwin-only variants defaults, portForwards, mounts, customName, hostname, guestSystem, extraConfig, customImage), summarized limaLinuxBuilder, tryEval rejection booleans, and the non-Darwin platform gate, passed as LIMA_VM_FIXTURE; helpers hydrate *Path entries into script text.",
       "gate": "lima-vm-fixture node check builds on both declared systems (aarch64-darwin, aarch64-linux); this plain test runs on both.",
-      "expectedOutcome": "fails with evaluation rejection (builderGuestFailure is true for a foreign guestSystem); the valid linux-builder control must keep evaluating; owner-scoped evaluator app/observation required to observe the evaluator status",
+      "expectedOutcome": "narrow tryEval rejection of the fabro-vm guestSystem config (builderGuestFailure is true) while the valid linux-builder control still evaluates; no evaluator app dependency",
       "expectedBehavior": "A limaLinuxBuilder instance whose guestSystem is fabro-vm fails evaluation because the dedicated builder instance must not drift from its guest identity.",
       "runtimeDisposition": "port",
       "replacement": {
@@ -191,7 +226,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-lima-vm",
+        "result": "focused check built on aarch64-darwin",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "builders",
@@ -215,7 +255,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-lima-vm",
+        "result": "focused check built on aarch64-darwin",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "builders",
@@ -236,10 +281,13 @@
         "case": "enabled configuration registers the launchd agent on lima defaults"
       },
       "systems": [
-        "aarch64-darwin",
-        "aarch64-linux"
+        "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-lima-vm",
+        "result": "focused check built on aarch64-darwin"
+      }
     },
     {
       "owner": "builders",
@@ -260,10 +308,13 @@
         "case": "rendered Lima YAML matches the module defaults"
       },
       "systems": [
-        "aarch64-darwin",
-        "aarch64-linux"
+        "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-lima-vm",
+        "result": "focused check built on aarch64-darwin"
+      }
     },
     {
       "owner": "builders",
@@ -284,10 +335,13 @@
         "case": "explicit portForwards render before the catch-all ignore rule"
       },
       "systems": [
-        "aarch64-darwin",
-        "aarch64-linux"
+        "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-lima-vm",
+        "result": "focused check built on aarch64-darwin"
+      }
     },
     {
       "owner": "builders",
@@ -308,10 +362,13 @@
         "case": "mounts entries render into the Lima YAML"
       },
       "systems": [
-        "aarch64-darwin",
-        "aarch64-linux"
+        "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-lima-vm",
+        "result": "focused check built on aarch64-darwin"
+      }
     },
     {
       "owner": "builders",
@@ -332,10 +389,13 @@
         "case": "supervisor creates the instance on first run and supervises in the foreground"
       },
       "systems": [
-        "aarch64-darwin",
-        "aarch64-linux"
+        "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-lima-vm",
+        "result": "focused check built on aarch64-darwin"
+      }
     },
     {
       "owner": "builders",
@@ -356,10 +416,13 @@
         "case": "custom instance name propagates to the agent and plist label"
       },
       "systems": [
-        "aarch64-darwin",
-        "aarch64-linux"
+        "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-lima-vm",
+        "result": "focused check built on aarch64-darwin"
+      }
     },
     {
       "owner": "builders",
@@ -371,7 +434,7 @@
       "subject": "flakes/builders/modules/lima-vm.nix",
       "fixture": "lima-vm-fixture JSON rendered at evaluation by checks/default.nix: summarized limaVM (disabled plus Darwin-only variants defaults, portForwards, mounts, customName, hostname, guestSystem, extraConfig, customImage), summarized limaLinuxBuilder, tryEval rejection booleans, and the non-Darwin platform gate, passed as LIMA_VM_FIXTURE; helpers hydrate *Path entries into script text.",
       "gate": "lima-vm-fixture node check builds on both declared systems; linuxTest runs only on aarch64-linux and skips on aarch64-darwin.",
-      "expectedOutcome": "pass on aarch64-linux (the module's platform gate rejects enabling limaVM); skipped on aarch64-darwin; owner-scoped evaluation status observation required",
+      "expectedOutcome": "pass on aarch64-linux (the module's platform gate rejects enabling limaVM through the narrow tryEval check); skipped on aarch64-darwin; no evaluator app dependency",
       "expectedBehavior": "Enabling virtualisation.limaVM on a non-Darwin host fails the module's platform assertion, while the Darwin fixture remains the valid control.",
       "runtimeDisposition": "port",
       "replacement": {
@@ -380,10 +443,13 @@
         "case": "enabling virtualisation.limaVM on a non-Darwin host fails the platform gate"
       },
       "systems": [
-        "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-lima-vm",
+        "result": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "builders",
@@ -395,7 +461,7 @@
       "subject": "flakes/builders/modules/lima-vm.nix",
       "fixture": "lima-vm-fixture JSON rendered at evaluation by checks/default.nix: summarized limaVM (disabled plus Darwin-only variants defaults, portForwards, mounts, customName, hostname, guestSystem, extraConfig, customImage), summarized limaLinuxBuilder, tryEval rejection booleans, and the non-Darwin platform gate, passed as LIMA_VM_FIXTURE; helpers hydrate *Path entries into script text.",
       "gate": "lima-vm-fixture node check builds on both declared systems; darwinTest runs only on aarch64-darwin and skips on aarch64-linux because lima.enabled is null.",
-      "expectedOutcome": "fails with evaluation rejection of name 'Bad Name!'; skipped on aarch64-linux (lima.enabled is null); owner-scoped evaluator app/observation required to observe the evaluator status",
+      "expectedOutcome": "narrow tryEval rejection of name 'Bad Name!' while the valid default name still evaluates; skipped on aarch64-linux (lima.enabled is null); no evaluator app dependency",
       "expectedBehavior": "A limaVM name Lima cannot manage ('Bad Name!') fails evaluation loudly instead of rendering an unusable instance.",
       "runtimeDisposition": "port",
       "replacement": {
@@ -404,10 +470,13 @@
         "case": "invalid instance names fail the eval loudly"
       },
       "systems": [
-        "aarch64-darwin",
-        "aarch64-linux"
+        "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-lima-vm",
+        "result": "focused check built on aarch64-darwin"
+      }
     },
     {
       "owner": "builders",
@@ -428,10 +497,13 @@
         "case": "default configuration renders only the podman-group provision"
       },
       "systems": [
-        "aarch64-darwin",
-        "aarch64-linux"
+        "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-lima-vm",
+        "result": "focused check built on aarch64-darwin"
+      }
     },
     {
       "owner": "builders",
@@ -452,10 +524,13 @@
         "case": "setting hostname adds a booted-every-boot provisioning script"
       },
       "systems": [
-        "aarch64-darwin",
-        "aarch64-linux"
+        "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-lima-vm",
+        "result": "focused check built on aarch64-darwin"
+      }
     },
     {
       "owner": "builders",
@@ -476,10 +551,13 @@
         "case": "guestSystem unset ships no deploy script"
       },
       "systems": [
-        "aarch64-darwin",
-        "aarch64-linux"
+        "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-lima-vm",
+        "result": "focused check built on aarch64-darwin"
+      }
     },
     {
       "owner": "builders",
@@ -500,10 +578,13 @@
         "case": "guestSystem ships a deploy script with tar-over-ssh and no repo clone"
       },
       "systems": [
-        "aarch64-darwin",
-        "aarch64-linux"
+        "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-lima-vm",
+        "result": "focused check built on aarch64-darwin"
+      }
     },
     {
       "owner": "builders",
@@ -515,7 +596,7 @@
       "subject": "flakes/builders/modules/lima-vm.nix",
       "fixture": "lima-vm-fixture JSON rendered at evaluation by checks/default.nix: summarized limaVM (disabled plus Darwin-only variants defaults, portForwards, mounts, customName, hostname, guestSystem, extraConfig, customImage), summarized limaLinuxBuilder, tryEval rejection booleans, and the non-Darwin platform gate, passed as LIMA_VM_FIXTURE; helpers hydrate *Path entries into script text.",
       "gate": "lima-vm-fixture node check builds on both declared systems; darwinTest runs only on aarch64-darwin and skips on aarch64-linux because lima.enabled is null.",
-      "expectedOutcome": "fails with evaluation rejection of hostname 'bad host'; skipped on aarch64-linux (lima.enabled is null); owner-scoped evaluator app/observation required to observe the evaluator status",
+      "expectedOutcome": "narrow tryEval rejection of hostname 'bad host' while the valid hostname-free control still evaluates; skipped on aarch64-linux (lima.enabled is null); no evaluator app dependency",
       "expectedBehavior": "An invalid limaVM hostname ('bad host') fails evaluation loudly instead of rendering an invalid guest hostname.",
       "runtimeDisposition": "port",
       "replacement": {
@@ -524,10 +605,13 @@
         "case": "invalid hostnames fail the eval loudly"
       },
       "systems": [
-        "aarch64-darwin",
-        "aarch64-linux"
+        "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-lima-vm",
+        "result": "focused check built on aarch64-darwin"
+      }
     },
     {
       "owner": "builders",
@@ -548,10 +632,13 @@
         "case": "extraLimaConfig merges over the rendered keys"
       },
       "systems": [
-        "aarch64-darwin",
-        "aarch64-linux"
+        "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-lima-vm",
+        "result": "focused check built on aarch64-darwin"
+      }
     },
     {
       "owner": "builders",
@@ -572,10 +659,13 @@
         "case": "a custom image can point at a store path without a digest"
       },
       "systems": [
-        "aarch64-darwin",
-        "aarch64-linux"
+        "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-lima-vm",
+        "result": "focused check built on aarch64-darwin"
+      }
     },
     {
       "owner": "builders",
@@ -587,7 +677,7 @@
       "subject": "flakes/builders/modules/lima-vm.nix",
       "fixture": "lima-vm-fixture JSON rendered at evaluation by checks/default.nix: summarized limaVM (disabled plus Darwin-only variants defaults, portForwards, mounts, customName, hostname, guestSystem, extraConfig, customImage), summarized limaLinuxBuilder, tryEval rejection booleans, and the non-Darwin platform gate, passed as LIMA_VM_FIXTURE; helpers hydrate *Path entries into script text.",
       "gate": "lima-vm-fixture node check builds on both declared systems; darwinTest runs only on aarch64-darwin and skips on aarch64-linux because lima.enabled is null.",
-      "expectedOutcome": "fails with evaluation rejection of a foreign-architecture image under VZ; skipped on aarch64-linux (lima.enabled is null); owner-scoped evaluator app/observation required to observe the evaluator status",
+      "expectedOutcome": "narrow tryEval rejection of a foreign-architecture image under VZ while the native default image still evaluates; skipped on aarch64-linux (lima.enabled is null); no evaluator app dependency",
       "expectedBehavior": "The VZ driver rejects a guest image whose arch is foreign to the host, so a non-native image architecture fails evaluation.",
       "runtimeDisposition": "port",
       "replacement": {
@@ -596,10 +686,13 @@
         "case": "non-native image arch under the VZ driver fails the eval"
       },
       "systems": [
-        "aarch64-darwin",
-        "aarch64-linux"
+        "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-lima-vm",
+        "result": "focused check built on aarch64-darwin"
+      }
     }
   ]
 }
