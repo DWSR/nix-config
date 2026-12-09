@@ -112,7 +112,7 @@
   - _Boundary: MCP area_
   - _Depends: 1.4_
 
-- [ ] 2.9 (P) Migrate oMLX service declaration cases
+- [x] 2.9 (P) Migrate oMLX service declaration cases
   - Port the HM service render and disabled-state Nix assertions.
   - Keep packaged service execution and runtime behavior in the existing suite.
   - **Observable completion:** each oMLX Nix row has a passing focused check and runtime service tests retain their existing gate.
@@ -162,3 +162,4 @@
 - The shared nixpkgs pin has dropped x86_64-darwin; record Intel lanes as blocked on that evaluation error, never passed. The fabro area lane omits its Darwin row by policy, so the new Fabro check's Darwin CI routing is deferred to `nixtest-ci-cutover`.
 - Fabro VM splits the census into three synthetic-fixture checks (`nixtest-sandbox-{pin,loader,rules}`) plus an owner-scoped `nixtest-eval-sandbox-pin` app for the three named pinned-wrapper rejects; the `fabro-sandbox-verify` process cases and the real-guest selectors stay in their existing gates, and the fabro-vm lane runs the app after its checks.
 - Home Base extends the one-observation pilot app to a 12-case observation table and adds rejection assertions to the check, so each remaining invalid Tailscale variant maps to both a focused selector result and the app diagnostic; the new `nixtest-git-clone-isolation` check keeps the Git/LFS runtime suite untouched.
+- Task 2.9 is vacuous: commit `89cfdc99` removed `flakes/omlx` (area, module, checks, service render tests, CI lane, policy) before implementation. The MCP coverage ledger records `removedOwners.omlx` with zero cases, and design.md's no-empty-suites rule forbids inventing a selector, so no oMLX check is added.
