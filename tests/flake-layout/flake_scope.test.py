@@ -33,7 +33,6 @@ FINAL_AREAS = (
     "macos-desktop",
     "mcp",
     "nixvim",
-    "omlx",
     "opencode",
     "packages",
     "pi",
@@ -340,8 +339,6 @@ class FlakeScopeTests(unittest.TestCase):
         sqlite_backup_darwin = ["litestream-runtime-pin", "sqlite-backup-cli", "sqlite-backup-tests"]
         sqlite_backup_x86 = ["sqlite-backup-cli", "sqlite-backup-tests"]
         sqlite_backup_linux = ["litestream-runtime-pin", "sqlite-backup-cli"]
-        omlx_darwin = ["omlx-package", "omlx-service"]
-        omlx_other = ["omlx-service"]
         mcp_darwin = [
             "github-mcp-server",
             "mcp-packages",
@@ -472,11 +469,6 @@ class FlakeScopeTests(unittest.TestCase):
                     "aarch64-linux": sqlite_backup_linux,
                     "x86_64-darwin": sqlite_backup_x86,
                 },
-                "omlx": {
-                    "aarch64-darwin": omlx_darwin,
-                    "aarch64-linux": omlx_other,
-                    "x86_64-darwin": omlx_other,
-                },
                 "mcp": {
                     "aarch64-darwin": mcp_darwin,
                     "aarch64-linux": mcp_linux,
@@ -514,7 +506,6 @@ class FlakeScopeTests(unittest.TestCase):
                 "macos-desktop": [],
                 "nixvim": ["packages"],
                 "mcp": ["packages"],
-                "omlx": ["packages"],
                 "opencode": ["packages"],
                 "packages": [],
                 "pi": ["packages", "sdd"],
@@ -536,10 +527,10 @@ class FlakeScopeTests(unittest.TestCase):
         self.assertEqual(report["status"], "pass", report["failures"])
         self.assertEqual([area["id"] for area in report["areas"]],
                          ["agentmemory", "builders", "fabro", "fabro-vm", "fly", "home-base", "litellm",
-                          "macos-desktop", "mcp", "nixvim", "omlx", "opencode", "packages", "pi",
+                          "macos-desktop", "mcp", "nixvim", "opencode", "packages", "pi",
                           "sdd", "sqlite-backup"])
-        self.assertEqual(report["checked"]["locks"], 16)
-        self.assertEqual(report["checked"]["manifests"], 16)
+        self.assertEqual(report["checked"]["locks"], 15)
+        self.assertEqual(report["checked"]["manifests"], 15)
         self.assertEqual(report["failures"], [])
 
     def test_cli_validate_fixture_fails_by_name_with_json_report(self):
@@ -798,7 +789,7 @@ def docs_area_rows():
 
 
 class FinalRepositoryLayoutTests(unittest.TestCase):
-    """Enforce the final 16-area layout against the live checkout."""
+    """Enforce the final 15-area layout against the live checkout."""
 
     @classmethod
     def setUpClass(cls):
@@ -851,7 +842,7 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
                 report["checked"]["manifests"],
                 report["checked"]["locks"],
             ),
-            (16, 16, 16, 16),
+            (15, 15, 15, 15),
         )
 
     def test_area_policy_omits_the_sdd_darwin_row(self):
@@ -1006,16 +997,6 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
         self.assertTrue(darwin["sqlite-backup-cli"]["coverage"])
         self.assertFalse(darwin["sqlite-backup-tests"]["run"])
         self.assertTrue(darwin["sqlite-backup-tests"]["triggers"])
-        report = SCOPE.validate_repo(REPO, checks=self.checks, dag=self.dag, policy=policy)
-        self.assertEqual(report["status"], "pass", "\n".join(report["failures"]))
-
-    def test_area_policy_routes_omlx_service_to_linux(self):
-        policy = load(REPO / ".github" / "ci-area-policy.json")
-        darwin = policy["areas"]["omlx"]["checks"]["aarch64-darwin"]
-        self.assertFalse(darwin["omlx-service"]["run"])
-        self.assertTrue(darwin["omlx-service"]["coverage"])
-        self.assertFalse(darwin["omlx-package"]["run"])
-        self.assertTrue(darwin["omlx-package"]["triggers"])
         report = SCOPE.validate_repo(REPO, checks=self.checks, dag=self.dag, policy=policy)
         self.assertEqual(report["status"], "pass", "\n".join(report["failures"]))
 

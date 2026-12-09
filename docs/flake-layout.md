@@ -2,12 +2,12 @@
 
 `tests/flake-layout/baseline_check.py` checks a live inventory against
 `baseline.json`; runner blockers are reported separately, never as a pass.
-`tests/flake-layout/flake_scope.test.py` enforces the final sixteen-area
+`tests/flake-layout/flake_scope.test.py` enforces the final fifteen-area
 registration, manifest, lock/pin, root-line-cap, and command-map contracts.
 
 ## Area commands
 
-The final layout has sixteen registered areas. Each area owns `area.json`,
+The final layout has fifteen registered areas. Each area owns `area.json`,
 `flake.nix`, and `flake.lock`; root registers it as `area-<id>` and the
 manifest `systems` must match the reviewed checks inventory. Areas with sibling
 `path:` inputs must be addressed through the full capture; a direct
@@ -45,7 +45,6 @@ nix flake check --no-build 'path:.'
 | `macos-desktop` | `aarch64-darwin` (host-free renderers route to Linux; the bundle, annotations, semantics, and host wiring stay on change triggers); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `deskflow-render`, `hammerspoon-annotations`, `hammerspoon-brightness-ac-semantic`, `hammerspoon-caffeinate-semantic`, `hammerspoon-config-semantic`, `hammerspoon-config-semantic-rejects-bogus`, `hammerspoon-deskflow-watchdog-render`, `hammerspoon-deskflow-watchdog-semantic`, `hammerspoon-deskflow-watchdog-tests`, `hammerspoon-keybindings`, `hammerspoon-package`, `hammerspoon-timezone-menubar-semantic`, `hammerspoon-timezone-menubar-tests` (the aarch64-darwin set is full; x86_64-darwin and aarch64-linux run subsets) | `nix build --no-link 'path:.?dir=flakes/macos-desktop#checks.<system>.<check>'` |
 | `mcp` | `aarch64-darwin` (portable renderers route to Linux; the Darwin signer, gh-stack, SOPS bridge, and change-triggered GitHub server stay on Darwin); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `github-mcp-server`, `mcp-packages`, `git-mcp-fixture`, `gh-stack-mcp-fixture`, `grep-app-mcp-fixture`, `ast-grep-mcp-fixture`, `mcp-sops-bridge-fixture` (the gh-stack and SOPS-bridge fixtures are Darwin-only; Linux runs the portable subset) | `nix build --no-link 'path:.?dir=flakes/mcp#checks.<system>.<check>'` |
 | `nixvim` | `aarch64-darwin` (standalone row omitted by the area execution policy; root Nixvim selectors still test the deployed Mac configuration); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `nixvim-config-fixture`, `nixvim-integration-fixture`, `nixvim-smoke-fixture`, `nixvim-textobjects-keymaps-fixture` | `nix build --no-link 'path:.?dir=flakes/nixvim#checks.<system>.<check>'` |
-| `omlx` | `aarch64-darwin` (the service render routes to Linux; the package proof stays on change triggers); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `omlx-package`, `omlx-service` (the package proof is aarch64-darwin-only) | `nix build --no-link 'path:.?dir=flakes/omlx#checks.<system>.<check>'` |
 | `opencode` | `aarch64-darwin` (portable selectors route to Linux; the native nono suites and change-triggered package smoke stay on Darwin); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `opencode-cost-diagnosis-tests`, `opencode-nono-audit-tests`, `opencode-nono-audit-validate-check`, `opencode-nono-fixture`, `opencode-nono-validate-check`, `opencode-turn-timestamps-package`, `opencode-turn-timestamps-tests`, `opencode-web-fixture`, `rtk-opencode-fixture`, `rtk-opencode-validate-check`, `session-compaction-tests`, `subagent-context-budget-tests` (the nono fixture/validate checks are aarch64-darwin-only and the turn-timestamp package runs where the upstream artifact evaluates) | `nix build --no-link 'path:.?dir=flakes/opencode#checks.<system>.<check>'` |
 | `packages` | `aarch64-darwin` (standalone row omitted by the area execution policy; the Linux metadata check evaluates the Darwin package set); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `overlay-metadata` | `nix build --no-link 'path:.?dir=flakes/packages#checks.<system>.<check>'` |
 | `pi` | `aarch64-darwin` (standalone row omitted by the area execution policy; the Linux fixture evaluates the Darwin package set); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `pi-module-fixture`, `pi-packages-fixture` | `nix build --no-link 'path:.?dir=flakes/pi#checks.<system>.<check>'` |
@@ -259,10 +258,6 @@ and real Litestream smoke stay for pipeline, module, script, fixture, shared
 pin, and full-plan changes. The exact Litestream derivation pin remains a
 Darwin check.
 
-The oMLX area routes the stub `omlx-service` render fixture to the
-`aarch64-linux` row. The Darwin `omlx-package` proof stays for package,
-upstream source, uv lock, overlay, shared pin, and full-plan changes.
-
 The macOS desktop area routes the host-free `deskflow-render` and
 `hammerspoon-keybindings` fixtures to the `aarch64-linux` row. The Hammerspoon
 bundle, annotations, semantic suites, and desktop host wiring stay for native
@@ -274,7 +269,7 @@ edit therefore runs no desktop Darwin row.
 - `x86_64-darwin` is evaluate-only: there is no Intel builder and no
   x86_64-darwin CI lane, so those checks are never built or reported as passed.
   The `agentmemory`, `fabro`, `home-base`, `litellm`, `macos-desktop`, `mcp`,
-  `nixvim`, `omlx`, `opencode`, `packages`, `pi`, `sdd`, and `sqlite-backup`
+  `nixvim`, `opencode`, `packages`, `pi`, `sdd`, and `sqlite-backup`
   manifests keep their x86_64-darwin system declarations, while `builders`,
   `fabro-vm`, and `fly` declare no x86 lane.
 - On x86_64-darwin, `nix flake check --all-systems --no-build` is not a stable

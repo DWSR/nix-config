@@ -115,23 +115,6 @@
       inputs.packages.follows = "area-packages";
     };
 
-    # oMLX area (spec flake-repository-layout, task 23): the Python
-    # packaging/lock, `home.omlx` launchd module, and render/artifact checks
-    # live in `flakes/omlx/`. Root keeps the personal service enablement and
-    # the OpenCode provider binding. Every external pin follows the root so
-    # the standalone package context matches the composed host package set.
-    area-omlx = {
-      url = "path:./flakes/omlx";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
-      inputs.home-manager.follows = "home-manager";
-      inputs.packages.follows = "area-packages";
-      inputs.omlx.follows = "omlx";
-      inputs.uv2nix.follows = "uv2nix";
-      inputs.pyproject-nix.follows = "pyproject-nix";
-      inputs.pyproject-build-systems.follows = "pyproject-build-systems";
-    };
-
     # MCP area (spec flake-repository-layout, tasks 24-25): the MCP server
     # package definitions, vendored npm/Go sources, reusable `home.mcp` and
     # SOPS bridge modules, signing/operator scripts, and offline fixtures
@@ -351,39 +334,6 @@
     homebrew-tinycast = {
       url = "github:abue-ammar/homebrew-tinycast";
       flake = false;
-    };
-
-    # oMLX source, pinned. `flakes/omlx/overlays/omlx/default.nix` builds it
-    # into the `omlx` package via uv2nix (see that file); this input is only
-    # the upstream source tree, consumed through the flake (no Homebrew tap).
-    # The vendored flakes/omlx/overlays/omlx/uv.lock was generated from this
-    # revision.
-    omlx = {
-      url = "github:jundot/omlx/cc1fdc9a24053224521a8dc6e1350d64e8ec16f4";
-      flake = false;
-    };
-
-    # uv2nix toolchain for building the `omlx` Python application. The
-    # Python packaging metadata (pyproject.toml) does not lock build
-    # systems, so pyproject-build-systems supplies them separately. All
-    # three follow the flake's nixpkgs and pyproject-nix so the generated
-    # package sets share one interpreter/toolchain.
-    pyproject-nix = {
-      url = "github:pyproject-nix/pyproject.nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    uv2nix = {
-      url = "github:pyproject-nix/uv2nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.pyproject-nix.follows = "pyproject-nix";
-    };
-
-    pyproject-build-systems = {
-      url = "github:pyproject-nix/build-system-pkgs";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.pyproject-nix.follows = "pyproject-nix";
-      inputs.uv2nix.follows = "uv2nix";
     };
 
     git-issue-tracker = {

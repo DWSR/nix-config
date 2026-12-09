@@ -8,10 +8,10 @@
 let
   reconcile = pkgs.callPackage ../scripts/fabro-tailscale-reconcile.nix { };
 
-  # The check renders the Home Manager fixture at evaluation time (like the
-  # omlx service check) so the sandbox never needs a reachable Nix daemon for
-  # the positive assertions. The negative assertion below still invokes a
-  # read-only nested evaluator, which fails before instantiating derivations.
+  # The check renders the Home Manager fixture at evaluation time so the
+  # sandbox never needs a reachable Nix daemon for the positive assertions.
+  # The negative assertion below still invokes a read-only nested evaluator,
+  # which fails before instantiating derivations.
 
   # Neutral fixture package: the module contract is the launchd/PATH/settings
   # rendering, and upstream has no x86_64-darwin release artifact, so the

@@ -627,18 +627,6 @@ jobs:
               "sqlite-backup-cli"
             ]
           },
-          "omlx": {
-            "aarch64-darwin": [
-              "omlx-package",
-              "omlx-service"
-            ],
-            "x86_64-darwin": [
-              "omlx-service"
-            ],
-            "aarch64-linux": [
-              "omlx-service"
-            ]
-          },
           "mcp": {
             "aarch64-darwin": [
               "github-mcp-server",
@@ -714,7 +702,7 @@ jobs:
           }
         }
       AREA_DAG: |
-        {"agentmemory": ["packages"], "builders": ["packages"], "fabro": ["packages"], "fabro-vm": ["packages"], "fly": [], "home-base": ["packages"], "litellm": ["packages"], "macos-desktop": [], "mcp": ["packages"], "nixvim": ["packages"], "omlx": ["packages"], "opencode": ["packages"], "packages": [], "pi": ["packages", "sdd"], "sdd": ["packages"], "sqlite-backup": ["packages"]}
+        {"agentmemory": ["packages"], "builders": ["packages"], "fabro": ["packages"], "fabro-vm": ["packages"], "fly": [], "home-base": ["packages"], "litellm": ["packages"], "macos-desktop": [], "mcp": ["packages"], "nixvim": ["packages"], "opencode": ["packages"], "packages": [], "pi": ["packages", "sdd"], "sdd": ["packages"], "sqlite-backup": ["packages"]}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1

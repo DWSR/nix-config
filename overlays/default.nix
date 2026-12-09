@@ -12,7 +12,6 @@ let
   litestream = inputs.area-sqlite-backup.overlays.litestream;
   agentmemory = inputs.area-agentmemory.overlays.agentmemory;
   iii = inputs.area-fabro-vm.overlays.iii;
-  omlx = inputs.area-omlx.overlays.omlx;
   fabro = inputs.area-fabro.overlays.fabro;
   litellmDb = inputs.area-litellm.overlays.litellm-db;
   # The guest's proxy moved to nixpkgs-unstable's LiteLLM (1.108) for the
@@ -40,12 +39,11 @@ in
     // (editor final prev)
     // (litestream final prev)
     // (iii final prev)
-    // (omlx final prev)
     // (fabro final prev)
     // (litellmDb final prev)
     // (litellmDbUnstable final prev)
     // (tailscale final prev)
     // (agentmemory final prev);
 
-  inherit omlx fabro tailscale;
+  inherit fabro tailscale;
 }
