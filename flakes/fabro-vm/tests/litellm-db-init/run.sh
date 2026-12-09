@@ -184,17 +184,21 @@ run_init() {
 }
 
 # The first thing to fail fast: the installed script must still apply the
-# guest's own schema with the non-destructive flags. `--accept-data-loss` or
-# `--force-reset` would let a destructive change drop data, and a different
-# `--schema` would push a schema the proxy was not built against.
-step "asserting the installed script applies the pinned schema with non-destructive flags"
+# guest's own schema. `--force-reset` may never appear, and
+# `--accept-data-loss` may only reach the guarded unique-constraint retry
+# (the duplicate fixture below proves a destructive change still fails). A
+# different `--schema` would push a schema the proxy was not built against.
+step "asserting the installed script applies the pinned schema and guards the data-loss flag"
 grep -Fq -- "db push --skip-generate --schema $LITELLM_SCHEMA" "$LITELLM_DB_INIT" ||
   fail "the installed script must run 'prisma db push --skip-generate --schema $LITELLM_SCHEMA' (Requirement 7.12); the installed text no longer matches the guest's schema"
-for forbidden in --accept-data-loss --force-reset; do
-  if grep -Fq -- "$forbidden" "$LITELLM_DB_INIT"; then
-    fail "the installed script passes '$forbidden'; a destructive schema change must fail and name the change instead of dropping data (Requirement 7.8)"
-  fi
-done
+if grep -Fq -- "--force-reset" "$LITELLM_DB_INIT"; then
+  fail "the installed script passes '--force-reset'; a destructive schema change must fail and name the change instead of dropping data (Requirement 7.8)"
+fi
+if grep -Eq -- 'prisma db push .*--accept-data-loss' "$LITELLM_DB_INIT"; then
+  fail "the installed script passes '--accept-data-loss' directly to 'db push'; the flag may only reach the additive unique-constraint retry (Requirement 7.8)"
+fi
+grep -Fq -- 'A unique constraint covering the columns' "$LITELLM_DB_INIT" ||
+  fail "the installed script contains no additive unique-constraint guard; an accepted data-loss warning could drop data (Requirement 7.8)"
 
 step "asserting the pinned schema declares $EXPECTED_TABLES Prisma models"
 model_count="$(grep -c '^model ' "$LITELLM_SCHEMA")" ||
@@ -337,11 +341,106 @@ if ! diff -u "$first_dump" "$second_dump" >"$SCRATCH_ROOT/schema-second.diff"; t
   fail "the second litellm-db-init run changed the catalog of database $LITELLM_DATABASE; the Prisma push or the eight views are not idempotent (Requirement 7.5)"
 fi
 
+# The upgrade path that motivated the guarded retry: a database whose
+# `LiteLLM_JWTKeyMapping` table predates the pinned schema's unique constraint
+# makes `db push` stop with a data-loss warning that only adds an index. The
+# script must accept that one warning, re-add the constraint, and leave the
+# catalog byte-identical.
+UNIQUE_TABLE=LiteLLM_JWTKeyMapping
+
+# Prisma renders `@@unique` as a unique index (not a pg_constraint row), and
+# the engine may truncate the generated name to PostgreSQL's identifier limit,
+# so read the actual name instead of hardcoding it. The primary-key index is
+# unique too, so exclude it.
+unique_index() {
+  pg_scalar "$1" "SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid WHERE t.relname = '$UNIQUE_TABLE' AND i.indisunique AND NOT i.indisprimary"
+}
+
+step "asserting the first run created the $UNIQUE_TABLE unique index"
+unique_name="$(unique_index "$LITELLM_DATABASE")" ||
+  fail "could not read the unique index of $UNIQUE_TABLE in $LITELLM_DATABASE"
+if [ -z "$unique_name" ]; then
+  fail "the first litellm-db-init run created no unique index on $UNIQUE_TABLE; the pinned schema declares one and the upgrade-path assertion cannot run"
+fi
+
+step "dropping $unique_name to simulate a database created before the pinned schema"
+pg_psql "$LITELLM_DATABASE" --command "DROP INDEX \"$unique_name\"" >/dev/null ||
+  fail "could not drop $unique_name for the upgrade-path fixture"
+
+upgrade_log="$SCRATCH_ROOT/init-unique-constraint.log"
+run_init "unique-constraint upgrade" "$LITELLM_DATABASE" "$upgrade_log"
+if ! grep -Fq 'retrying with --accept-data-loss' "$upgrade_log"; then
+  cat "$upgrade_log" >&2
+  fail "the unique-constraint upgrade run did not report the guarded retry; only the additive unique-constraint warning may be accepted (Requirement 7.8)"
+fi
+
+step "asserting the guarded retry restored the $UNIQUE_TABLE unique index"
+unique_name="$(unique_index "$LITELLM_DATABASE")" ||
+  fail "could not read the unique index of $UNIQUE_TABLE after the guarded retry"
+if [ -z "$unique_name" ]; then
+  fail "the guarded retry did not restore the unique index on $UNIQUE_TABLE"
+fi
+
+upgraded_dump="$SCRATCH_ROOT/schema-upgraded.sql"
+dump_schema "$LITELLM_DATABASE" "$upgraded_dump"
+step "asserting the guarded retry restored the first-run catalog"
+if ! diff -u "$first_dump" "$upgraded_dump" >"$SCRATCH_ROOT/schema-upgraded.diff"; then
+  cat "$SCRATCH_ROOT/schema-upgraded.diff" >&2
+  fail "the guarded retry left a different catalog than the first run; the retry must only re-add the unique constraint"
+fi
+
+# The retry must never make a unique constraint apply by deleting duplicate
+# rows: the database rejects the index, the retry fails, and every row stays.
+# A separate database keeps fixture data out of the real `litellm` database.
+UNIQUE_FIXTURE_DATABASE=litellm_db_init_unique_fixture
+step "creating the duplicate unique-key fixture database $UNIQUE_FIXTURE_DATABASE"
+pg_psql postgres --command "CREATE DATABASE \"$UNIQUE_FIXTURE_DATABASE\" OWNER \"$MIGRATION_ROLE\"" >/dev/null ||
+  fail "could not create the duplicate unique-key fixture database '$UNIQUE_FIXTURE_DATABASE'"
+run_init "unique fixture first run" "$UNIQUE_FIXTURE_DATABASE" "$SCRATCH_ROOT/unique-fixture-first.log"
+
+fixture_unique="$(unique_index "$UNIQUE_FIXTURE_DATABASE")" ||
+  fail "could not read the unique index of $UNIQUE_TABLE in $UNIQUE_FIXTURE_DATABASE"
+if [ -z "$fixture_unique" ]; then
+  fail "the unique fixture first run created no unique index on $UNIQUE_TABLE; the duplicate assertion cannot run"
+fi
+
+step "seeding duplicate $UNIQUE_TABLE rows in $UNIQUE_FIXTURE_DATABASE"
+if ! role_psql "$MIGRATION_ROLE" "$UNIQUE_FIXTURE_DATABASE" \
+  --command "DROP INDEX \"$fixture_unique\"" \
+  --command "INSERT INTO \"LiteLLM_VerificationToken\" (token, models) VALUES ('litellm-db-init-duplicate-token', '{}')" \
+  --command "INSERT INTO \"$UNIQUE_TABLE\" (id, jwt_issuer, jwt_claim_name, jwt_claim_value, token, is_active, created_at, updated_at) VALUES ('litellm-db-init-duplicate-1', 'issuer', 'sub', 'subject', 'litellm-db-init-duplicate-token', true, now(), now())" \
+  --command "INSERT INTO \"$UNIQUE_TABLE\" (id, jwt_issuer, jwt_claim_name, jwt_claim_value, token, is_active, created_at, updated_at) VALUES ('litellm-db-init-duplicate-2', 'issuer', 'sub', 'subject', 'litellm-db-init-duplicate-token', true, now(), now())" >/dev/null; then
+  fail "could not seed duplicate $UNIQUE_TABLE rows in $UNIQUE_FIXTURE_DATABASE"
+fi
+
+step "asserting the duplicate unique-key fixture fails the guarded retry"
+duplicate_log="$SCRATCH_ROOT/unique-fixture-duplicate.log"
+if DATABASE_URL="$(database_url "$UNIQUE_FIXTURE_DATABASE")" \
+  PGDATABASE="$UNIQUE_FIXTURE_DATABASE" \
+  HOME="$SCRATCH_ROOT/home" \
+  CHECKPOINT_DISABLE=1 \
+  PRISMA_HIDE_UPDATE_MESSAGE=1 \
+  "$LITELLM_DB_INIT" >"$duplicate_log" 2>&1; then
+  cat "$duplicate_log" >&2
+  fail "litellm-db-init accepted the unique-constraint warning even though duplicate $UNIQUE_TABLE rows exist; the database must reject the constraint instead of the retry deleting rows"
+fi
+cat "$duplicate_log" >&2
+
+duplicate_rows="$(pg_scalar "$UNIQUE_FIXTURE_DATABASE" "SELECT count(*) FROM \"$UNIQUE_TABLE\"")" ||
+  fail "reading the duplicate $UNIQUE_TABLE rows failed"
+if [ "$duplicate_rows" != 2 ]; then
+  fail "the guarded retry changed the duplicate $UNIQUE_TABLE rows (found $duplicate_rows rows, expected 2); accepting the warning must never drop rows (Requirement 7.8)"
+fi
+
+step "dropping the duplicate unique-key fixture database $UNIQUE_FIXTURE_DATABASE"
+pg_psql postgres --command "DROP DATABASE \"$UNIQUE_FIXTURE_DATABASE\"" >/dev/null ||
+  fail "could not drop the duplicate unique-key fixture database '$UNIQUE_FIXTURE_DATABASE'"
+
 # A destructive fixture change: a separate database carries the pinned schema
 # plus a non-empty table the schema does not declare. The installed script must
 # refuse to drop it, name the table, and leave the fixture database and the
-# real `litellm` database intact. A `--accept-data-loss` added to the script
-# would make this run succeed and fail the check.
+# real `litellm` database intact. An unguarded `--accept-data-loss` added to
+# the script would make this run succeed and fail the check.
 step "creating the destructive fixture database $FIXTURE_DATABASE"
 pg_psql postgres --command "CREATE DATABASE \"$FIXTURE_DATABASE\" OWNER \"$MIGRATION_ROLE\"" >/dev/null ||
   fail "could not create the destructive fixture database '$FIXTURE_DATABASE'"

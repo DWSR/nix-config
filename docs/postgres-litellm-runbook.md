@@ -185,8 +185,11 @@ guest and restarts the units whose definitions changed:
    the `public` schema posture, and the owner's default privileges.
 4. `litellm-db-init.service` runs `prisma db push --skip-generate` as
    `litellm_migrator`, then applies the eight LiteLLM views. It runs on
-   boot and whenever its unit or store paths change; it never passes
-   `--accept-data-loss`.
+   boot and whenever its unit or store paths change. If Prisma blocks the
+   push only to add a unique constraint, the script retries once with
+   `--accept-data-loss`; the database still rejects the constraint when
+   duplicate rows exist, so no row is dropped. Any other data-loss warning
+   fails the unit and prints the Prisma diff.
 5. `postgres-grants.service` re-applies the table, sequence, and view
    grants for the declared application roles.
 6. `litellm.service` restarts when its package or configuration changes,
@@ -222,7 +225,10 @@ schema`, then either `🚀  Your database is now in sync with your Prisma
 schema.` (first run against an empty database) or `The database is already
 in sync with the Prisma schema.` (a later or repeated run), then
 `litellm-db-init: applying the LiteLLM views` and eight `CREATE VIEW`
-lines. A destructive schema change fails the unit and prints the Prisma
+lines. When the only blocked change is a unique-constraint addition, a
+`retrying with --accept-data-loss` line appears between the warning and
+the sync line, and a duplicate-key failure there leaves every row intact.
+Any other destructive schema change fails the unit and prints the Prisma
 diff instead of dropping data.
 
 ```sh
