@@ -70,6 +70,20 @@ final: prev: {
           "test_trace_function_sync_attribute_extractor_error_logged"
         ];
       });
+      # `httpcore2`'s two HTTP/2 cancellation tests wrap `conn.request` in a
+      # 10 ms `anyio.move_on_after` and then assert the multiplexed connection
+      # is still open. Under the saturation of a full host build, that window
+      # can expire during the connection handshake instead of the request or
+      # response, so the connection is already closed and
+      # `test_h2_timeout_during_request` / `test_h2_timeout_during_response`
+      # fail. nixpkgs already skips both on riscv64 for the same reason;
+      # extend the skip to every platform.
+      httpcore2 = pyprev.httpcore2.overridePythonAttrs (old: {
+        disabledTests = (old.disabledTests or [ ]) ++ [
+          "test_h2_timeout_during_request"
+          "test_h2_timeout_during_response"
+        ];
+      });
       # This integration test runs many subprocesses after tagging, then
       # asserts the tag timestamp is less than a minute old. Under parallel
       # builds, the test can outlast that wall-clock window.
