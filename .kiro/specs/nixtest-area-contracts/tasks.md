@@ -32,7 +32,7 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 5.1_
   - _Boundary: MCP and oMLX census_
 
-- [ ] 1.5 (P) Inventory OpenCode cost, audit, and launcher families
+- [x] 1.5 (P) Inventory OpenCode cost, audit, and launcher families
   - Classify declarative module, package-selection, and Nix-specific source contracts separately from database, CLI, report, and launcher behavior.
   - Record each registration and fixture source without assuming all files in these suites are Nix contracts.
   - **Observable completion:** the coverage record lists eligible Nix cases and identifies the existing runtime cases to retain.
