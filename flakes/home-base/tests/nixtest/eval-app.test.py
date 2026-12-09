@@ -23,12 +23,11 @@ APP_PATH = AREA_ROOT / "scripts" / "nixtest-eval-tailscale-serve.py"
 COLLECTOR_PATH = AREA_ROOT / "checks" / "lib" / "nixtest-observe.py"
 FIXTURE_DIR = HERE / "fixtures"
 VALID_FIXTURE = FIXTURE_DIR / "tailscale-serve-valid-control.nix"
-INVALID_FIXTURE = FIXTURE_DIR / "tailscale-serve-invalid-port.nix"
 
 OPTION_PATH = "home.tailscaleServe.entries.badPort.listen.port"
 TYPE_DESCRIPTION = "TCP port from 1 through 65535"
 
-EXPECTED_STDERR = (
+PILOT_STDERR = (
     "error:\n"
     "       … while evaluating attribute 'badPort'\n"
     "\n"
@@ -41,9 +40,138 @@ EXPECTED_STDERR = (
     "       - In `<unknown-file>': 0\n"
 ) % (OPTION_PATH, OPTION_PATH, TYPE_DESCRIPTION)
 
-EXPECTED_DIAGNOSTIC = (
-    "       error: A definition for option `%s' is not of type `%s'. "
-    "Definition values:" % (OPTION_PATH, TYPE_DESCRIPTION)
+DIAGNOSTICS = {
+    "tailscale-serve-invalid-port.nix": PILOT_STDERR,
+    "tailscale-serve-invalid-funnel-public.nix": (
+        "error: The option `home.tailscaleServe.entries.publicWeb.public' "
+        "does not exist. Definition values:\n"
+    ),
+    "tailscale-serve-invalid-file-kind.nix": (
+        "error: The option `home.tailscaleServe.entries.fileServer.target.path' "
+        "does not exist. Definition values:\n"
+    ),
+    "tailscale-serve-invalid-directory-kind.nix": (
+        "error: The option `home.tailscaleServe.entries.dirServer.target.path' "
+        "does not exist. Definition values:\n"
+    ),
+    "tailscale-serve-invalid-text-kind.nix": (
+        "error: The option `home.tailscaleServe.entries.textServer.target.text' "
+        "does not exist. Definition values:\n"
+    ),
+    "tailscale-serve-invalid-remote-url.nix": (
+        "error: A definition for option `home.tailscaleServe.entries.remote.target.url' "
+        "is not of type `null or local loopback proxy URL using http, https, tcp, "
+        "or https+insecure'. TypeError: Definition values:\n"
+    ),
+    "tailscale-serve-invalid-listener-port-above.nix": (
+        "error: A definition for option `home.tailscaleServe.entries.badPort.listen.port' "
+        "is not of type `%s'. Definition values:\n" % TYPE_DESCRIPTION
+    ),
+    "tailscale-serve-invalid-target-port-below.nix": (
+        "error: A definition for option `home.tailscaleServe.entries.badTargetPort.target.port' "
+        "is not of type `null or %s'. TypeError: Definition values:\n" % TYPE_DESCRIPTION
+    ),
+    "tailscale-serve-invalid-target-port-above.nix": (
+        "error: A definition for option `home.tailscaleServe.entries.badTargetPort.target.port' "
+        "is not of type `null or %s'. TypeError: Definition values:\n" % TYPE_DESCRIPTION
+    ),
+    "tailscale-serve-invalid-tcp-path.nix": (
+        "error:\n"
+        "       Failed assertions:\n"
+        "       - home.tailscaleServe.entries.tcpPath.listen.path is only "
+        "supported for http and https listeners\n"
+    ),
+    "tailscale-serve-invalid-tls-tcp-path.nix": (
+        "error:\n"
+        "       Failed assertions:\n"
+        "       - home.tailscaleServe.entries.tlsPath.listen.path is only "
+        "supported for http and https listeners\n"
+    ),
+    "tailscale-serve-invalid-url-port-above.nix": (
+        "error: A definition for option `home.tailscaleServe.entries.badUrlPort.target.url' "
+        "is not of type `null or local loopback proxy URL using http, https, tcp, "
+        "or https+insecure'. TypeError: Definition values:\n"
+    ),
+}
+
+DIAGNOSTIC_LINES = {
+    "tailscale-serve-invalid-port.nix": (
+        "       error: A definition for option `%s' is not of type `%s'. "
+        "Definition values:" % (OPTION_PATH, TYPE_DESCRIPTION)
+    ),
+    "tailscale-serve-invalid-funnel-public.nix": (
+        "error: The option `home.tailscaleServe.entries.publicWeb.public' "
+        "does not exist. Definition values:"
+    ),
+    "tailscale-serve-invalid-file-kind.nix": (
+        "error: The option `home.tailscaleServe.entries.fileServer.target.path' "
+        "does not exist. Definition values:"
+    ),
+    "tailscale-serve-invalid-directory-kind.nix": (
+        "error: The option `home.tailscaleServe.entries.dirServer.target.path' "
+        "does not exist. Definition values:"
+    ),
+    "tailscale-serve-invalid-text-kind.nix": (
+        "error: The option `home.tailscaleServe.entries.textServer.target.text' "
+        "does not exist. Definition values:"
+    ),
+    "tailscale-serve-invalid-remote-url.nix": (
+        "error: A definition for option `home.tailscaleServe.entries.remote.target.url' "
+        "is not of type `null or local loopback proxy URL using http, https, tcp, "
+        "or https+insecure'. TypeError: Definition values:"
+    ),
+    "tailscale-serve-invalid-listener-port-above.nix": (
+        "error: A definition for option `home.tailscaleServe.entries.badPort.listen.port' "
+        "is not of type `%s'. Definition values:" % TYPE_DESCRIPTION
+    ),
+    "tailscale-serve-invalid-target-port-below.nix": (
+        "error: A definition for option `home.tailscaleServe.entries.badTargetPort.target.port' "
+        "is not of type `null or %s'. TypeError: Definition values:" % TYPE_DESCRIPTION
+    ),
+    "tailscale-serve-invalid-target-port-above.nix": (
+        "error: A definition for option `home.tailscaleServe.entries.badTargetPort.target.port' "
+        "is not of type `null or %s'. TypeError: Definition values:" % TYPE_DESCRIPTION
+    ),
+    "tailscale-serve-invalid-tcp-path.nix": (
+        "       - home.tailscaleServe.entries.tcpPath.listen.path is only "
+        "supported for http and https listeners"
+    ),
+    "tailscale-serve-invalid-tls-tcp-path.nix": (
+        "       - home.tailscaleServe.entries.tlsPath.listen.path is only "
+        "supported for http and https listeners"
+    ),
+    "tailscale-serve-invalid-url-port-above.nix": (
+        "error: A definition for option `home.tailscaleServe.entries.badUrlPort.target.url' "
+        "is not of type `null or local loopback proxy URL using http, https, tcp, "
+        "or https+insecure'. TypeError: Definition values:"
+    ),
+}
+
+EXPECTED_CASES = (
+    "standalone Tailscale Serve module rejects unsupported exposure "
+    "declarations (listener port below range)",
+    "standalone Tailscale Serve module rejects unsupported exposure "
+    "declarations (funnel/public exposure shape)",
+    "standalone Tailscale Serve module rejects unsupported exposure "
+    "declarations (file target kind)",
+    "standalone Tailscale Serve module rejects unsupported exposure "
+    "declarations (directory target kind)",
+    "standalone Tailscale Serve module rejects unsupported exposure "
+    "declarations (static text target kind)",
+    "standalone Tailscale Serve module rejects unsupported exposure "
+    "declarations (non-local URL target)",
+    "standalone Tailscale Serve module rejects unsupported exposure "
+    "declarations (listener port above range)",
+    "standalone Tailscale Serve module rejects unsupported exposure "
+    "declarations (target port below range)",
+    "standalone Tailscale Serve module rejects unsupported exposure "
+    "declarations (target port above range)",
+    "standalone Tailscale Serve module rejects unsupported exposure "
+    "declarations (TCP listener path)",
+    "standalone Tailscale Serve module rejects unsupported exposure "
+    "declarations (TLS-terminated TCP listener path)",
+    "standalone Tailscale Serve module rejects unsupported exposure "
+    "declarations (URL target port above range)",
 )
 
 UNRELATED_CONNECTION_ERROR = (
@@ -69,6 +197,14 @@ def load_collector_module():
 
 
 def fake_nix_source(control_result):
+    message_cases = "\n".join(
+        """  *%s*)
+    cat <<'MESSAGE'
+%sMESSAGE
+    ;;
+""" % (fixture, message)
+        for fixture, message in DIAGNOSTICS.items()
+    )
     source = """#!/bin/sh
 if [ -n "${FAKE_NIX_ARGS_LOG:-}" ]; then
   printf '%s\\n' "$*" >> "$FAKE_NIX_ARGS_LOG"
@@ -83,9 +219,12 @@ for arg in "$@"; do
   previous="$arg"
 done
 
-expected_stderr() {
-  cat <<'EXPECTED_STDERR'
-@@EXPECTED_STDERR@@EXPECTED_STDERR
+message_for() {
+  case "$1" in
+@@MESSAGE_CASES@@  *)
+    echo "error: unknown fixture" >&2
+    ;;
+  esac
 }
 
 case "$expression" in
@@ -95,10 +234,10 @@ case "$expression" in
       exit 1
     fi
     if [ "$mode" = "control-mismatch" ]; then
-      printf '%s\n' '{"entries":{},"renderedCommands":[]}'
+      printf '%s\\n' '{"entries":{},"renderedCommands":[]}'
       exit 0
     fi
-    printf '%s\n' '@@CONTROL@@'
+    printf '%s\\n' '@@CONTROL@@'
     exit 0
     ;;
 esac
@@ -113,7 +252,7 @@ case "$mode" in
     kill -9 $$
     ;;
   unexpected-success)
-    printf '%s\n' '@@CONTROL@@'
+    printf '%s\\n' '@@CONTROL@@'
     exit 0
     ;;
   missing-diagnostic)
@@ -124,18 +263,22 @@ case "$mode" in
     echo "error: @@OPTION_PATH@@ failed" >&2
     exit 1
     ;;
+  wrong-diagnostic)
+    echo "error: The option \\`home.tailscaleServe.entries.publicWeb.public' does not exist." >&2
+    exit 1
+    ;;
   forbidden)
-    expected_stderr >&2
+    message_for "$expression" >&2
     echo "error: Applying Tailscale Serve entry: badPort" >&2
     exit 1
     ;;
   unrelated)
-    expected_stderr >&2
+    message_for "$expression" >&2
     echo "@@UNRELATED@@" >&2
     exit 1
     ;;
   unrelated-store)
-    expected_stderr >&2
+    message_for "$expression" >&2
     echo "error: path '/nix/store/deadbeef-source' is not valid" >&2
     exit 1
     ;;
@@ -144,18 +287,18 @@ case "$mode" in
     yes x | head -c 70000
     echo "noise-end" >&2
     yes y | head -c 70000 >&2
-    expected_stderr >&2
+    message_for "$expression" >&2
     exit 1
     ;;
 esac
 
 echo "partial stdout"
-expected_stderr >&2
+message_for "$expression" >&2
 exit 1
 """
     replacements = {
+        "@@MESSAGE_CASES@@": message_cases,
         "@@CONTROL@@": control_result,
-        "@@EXPECTED_STDERR@@": EXPECTED_STDERR,
         "@@OPTION_PATH@@": OPTION_PATH,
         "@@UNRELATED@@": UNRELATED_CONNECTION_ERROR.rstrip("\n"),
     }
@@ -209,11 +352,11 @@ class EvaluatorAppTests(unittest.TestCase):
                 status = self.app.main(argv)
         return status, stdout.getvalue(), stderr.getvalue()
 
-    def observation(self):
+    def observations(self):
         payload = json.loads(self.output.read_text(encoding="utf-8"))
         self.assertIsInstance(payload, list)
-        self.assertEqual(len(payload), 1)
-        return payload[0]
+        self.assertEqual(len(payload), 12)
+        return {entry["case"]: entry for entry in payload}
 
     def assert_clean_failure(self, status, stderr, needle):
         self.assertNotEqual(status, 0)
@@ -221,38 +364,42 @@ class EvaluatorAppTests(unittest.TestCase):
         self.assertNotIn("Traceback", stderr)
         self.assertFalse(self.output.exists())
 
-    def test_expected_invalid_rejection_emits_observation(self):
+    def test_case_table_matches_expected_names_and_fixtures(self):
+        self.assertEqual(tuple(case for _fixture, case, _groups, _forbidden in self.app.CASES), EXPECTED_CASES)
+        self.assertEqual(
+            [fixture for fixture, _case, _groups, _forbidden in self.app.CASES],
+            list(DIAGNOSTICS),
+        )
+
+    def test_expected_rejections_emit_observations(self):
         status, stdout, stderr = self.run_app("expected")
 
         self.assertEqual(status, 0, stderr)
         self.assertEqual(stdout, "")
         self.assertEqual(stderr, "")
-        observation = self.observation()
-        self.assertEqual(set(observation), {"suite", "case", "actual"})
-        self.assertEqual(observation["suite"], "home-base/tailscale-serve")
-        self.assertEqual(
-            observation["case"],
-            "standalone Tailscale Serve module rejects unsupported exposure "
-            "declarations (listener port below range)",
-        )
-        actual = observation["actual"]
-        self.assertEqual(
-            set(actual), {"status", "signal", "stdout", "stderr", "diagnostic"}
-        )
-        self.assertEqual(actual["status"], 1)
-        self.assertIsNone(actual["signal"])
-        self.assertEqual(actual["stdout"], "partial stdout\n")
-        self.assertEqual(actual["stderr"], EXPECTED_STDERR)
-        self.assertEqual(actual["diagnostic"], EXPECTED_DIAGNOSTIC)
+        observations = self.observations()
+        for fixture, case, _required, _forbidden in self.app.CASES:
+            observation = observations[case]
+            self.assertEqual(set(observation), {"suite", "case", "actual"})
+            self.assertEqual(observation["suite"], "home-base/tailscale-serve")
+            actual = observation["actual"]
+            self.assertEqual(
+                set(actual), {"status", "signal", "stdout", "stderr", "diagnostic"}
+            )
+            self.assertEqual(actual["status"], 1)
+            self.assertIsNone(actual["signal"])
+            self.assertEqual(actual["stdout"], "partial stdout\n")
+            self.assertEqual(actual["stderr"], DIAGNOSTICS[fixture])
+            self.assertEqual(actual["diagnostic"], DIAGNOSTIC_LINES[fixture])
 
-    def test_observation_fills_a_declared_collector_slot(self):
+    def test_observations_fill_declared_collector_slots(self):
         status, _, stderr = self.run_app("expected")
         self.assertEqual(status, 0, stderr)
-        observation = self.observation()
+        observations = json.loads(self.output.read_text(encoding="utf-8"))
         collector = load_collector_module()
         manifest = [
             {
-                "name": observation["suite"],
+                "name": "home-base/tailscale-serve",
                 "tests": [
                     {
                         "name": observation["case"],
@@ -260,13 +407,15 @@ class EvaluatorAppTests(unittest.TestCase):
                         "expected": {"status": 1},
                         "actual": None,
                     }
+                    for observation in observations
                 ],
             }
         ]
-        updated = collector.collect(manifest, [observation])
-        self.assertEqual(
-            updated[0]["tests"][0]["actual"], observation["actual"]
-        )
+        updated = collector.collect(manifest, observations)
+        for index, observation in enumerate(observations):
+            self.assertEqual(
+                updated[0]["tests"][index]["actual"], observation["actual"]
+            )
 
     def test_observation_is_written_to_stdout_without_output_flag(self):
         argv = [
@@ -292,10 +441,11 @@ class EvaluatorAppTests(unittest.TestCase):
                 status = self.app.main(argv)
         self.assertEqual(status, 0, stderr.getvalue())
         payload = json.loads(stdout.getvalue())
-        self.assertEqual(payload[0]["actual"]["diagnostic"], EXPECTED_DIAGNOSTIC)
+        self.assertEqual(len(payload), 12)
+        self.assertEqual(payload[0]["actual"]["diagnostic"], DIAGNOSTIC_LINES["tailscale-serve-invalid-port.nix"])
         self.assertFalse(self.output.exists())
 
-    def test_offline_flag_is_passed_to_nested_evaluation(self):
+    def test_offline_flag_is_passed_to_every_nested_evaluation(self):
         log = self.root / "nix-args"
         with mock.patch.dict(os.environ, {"FAKE_NIX_ARGS_LOG": str(log)}):
             status, _, stderr = self.run_app("expected", extra=["--offline"])
@@ -305,11 +455,11 @@ class EvaluatorAppTests(unittest.TestCase):
             for line in log.read_text(encoding="utf-8").splitlines()
             if line.startswith("eval ")
         ]
-        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(calls), 13)
         for call in calls:
             self.assertIn("--offline", call)
 
-    def test_offline_env_is_passed_to_nested_evaluation(self):
+    def test_offline_env_is_passed_to_every_nested_evaluation(self):
         log = self.root / "nix-args"
         with mock.patch.dict(
             os.environ,
@@ -322,7 +472,7 @@ class EvaluatorAppTests(unittest.TestCase):
             for line in log.read_text(encoding="utf-8").splitlines()
             if line.startswith("eval ")
         ]
-        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(calls), 13)
         for call in calls:
             self.assertIn("--offline", call)
 
@@ -347,6 +497,10 @@ class EvaluatorAppTests(unittest.TestCase):
     def test_missing_type_description_fails(self):
         status, _, stderr = self.run_app("missing-type")
         self.assert_clean_failure(status, stderr, TYPE_DESCRIPTION)
+
+    def test_wrong_fixture_diagnostic_fails(self):
+        status, _, stderr = self.run_app("wrong-diagnostic")
+        self.assert_clean_failure(status, stderr, "missing required diagnostic")
 
     def test_forbidden_activation_diagnostic_fails(self):
         status, _, stderr = self.run_app("forbidden")
@@ -422,19 +576,30 @@ class EvaluatorAppTests(unittest.TestCase):
     def test_streams_are_bounded_to_the_tail(self):
         status, _, stderr = self.run_app("long-streams")
         self.assertEqual(status, 0, stderr)
-        actual = self.observation()["actual"]
-        self.assertLessEqual(len(actual["stderr"]), self.app.MAX_STREAM_CHARS)
-        self.assertLessEqual(len(actual["stdout"]), self.app.MAX_STREAM_CHARS)
-        self.assertTrue(actual["stderr"].endswith(EXPECTED_STDERR))
-        self.assertEqual(actual["diagnostic"], EXPECTED_DIAGNOSTIC)
+        observations = self.observations()
+        expected_diagnostics = {
+            case: DIAGNOSTIC_LINES[fixture]
+            for fixture, case, _required, _forbidden in self.app.CASES
+        }
+        for case, observation in observations.items():
+            actual = observation["actual"]
+            self.assertLessEqual(len(actual["stderr"]), self.app.MAX_STREAM_CHARS)
+            self.assertLessEqual(len(actual["stdout"]), self.app.MAX_STREAM_CHARS)
+            self.assertTrue(actual["stderr"].endswith(DIAGNOSTICS[
+                next(fixture for fixture, _case, _required, _forbidden in self.app.CASES if _case == case)
+            ]))
+            self.assertEqual(actual["diagnostic"], expected_diagnostics[case])
 
     def test_fixtures_are_fixed_and_activation_free(self):
-        for fixture in (VALID_FIXTURE, INVALID_FIXTURE):
+        fixtures = [VALID_FIXTURE] + [FIXTURE_DIR / name for name in DIAGNOSTICS]
+        for fixture in fixtures:
+            self.assertTrue(fixture.is_file(), fixture)
             text = fixture.read_text(encoding="utf-8")
             self.assertIn("home.tailscaleServe", text)
             self.assertNotIn("activation", text)
             self.assertNotIn("secret", text.lower())
-        self.assertIn("port = 0;", INVALID_FIXTURE.read_text(encoding="utf-8"))
+        self.assertIn("port = 0;", (FIXTURE_DIR / "tailscale-serve-invalid-port.nix").read_text(encoding="utf-8"))
+        self.assertIn("port = 65536;", (FIXTURE_DIR / "tailscale-serve-invalid-listener-port-above.nix").read_text(encoding="utf-8"))
         self.assertIn("port = 443;", VALID_FIXTURE.read_text(encoding="utf-8"))
 
     @unittest.skipUnless(
@@ -446,19 +611,35 @@ class EvaluatorAppTests(unittest.TestCase):
             [os.environ["NIXTEST_EVAL_APP"], "--output", str(self.output)],
             capture_output=True,
             text=True,
-            timeout=900,
+            timeout=1800,
             env=dict(os.environ),
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-        observation = self.observation()
-        actual = observation["actual"]
-        self.assertNotEqual(actual["status"], 0)
-        self.assertIn(OPTION_PATH, actual["stderr"])
-        self.assertIn(TYPE_DESCRIPTION, actual["stderr"])
-        self.assertIn(TYPE_DESCRIPTION, actual["diagnostic"])
-        self.assertNotIn("Applying Tailscale Serve entry:", actual["stderr"])
-        self.assertNotIn("Missing Tailscale CLI path:", actual["stderr"])
-        self.assertNotIn("Failed to apply Tailscale Serve entry:", actual["stderr"])
+        observations = self.observations()
+        self.assertEqual(set(observations), set(EXPECTED_CASES))
+        for fixture, case, required_groups, _forbidden in self.app.CASES:
+            actual = observations[case]["actual"]
+            self.assertNotEqual(actual["status"], 0, case)
+            for group in required_groups:
+                self.assertTrue(
+                    any(fragment in actual["stderr"] for fragment in group),
+                    "%s in %s" % (group, case),
+                )
+            self.assertTrue(
+                any(fragment in actual["diagnostic"] for fragment in required_groups[1]),
+                "%s in diagnostic for %s" % (required_groups[1], case),
+            )
+            for fragment in (
+                "Applying Tailscale Serve entry:",
+                "Missing Tailscale CLI path:",
+                "Failed to apply Tailscale Serve entry:",
+            ):
+                self.assertNotIn(fragment, actual["stderr"], case)
+            self.assertNotIn("cannot connect to daemon", actual["stderr"], case)
+        pilot = observations[EXPECTED_CASES[0]]["actual"]
+        self.assertIn(OPTION_PATH, pilot["stderr"])
+        self.assertIn(TYPE_DESCRIPTION, pilot["stderr"])
+        self.assertIn(TYPE_DESCRIPTION, pilot["diagnostic"])
 
 
 if __name__ == "__main__":

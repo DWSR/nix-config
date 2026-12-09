@@ -72,7 +72,7 @@
   - _Boundary: Fabro VM area fixtures_
   - _Depends: 1.1_
 
-- [ ] 2.4 (P) Migrate the remaining Home Base contract cases
+- [x] 2.4 (P) Migrate the remaining Home Base contract cases
   - Port the non-pilot Tailscale Serve and Git-clone isolation Nix assertions using the area fixtures and owner app where evaluator diagnostics are required.
   - Keep local Git/LFS, clone execution, and the foundation pilot's existing coverage row intact.
   - **Observable completion:** every remaining Home Base Nix row maps to a focused selector/app result, and runtime Git/LFS tests still run.
@@ -161,3 +161,4 @@
 - Expected evaluator diagnostics use the Home Base evaluator-app pattern: a check cannot observe the stderr in its sandbox, so an owner-scoped app evaluates a fixed valid control and invalid fixture outside the sandbox, rejects unrelated store/daemon/read-only failures, and emits a collector-compatible observation; the coverage row links the check and app as one complete run.
 - The shared nixpkgs pin has dropped x86_64-darwin; record Intel lanes as blocked on that evaluation error, never passed. The fabro area lane omits its Darwin row by policy, so the new Fabro check's Darwin CI routing is deferred to `nixtest-ci-cutover`.
 - Fabro VM splits the census into three synthetic-fixture checks (`nixtest-sandbox-{pin,loader,rules}`) plus an owner-scoped `nixtest-eval-sandbox-pin` app for the three named pinned-wrapper rejects; the `fabro-sandbox-verify` process cases and the real-guest selectors stay in their existing gates, and the fabro-vm lane runs the app after its checks.
+- Home Base extends the one-observation pilot app to a 12-case observation table and adds rejection assertions to the check, so each remaining invalid Tailscale variant maps to both a focused selector result and the app diagnostic; the new `nixtest-git-clone-isolation` check keeps the Git/LFS runtime suite untouched.

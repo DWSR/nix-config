@@ -1039,8 +1039,11 @@ class RealStagingTests(unittest.TestCase):
         )
         self.assertEqual(app.returncode, 0, app.stderr)
         payload = json.loads(output.read_text(encoding="utf-8"))
-        self.assertEqual(len(payload), 1)
-        self.assertEqual(payload[0]["suite"], "home-base/tailscale-serve")
+        self.assertEqual(len(payload), 12)
+        self.assertEqual(
+            {entry["suite"] for entry in payload}, {"home-base/tailscale-serve"}
+        )
+        self.assertEqual(len({entry["case"] for entry in payload}), 12)
         self.assertIn(
             "TCP port from 1 through 65535", payload[0]["actual"]["diagnostic"]
         )

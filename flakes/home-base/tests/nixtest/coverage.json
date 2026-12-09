@@ -84,7 +84,12 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-tailscale-serve",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (15/15 case suite; activation case passes)",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing home-base checks fail identically"
+      }
     },
     {
       "owner": "home-base",
@@ -111,7 +116,15 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-tailscale-serve",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (15/15); the rejection case passes builtins.tryEval with a green valid control",
+        "app": "nixtest-eval-tailscale-serve",
+        "appResult": "status 1 with required diagnostic: error: The option `home.tailscaleServe.entries.publicWeb.public' does not exist. Definition values:",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing home-base checks fail identically",
+        "aarch64-linux": "focused check built on aarch64-linux (15/15); app status observed on aarch64-darwin"
+      }
     },
     {
       "owner": "home-base",
@@ -138,7 +151,15 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-tailscale-serve",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (15/15); the rejection case passes builtins.tryEval with a green valid control",
+        "app": "nixtest-eval-tailscale-serve",
+        "appResult": "status 1 with required diagnostic: error: The option `home.tailscaleServe.entries.fileServer.target.path' does not exist. Definition values:",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing home-base checks fail identically",
+        "aarch64-linux": "focused check built on aarch64-linux (15/15); app status observed on aarch64-darwin"
+      }
     },
     {
       "owner": "home-base",
@@ -165,7 +186,15 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-tailscale-serve",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (15/15); the rejection case passes builtins.tryEval with a green valid control",
+        "app": "nixtest-eval-tailscale-serve",
+        "appResult": "status 1 with required diagnostic: error: The option `home.tailscaleServe.entries.dirServer.target.path' does not exist. Definition values:",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing home-base checks fail identically",
+        "aarch64-linux": "focused check built on aarch64-linux (15/15); app status observed on aarch64-darwin"
+      }
     },
     {
       "owner": "home-base",
@@ -192,7 +221,15 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-tailscale-serve",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (15/15); the rejection case passes builtins.tryEval with a green valid control",
+        "app": "nixtest-eval-tailscale-serve",
+        "appResult": "status 1 with required diagnostic: error: The option `home.tailscaleServe.entries.textServer.target.text' does not exist. Definition values:",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing home-base checks fail identically",
+        "aarch64-linux": "focused check built on aarch64-linux (15/15); app status observed on aarch64-darwin"
+      }
     },
     {
       "owner": "home-base",
@@ -219,7 +256,15 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-tailscale-serve",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (15/15); the rejection case passes builtins.tryEval with a green valid control",
+        "app": "nixtest-eval-tailscale-serve",
+        "appResult": "status 1 with required diagnostic: error: A definition for option `home.tailscaleServe.entries.remote.target.url' is not of type `null or local loopback proxy URL using http, https, tcp, or https+insecure'. TypeError: Definition values:",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing home-base checks fail identically",
+        "aarch64-linux": "focused check built on aarch64-linux (15/15); app status observed on aarch64-darwin"
+      }
     },
     {
       "owner": "home-base",
@@ -246,7 +291,15 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-tailscale-serve",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (15/15); the rejection case passes builtins.tryEval with a green valid control",
+        "app": "nixtest-eval-tailscale-serve",
+        "appResult": "status 1 with required diagnostic: error: A definition for option `home.tailscaleServe.entries.badPort.listen.port' is not of type `TCP port from 1 through 65535'. Definition values:",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing home-base checks fail identically",
+        "aarch64-linux": "focused check built on aarch64-linux (15/15); app status observed on aarch64-darwin"
+      }
     },
     {
       "owner": "home-base",
@@ -273,7 +326,15 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-tailscale-serve",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (15/15); the rejection case passes builtins.tryEval with a green valid control",
+        "app": "nixtest-eval-tailscale-serve",
+        "appResult": "status 1 with required diagnostic: error: A definition for option `home.tailscaleServe.entries.badTargetPort.target.port' is not of type `null or TCP port from 1 through 65535'. TypeError: Definition values:",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing home-base checks fail identically",
+        "aarch64-linux": "focused check built on aarch64-linux (15/15); app status observed on aarch64-darwin"
+      }
     },
     {
       "owner": "home-base",
@@ -300,7 +361,15 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-tailscale-serve",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (15/15); the rejection case passes builtins.tryEval with a green valid control",
+        "app": "nixtest-eval-tailscale-serve",
+        "appResult": "status 1 with required diagnostic: error: A definition for option `home.tailscaleServe.entries.badTargetPort.target.port' is not of type `null or TCP port from 1 through 65535'. TypeError: Definition values:",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing home-base checks fail identically",
+        "aarch64-linux": "focused check built on aarch64-linux (15/15); app status observed on aarch64-darwin"
+      }
     },
     {
       "owner": "home-base",
@@ -327,7 +396,15 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-tailscale-serve",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (15/15); the rejection case passes builtins.tryEval with a green valid control",
+        "app": "nixtest-eval-tailscale-serve",
+        "appResult": "status 1 with required diagnostic: - home.tailscaleServe.entries.tcpPath.listen.path is only supported for http and https listeners",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing home-base checks fail identically",
+        "aarch64-linux": "focused check built on aarch64-linux (15/15); app status observed on aarch64-darwin"
+      }
     },
     {
       "owner": "home-base",
@@ -354,7 +431,15 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-tailscale-serve",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (15/15); the rejection case passes builtins.tryEval with a green valid control",
+        "app": "nixtest-eval-tailscale-serve",
+        "appResult": "status 1 with required diagnostic: - home.tailscaleServe.entries.tlsPath.listen.path is only supported for http and https listeners",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing home-base checks fail identically",
+        "aarch64-linux": "focused check built on aarch64-linux (15/15); app status observed on aarch64-darwin"
+      }
     },
     {
       "owner": "home-base",
@@ -381,7 +466,15 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-tailscale-serve",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (15/15); the rejection case passes builtins.tryEval with a green valid control",
+        "app": "nixtest-eval-tailscale-serve",
+        "appResult": "status 1 with required diagnostic: error: A definition for option `home.tailscaleServe.entries.badUrlPort.target.url' is not of type `null or local loopback proxy URL using http, https, tcp, or https+insecure'. TypeError: Definition values:",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing home-base checks fail identically",
+        "aarch64-linux": "focused check built on aarch64-linux (15/15); app status observed on aarch64-darwin"
+      }
     },
     {
       "owner": "home-base",
@@ -406,7 +499,12 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-git-clone-isolation",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (2/2)",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing home-base checks fail identically"
+      }
     },
     {
       "owner": "home-base",
@@ -431,7 +529,12 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-git-clone-isolation",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (2/2)",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing home-base checks fail identically"
+      }
     },
     {
       "owner": "home-base",

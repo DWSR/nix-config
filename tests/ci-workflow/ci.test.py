@@ -106,6 +106,7 @@ HOME_BASE_CHECKS = [
     "git-cache-clone-package",
     "git-clone-isolation",
     "git-clone-isolation-package",
+    "nixtest-git-clone-isolation",
     "nixtest-tailscale-serve",
     "shell-render",
     "tailscale-serve-render",
