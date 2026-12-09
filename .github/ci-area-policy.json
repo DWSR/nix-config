@@ -37,7 +37,7 @@
       "systems": {
         "aarch64-darwin": {
           "run": false,
-          "coverage": "root git-clone-isolation-host and personal-tailscale-service selectors cover the personal-host wiring; the aarch64-linux area row runs all six portable Git, shell, and Tailscale fixtures"
+          "coverage": "root git-clone-isolation-host and personal-tailscale-service selectors cover the personal-host wiring; Darwin routing for the expanded nixtest-tailscale-serve and new nixtest-git-clone-isolation checks is deferred to nixtest-ci-cutover; the aarch64-linux area row runs all eight portable Git, shell, and Tailscale fixtures"
         }
       }
     },

@@ -134,6 +134,15 @@
               nixtest
               ;
           };
+
+          nixtest-git-clone-isolation = import ./checks/nixtest-git-clone-isolation.nix {
+            inherit
+              system
+              nixpkgs
+              home-manager
+              nixtest
+              ;
+          };
         }
       );
     };

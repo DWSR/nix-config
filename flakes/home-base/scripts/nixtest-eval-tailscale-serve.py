@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
-"""Evaluate the locked Home Base Tailscale Serve diagnostic fixture.
+"""Evaluate the locked Home Base Tailscale Serve diagnostic fixtures.
 
 The Home Base contract suite cannot assert an evaluator diagnostic inside its
-sandboxed check: the invalid listener port is rejected while the Home Manager
+sandboxed check: the invalid fixtures are rejected while the Home Manager
 configuration is forced, before any case value exists. This owner-scoped app
-runs that probe outside the derivation sandbox, against the area's locked
-packages and its fixed fixture, and emits one collector-compatible observation.
+runs those probes outside the derivation sandbox, against the area's locked
+packages and its fixed fixtures, and emits one collector-compatible
+observation per rejection case (the listener-port pilot plus the eleven
+remaining invalid exposure variants).
 
 The app never reads a root host or another area's fixture. It evaluates the
-valid control fixture first so a failing evaluation boundary cannot masquerade
-as the expected negative case, then evaluates the invalid fixture and accepts
-only a nonzero exit that carries the intended option path and type diagnostic.
-Start errors, timeouts, signals, unexpected success, missing or forbidden text,
-and unrelated Nix/store/daemon failures are all failures.
+valid control fixture once up front so a failing evaluation boundary cannot
+masquerade as an expected negative case, then evaluates each invalid fixture
+and accepts only a nonzero exit that carries that fixture's intended option
+path and diagnostic. Start errors, timeouts, signals, unexpected success,
+missing or forbidden text, a different fixture's diagnostic, and unrelated
+Nix/store/daemon failures are all failures.
 
 Observed streams are preserved verbatim up to a bounded tail. The observation
 shape is a JSON list of ``{suite, case, actual}`` entries whose ``actual`` has
@@ -28,18 +31,144 @@ import sys
 import tempfile
 
 SUITE = "home-base/tailscale-serve"
-CASE = (
-    "standalone Tailscale Serve module rejects unsupported exposure "
-    "declarations (listener port below range)"
-)
-REQUIRED_FRAGMENTS = (
-    "home.tailscaleServe.entries.badPort.listen.port",
-    "TCP port from 1 through 65535",
-)
 FORBIDDEN_FRAGMENTS = (
     "Applying Tailscale Serve entry:",
     "Missing Tailscale CLI path:",
     "Failed to apply Tailscale Serve entry:",
+)
+# Each case is (fixture, replacement case name, required fragment groups,
+# forbidden fragments). A required group is a tuple of acceptable alternatives;
+# every group must be represented in the evaluator stderr.
+CASES = (
+    (
+        "tailscale-serve-invalid-port.nix",
+        "standalone Tailscale Serve module rejects unsupported exposure "
+        "declarations (listener port below range)",
+        (
+            ("home.tailscaleServe.entries.badPort.listen.port",),
+            ("TCP port from 1 through 65535",),
+        ),
+        FORBIDDEN_FRAGMENTS,
+    ),
+    (
+        "tailscale-serve-invalid-funnel-public.nix",
+        "standalone Tailscale Serve module rejects unsupported exposure "
+        "declarations (funnel/public exposure shape)",
+        (
+            ("home.tailscaleServe.entries.publicWeb.public",),
+            ("does not exist",),
+        ),
+        FORBIDDEN_FRAGMENTS,
+    ),
+    (
+        "tailscale-serve-invalid-file-kind.nix",
+        "standalone Tailscale Serve module rejects unsupported exposure "
+        "declarations (file target kind)",
+        (
+            (
+                "home.tailscaleServe.entries.fileServer.target.kind",
+                "home.tailscaleServe.entries.fileServer.target.path",
+            ),
+            ("`kind'", "not of type", "does not exist"),
+        ),
+        FORBIDDEN_FRAGMENTS,
+    ),
+    (
+        "tailscale-serve-invalid-directory-kind.nix",
+        "standalone Tailscale Serve module rejects unsupported exposure "
+        "declarations (directory target kind)",
+        (
+            (
+                "home.tailscaleServe.entries.dirServer.target.kind",
+                "home.tailscaleServe.entries.dirServer.target.path",
+            ),
+            ("`kind'", "not of type", "does not exist"),
+        ),
+        FORBIDDEN_FRAGMENTS,
+    ),
+    (
+        "tailscale-serve-invalid-text-kind.nix",
+        "standalone Tailscale Serve module rejects unsupported exposure "
+        "declarations (static text target kind)",
+        (
+            (
+                "home.tailscaleServe.entries.textServer.target.kind",
+                "home.tailscaleServe.entries.textServer.target.text",
+            ),
+            ("`kind'", "not of type", "does not exist"),
+        ),
+        FORBIDDEN_FRAGMENTS,
+    ),
+    (
+        "tailscale-serve-invalid-remote-url.nix",
+        "standalone Tailscale Serve module rejects unsupported exposure "
+        "declarations (non-local URL target)",
+        (
+            ("home.tailscaleServe.entries.remote.target.url",),
+            ("local loopback proxy URL",),
+        ),
+        FORBIDDEN_FRAGMENTS,
+    ),
+    (
+        "tailscale-serve-invalid-listener-port-above.nix",
+        "standalone Tailscale Serve module rejects unsupported exposure "
+        "declarations (listener port above range)",
+        (
+            ("home.tailscaleServe.entries.badPort.listen.port",),
+            ("TCP port from 1 through 65535",),
+        ),
+        FORBIDDEN_FRAGMENTS,
+    ),
+    (
+        "tailscale-serve-invalid-target-port-below.nix",
+        "standalone Tailscale Serve module rejects unsupported exposure "
+        "declarations (target port below range)",
+        (
+            ("home.tailscaleServe.entries.badTargetPort.target.port",),
+            ("TCP port from 1 through 65535",),
+        ),
+        FORBIDDEN_FRAGMENTS,
+    ),
+    (
+        "tailscale-serve-invalid-target-port-above.nix",
+        "standalone Tailscale Serve module rejects unsupported exposure "
+        "declarations (target port above range)",
+        (
+            ("home.tailscaleServe.entries.badTargetPort.target.port",),
+            ("TCP port from 1 through 65535",),
+        ),
+        FORBIDDEN_FRAGMENTS,
+    ),
+    (
+        "tailscale-serve-invalid-tcp-path.nix",
+        "standalone Tailscale Serve module rejects unsupported exposure "
+        "declarations (TCP listener path)",
+        (
+            ("home.tailscaleServe.entries.tcpPath.listen.path",),
+            ("only supported for http and https listeners",),
+        ),
+        FORBIDDEN_FRAGMENTS,
+    ),
+    (
+        "tailscale-serve-invalid-tls-tcp-path.nix",
+        "standalone Tailscale Serve module rejects unsupported exposure "
+        "declarations (TLS-terminated TCP listener path)",
+        (
+            ("home.tailscaleServe.entries.tlsPath.listen.path",),
+            ("only supported for http and https listeners",),
+        ),
+        FORBIDDEN_FRAGMENTS,
+    ),
+    (
+        "tailscale-serve-invalid-url-port-above.nix",
+        "standalone Tailscale Serve module rejects unsupported exposure "
+        "declarations (URL target port above range)",
+        (
+            ("home.tailscaleServe.entries.badUrlPort.target.url",),
+            ("local loopback proxy URL",),
+        ),
+        FORBIDDEN_FRAGMENTS,
+    ),
 )
 UNRELATED_PATTERNS = (
     r"cannot connect to daemon",
@@ -60,6 +189,7 @@ UNRELATED_PATTERNS = (
     r"database is locked",
     r"unable to (?:open|query) .*database",
     r"read-only (?:file system|store)",
+    r"cannot be created in read-only mode",
     r"cannot add (?:path|to store)",
     r"error: build of .* failed",
     r"failed to build",
@@ -75,6 +205,7 @@ UNRELATED_PATTERNS = (
 UNRELATED_REGEXES = tuple(re.compile(pattern, re.IGNORECASE) for pattern in UNRELATED_PATTERNS)
 MAX_STREAM_CHARS = 65536
 DEFAULT_TIMEOUT_SECONDS = 300.0
+VALID_FIXTURE = "tailscale-serve-valid-control.nix"
 BASE_MODULE = """{
   home.username = "tailscale-serve-test";
   home.homeDirectory = "/Users/tailscale-serve-test";
@@ -109,12 +240,8 @@ def nix_string(value):
     return json.dumps(value, ensure_ascii=True)
 
 
-def fixture_paths(area_root):
-    fixtures = os.path.join(area_root, "tests", "nixtest", "fixtures")
-    return (
-        os.path.join(fixtures, "tailscale-serve-valid-control.nix"),
-        os.path.join(fixtures, "tailscale-serve-invalid-port.nix"),
-    )
+def fixture_path(area_root, name):
+    return os.path.join(area_root, "tests", "nixtest", "fixtures", name)
 
 
 def build_expression(area_root, nixpkgs_path, home_manager_path, system, fixture):
@@ -281,28 +408,31 @@ def evaluate_control(args, env, work_dir, fixture):
         )
 
 
-def find_diagnostic(stderr):
+def find_diagnostic(stderr, message_fragments):
     for line in stderr.splitlines():
-        if REQUIRED_FRAGMENTS[1] in line:
+        if any(fragment in line for fragment in message_fragments):
             return line
     return ""
 
 
-def validate_invalid(stderr, forbidden_fragments=FORBIDDEN_FRAGMENTS):
+def validate_invalid(case, stderr, required_groups, forbidden_fragments):
     missing = [
-        fragment for fragment in REQUIRED_FRAGMENTS if fragment not in stderr
+        " or ".join(group)
+        for group in required_groups
+        if not any(fragment in stderr for fragment in group)
     ]
     if missing:
         raise EvalAppFailure(
-            "missing required diagnostic fragment(s): %s" % ", ".join(missing)
+            "case %r is missing required diagnostic fragment(s): %s"
+            % (case, ", ".join(missing))
         )
     found_forbidden = [
         fragment for fragment in forbidden_fragments if fragment in stderr
     ]
     if found_forbidden:
         raise EvalAppFailure(
-            "forbidden activation diagnostic appeared: %s"
-            % ", ".join(found_forbidden)
+            "case %r has a forbidden activation diagnostic: %s"
+            % (case, ", ".join(found_forbidden))
         )
     unrelated = [
         pattern.pattern
@@ -311,56 +441,64 @@ def validate_invalid(stderr, forbidden_fragments=FORBIDDEN_FRAGMENTS):
     ]
     if unrelated:
         raise EvalAppFailure(
-            "unrelated evaluator failure appeared: %s" % ", ".join(unrelated)
+            "case %r has an unrelated evaluator failure: %s"
+            % (case, ", ".join(unrelated))
         )
-    diagnostic = find_diagnostic(stderr)
+    diagnostic = find_diagnostic(stderr, required_groups[1])
     if diagnostic == "":
         raise EvalAppFailure(
-            "missing required diagnostic line with %r" % REQUIRED_FRAGMENTS[1]
+            "case %r is missing required diagnostic line with %s"
+            % (case, " or ".join(required_groups[1]))
         )
     return diagnostic
 
 
 def collect_observations(args):
-    valid_fixture, invalid_fixture = fixture_paths(args.area_root)
-    for fixture in (valid_fixture, invalid_fixture):
-        if not os.path.isfile(fixture):
-            raise EvalAppFailure("missing locked fixture %s" % fixture)
+    for fixture, _case, _required, _forbidden in CASES:
+        path = fixture_path(args.area_root, fixture)
+        if not os.path.isfile(path):
+            raise EvalAppFailure("missing locked fixture %s" % path)
+    observations = []
     with tempfile.TemporaryDirectory(prefix="nixtest-eval-tailscale-serve-") as work_dir:
         env = evaluation_environment(work_dir)
-        evaluate_control(args, env, work_dir, valid_fixture)
-        status, stdout, stderr = run_nix(
-            args.nix_bin,
-            build_expression(
-                args.area_root,
-                args.nixpkgs_path,
-                args.home_manager_path,
-                args.system,
-                invalid_fixture,
-            ),
-            env,
-            work_dir,
-            args.timeout,
-            args.offline,
-        )
-    if status == 0:
-        raise EvalAppFailure(
-            "invalid fixture evaluated successfully; expected the listener-port diagnostic"
-        )
-    diagnostic = validate_invalid(stderr)
-    return [
-        {
-            "suite": SUITE,
-            "case": CASE,
-            "actual": {
-                "status": status,
-                "signal": None,
-                "stdout": stdout,
-                "stderr": stderr,
-                "diagnostic": diagnostic,
-            },
-        }
-    ]
+        evaluate_control(args, env, work_dir, fixture_path(args.area_root, VALID_FIXTURE))
+        for fixture, case, required_groups, forbidden_fragments in CASES:
+            status, stdout, stderr = run_nix(
+                args.nix_bin,
+                build_expression(
+                    args.area_root,
+                    args.nixpkgs_path,
+                    args.home_manager_path,
+                    args.system,
+                    fixture_path(args.area_root, fixture),
+                ),
+                env,
+                work_dir,
+                args.timeout,
+                args.offline,
+            )
+            if status == 0:
+                raise EvalAppFailure(
+                    "invalid fixture %s evaluated successfully; expected its diagnostic"
+                    % fixture
+                )
+            diagnostic = validate_invalid(
+                case, stderr, required_groups, forbidden_fragments
+            )
+            observations.append(
+                {
+                    "suite": SUITE,
+                    "case": case,
+                    "actual": {
+                        "status": status,
+                        "signal": None,
+                        "stdout": stdout,
+                        "stderr": stderr,
+                        "diagnostic": diagnostic,
+                    },
+                }
+            )
+    return observations
 
 
 def write_observation(observations, output):
@@ -403,7 +541,7 @@ def default_offline():
 
 def parse_args(argv):
     parser = argparse.ArgumentParser(
-        description="Evaluate the fixed Home Base Tailscale Serve diagnostic fixture."
+        description="Evaluate the fixed Home Base Tailscale Serve diagnostic fixtures."
     )
     parser.add_argument(
         "--area-root",

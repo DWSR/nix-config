@@ -40,7 +40,7 @@ nix flake check --no-build 'path:.'
 | `fabro` | `aarch64-darwin` (standalone row omitted by the area execution policy; root selectors cover only the legacy composed Darwin suites, and `nixtest-fabro-service` Darwin routing is deferred to `nixtest-ci-cutover`); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `fabro-service`, `fabro-tailscale-reconcile`, `nixtest-fabro-service` | `nix build --no-link 'path:.?dir=flakes/fabro#checks.<system>.<check>'` |
 | `fabro-vm` | `aarch64-darwin` (standalone row omitted by the area execution policy; root guest and sandbox selectors cover the real Darwin guest); `aarch64-linux` (the iii engine publishes no x86 artifacts) | `boot-image-fixture`, `fabro-service-fixture`, `iii-packages`, `nixtest-sandbox-loader`, `nixtest-sandbox-pin`, `nixtest-sandbox-rules`, `sandbox-loader-fixture`, `sandbox-pin-fixture`, `sandbox-rules-fixture` | `nix build --no-link 'path:.?dir=flakes/fabro-vm#checks.<system>.<check>'` |
 | `fly` | `aarch64-linux` | `fly-app-consumer`, `fly-app-image`, `fly-app-module` | `nix build --no-link 'path:.?dir=flakes/fly#checks.<system>.<check>'` |
-| `home-base` | `aarch64-darwin` (standalone row omitted by the area execution policy; root clone-isolation host and personal Tailscale selectors cover the personal-host wiring); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `git-cache-clone`, `git-cache-clone-package`, `git-clone-isolation`, `git-clone-isolation-package`, `nixtest-tailscale-serve`, `shell-render`, `tailscale-serve-render` | `nix build --no-link 'path:.?dir=flakes/home-base#checks.<system>.<check>'` |
+| `home-base` | `aarch64-darwin` (standalone row omitted by the area execution policy; root clone-isolation host and personal Tailscale selectors cover the personal-host wiring, and Darwin routing for the expanded `nixtest-tailscale-serve` and new `nixtest-git-clone-isolation` checks is deferred to `nixtest-ci-cutover`); `x86_64-darwin` evaluate-only (no Intel builder; the nixtest checks fail evaluation because the area nixpkgs pin 26.11 dropped x86_64-darwin); `aarch64-linux` | `git-cache-clone`, `git-cache-clone-package`, `git-clone-isolation`, `git-clone-isolation-package`, `nixtest-git-clone-isolation`, `nixtest-tailscale-serve`, `shell-render`, `tailscale-serve-render` | `nix build --no-link 'path:.?dir=flakes/home-base#checks.<system>.<check>'` |
 | `litellm` | `aarch64-darwin` (standalone row omitted by the area execution policy; root routing, affinity, and service selectors cover the composed Darwin service); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `litellm-affinity-bridge-fixture`, `litellm-catalog-fixture`, `litellm-gateway-fixture`, `litellm-home-manager-fixture`, `litellm-package-provenance` (the home-manager fixture is omitted on x86_64-darwin and the provenance check is Linux-only) | `nix build --no-link 'path:.?dir=flakes/litellm#checks.<system>.<check>'` |
 | `macos-desktop` | `aarch64-darwin` (host-free renderers route to Linux; the bundle, annotations, semantics, and host wiring stay on change triggers); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `deskflow-render`, `hammerspoon-annotations`, `hammerspoon-brightness-ac-semantic`, `hammerspoon-caffeinate-semantic`, `hammerspoon-config-semantic`, `hammerspoon-config-semantic-rejects-bogus`, `hammerspoon-deskflow-watchdog-render`, `hammerspoon-deskflow-watchdog-semantic`, `hammerspoon-deskflow-watchdog-tests`, `hammerspoon-keybindings`, `hammerspoon-package`, `hammerspoon-timezone-menubar-semantic`, `hammerspoon-timezone-menubar-tests` (the aarch64-darwin set is full; x86_64-darwin and aarch64-linux run subsets) | `nix build --no-link 'path:.?dir=flakes/macos-desktop#checks.<system>.<check>'` |
 | `mcp` | `aarch64-darwin` (portable renderers route to Linux; the Darwin signer, gh-stack, SOPS bridge, and change-triggered GitHub server stay on Darwin); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `github-mcp-server`, `mcp-packages`, `git-mcp-fixture`, `gh-stack-mcp-fixture`, `grep-app-mcp-fixture`, `ast-grep-mcp-fixture`, `mcp-sops-bridge-fixture` (the gh-stack and SOPS-bridge fixtures are Darwin-only; Linux runs the portable subset) | `nix build --no-link 'path:.?dir=flakes/mcp#checks.<system>.<check>'` |
@@ -64,8 +64,11 @@ evaluates the portable operator packages without credentials.
 
 The Home Base lane also runs the evaluator companion app
 `nixtest-eval-tailscale-serve` after its focused `nixtest-tailscale-serve`
-check build. The app's valid control and expected invalid-port diagnostic are
-one complete pilot run; a nonzero app exit fails the lane.
+check build. The app's valid control and the twelve fixed invalid-exposure
+diagnostics (the listener-port pilot plus the eleven migrated variants) are
+one complete run; a nonzero app exit fails the lane.
+`nixtest-git-clone-isolation` covers the enabled and disabled Home Manager
+render of the `git-cache-clone` wrapper.
 
 `iii-packages` remains a root selector on all three systems. The supported
 aarch64 systems alias the area derivation; `x86_64-darwin` evaluates the same
@@ -278,11 +281,13 @@ service, while the `aarch64-linux` area row runs all five checks natively,
 including the Home Manager launchd and Keychain fixture and the real Linux
 package provenance check.
 
-The Home Base area keeps its Darwin declaration and all six selectors, but the
+The Home Base area keeps its Darwin declaration and all eight selectors, but the
 policy omits its standalone Darwin row because root `git-clone-isolation-host`
 and `personal-tailscale-service` cover the personal-host wiring, while the
 `aarch64-linux` area row runs the portable Git suite and the shell and Tailscale
-render fixtures natively.
+render fixtures natively. Darwin routing for the expanded `nixtest-tailscale-serve`
+and new `nixtest-git-clone-isolation` checks is deferred to
+`nixtest-ci-cutover`.
 
 The Nixvim area keeps its Darwin declaration and all four checks, but the
 policy omits its standalone Darwin row because root `nixvim-config`,
@@ -344,9 +349,11 @@ edit therefore runs no desktop Darwin row.
 - On x86_64-darwin, `nix flake check --all-systems --no-build` is not a stable
   green lane: this verification pass failed evaluation for `nixvim` and
   `packages` (earlier passes also observed `macos-desktop` and `sqlite-backup`
-  failures where the closure was unavailable). No x86 lane exists, so these
-  are named blockers, never passes; re-check on Intel before relying on any
-  x86 evaluation result.
+  failures where the closure was unavailable), and the new `home-base`
+  `nixtest-tailscale-serve` and `nixtest-git-clone-isolation` checks fail
+  evaluation because the area nixpkgs pin 26.11 dropped x86_64-darwin. No x86
+  lane exists, so these are named blockers, never passes; re-check on Intel
+  before relying on any x86 evaluation result.
 - `aarch64-linux` area checks require the native `ubuntu-24.04-arm` runner or a
   reachable `linux-builder`; root selector checks still have no separate native
   ARM Linux build lane. Fly's `aarch64-linux` area checks are built only on that
@@ -373,8 +380,10 @@ edit therefore runs no desktop Darwin row.
   service, and the `aarch64-linux` area row runs all five checks natively.
 - `home-base`'s standalone `aarch64-darwin` row is omitted by
   `.github/ci-area-policy.json`; root `git-clone-isolation-host` and
-  `personal-tailscale-service` cover the personal-host wiring, and the
-  `aarch64-linux` area row runs all six portable fixtures natively.
+  `personal-tailscale-service` cover the personal-host wiring, the
+  `aarch64-linux` area row runs all eight portable fixtures natively, and
+  Darwin routing for the expanded `nixtest-tailscale-serve` and new
+  `nixtest-git-clone-isolation` checks is deferred to `nixtest-ci-cutover`.
 - `nixvim`'s standalone `aarch64-darwin` row is omitted by
   `.github/ci-area-policy.json`; root `nixvim-config`, `nixvim-integration`,
   `nixvim-smoke`, and `nixvim-textobjects-keymaps` still test the deployed Mac

@@ -514,6 +514,7 @@ jobs:
               "git-cache-clone-package",
               "git-clone-isolation",
               "git-clone-isolation-package",
+              "nixtest-git-clone-isolation",
               "nixtest-tailscale-serve",
               "shell-render",
               "tailscale-serve-render"
@@ -523,6 +524,7 @@ jobs:
               "git-cache-clone-package",
               "git-clone-isolation",
               "git-clone-isolation-package",
+              "nixtest-git-clone-isolation",
               "nixtest-tailscale-serve",
               "shell-render",
               "tailscale-serve-render"
@@ -532,6 +534,7 @@ jobs:
               "git-cache-clone-package",
               "git-clone-isolation",
               "git-clone-isolation-package",
+              "nixtest-git-clone-isolation",
               "nixtest-tailscale-serve",
               "shell-render",
               "tailscale-serve-render"
@@ -857,11 +860,11 @@ jobs:
           set -euo pipefail
           nix run 'path:.?dir=flakes/fabro-vm#nixtest-eval-sandbox-pin' -- --output "$RUNNER_TEMP/nixtest-eval-sandbox-pin.json"
 
-      # The sandboxed check cannot observe the evaluator diagnostic, so the
+      # The sandboxed check cannot observe the evaluator diagnostics, so the
       # Home Base row also runs the owner-scoped companion app on its native
-      # runner. The valid control and the expected invalid-port diagnostic are
-      # one complete pilot run; a nonzero app exit fails the lane and is never
-      # masked. (The matrix emits no x86_64-darwin home-base row.)
+      # runner. The valid control and the twelve fixed invalid-exposure
+      # diagnostics are one complete run; a nonzero app exit fails the lane and
+      # is never masked. (The matrix emits no x86_64-darwin home-base row.)
       - name: Run the Home Base evaluator app
         if: matrix.area == 'home-base'
         run: |
