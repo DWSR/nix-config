@@ -39,7 +39,7 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 5.1_
   - _Boundary: OpenCode cost, audit, launcher census_
 
-- [ ] 1.6 (P) Inventory OpenCode session, RTK, context-budget, and timestamp families
+- [x] 1.6 (P) Inventory OpenCode session, RTK, context-budget, and timestamp families
   - Identify Nix module/package assertions versus plugin/patch application behavior in each family.
   - Record exact suite entrypoints, platform gates, and consumers of shared helpers.
   - **Observable completion:** the OpenCode coverage records distinguish every eligible Nix contract from retained plugin/runtime cases.
