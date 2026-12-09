@@ -60,6 +60,774 @@
         "aarch64-linux"
       ],
       "state": "ported"
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/tailscale-serve/hm-render.test.js",
+        "test": "standalone Tailscale Serve module renders activation convergence for declared entries"
+      },
+      "registration": "flakes/home-base/checks/tailscale-serve-render.nix:tailscale-serve-render",
+      "subject": "flakes/home-base/modules/tailscale-serve.nix",
+      "fixture": "tests/tailscale-serve/hm-render.test.js standaloneTailscaleServeExpr rendered through nix eval --json; the Home Manager fixture combines modules/tailscale-serve.nix with home.username tailscale-serve-test, home.homeDirectory /Users/tailscale-serve-test, home.stateVersion 25.11, cliPath /opt/tailscale/bin/tailscale, and the case's web and database entries.",
+      "gate": "tailscale-serve-render node check builds on the area's declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux) with nix and nodejs; it runs node --test tests/tailscale-serve/ and resolves the area's locked nixpkgs and home-manager inputs through NIXPKGS_PATH and HOME_MANAGER_PATH.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "The declared web and database entries register home.activation.tailscaleServe with after [writeBoundary] and before [], and the activation data script contains TAILSCALE_BE_CLI=1, the missing-CLI-path message for /opt/tailscale/bin/tailscale, per-entry failure messages for database and web, the serve --bg --yes --tcp=15432 5432 command, and the serve --bg --yes --https=443 --set-path=/app http://localhost:3000 command; it contains no tailscaled, serve reset, funnel, login/auth/authorize/authorization, or unmanaged/cleanup/clear text.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "home-base/tailscale-serve",
+        "check": "nixtest-tailscale-serve",
+        "case": "standalone Tailscale Serve module renders activation convergence for declared entries"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/tailscale-serve/hm-render.test.js",
+        "test": "standalone Tailscale Serve module rejects unsupported exposure declarations",
+        "variant": "funnel/public exposure shape"
+      },
+      "registration": "flakes/home-base/checks/tailscale-serve-render.nix:tailscale-serve-render",
+      "subject": "flakes/home-base/modules/tailscale-serve.nix",
+      "fixture": "tests/tailscale-serve/hm-render.test.js standaloneTailscaleServeExpr with the funnel/public exposure shape invalid module (entries.publicWeb.public = true) rendered through nix eval; nixEvalFailure captures stderr and the valid web https 443 control fixture must still render.",
+      "gate": "tailscale-serve-render node check builds on the area's declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux) with nix and nodejs; it runs node --test tests/tailscale-serve/ and resolves the area's locked nixpkgs and home-manager inputs through NIXPKGS_PATH and HOME_MANAGER_PATH.",
+      "expectedOutcome": "fails with evaluation rejection naming home.tailscaleServe.entries.publicWeb.public; valid control must keep evaluating; owner-scoped evaluator app/observation required to observe the evaluator status",
+      "expectedBehavior": "Evaluating the fixed publicWeb fixture with the unsupported public = true attribute exits nonzero with the option path home.tailscaleServe.entries.publicWeb.public and the does-not-exist diagnostic (intent regex /home\\.tailscaleServe\\.entries\\.publicWeb\\.public.*does not exist/s); stderr must not contain Applying Tailscale Serve entry:, Missing Tailscale CLI path:, or Failed to apply Tailscale Serve entry:.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "home-base/tailscale-serve",
+        "check": "nixtest-tailscale-serve",
+        "case": "standalone Tailscale Serve module rejects unsupported exposure declarations (funnel/public exposure shape)",
+        "evaluatorApp": "nixtest-eval-tailscale-serve"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/tailscale-serve/hm-render.test.js",
+        "test": "standalone Tailscale Serve module rejects unsupported exposure declarations",
+        "variant": "file target kind"
+      },
+      "registration": "flakes/home-base/checks/tailscale-serve-render.nix:tailscale-serve-render",
+      "subject": "flakes/home-base/modules/tailscale-serve.nix",
+      "fixture": "tests/tailscale-serve/hm-render.test.js standaloneTailscaleServeExpr with the file target kind invalid module (fileServer target kind file and path /tmp/index.html) rendered through nix eval; nixEvalFailure captures stderr and the valid web https 443 control fixture must still render.",
+      "gate": "tailscale-serve-render node check builds on the area's declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux) with nix and nodejs; it runs node --test tests/tailscale-serve/ and resolves the area's locked nixpkgs and home-manager inputs through NIXPKGS_PATH and HOME_MANAGER_PATH.",
+      "expectedOutcome": "fails with evaluation rejection naming home.tailscaleServe.entries.fileServer.target.kind or .path; valid control must keep evaluating; owner-scoped evaluator app/observation required to observe the evaluator status",
+      "expectedBehavior": "Evaluating the fixed fileServer fixture with target kind file exits nonzero with the option path home.tailscaleServe.entries.fileServer.target.kind or .path and the kind type diagnostic (intent regex /home\\.tailscaleServe\\.entries\\.fileServer\\.target\\.(kind|path).*(`kind'|not of type|does not exist)/s); stderr must not contain Applying Tailscale Serve entry:, Missing Tailscale CLI path:, or Failed to apply Tailscale Serve entry:.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "home-base/tailscale-serve",
+        "check": "nixtest-tailscale-serve",
+        "case": "standalone Tailscale Serve module rejects unsupported exposure declarations (file target kind)",
+        "evaluatorApp": "nixtest-eval-tailscale-serve"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/tailscale-serve/hm-render.test.js",
+        "test": "standalone Tailscale Serve module rejects unsupported exposure declarations",
+        "variant": "directory target kind"
+      },
+      "registration": "flakes/home-base/checks/tailscale-serve-render.nix:tailscale-serve-render",
+      "subject": "flakes/home-base/modules/tailscale-serve.nix",
+      "fixture": "tests/tailscale-serve/hm-render.test.js standaloneTailscaleServeExpr with the directory target kind invalid module (dirServer target kind directory and path /tmp/site) rendered through nix eval; nixEvalFailure captures stderr and the valid web https 443 control fixture must still render.",
+      "gate": "tailscale-serve-render node check builds on the area's declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux) with nix and nodejs; it runs node --test tests/tailscale-serve/ and resolves the area's locked nixpkgs and home-manager inputs through NIXPKGS_PATH and HOME_MANAGER_PATH.",
+      "expectedOutcome": "fails with evaluation rejection naming home.tailscaleServe.entries.dirServer.target.kind or .path; valid control must keep evaluating; owner-scoped evaluator app/observation required to observe the evaluator status",
+      "expectedBehavior": "Evaluating the fixed dirServer fixture with target kind directory exits nonzero with the option path home.tailscaleServe.entries.dirServer.target.kind or .path and the kind type diagnostic (intent regex /home\\.tailscaleServe\\.entries\\.dirServer\\.target\\.(kind|path).*(`kind'|not of type|does not exist)/s); stderr must not contain Applying Tailscale Serve entry:, Missing Tailscale CLI path:, or Failed to apply Tailscale Serve entry:.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "home-base/tailscale-serve",
+        "check": "nixtest-tailscale-serve",
+        "case": "standalone Tailscale Serve module rejects unsupported exposure declarations (directory target kind)",
+        "evaluatorApp": "nixtest-eval-tailscale-serve"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/tailscale-serve/hm-render.test.js",
+        "test": "standalone Tailscale Serve module rejects unsupported exposure declarations",
+        "variant": "static text target kind"
+      },
+      "registration": "flakes/home-base/checks/tailscale-serve-render.nix:tailscale-serve-render",
+      "subject": "flakes/home-base/modules/tailscale-serve.nix",
+      "fixture": "tests/tailscale-serve/hm-render.test.js standaloneTailscaleServeExpr with the static text target kind invalid module (textServer target kind text) rendered through nix eval; nixEvalFailure captures stderr and the valid web https 443 control fixture must still render.",
+      "gate": "tailscale-serve-render node check builds on the area's declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux) with nix and nodejs; it runs node --test tests/tailscale-serve/ and resolves the area's locked nixpkgs and home-manager inputs through NIXPKGS_PATH and HOME_MANAGER_PATH.",
+      "expectedOutcome": "fails with evaluation rejection naming home.tailscaleServe.entries.textServer.target.kind or .text; valid control must keep evaluating; owner-scoped evaluator app/observation required to observe the evaluator status",
+      "expectedBehavior": "Evaluating the fixed textServer fixture with target kind text exits nonzero with the option path home.tailscaleServe.entries.textServer.target.kind or .text and the kind type diagnostic (intent regex /home\\.tailscaleServe\\.entries\\.textServer\\.target\\.(kind|text).*(`kind'|not of type|does not exist)/s); stderr must not contain Applying Tailscale Serve entry:, Missing Tailscale CLI path:, or Failed to apply Tailscale Serve entry:.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "home-base/tailscale-serve",
+        "check": "nixtest-tailscale-serve",
+        "case": "standalone Tailscale Serve module rejects unsupported exposure declarations (static text target kind)",
+        "evaluatorApp": "nixtest-eval-tailscale-serve"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/tailscale-serve/hm-render.test.js",
+        "test": "standalone Tailscale Serve module rejects unsupported exposure declarations",
+        "variant": "non-local URL target"
+      },
+      "registration": "flakes/home-base/checks/tailscale-serve-render.nix:tailscale-serve-render",
+      "subject": "flakes/home-base/modules/tailscale-serve.nix",
+      "fixture": "tests/tailscale-serve/hm-render.test.js standaloneTailscaleServeExpr with the non-local URL target invalid module (remote url https://example.com:8443) rendered through nix eval; nixEvalFailure captures stderr and the valid web https 443 control fixture must still render.",
+      "gate": "tailscale-serve-render node check builds on the area's declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux) with nix and nodejs; it runs node --test tests/tailscale-serve/ and resolves the area's locked nixpkgs and home-manager inputs through NIXPKGS_PATH and HOME_MANAGER_PATH.",
+      "expectedOutcome": "fails with evaluation rejection naming home.tailscaleServe.entries.remote.target.url; valid control must keep evaluating; owner-scoped evaluator app/observation required to observe the evaluator status",
+      "expectedBehavior": "Evaluating the fixed remote fixture with a non-local target URL exits nonzero with the option path home.tailscaleServe.entries.remote.target.url and the local loopback proxy URL diagnostic (intent regex /home\\.tailscaleServe\\.entries\\.remote\\.target\\.url.*local loopback proxy URL/s); stderr must not contain Applying Tailscale Serve entry:, Missing Tailscale CLI path:, or Failed to apply Tailscale Serve entry:.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "home-base/tailscale-serve",
+        "check": "nixtest-tailscale-serve",
+        "case": "standalone Tailscale Serve module rejects unsupported exposure declarations (non-local URL target)",
+        "evaluatorApp": "nixtest-eval-tailscale-serve"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/tailscale-serve/hm-render.test.js",
+        "test": "standalone Tailscale Serve module rejects unsupported exposure declarations",
+        "variant": "listener port above range"
+      },
+      "registration": "flakes/home-base/checks/tailscale-serve-render.nix:tailscale-serve-render",
+      "subject": "flakes/home-base/modules/tailscale-serve.nix",
+      "fixture": "tests/tailscale-serve/hm-render.test.js standaloneTailscaleServeExpr with the listener port above range invalid module (badPort listen port 65536) rendered through nix eval; nixEvalFailure captures stderr and the valid web https 443 control fixture must still render.",
+      "gate": "tailscale-serve-render node check builds on the area's declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux) with nix and nodejs; it runs node --test tests/tailscale-serve/ and resolves the area's locked nixpkgs and home-manager inputs through NIXPKGS_PATH and HOME_MANAGER_PATH.",
+      "expectedOutcome": "fails with evaluation rejection naming home.tailscaleServe.entries.badPort.listen.port; valid control must keep evaluating; owner-scoped evaluator app/observation required to observe the evaluator status",
+      "expectedBehavior": "Evaluating the fixed badPort fixture with listen port 65536 exits nonzero with the option path home.tailscaleServe.entries.badPort.listen.port and the TCP port from 1 through 65535 type diagnostic (intent regex /home\\.tailscaleServe\\.entries\\.badPort\\.listen\\.port.*TCP port from 1 through 65535/s); stderr must not contain Applying Tailscale Serve entry:, Missing Tailscale CLI path:, or Failed to apply Tailscale Serve entry:.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "home-base/tailscale-serve",
+        "check": "nixtest-tailscale-serve",
+        "case": "standalone Tailscale Serve module rejects unsupported exposure declarations (listener port above range)",
+        "evaluatorApp": "nixtest-eval-tailscale-serve"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/tailscale-serve/hm-render.test.js",
+        "test": "standalone Tailscale Serve module rejects unsupported exposure declarations",
+        "variant": "target port below range"
+      },
+      "registration": "flakes/home-base/checks/tailscale-serve-render.nix:tailscale-serve-render",
+      "subject": "flakes/home-base/modules/tailscale-serve.nix",
+      "fixture": "tests/tailscale-serve/hm-render.test.js standaloneTailscaleServeExpr with the target port below range invalid module (badTargetPort target port 0) rendered through nix eval; nixEvalFailure captures stderr and the valid web https 443 control fixture must still render.",
+      "gate": "tailscale-serve-render node check builds on the area's declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux) with nix and nodejs; it runs node --test tests/tailscale-serve/ and resolves the area's locked nixpkgs and home-manager inputs through NIXPKGS_PATH and HOME_MANAGER_PATH.",
+      "expectedOutcome": "fails with evaluation rejection naming home.tailscaleServe.entries.badTargetPort.target.port; valid control must keep evaluating; owner-scoped evaluator app/observation required to observe the evaluator status",
+      "expectedBehavior": "Evaluating the fixed badTargetPort fixture with target port 0 exits nonzero with the option path home.tailscaleServe.entries.badTargetPort.target.port and the TCP port from 1 through 65535 type diagnostic (intent regex /home\\.tailscaleServe\\.entries\\.badTargetPort\\.target\\.port.*TCP port from 1 through 65535/s); stderr must not contain Applying Tailscale Serve entry:, Missing Tailscale CLI path:, or Failed to apply Tailscale Serve entry:.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "home-base/tailscale-serve",
+        "check": "nixtest-tailscale-serve",
+        "case": "standalone Tailscale Serve module rejects unsupported exposure declarations (target port below range)",
+        "evaluatorApp": "nixtest-eval-tailscale-serve"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/tailscale-serve/hm-render.test.js",
+        "test": "standalone Tailscale Serve module rejects unsupported exposure declarations",
+        "variant": "target port above range"
+      },
+      "registration": "flakes/home-base/checks/tailscale-serve-render.nix:tailscale-serve-render",
+      "subject": "flakes/home-base/modules/tailscale-serve.nix",
+      "fixture": "tests/tailscale-serve/hm-render.test.js standaloneTailscaleServeExpr with the target port above range invalid module (badTargetPort target port 65536) rendered through nix eval; nixEvalFailure captures stderr and the valid web https 443 control fixture must still render.",
+      "gate": "tailscale-serve-render node check builds on the area's declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux) with nix and nodejs; it runs node --test tests/tailscale-serve/ and resolves the area's locked nixpkgs and home-manager inputs through NIXPKGS_PATH and HOME_MANAGER_PATH.",
+      "expectedOutcome": "fails with evaluation rejection naming home.tailscaleServe.entries.badTargetPort.target.port; valid control must keep evaluating; owner-scoped evaluator app/observation required to observe the evaluator status",
+      "expectedBehavior": "Evaluating the fixed badTargetPort fixture with target port 65536 exits nonzero with the option path home.tailscaleServe.entries.badTargetPort.target.port and the TCP port from 1 through 65535 type diagnostic (intent regex /home\\.tailscaleServe\\.entries\\.badTargetPort\\.target\\.port.*TCP port from 1 through 65535/s); stderr must not contain Applying Tailscale Serve entry:, Missing Tailscale CLI path:, or Failed to apply Tailscale Serve entry:.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "home-base/tailscale-serve",
+        "check": "nixtest-tailscale-serve",
+        "case": "standalone Tailscale Serve module rejects unsupported exposure declarations (target port above range)",
+        "evaluatorApp": "nixtest-eval-tailscale-serve"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/tailscale-serve/hm-render.test.js",
+        "test": "standalone Tailscale Serve module rejects unsupported exposure declarations",
+        "variant": "TCP listener path"
+      },
+      "registration": "flakes/home-base/checks/tailscale-serve-render.nix:tailscale-serve-render",
+      "subject": "flakes/home-base/modules/tailscale-serve.nix",
+      "fixture": "tests/tailscale-serve/hm-render.test.js standaloneTailscaleServeExpr with the TCP listener path invalid module (tcpPath listen protocol tcp with path /db) rendered through nix eval; nixEvalFailure captures stderr and the valid web https 443 control fixture must still render.",
+      "gate": "tailscale-serve-render node check builds on the area's declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux) with nix and nodejs; it runs node --test tests/tailscale-serve/ and resolves the area's locked nixpkgs and home-manager inputs through NIXPKGS_PATH and HOME_MANAGER_PATH.",
+      "expectedOutcome": "fails with evaluation rejection naming home.tailscaleServe.entries.tcpPath.listen.path; valid control must keep evaluating; owner-scoped evaluator app/observation required to observe the evaluator status",
+      "expectedBehavior": "Evaluating the fixed tcpPath fixture with a path on a tcp listener exits nonzero with the option path home.tailscaleServe.entries.tcpPath.listen.path and the only-supported-for-http-and-https-listeners diagnostic (intent regex /home\\.tailscaleServe\\.entries\\.tcpPath\\.listen\\.path.*only supported for http and https listeners/s); stderr must not contain Applying Tailscale Serve entry:, Missing Tailscale CLI path:, or Failed to apply Tailscale Serve entry:.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "home-base/tailscale-serve",
+        "check": "nixtest-tailscale-serve",
+        "case": "standalone Tailscale Serve module rejects unsupported exposure declarations (TCP listener path)",
+        "evaluatorApp": "nixtest-eval-tailscale-serve"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/tailscale-serve/hm-render.test.js",
+        "test": "standalone Tailscale Serve module rejects unsupported exposure declarations",
+        "variant": "TLS-terminated TCP listener path"
+      },
+      "registration": "flakes/home-base/checks/tailscale-serve-render.nix:tailscale-serve-render",
+      "subject": "flakes/home-base/modules/tailscale-serve.nix",
+      "fixture": "tests/tailscale-serve/hm-render.test.js standaloneTailscaleServeExpr with the TLS-terminated TCP listener path invalid module (tlsPath listen protocol tls-terminated-tcp with path /raw) rendered through nix eval; nixEvalFailure captures stderr and the valid web https 443 control fixture must still render.",
+      "gate": "tailscale-serve-render node check builds on the area's declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux) with nix and nodejs; it runs node --test tests/tailscale-serve/ and resolves the area's locked nixpkgs and home-manager inputs through NIXPKGS_PATH and HOME_MANAGER_PATH.",
+      "expectedOutcome": "fails with evaluation rejection naming home.tailscaleServe.entries.tlsPath.listen.path; valid control must keep evaluating; owner-scoped evaluator app/observation required to observe the evaluator status",
+      "expectedBehavior": "Evaluating the fixed tlsPath fixture with a path on a tls-terminated-tcp listener exits nonzero with the option path home.tailscaleServe.entries.tlsPath.listen.path and the only-supported-for-http-and-https-listeners diagnostic (intent regex /home\\.tailscaleServe\\.entries\\.tlsPath\\.listen\\.path.*only supported for http and https listeners/s); stderr must not contain Applying Tailscale Serve entry:, Missing Tailscale CLI path:, or Failed to apply Tailscale Serve entry:.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "home-base/tailscale-serve",
+        "check": "nixtest-tailscale-serve",
+        "case": "standalone Tailscale Serve module rejects unsupported exposure declarations (TLS-terminated TCP listener path)",
+        "evaluatorApp": "nixtest-eval-tailscale-serve"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/tailscale-serve/hm-render.test.js",
+        "test": "standalone Tailscale Serve module rejects unsupported exposure declarations",
+        "variant": "URL target port above range"
+      },
+      "registration": "flakes/home-base/checks/tailscale-serve-render.nix:tailscale-serve-render",
+      "subject": "flakes/home-base/modules/tailscale-serve.nix",
+      "fixture": "tests/tailscale-serve/hm-render.test.js standaloneTailscaleServeExpr with the URL target port above range invalid module (badUrlPort url http://localhost:65536) rendered through nix eval; nixEvalFailure captures stderr and the valid web https 443 control fixture must still render.",
+      "gate": "tailscale-serve-render node check builds on the area's declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux) with nix and nodejs; it runs node --test tests/tailscale-serve/ and resolves the area's locked nixpkgs and home-manager inputs through NIXPKGS_PATH and HOME_MANAGER_PATH.",
+      "expectedOutcome": "fails with evaluation rejection naming home.tailscaleServe.entries.badUrlPort.target.url; valid control must keep evaluating; owner-scoped evaluator app/observation required to observe the evaluator status",
+      "expectedBehavior": "Evaluating the fixed badUrlPort fixture with target URL http://localhost:65536 exits nonzero with the option path home.tailscaleServe.entries.badUrlPort.target.url and the local loopback proxy URL diagnostic (intent regex /home\\.tailscaleServe\\.entries\\.badUrlPort\\.target\\.url.*local loopback proxy URL/s); stderr must not contain Applying Tailscale Serve entry:, Missing Tailscale CLI path:, or Failed to apply Tailscale Serve entry:.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "home-base/tailscale-serve",
+        "check": "nixtest-tailscale-serve",
+        "case": "standalone Tailscale Serve module rejects unsupported exposure declarations (URL target port above range)",
+        "evaluatorApp": "nixtest-eval-tailscale-serve"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/git-clone-isolation/hm-render.test.js",
+        "test": "enabled Home Manager module installs the git-cache-clone wrapper and default paths"
+      },
+      "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
+      "subject": "flakes/home-base/modules/git-clone-isolation.nix",
+      "fixture": "GIT_CLONE_ISOLATION_HM_RENDER JSON rendered at evaluation from modules/git-clone-isolation.nix with home.username git-clone-isolation-test, home.homeDirectory /home/git-clone-isolation-test, and home.stateVersion 25.11 for the enabled and disabled program configs.",
+      "gate": "git-clone-isolation runCommand builds on all declared systems with git, git-lfs, and nodejs; it copies the area tree and runs node --test tests/git-clone-isolation/ with GIT_CLONE_ISOLATION_HM_RENDER supplied.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "The enabled fixture reports enabled true, installs the git-cache-clone wrapper in home.packages, matches cacheRoot to the fixture-computed expectedCacheRoot derived from xdg.stateHome, matches cloneRoot to home.homeDirectory /home/git-clone-isolation-test/scratch, and keeps defaultBranch main.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "home-base/git-clone-isolation",
+        "check": "nixtest-git-clone-isolation",
+        "case": "enabled Home Manager module installs the git-cache-clone wrapper and default paths"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/git-clone-isolation/hm-render.test.js",
+        "test": "disabled Home Manager module omits git-clone-isolation wrapper package"
+      },
+      "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
+      "subject": "flakes/home-base/modules/git-clone-isolation.nix",
+      "fixture": "GIT_CLONE_ISOLATION_HM_RENDER JSON rendered at evaluation from modules/git-clone-isolation.nix with home.username git-clone-isolation-test, home.homeDirectory /home/git-clone-isolation-test, and home.stateVersion 25.11 for the enabled and disabled program configs.",
+      "gate": "git-clone-isolation runCommand builds on all declared systems with git, git-lfs, and nodejs; it copies the area tree and runs node --test tests/git-clone-isolation/ with GIT_CLONE_ISOLATION_HM_RENDER supplied.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "The disabled fixture reports enabled false and packageInHomePackages false, so the git-cache-clone wrapper is not installed.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "home-base/git-clone-isolation",
+        "check": "nixtest-git-clone-isolation",
+        "case": "disabled Home Manager module omits git-clone-isolation wrapper package"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/git-clone-isolation/cache-lifecycle.test.js",
+        "test": "cache lifecycle: refresh creates a bare cache with no working tree for a local main branch"
+      },
+      "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
+      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "fixture": "Per-test temporary HOME and XDG_STATE_HOME roots plus a local Git upstream repository created by tests/git-clone-isolation/helpers.js; the check supplies GIT_CACHE_CLONE_BIN from the packaged git-cache-clone and provides git, git-lfs, and nodejs.",
+      "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "refresh of a local main branch creates a bare cache with no working tree, no .git directory, and the upstream head at refs/heads/main under the requested cache root.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Local Git cache process behavior: the case runs the packaged git-cache-clone binary against temporary local upstream repositories and asserts subprocess status and cache repository refs, not declarative Nix metadata."
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/git-clone-isolation/cache-lifecycle.test.js",
+        "test": "cache lifecycle: cache contains requested branch and origin but excludes unrequested branch and tag refs"
+      },
+      "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
+      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "fixture": "Per-test temporary HOME and XDG_STATE_HOME roots plus a local Git upstream repository with an unrequested feature branch and tag created by tests/git-clone-isolation/helpers.js; the check supplies GIT_CACHE_CLONE_BIN from the packaged git-cache-clone and provides git, git-lfs, and nodejs.",
+      "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "The cache holds refs/heads/main and origin pointing at the upstream while excluding unrequested feature branch and tag refs, and its main head matches the upstream.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Local Git cache process behavior: the case runs the packaged git-cache-clone binary against temporary local upstream repositories and asserts subprocess status and cache ref selection, not declarative Nix metadata."
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/git-clone-isolation/cache-lifecycle.test.js",
+        "test": "cache lifecycle: refresh advances cached main after upstream advances"
+      },
+      "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
+      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "fixture": "Per-test temporary HOME and XDG_STATE_HOME roots plus a local Git upstream repository that advances between refreshes, created by tests/git-clone-isolation/helpers.js; the check supplies GIT_CACHE_CLONE_BIN from the packaged git-cache-clone and provides git, git-lfs, and nodejs.",
+      "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "A second refresh reuses the same cache path and advances refs/heads/main to the new upstream commit.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Local Git cache process behavior: the case runs the packaged git-cache-clone binary against temporary local upstream repositories and asserts subprocess status and cache ref advancement, not declarative Nix metadata."
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/git-clone-isolation/cache-lifecycle.test.js",
+        "test": "cache lifecycle: failed refresh preserves previous usable cache and emits cache_fetch_failed"
+      },
+      "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
+      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "fixture": "Per-test temporary HOME and XDG_STATE_HOME roots plus a local Git upstream repository that is renamed unreachable after one successful refresh; the check supplies GIT_CACHE_CLONE_BIN from the packaged git-cache-clone and provides git, git-lfs, and nodejs.",
+      "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "When the upstream becomes unreachable, refresh exits nonzero with [git-cache-clone: cache_fetch_failed], preserves the previous head and a clean fsck, and leaves the cache usable.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Local Git cache process behavior: the case runs the packaged git-cache-clone binary against temporary local upstream repositories and asserts subprocess error labels and cache integrity, not declarative Nix metadata."
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/git-clone-isolation/cache-lifecycle.test.js",
+        "test": "cache lifecycle: lock conflict emits cache_lock_failed and blocks concurrent cache mutation"
+      },
+      "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
+      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "fixture": "Per-test temporary HOME and XDG_STATE_HOME roots plus a local Git upstream repository and a pre-created <cache>.lock directory; the check supplies GIT_CACHE_CLONE_BIN from the packaged git-cache-clone and provides git, git-lfs, and nodejs.",
+      "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "A pre-existing cache lock makes refresh exit nonzero with [git-cache-clone: cache_lock_failed] without moving the cached head; removing the lock allows the next refresh to advance to the new head.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Local Git cache process behavior: the case runs the packaged git-cache-clone binary against temporary local upstream repositories and asserts subprocess lock error labels and cache refs, not declarative Nix metadata."
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/git-clone-isolation/clone-behavior.test.js",
+        "test": "clone behavior: missing cache fails without refreshing before clone creation"
+      },
+      "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
+      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "fixture": "Per-test temporary HOME, XDG_STATE_HOME, cache, and clone roots plus a local Git upstream repository created by tests/git-clone-isolation/helpers.js; the check supplies GIT_CACHE_CLONE_BIN from the packaged git-cache-clone and provides git, git-lfs, and nodejs.",
+      "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "clone without an existing cache exits nonzero with [git-cache-clone: clone_failed] and step=clone_from_cache, creating neither the cache root nor the destination.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Local Git clone process behavior: the case runs the packaged git-cache-clone binary against temporary local upstream repositories and asserts subprocess failure labels and filesystem effects, not declarative Nix metadata."
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/git-clone-isolation/clone-behavior.test.js",
+        "test": "clone behavior: GitHub URLs map to stable ghq-style cache paths"
+      },
+      "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
+      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "fixture": "Per-test temporary HOME, XDG_STATE_HOME, cache, and clone roots with the GitHub URL https://github.com/Shopify/globaldb-yugabyte; the check supplies GIT_CACHE_CLONE_BIN from the packaged git-cache-clone and provides git, git-lfs, and nodejs.",
+      "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "A GitHub HTTPS URL maps to the ghq-style cache path <cacheRoot>/github.com/Shopify/globaldb-yugabyte in the clone_failed stderr, proving deterministic path derivation.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Local Git clone process behavior: the case runs the packaged git-cache-clone binary and asserts its subprocess stderr cache-path derivation, not declarative Nix metadata."
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/git-clone-isolation/clone-behavior.test.js",
+        "test": "clone behavior: stale cache is used as-is before clone creation"
+      },
+      "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
+      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "fixture": "Per-test temporary HOME, XDG_STATE_HOME, cache, and clone roots plus a local Git upstream repository that advances after the cache refresh; the check supplies GIT_CACHE_CLONE_BIN from the packaged git-cache-clone and provides git, git-lfs, and nodejs.",
+      "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "clone uses the existing stale cache as-is: the cache head and clone head stay at the old commit, the new upstream commit is not fetched, and the destination README matches the cached content.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Local Git clone process behavior: the case runs the packaged git-cache-clone binary against temporary local upstream repositories and asserts subprocess status and cache/clone refs, not declarative Nix metadata."
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/git-clone-isolation/clone-behavior.test.js",
+        "test": "clone behavior: generated clone has upstream origin, requested branch, isolated metadata, and no cache dependency"
+      },
+      "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
+      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "fixture": "Per-test temporary HOME, XDG_STATE_HOME, cache, and clone roots plus a local Git upstream repository with a release branch; the check supplies GIT_CACHE_CLONE_BIN from the packaged git-cache-clone and provides git, git-lfs, and nodejs.",
+      "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "The clone gets an independent .git directory with no alternates, origin set to the upstream rather than the cache, the requested release branch, and remains fsck-clean after the cache is deleted.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Local Git clone process behavior: the case runs the packaged git-cache-clone binary against temporary local upstream repositories and asserts clone metadata, origin, branch, and independence from the cache, not declarative Nix metadata."
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/git-clone-isolation/clone-behavior.test.js",
+        "test": "clone behavior: default clone hydrates Git LFS media from upstream"
+      },
+      "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
+      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "fixture": "Per-test temporary HOME, XDG_STATE_HOME, cache, and clone roots plus a local Git LFS upstream repository created by tests/git-clone-isolation/helpers.js; the check supplies GIT_CACHE_CLONE_BIN from the packaged git-cache-clone and provides git, git-lfs, and nodejs.",
+      "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "Default clone hydrates Git LFS media from the upstream so the destination file contains the media content, git lfs ls-files reports it, and the cache has no lfs/objects directory.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Local Git LFS hydration process behavior: the case runs the packaged git-cache-clone binary against a local LFS upstream and asserts hydrated media content and lfs ls-files output, not declarative Nix metadata."
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/git-clone-isolation/clone-behavior.test.js",
+        "test": "clone behavior: --no-lfs-hydration leaves Git LFS pointer files"
+      },
+      "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
+      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "fixture": "Per-test temporary HOME, XDG_STATE_HOME, cache, and clone roots plus a local Git LFS upstream repository created by tests/git-clone-isolation/helpers.js; the check supplies GIT_CACHE_CLONE_BIN from the packaged git-cache-clone and provides git, git-lfs, and nodejs.",
+      "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "--no-lfs-hydration leaves the Git LFS pointer file in the destination and git lfs ls-files shows it unhydrated.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Local Git LFS process behavior: the case runs the packaged git-cache-clone binary against a local LFS upstream and asserts pointer-file content and lfs ls-files output, not declarative Nix metadata."
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/git-clone-isolation/clone-behavior.test.js",
+        "test": "clone behavior: non-empty destination is rejected before clone work begins"
+      },
+      "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
+      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "fixture": "Per-test temporary HOME, XDG_STATE_HOME, cache, and clone roots plus a pre-populated destination directory and a local Git upstream repository; the check supplies GIT_CACHE_CLONE_BIN from the packaged git-cache-clone and provides git, git-lfs, and nodejs.",
+      "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "A non-empty destination is rejected with [git-cache-clone: unsafe_destination] naming the path, leaving no .git and no cache root.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Local Git clone process behavior: the case runs the packaged git-cache-clone binary and asserts subprocess destination-safety failure labels and filesystem effects, not declarative Nix metadata."
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/git-clone-isolation/clone-behavior.test.js",
+        "test": "clone behavior: remote and checkout failure labels include failing step and destination path"
+      },
+      "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
+      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "fixture": "The packaged script source flakes/home-base/scripts/git-clone-isolation.nix read from the area tree copied into the check sandbox.",
+      "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "The packaged script's failure labels for remote rewrite and checkout include the failing step and destination path (remote_rewrite_failed with origin, checkout_failed with branch and detail).",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Local Git clone process behavior: the case asserts the packaged script's subprocess failure-label contract for git operations, not declarative Nix metadata."
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/git-clone-isolation/clone-behavior.test.js",
+        "test": "clone behavior: source stages clone installation and controls Git LFS hydration"
+      },
+      "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
+      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "fixture": "The packaged script source flakes/home-base/scripts/git-clone-isolation.nix read from the area tree copied into the check sandbox.",
+      "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "The packaged script stages clone installation in a temporary sibling directory, clones and checks out with GIT_LFS_SKIP_SMUDGE=1, runs local lfs install/fetch/checkout unless --no-lfs-hydration, then moves the staging directory into the destination.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Local Git clone/LFS process behavior: the case asserts the packaged script's staging and LFS-hydration command sequence, not declarative Nix metadata."
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/git-clone-isolation/clone-behavior.test.js",
+        "test": "clone behavior: source remains outside Graphite, worktree, zellij, and Graphite metadata ownership"
+      },
+      "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
+      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "fixture": "The packaged script source flakes/home-base/scripts/git-clone-isolation.nix read from the area tree copied into the check sandbox, with comments removed before scanning executable lines.",
+      "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "The executable script source contains no gt invocation, git worktree, zellij, .git/.graphite_, or Graphite write/edit/modify/rm/mv/touch operations, keeping clones outside those metadata owners.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Local Git clone process behavior: the case asserts the packaged clone command's exclusion of Graphite/worktree/zellij metadata operations, not declarative Nix metadata."
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/git-clone-isolation/git-behavior.test.js",
+        "test": "fixture helper creates a local upstream repository with a main branch"
+      },
+      "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
+      "subject": "flakes/home-base/tests/git-clone-isolation/helpers.js",
+      "fixture": "A temporary local Git upstream repository created by createLocalUpstream in tests/git-clone-isolation/helpers.js; the check provides git, git-lfs, and nodejs.",
+      "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "The fixture helper creates a local upstream repository whose HEAD is refs/heads/main, refs/heads/main equals the recorded head, the initial commit subject is fixture initial commit, and .git/HEAD points at refs/heads/main.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Local Git fixture/helper process behavior: the case runs git against a temporary local upstream repository to validate shared runtime test support, not declarative Nix metadata."
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/git-clone-isolation/git-behavior.test.js",
+        "test": "temporary roots provide isolated home, state, cache, and clone paths"
+      },
+      "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
+      "subject": "flakes/home-base/tests/git-clone-isolation/helpers.js",
+      "fixture": "Temporary HOME, XDG state, clone, and cache roots created by createTempRoots in tests/git-clone-isolation/helpers.js; the check provides git, git-lfs, and nodejs.",
+      "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "createTempRoots creates isolated home, state root, and clone root directories, with cacheRoot equal to <stateRoot>/git-clone-isolation.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Local Git fixture/helper process behavior: the case validates temporary filesystem roots used by the packaged git-cache-clone subprocess suites, not declarative Nix metadata."
+    },
+    {
+      "owner": "home-base",
+      "baselineCase": {
+        "file": "flakes/home-base/tests/git-clone-isolation/git-behavior.test.js",
+        "test": "command helper locates an explicit packaged command override"
+      },
+      "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
+      "subject": "flakes/home-base/tests/git-clone-isolation/helpers.js",
+      "fixture": "A temporary executable stub at <root>/bin/git-cache-clone selected through GIT_CACHE_CLONE_BIN, created by tests/git-clone-isolation/git-behavior.test.js; the check provides git, git-lfs, and nodejs.",
+      "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "commandUnderTest({ build: false }) resolves an explicit GIT_CACHE_CLONE_BIN override and running it with --version prints the stub version git-cache-clone 0.0.0-test.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Local Git fixture/helper process behavior: the case executes an explicit packaged-command override for the runtime suites, not declarative Nix metadata."
     }
   ]
 }

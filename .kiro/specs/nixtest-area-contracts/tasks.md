@@ -11,7 +11,7 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 5.1_
   - _Boundary: Builders, Fabro, Fabro VM census_
 
-- [ ] 1.2 (P) Inventory Home Base and macOS Desktop suites
+- [x] 1.2 (P) Inventory Home Base and macOS Desktop suites
   - Separate Tailscale/Git-clone Nix projections from local Git/LFS and Lua process behavior.
   - Identify each platform gate and evaluator diagnostic; exclude the foundation pilot row from duplicate migration.
   - **Observable completion:** Home Base and Desktop coverage files list every remaining eligible case and retained runtime gate.
