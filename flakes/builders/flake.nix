@@ -13,6 +13,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
     };
+    # Test-only Nixtest runner source (spec nixtest-area-contracts, task 2.1).
+    # Keep this standalone pin at the same immutable revision and `dir=lib`
+    # as the root pin; the composed root edge follows the root `nixtest`.
+    nixtest.url = "gitlab:TECHNOFAB/nixtest/c4ab29d7964ac1fabca4960aad12fe8c71242077?dir=lib";
   };
 
   outputs =
@@ -20,6 +24,7 @@
       nixpkgs,
       home-manager,
       packages,
+      nixtest,
       ...
     }:
     let
@@ -81,9 +86,22 @@
 
       checks = forAllSystems (
         system:
+        let
+          pkgs = pkgsFor system;
+        in
         import ./checks/default.nix {
           inherit system home-manager nixpkgs;
-          pkgs = pkgsFor system;
+          inherit pkgs;
+        }
+        // {
+          nixtest-builder-roles = import ./checks/nixtest-builder-roles.nix {
+            inherit pkgs nixpkgs nixtest;
+            homeManager = home-manager;
+          };
+          nixtest-lima-vm = import ./checks/nixtest-lima-vm.nix {
+            inherit pkgs nixtest;
+            homeManager = home-manager;
+          };
         }
       );
     };

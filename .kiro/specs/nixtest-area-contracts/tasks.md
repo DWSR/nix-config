@@ -48,7 +48,7 @@
 
 - [ ] 2. Migrate each area contract suite
 
-- [ ] 2.1 (P) Migrate builders contract cases
+- [x] 2.1 (P) Migrate builders contract cases
   - Add the area pin/lock, local adapter, focused selectors, and named builder-role/Lima fixture cases found in 1.1.
   - Preserve platform exclusions, expected failures, and the separate deployed-builder subjects.
   - **Observable completion:** each ported builders row maps to a passing focused case and each blocked system remains labeled blocked.
@@ -152,3 +152,9 @@
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 4.1, 4.2, 4.3, 4.4, 5.1, 5.2, 5.3_
   - _Boundary: Application-area contract inventory_
   - _Depends: 2.6, 2.7, 2.8, 2.9, 2.10, 2.11_
+
+## Implementation Notes
+
+- Builders establishes the area migration pattern: copy the byte-identical adapter and observer into `flakes/<area>/checks/lib/`, copy the `nixtest` lock node from an existing area lock, add the root `inputs.nixtest.follows` edge and lock edge, and register focused checks in the area `checks`, root `flake/outputs.nix` inventory, CI `AREA_CHECKS`, `tests/ci-workflow/ci.test.py`, and `docs/flake-layout.md`.
+- Select area checks with `path:.?dir=flakes/<area>#...`; the bare `path:flakes/<area>#...` form cannot resolve the area's `path:../packages` input from the copied flake source.
+- Preserve baseline platform splits by conditionally including cases: Darwin-only cases are absent from the non-Darwin manifest and the non-Darwin platform-gate case is absent from Darwin, so no excluded case is reported as passed.

@@ -28,7 +28,12 @@ AUTO_MERGE = REPO / ".github" / "workflows" / "auto-merge.yml"
 LOCKFILE_HASHES = REPO / ".github" / "ci-lockfile-hashes.json"
 FIXTURES = REPO / "tests" / "flake-layout" / "fixtures" / "scope"
 FLY_CHECKS = ["fly-app-consumer", "fly-app-image", "fly-app-module"]
-BUILDERS_CHECKS = ["builder-roles-fixture", "lima-vm-fixture"]
+BUILDERS_CHECKS = [
+    "builder-roles-fixture",
+    "lima-vm-fixture",
+    "nixtest-builder-roles",
+    "nixtest-lima-vm",
+]
 BUILDERS_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
 FABRO_CHECKS = ["fabro-service", "fabro-tailscale-reconcile"]
 FABRO_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
@@ -1824,14 +1829,20 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         rows = {(row["area"], row["system"]) for row in plan["matrix"]["include"]}
         self.assertIn(("builders", "aarch64-linux"), rows)
-        self.assertNotIn(("builders", "aarch64-darwin"), rows)
+        self.assertIn(("builders", "aarch64-darwin"), rows)
         self.assertIn("builder-roles-fixture",
                       row(plan, "builders", "aarch64-linux")["checks"])
+        darwin = row(plan, "builders", "aarch64-darwin")["checks"]
+        self.assertNotIn("builder-roles-fixture", darwin)
+        self.assertNotIn("lima-vm-fixture", darwin)
+        self.assertEqual(darwin, ["nixtest-builder-roles", "nixtest-lima-vm"])
 
         result, plan = self.plan(["flakes/builders/modules/lima-vm.nix"])
         self.assertEqual(result.returncode, 0, result.stderr)
         darwin = row(plan, "builders", "aarch64-darwin")["checks"]
-        self.assertEqual(darwin, ["lima-vm-fixture"])
+        self.assertEqual(darwin, [
+            "lima-vm-fixture", "nixtest-builder-roles", "nixtest-lima-vm",
+        ])
         self.assertTrue(plan["limaConfig"])
 
     def test_sqlite_backup_splits_cli_from_native_pipeline(self):

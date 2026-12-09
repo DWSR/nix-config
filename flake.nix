@@ -179,6 +179,7 @@
       inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
       inputs.home-manager.follows = "home-manager";
       inputs.packages.follows = "area-packages";
+      inputs.nixtest.follows = "nixtest";
     };
 
     # LiteLLM area (spec flake-repository-layout, task 32): the catalog,
