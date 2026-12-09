@@ -32,12 +32,16 @@ let
 
   # The schema-initialization step, shared by the systemd unit and the
   # `litellm-db-init` repository check. `db push` applies the pinned schema as
-  # the migration role without generating a client and never receives
-  # `--accept-data-loss`, so a change that would drop data fails and prints
-  # the diff. The cluster's own `psql` then creates or refreshes the eight
-  # proxy views; `ON_ERROR_STOP=1` makes a failing statement fail the unit and
-  # print the offending SQL. `--help` names both inputs for the check and an
-  # operator.
+  # the migration role without generating a client. Prisma classifies a new
+  # unique constraint as a data-loss warning even though it only adds an
+  # index: the database rejects the constraint if duplicate rows exist, so no
+  # row can be dropped. When every blocked change is one of those additions,
+  # the script retries once with `--accept-data-loss`; any other warning --
+  # dropping a table, column, constraint, or enum value, or a lossy type
+  # change -- still fails and prints the diff. The cluster's own `psql` then
+  # creates or refreshes the eight proxy views; `ON_ERROR_STOP=1` makes a
+  # failing statement fail the unit and print the offending SQL. `--help`
+  # names both inputs for the check and an operator.
   litellmDbInit = pkgs.writeShellApplication {
     name = "litellm-db-init";
     runtimeInputs = [ pkgs.coreutils ];
@@ -54,6 +58,39 @@ let
       EOF
       }
 
+      # The only data-loss warning the retry accepts is a unique-constraint
+      # addition. Requiring every bullet to match this exactly keeps a
+      # destructive change in the same diff from being accepted with it. The
+      # backticks in the pattern are Prisma's literal warning text, not shell
+      # substitution.
+      # shellcheck disable=SC2016
+      only_adds_unique_constraints() {
+        local log="$1"
+        local found=0
+        local line
+        while IFS= read -r line || [ -n "$line" ]; do
+          line="''${line%$'\r'}"
+          case "$line" in
+            *'• '*)
+              found=1
+              line="''${line#*• }"
+              case "$line" in
+                'A unique constraint covering the columns `'*'` on the table `'*'` will be added. If there are existing duplicate values, this will fail.')
+                  ;;
+                *)
+                  return 1
+                  ;;
+              esac
+              ;;
+          esac
+        done < "$log"
+        [ "$found" -eq 1 ]
+      }
+
+      prisma_push() {
+        ${pkgs.litellm-prisma-cli-unstable}/bin/prisma db push --skip-generate --schema ${schemaPath} "$@"
+      }
+
       if [ "''${1:-}" = "--help" ] || [ "''${1:-}" = "-h" ]; then
         usage
         exit 0
@@ -63,8 +100,23 @@ let
         exit 2
       fi
 
+      push_log="$(mktemp)"
+      trap 'rm -f "$push_log"' EXIT
+
       echo "litellm-db-init: applying LiteLLM's Prisma schema"
-      ${pkgs.litellm-prisma-cli-unstable}/bin/prisma db push --skip-generate --schema ${schemaPath}
+      if prisma_push >"$push_log" 2>&1; then
+        cat "$push_log"
+      else
+        status=$?
+        cat "$push_log" >&2
+        if only_adds_unique_constraints "$push_log"; then
+          echo "litellm-db-init: the schema only adds unique constraints; retrying with --accept-data-loss (duplicate rows still fail the constraint)" >&2
+          prisma_push --accept-data-loss
+        else
+          echo "litellm-db-init: not retrying with --accept-data-loss: the failure above is not limited to additive unique constraints" >&2
+          exit "$status"
+        fi
+      fi
 
       echo "litellm-db-init: applying the LiteLLM views"
       ${postgresql}/bin/psql -v ON_ERROR_STOP=1 -f ${viewsFile}
