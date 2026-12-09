@@ -122,6 +122,15 @@ This roadmap supersedes the now-complete cavemem-integration work
     be reused by any future "tool output compressor" or "MCP
     allowlist" spec. Don't lock in opinionated hook semantics here.
 
+## Current repository status
+
+`updated_at`: 2026-12-09.
+
+The personal macOS profile is the current workstation target. References to a
+two-workstation rollout or Shopify in the original plan are historical. The
+status notes below reflect repository wiring; live activation and measurements
+remain separate checks.
+
 ## Specs (dependency order)
 
 - [x] opencode-cost-diagnosis -- Build a local CLI that reads
@@ -131,24 +140,22 @@ This roadmap supersedes the now-complete cavemem-integration work
   subagent dispatches. Multi-host parity via Nix + HM module.
   Dependencies: none. **Status**: tasks-generated, v2-diagnosis
   follow-on shipped. v1 + v2 reports are producing actionable data.
-- [ ] rtk-install -- Install RTK for OpenCode's Bash-tool subset on
-  both nix-darwin hosts via declarative Nix packaging and repo-owned
-  OpenCode plugin/config wiring. Dependencies: opencode-cost-diagnosis
-  (for baseline + validation). **Status**: promoted from Deferred
-  Specs on 2026-05-22 by operator request; bounded Bash-subset
-  intervention, not a replacement for native tool-output compression.
+- [ ] rtk-install -- The personal profile enables the repo-owned RTK plugin
+  for Bash and shell tools. Promoted from Deferred Specs on 2026-05-22.
+  Dependencies: opencode-cost-diagnosis. Follow the [RTK guide](rtk-install.md)
+  to verify the loaded plugin and measure Bash-only savings after activation.
 - [ ] session-compaction -- Opencode plugin that watches per-turn
   token growth and triggers opencode's native compaction
   (`session.summarize` via the SDK) when configurable thresholds
   trip, plus a manual `/compact` slash command and a steering doc.
-  Augments opencode's continuation prompt with cavemem-derived
-  context via the `experimental.session.compacting` hook. Cavemem
-  stays a read-only augmentation source (no upstream cavemem
-  changes). Dependencies: opencode-cost-diagnosis (for baseline +
-  validation); strongly prefers v2-diagnosis upstream for sharper
-  per-tool / per-agent before/after.
+  The personal profile enables this feature. Native compaction superseded the
+  planned Cavemem augmentation; AgentMemory captures activity independently.
+  See the [compaction guide](session-compaction.md) for current TUI and command
+  behavior. Dependencies: opencode-cost-diagnosis (v2 recommended for before/after
+  measurement).
 - [ ] mcpproxy-migration -- Replace `ravitemer/mcp-hub` with
   `smart-mcp-proxy/mcpproxy-go` as the single MCP entrypoint.
+  Managed OpenCode now uses mcpproxy as its sole MCP endpoint.
   Big-bang cutover (Approach 2 / Clean-cut). Adopts mcpproxy's
   retrieve_tools mode (4-tool surface: `retrieve_tools` +
   `call_tool_read`/`write`/`destructive`) for context savings;
@@ -204,10 +211,9 @@ Listed alphabetically, not by priority.
 - **subagent-context-budget** -- Slim subagent prompts so each Task
   dispatch ships a minimal context. Trigger: diagnostic shows
   subagent dispatches are a major cost driver. **Status**: TRIGGER
-  MET — subagentDispatch = 41% of post-exclusion spend. An
-  in-flight brief exists at `.kiro/specs/subagent-context-budget/`
-  (no spec.json yet). Promote to active Specs once
-  session-compaction's design phase confirms boundary independence.
+  MET — subagentDispatch = 41% of post-exclusion spend. The
+  [context budget module](../../flakes/opencode/modules/subagent-context-budget.nix)
+  is now enabled in the personal profile.
 - **tool-output-compressor** -- rtk-style compression for native
   Read/Grep/Glob tool outputs (custom opencode plugins). Trigger:
   diagnostic shows tool outputs dominate input tokens, AND `rtk`'s
@@ -252,9 +258,9 @@ session: 128 sessions, $6,128.06 real spend.)
 
 - [ ] opencode-turn-timestamps -- Patch the pinned OpenCode TUI so live
   user/assistant turns display local timestamps from existing message metadata.
-  Dependencies: none. **Status**: brief-written. This is separate from the
-  cost-reduction roadmap and does not change session persistence, cavemem, or
-  cost diagnostics.
+  Dependencies: none. The patch is part of the pinned OpenCode build, with a
+  root check for the host package selection. It does not change session
+  persistence or cost diagnostics.
 
 ## Additional Specs (operator safety)
 
@@ -264,8 +270,9 @@ session: 128 sessions, $6,128.06 real spend.)
   Keychain/`security`/`curl` stay out of the sandbox. Dependencies:
   mcpproxy-migration and opencode-cost-diagnosis as existing integration
   surfaces. **Status**: design-generated 2026-06-03; design split on 2026-06-03
-  (audit/compat/review moved to opencode-nono-audit). Does not replace OpenCode
-  permission prompts or mcpproxy quarantine controls.
+  (audit/compat/review moved to opencode-nono-audit). The personal profile
+  selects audit mode. Does not replace OpenCode permission prompts or
+  mcpproxy quarantine controls.
 - [ ] opencode-nono-audit -- Read-only CLI that audits historical OpenCode tool
   usage, assesses it against the managed nono profiles, and emits a ranked
   common-tool-use list with advisory MCP-replacement decisions (incl. git → Git
@@ -286,8 +293,9 @@ session: 128 sessions, $6,128.06 real spend.)
   memory-sync-cli, sqlite-backup, and opencode-nono-sandbox. **Status**:
   tasks-generated 2026-09-05; immediate-cutover runtime risk accepted by the
   operator; simplified to 25 tasks using stock AgentMemory behavior and the
-  existing patched OpenCode plugin; Pi remains on cavemem with future
-  AgentMemory plugin compatibility preserved.
+  existing patched OpenCode plugin. The original scope left Pi on Cavemem;
+  managed OpenCode and Pi now both use AgentMemory. This wiring does not
+  establish the status of any historical data import.
 - [ ] agentmemory-obsidian-migration -- Import curated `memories/*.md` notes
   into each selected host-local AgentMemory store, then remove Obsidian from
   mcpproxy, startup checks, and active agent prompts. Dependencies:

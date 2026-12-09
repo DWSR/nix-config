@@ -27,8 +27,8 @@ let
     # OpenCode RTK operator guide
 
     The RTK integration is managed by Home Manager for OpenCode. It installs the
-    `rtk` package from `rtk-ai/rtk`, renders local metadata, and prepares the
-    repository-owned plugin path `opencode/plugins/rtk.ts` for the plugin task.
+    `rtk` package from `rtk-ai/rtk`, renders local metadata, and installs the
+    repository-owned plugin at `opencode/plugins/rtk.ts`.
 
     ## Restart behavior
 
@@ -45,13 +45,13 @@ let
 
     - `OPENCODE_RTK=1`, `OPENCODE_RTK=true`, or `OPENCODE_RTK=enabled` requests RTK.
     - `OPENCODE_RTK=0`, `OPENCODE_RTK=false`, or `OPENCODE_RTK=disabled` disables RTK.
+    - An unset or empty override inherits the host default.
 
     The wrapper exports these values before OpenCode starts:
 
     - `OPENCODE_RTK_EFFECTIVE`: `enabled` or `disabled` after host default and
       `OPENCODE_RTK` resolution.
-    - `OPENCODE_RTK_USAGE_TAG`: `rtk:enabled` or `rtk:disabled` for provider usage
-      attribution.
+    - `OPENCODE_RTK_USAGE_TAG`: `rtk:enabled` or `rtk:disabled` for launch attribution.
     - `OPENCODE_RTK_DISABLE_REASON`: local reason text when the wrapper disables RTK.
     - `RTK_TELEMETRY_DISABLED`: always `1` for the RTK telemetry posture.
 
@@ -70,12 +70,13 @@ let
 
     ## Before and after measurement
 
-    Measure Bash-heavy OpenCode sessions with the existing local diagnostic:
+    Run `nix run .#rtk-opencode-validate -- smoke` from the repo to check the
+    installed prerequisites. Confirm the new process logs `rtk plugin enabled`
+    before taking an enabled baseline.
 
-    1. Run `opencode-cost-report` before enabling or using RTK.
-    2. Rebuild the host and restart OpenCode.
-    3. Run a comparable Bash-heavy session.
-    4. Run `opencode-cost-report` again and compare Bash tool attribution only.
+    Take a fresh `baseline` before each enabled or disabled run, then run
+    `compare` after the same Bash-heavy workload. Compare the two Bash cost
+    deltas and keep unrelated sessions out of both windows.
 
     Do not expect RTK to reduce native Read, Grep, Glob, WebFetch, Task, or LSP tool
     output. This feature keeps generated state, metadata, logs, and guidance local to
@@ -134,9 +135,8 @@ in
       readOnly = true;
       default = "{env:OPENCODE_RTK_USAGE_TAG}";
       description = ''
-        OpenCode provider usage-tag contract consumed by host-specific
-        attribution wiring. Runtime state resolution exports this value as
-        either rtk:enabled or rtk:disabled.
+        OpenCode environment placeholder for consumers that attribute RTK state
+        per launch. The wrapper exports either rtk:enabled or rtk:disabled.
       '';
     };
 

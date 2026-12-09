@@ -1,12 +1,10 @@
 import { strict as assert } from "node:assert"
 import { describe, it } from "node:test"
 
-import {
-  RTK_PLUGIN_SERVICE,
-  RtkPlugin,
-  type AppLogBody,
-  type RtkPluginEnvironment,
-} from "../../modules/opencode-plugins/rtk.ts"
+import * as entry from "../../modules/opencode-plugins/rtk.ts"
+import type { AppLogBody, RtkPluginEnvironment } from "../../modules/opencode-plugins/rtk.ts"
+
+const { RtkPlugin } = entry
 
 type ToolExecuteBeforeHook = (
   input: { readonly tool: string },
@@ -78,6 +76,11 @@ async function makeEnabledHook(options: {
 }
 
 describe("RTK plugin startup self-check", () => {
+  it("exposes only the plugin factory to OpenCode's local plugin loader", () => {
+    assert.equal(typeof RtkPlugin, "function")
+    assert.deepEqual(Object.values(entry), [RtkPlugin])
+  })
+
   it("disabled state returns no rewrite hook and logs the disabled reason", async () => {
     const { client, logs } = makeClient()
 
@@ -95,7 +98,7 @@ describe("RTK plugin startup self-check", () => {
 
     assert.deepEqual(hooks, {})
     assert.equal(logs.length, 1)
-    assert.equal(logs[0].service, RTK_PLUGIN_SERVICE)
+    assert.equal(logs[0].service, "rtk-opencode")
     assert.equal(logs[0].level, "info")
     assert.equal(logs[0].message, "rtk plugin disabled")
     assert.equal(logs[0].extra.state, "disabled")

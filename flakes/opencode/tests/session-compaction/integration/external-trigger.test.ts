@@ -171,7 +171,7 @@ interface MockClientHarness {
 
 /**
  * Build a fully-shaped `PluginClient` so the startup self-check
- * latches `"ok"` on first handler entry. `session.get` returns
+ * latches `"ok"` on first handler entry. `session.get` wraps
  * the subset of the opencode Session that the plugin's handlers
  * read:
  *
@@ -197,12 +197,10 @@ function makeMockClient(): MockClientHarness {
         readonly body: Record<string, unknown>
       }) => {
         summarizeCalls.push({ path: params.path, body: params.body })
-        return true
+        return { data: true }
       },
       get: async (_params: { readonly path: { readonly id: string } }) => ({
-        parentID: null,
-        agent: null,
-        time: { compacting: null },
+        data: { parentID: null, agent: null, time: { compacting: null } },
       }),
     },
     app: {
@@ -240,6 +238,8 @@ function assistantMessage(
     id: messageID,
     sessionID,
     role: "assistant",
+    providerID: "fixture-provider",
+    modelID: "fixture-model",
     tokens: {
       input: 100,
       output: 50,

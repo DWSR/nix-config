@@ -3,9 +3,14 @@
 Operator-facing steering for the `programs.opencode-rtk` home-manager
 feature. The feature packages RTK from `rtk-ai/rtk`, installs a
 repo-owned OpenCode plugin that rewrites Bash and shell tool
-commands through `rtk rewrite`, and exports a wrapper-resolved
-effective-state contract that both the plugin and the Shopify
-provider header consume.
+commands through `rtk rewrite`, and exports the effective state from the
+OpenCode wrapper.
+
+`updated_at`: 2026-12-09.
+
+The personal macOS profile enables RTK. The current OpenCode pin loads a single
+plugin factory from `rtk.ts`; its runtime helpers stay private. The former
+Shopify provider integration is historical.
 
 Cross-references in this doc point at
 `.kiro/specs/rtk-install/requirements.md` (requirements 1–7) and
@@ -45,62 +50,54 @@ programs.opencode-rtk.defaultEnabled = true;  # or false
 For one launch without rebuilding, set `OPENCODE_RTK` before
 invoking OpenCode:
 
-| Value                                    | Effect                  |
-|------------------------------------------|-------------------------|
-| `1`, `true`, `enabled`                   | Force enabled this launch |
-| `0`, `false`, `disabled`                 | Force disabled this launch |
-| unset                                    | Inherit `defaultEnabled` |
-| anything else                            | Wrapper aborts with stderr error before OpenCode starts |
+| Value | Effect |
+| --- | --- |
+| `1`, `true`, `enabled` | Force enabled this launch |
+| `0`, `false`, `disabled` | Force disabled this launch |
+| unset or empty | Inherit `defaultEnabled` |
+| anything else | Wrapper aborts with stderr error before OpenCode starts |
 
-The wrapper resolves both inputs into three exported envs that
-flow to every downstream consumer:
+The wrapper resolves both inputs before exporting the launch environment:
 
-| Env var                       | Value                          |
-|-------------------------------|--------------------------------|
-| `OPENCODE_RTK_EFFECTIVE`      | `enabled` or `disabled`        |
-| `OPENCODE_RTK_USAGE_TAG`      | `rtk:enabled` or `rtk:disabled` |
+| Env var | Value |
+| --- | --- |
+| `OPENCODE_RTK_EFFECTIVE` | `enabled` or `disabled` |
+| `OPENCODE_RTK_USAGE_TAG` | `rtk:enabled` or `rtk:disabled` |
 | `OPENCODE_RTK_DISABLE_REASON` | one of the 5 reasons below, or empty |
-| `RTK_TELEMETRY_DISABLED`      | always `1`                     |
+| `RTK_TELEMETRY_DISABLED` | always `1` |
 
-The plugin reads `OPENCODE_RTK_EFFECTIVE`. The Shopify provider
-header substitutes `{env:OPENCODE_RTK_USAGE_TAG}` into the
-`Shopify-Usage-Tag` JSON array (design State Resolver, Shopify
-Integration).
+The plugin reads `OPENCODE_RTK_EFFECTIVE`. `OPENCODE_RTK_USAGE_TAG` reports the
+same state for attribution; the current host profiles do not send it in a
+Shopify provider header.
 
 ## Disable reasons
 
 When `OPENCODE_RTK_EFFECTIVE=disabled`, `OPENCODE_RTK_DISABLE_REASON`
 records why. Grep against these strings when triaging:
 
-| Reason              | Source                                                        |
-|---------------------|---------------------------------------------------------------|
-| `host-default`      | `defaultEnabled = false` and no override.                     |
-| `override`          | `OPENCODE_RTK=0` (or `false` / `disabled`) for this launch.   |
-| `missing-binary`    | RTK requested but `rtk` is not on PATH at wrapper start.      |
-| `invalid-override`  | `OPENCODE_RTK` is set to a non-matching value; wrapper exits non-zero before OpenCode starts. |
-| `telemetry-unsafe`  | Reserved in the State Resolver contract for cases where `RTK_TELEMETRY_DISABLED=1` cannot be forced. Not produced by the current wrapper path; the plugin self-check enforces the same posture at startup. |
+| Reason | Source |
+| --- | --- |
+| `host-default` | `defaultEnabled = false` and no override. |
+| `override` | `OPENCODE_RTK=0` (or `false` / `disabled`) for this launch. |
+| `missing-binary` | RTK requested but `rtk` is not on PATH at wrapper start. |
+| `invalid-override` | `OPENCODE_RTK` is set to a non-matching value; wrapper exits non-zero before OpenCode starts. |
+| `telemetry-unsafe` | Reserved in the State Resolver contract for cases where `RTK_TELEMETRY_DISABLED=1` cannot be forced. Not produced by the current wrapper path; the plugin self-check enforces the same posture at startup. |
 
-`missing-binary` is the common one to hit during a rollback in
-progress: the module was disabled (or the rebuild hasn't switched
-yet), so the `rtk` binary isn't on the wrapper PATH, but a stale
-`OPENCODE_RTK=1` is still in the operator's shell env.
+`missing-binary` means a wrapper with the RTK resolver still active requested
+RTK but could not find the binary. Full removal takes the resolver out of the
+wrapper, so a stale `OPENCODE_RTK=1` alone cannot produce that reason.
 
 ## How to inspect a session's effective state
 
-Three sources, ordered from cheapest to most rigorous:
+Check the wrapper and then the loaded plugin:
 
 1. Read the wrapper-exported envs inside an OpenCode-spawned shell:
    `env | grep OPENCODE_RTK_` and `env | grep RTK_TELEMETRY_`.
-2. Inspect plugin logs through OpenCode's app-log surface; the
-   plugin uses `service = "rtk-opencode"` and emits a startup record
-   naming the effective state and disable reason (design RTK Plugin
-   event contract). Resolved log path:
-   `~/.local/share/opencode/log/` (singular `log/`, same convention
-   as session-compaction).
-3. On Shopify hosts, look at the Shopify provider request headers
-   for the active session: the `Shopify-Usage-Tag` JSON array
-   contains `rtk:enabled` or `rtk:disabled` matching the wrapper
-   export.
+2. Inspect `rtk plugin enabled` or the corresponding disabled or error message
+   in the fresh OpenCode process's log. The startup record names the effective
+   state and reason. The plugin sends `service = "rtk-opencode"` in `app.log`,
+   but OpenCode 1.19.0's text logs identify it by message. Look under
+   `$XDG_DATA_HOME/opencode/log/`, or `~/.local/share/opencode/log/` by default.
 
 ## Measurement workflow
 
@@ -111,26 +108,28 @@ verifier with the wrapper env contract, and brackets a Bash-heavy
 OpenCode session with `opencode-cost-report` snapshots:
 
 | Subcommand | Purpose |
-|------------|---------|
-| `smoke`    | Verify RTK binary, plugin file, metadata, telemetry env, and effective-state contract are live. Fails with named labels if the host isn't switched. |
+| --- | --- |
+| `smoke` | Check the binary, plugin file, metadata, and environment contract. This does not exercise OpenCode's plugin loader. |
 | `baseline` | Run `opencode-cost-report --format json`, persist the report path + session-DB mtime/size under `$XDG_STATE_HOME/rtk-opencode-validate/`. |
-| `compare`  | Re-run the cost report. Diff `.globalTotals.cost.toolOutputsByTool.bash` (cached + uncached) against the baseline. Re-snapshot the session DB and surface mtime/size drift. |
+| `compare` | Re-run the cost report. Diff `.globalTotals.cost.toolOutputsByTool.bash` (cached + uncached) against the baseline. Re-snapshot the session DB and surface mtime/size drift. |
 
 The full operator runbook for a fresh measurement cycle:
 
-```
+```bash
 darwin-rebuild switch --flake .#<host>
 # restart OpenCode
 nix run .#rtk-opencode-validate -- smoke
+# confirm the rtk plugin enabled startup record in the new process
 nix run .#rtk-opencode-validate -- baseline
 # run a Bash-heavy OpenCode session with RTK enabled (default)
 nix run .#rtk-opencode-validate -- compare
 ```
 
-Optional contrast pass: relaunch OpenCode with `OPENCODE_RTK=0`,
-re-run the Bash-heavy session, and repeat `compare`. The delta
-between the enabled and disabled runs is the operator-visible
-Bash-only savings (requirement 6.8, design Testing Strategy).
+For an enabled/disabled contrast, save the enabled run's `compare` result.
+Relaunch with `OPENCODE_RTK=0`, take a new `baseline`, and repeat the matched
+Bash-heavy workload before running `compare` again. Compare the two interval
+deltas. The validator reads cumulative totals, so keep unrelated OpenCode
+activity out of both measurement windows.
 
 ### What the cost-report fields mean
 
@@ -142,19 +141,18 @@ Per-tool dollar attribution lives at
 
 The per-session field
 `.sessions[].cost.toolOutputsByTool` is a JS `Map` that
-serializes empty (`scripts/opencode-cost-report.js:2581`); do
-not key off it. Tool name keys are lowercase (`bash`, `edit`,
-`read`, etc.).
+serializes empty in the [cost reporter](../../flakes/opencode/scripts/opencode-cost-report.js).
+Tool name keys are lowercase (`bash`, `edit`, `read`, etc.).
 
 ## Rollback
 
 Three rollback shapes, smallest first:
 
-| Scope                        | Action |
-|------------------------------|--------|
-| One launch                   | `OPENCODE_RTK=0 opencode …` |
-| Host default                 | Set `programs.opencode-rtk.defaultEnabled = false` and rebuild. |
-| Full removal                 | Set `programs.opencode-rtk.enable = false` and rebuild. |
+| Scope | Action |
+| --- | --- |
+| One launch | `OPENCODE_RTK=0 opencode …` |
+| Host default | Set `programs.opencode-rtk.defaultEnabled = false` and rebuild. |
+| Full removal | Set `programs.opencode-rtk.enable = false` and rebuild. |
 
 After any rebuild scope change, restart OpenCode. No external
 cleanup is required; the module manages all installed files
@@ -171,17 +169,14 @@ never writes the OpenCode session SQLite database, and feature
 logs stay under `~/.local/share/opencode/log/` unless the operator
 configures external sync outside this feature.
 
-## Shopify usage tag
+## Historical Shopify usage tag
 
-The Shopify provider header includes `rtk:enabled` or
-`rtk:disabled` matching `OPENCODE_RTK_EFFECTIVE`. The static
-`rtk:disabled` literal previously hard-coded in
-`configurations/shopify/home-manager/opencode.nix` was replaced by
-`config.programs.opencode-rtk.usageTag`, which renders as
-`{env:OPENCODE_RTK_USAGE_TAG}` and resolves at provider request
-time. A per-launch override flips the usage tag together with the
-plugin behavior, so attribution and routing never disagree
-(requirement 6.6, design State Resolver).
+The Shopify provider header included `rtk:enabled` or `rtk:disabled` matching
+`OPENCODE_RTK_EFFECTIVE`. The static `rtk:disabled` literal in the former host
+configuration was replaced by `config.programs.opencode-rtk.usageTag`
+(`{env:OPENCODE_RTK_USAGE_TAG}`), so overrides kept the provider tag and the
+plugin state aligned. The module retains the option and environment value;
+the old host profile no longer exists in the root flake.
 
 ## See also
 
@@ -193,13 +188,12 @@ plugin behavior, so attribution and routing never disagree
 - `.kiro/specs/rtk-install/design.md` — Components and Interfaces
   (State Resolver, RTK Plugin, Shopify Integration), System Flows,
   Testing Strategy, Security Considerations.
-- `home-manager/common/opencode-rtk.nix` — module options, wrapper
-  resolver, plugin install, metadata render, peer assertion.
-- `home-manager/common/opencode-plugins/rtk.ts` — plugin entry,
-  self-check, Bash/shell rewrite path, structured logs.
-- `scripts/rtk-opencode-smoke-test.nix` — runtime verifier the
-  validator script invokes for the smoke subcommand.
-- `scripts/rtk-opencode-validate.nix` — `nix run .#rtk-opencode-validate`
-  entry point for the Phase B measurement cycle.
+- [RTK module](../../flakes/opencode/modules/opencode-rtk.nix) — wrapper,
+  module options, plugin install, and metadata.
+- [Plugin entry](../../flakes/opencode/modules/opencode-plugins/rtk.ts) —
+  self-check, Bash/shell rewrite, and logging.
+- [Smoke verifier](../../flakes/opencode/scripts/rtk-opencode-smoke-test.nix)
+  and [validator](../../flakes/opencode/scripts/rtk-opencode-validate.nix) —
+  prerequisites and Phase B measurements.
 - `opencode-cost-report` — diagnostic CLI for per-tool dollar
   attribution; from the prior `opencode-cost-diagnosis` spec.

@@ -17,9 +17,8 @@
        `@opencode-ai/plugin` types (provided by opencode itself) and
        built-in runtime APIs.
 
-    2. Declare a single `compact` slash command on
-       `programs.opencode.commands` via HM attrset merge — does not
-       conflict with the Shopify host's existing commands.
+    2. Declare a `compact` command for clients using the command API.
+       The TUI has its own native `/compact` action.
 
     3. Export runtime configuration to the plugin process through
        env vars composed into the opencode wrapper's --run block via
