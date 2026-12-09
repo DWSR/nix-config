@@ -1,0 +1,1941 @@
+{
+  "owner": "mcp",
+  "removedOwners": [
+    {
+      "owner": "omlx",
+      "removedBy": "89cfdc99",
+      "reason": "oMLX area, module, and tests were removed from the repository; zero registered cases remain",
+      "systems": []
+    }
+  ],
+  "rows": [
+    {
+      "owner": "mcp",
+      "sourceKind": "native-check",
+      "runtimeDisposition": "port",
+      "state": "candidate",
+      "baselineCase": {
+        "file": "flakes/mcp/checks/default.nix",
+        "test": "mcp-packages"
+      },
+      "registration": "flakes/mcp/checks/default.nix:mcp-packages",
+      "subject": "flakes/mcp/pkgs/mcp-servers.nix overlay surface",
+      "fixture": "The mcp overlay applied to the area package set plus the expected pname/version/mainProgram table, foreign-dependency checks, and platform gates in flakes/mcp/checks/default.nix.",
+      "gate": "mcp-packages and its package assertions evaluate on all area systems (aarch64-darwin, x86_64-darwin, aarch64-linux); hasGhStack is false only on x86_64-darwin, so gh-stack-mcp package assertions are skipped there while surface, foreign-dependency, and unix platform-gate checks remain.",
+      "expectedOutcome": "pass on aarch64-darwin, x86_64-darwin, and aarch64-linux; gh-stack-mcp version/pname/mainProgram/platform assertions are skipped on x86_64-darwin",
+      "expectedBehavior": "The overlay exposes exactly the 15 declared MCP packages with the declared versions, pnames, and mainPrograms (slack-mcp-server mainProgram null); foreign dependencies obsidian-importer-deps and opencode-cost-diagnosis-deps stay out; gh-stack-mcp keeps the Darwin platform gate and git-mcp-server and mcp-server-time keep the unix platform gate.",
+      "replacement": {
+        "selector": "mcp/packages",
+        "check": "nixtest-packages",
+        "case": "MCP overlay package surface and platform gates"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ]
+    },
+    {
+      "owner": "mcp",
+      "sourceKind": "native-check",
+      "runtimeDisposition": "port",
+      "state": "candidate",
+      "baselineCase": {
+        "file": "flakes/mcp/checks/default.nix",
+        "test": "grep-app-mcp-fixture"
+      },
+      "registration": "flakes/mcp/checks/default.nix:grep-app-mcp-fixture",
+      "subject": "flakes/mcp/modules/mcp.nix home.mcp render via flakes/mcp/tests/mcp-render.nix",
+      "fixture": "The neutral Home Manager fixture with placeholder keychain/token references, area grep-app/ast-grep extraServers, the Linux launchd option shim, and the rendered xdg.configFile.mcpproxy/mcp_config.json parsed at evaluation.",
+      "gate": "grep-app-mcp-fixture evaluates on all area systems (aarch64-darwin, x86_64-darwin, aarch64-linux); on non-Darwin the launchd shim supplies launchd.agents so the shared module evaluates.",
+      "expectedOutcome": "pass on aarch64-darwin, x86_64-darwin, and aarch64-linux",
+      "expectedBehavior": "The rendered home.mcp config declares grep-app with stdio protocol, enabled true, quarantined false, no args, and a command resolving to the area grep-app-mcp binary; github, time, instances-mcp, and git-mcp base servers remain present.",
+      "replacement": {
+        "selector": "mcp/module-render",
+        "check": "nixtest-module-render",
+        "case": "home.mcp renders grep-app from the area binary"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ]
+    },
+    {
+      "owner": "mcp",
+      "sourceKind": "native-check",
+      "runtimeDisposition": "port",
+      "state": "candidate",
+      "baselineCase": {
+        "file": "flakes/mcp/checks/default.nix",
+        "test": "ast-grep-mcp-fixture"
+      },
+      "registration": "flakes/mcp/checks/default.nix:ast-grep-mcp-fixture",
+      "subject": "flakes/mcp/modules/mcp.nix home.mcp render via flakes/mcp/tests/mcp-render.nix",
+      "fixture": "The neutral Home Manager fixture with placeholder keychain/token references, area grep-app/ast-grep extraServers, the Linux launchd option shim, and the rendered xdg.configFile.mcpproxy/mcp_config.json parsed at evaluation.",
+      "gate": "ast-grep-mcp-fixture evaluates on all area systems (aarch64-darwin, x86_64-darwin, aarch64-linux); on non-Darwin the launchd shim supplies launchd.agents so the shared module evaluates.",
+      "expectedOutcome": "pass on aarch64-darwin, x86_64-darwin, and aarch64-linux",
+      "expectedBehavior": "The rendered home.mcp config declares ast-grep with stdio protocol, enabled true, quarantined false, no args, and a command resolving to the area ast-grep-mcp binary; github, time, instances-mcp, and git-mcp base servers remain present.",
+      "replacement": {
+        "selector": "mcp/module-render",
+        "check": "nixtest-module-render",
+        "case": "home.mcp renders ast-grep from the area binary"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ]
+    },
+    {
+      "owner": "mcp",
+      "sourceKind": "native-check",
+      "runtimeDisposition": "port",
+      "state": "candidate",
+      "baselineCase": {
+        "file": "flakes/mcp/checks/default.nix",
+        "test": "mcp-sops-bridge-fixture"
+      },
+      "registration": "flakes/mcp/checks/default.nix:mcp-sops-bridge-fixture",
+      "subject": "flakes/mcp/modules/mcp-sops-bridge.nix",
+      "fixture": "The nix-darwin fixture in flakes/mcp/tests/mcp-sops-bridge.nix with a neutral SOPS file, fixture keychain secret and gh token, a fixture home-manager user, and the area sops-nix input.",
+      "gate": "Registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin, so the check exists only on aarch64-darwin and x86_64-darwin and is absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin; excluded on aarch64-linux (Darwin-only registration)",
+      "expectedBehavior": "The bridge declares sops.secrets mcp-github-token and gh-token from the fixture SOPS file, runs /bin/mcp-secrets-activate for the fixture user in postActivation, and orders that fragment after sops-install-secrets.",
+      "replacement": {
+        "selector": "mcp/sops-bridge",
+        "check": "nixtest-sops-bridge",
+        "case": "SOPS bridge declares fixture secrets and activation ordering"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ]
+    },
+    {
+      "owner": "mcp",
+      "sourceKind": "native-check",
+      "baselineCase": {
+        "file": "flakes/mcp/checks/default.nix",
+        "test": "github-mcp-server"
+      },
+      "registration": "flakes/mcp/checks/default.nix:github-mcp-server",
+      "subject": "flakes/mcp/pkgs/mcp-servers.nix github-mcp-server derivation",
+      "fixture": "The pinned GitHub v1.11.0 Go source plus flakes/mcp/pkgs/github-mcp-server-stacked-prs.patch and the vendored module hash in the overlay.",
+      "gate": "Bare inherit (pkgs) github-mcp-server package output on all three declared area systems; the check adds no assertion or platform predicate.",
+      "expectedOutcome": "pass as a bare package build on aarch64-darwin, x86_64-darwin, and aarch64-linux",
+      "expectedBehavior": "The github-mcp-server package builds from the pinned v1.11.0 source with the stacked-PR patch and vendored module hash; the check asserts no declarative behavior.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "state": "out-of-scope",
+      "reason": "package build artifact, not a declarative module/package assertion or JS/TS Nix contract case",
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ]
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/signer-adapter.test.js",
+        "test": "fixture cleanup invokes state inspection only after ChildProcess close"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-signer.nix and the Git MCP process-control fixture",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged signer/admin/acceptance, fake native sc_auth/ssh-keygen/provider tools, signing scenarios, interceptors, and the Go process-control bundle; run with node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "State inspection runs only after a ChildProcess close event, exactly once; exit, status-field, and error events do not permit inspection.",
+      "reason": "Exercises the packaged Go signer binary, native-provider call sequence, process lifecycle, timeout bounds, and fixture finalization at runtime; Nix only builds the subject."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/signer-adapter.test.js",
+        "test": "fixture cleanup retains a close observed before its later bounded wait"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-signer.nix and the Git MCP process-control fixture",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged signer/admin/acceptance, fake native sc_auth/ssh-keygen/provider tools, signing scenarios, interceptors, and the Go process-control bundle; run with node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "A close observed before the bounded wait is retained and the wait resolves true.",
+      "reason": "Exercises the packaged Go signer binary, native-provider call sequence, process lifecycle, timeout bounds, and fixture finalization at runtime; Nix only builds the subject."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/signer-adapter.test.js",
+        "test": "startup errors retain readiness evidence when fake-agent stderr arrives later"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-signer.nix and the Git MCP process-control fixture",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged signer/admin/acceptance, fake native sc_auth/ssh-keygen/provider tools, signing scenarios, interceptors, and the Go process-control bundle; run with node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "A startup error snapshots its readiness diagnostic and excludes fake-agent stderr that arrives after the failure.",
+      "reason": "Exercises the packaged Go signer binary, native-provider call sequence, process lifecycle, timeout bounds, and fixture finalization at runtime; Nix only builds the subject."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/signer-adapter.test.js",
+        "test": "agent trap withholds readiness until its Go lifecycle release is signaled"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-signer.nix and the Git MCP process-control fixture",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged signer/admin/acceptance, fake native sc_auth/ssh-keygen/provider tools, signing scenarios, interceptors, and the Go process-control bundle; run with node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "The agent trap publishes neither readiness nor its socket before the Go lifecycle release and reports the bounded 5000ms release timeout before closing.",
+      "reason": "Exercises the packaged Go signer binary, native-provider call sequence, process lifecycle, timeout bounds, and fixture finalization at runtime; Nix only builds the subject."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/signer-adapter.test.js",
+        "test": "agent trap readiness survives a missed socket-ready directory event"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-signer.nix and the Git MCP process-control fixture",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged signer/admin/acceptance, fake native sc_auth/ssh-keygen/provider tools, signing scenarios, interceptors, and the Go process-control bundle; run with node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "The readiness poller completes from the ready and ownership files even when the directory event is missed, then closes its watcher.",
+      "reason": "Exercises the packaged Go signer binary, native-provider call sequence, process lifecycle, timeout bounds, and fixture finalization at runtime; Nix only builds the subject."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/signer-adapter.test.js",
+        "test": "packages only the public Go signer and fixed private worker entrypoints"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-signer.nix and the Git MCP process-control fixture",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged signer/admin/acceptance, fake native sc_auth/ssh-keygen/provider tools, signing scenarios, interceptors, and the Go process-control bundle; run with node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "The signer package exposes only bin/git-mcp-secure-enclave-signer and libexec/git-mcp-secure-enclave-signer-worker, both executable; legacy launcher, supervisor, and worker names are absent from bin.",
+      "reason": "Exercises the packaged Go signer binary, native-provider call sequence, process lifecycle, timeout bounds, and fixture finalization at runtime; Nix only builds the subject."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/signer-adapter.test.js",
+        "test": "rejects direct private-worker execution before any fixture native call"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-signer.nix and the Git MCP process-control fixture",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged signer/admin/acceptance, fake native sc_auth/ssh-keygen/provider tools, signing scenarios, interceptors, and the Go process-control bundle; run with node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "Direct private-worker execution fails closed with the one-shot capability diagnostic and records no native fixture calls.",
+      "reason": "Exercises the packaged Go signer binary, native-provider call sequence, process lifecycle, timeout bounds, and fixture finalization at runtime; Nix only builds the subject."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/signer-adapter.test.js",
+        "test": "passes every non-signing form through with native argv, output, environment, and cwd"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-signer.nix and the Git MCP process-control fixture",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged signer/admin/acceptance, fake native sc_auth/ssh-keygen/provider tools, signing scenarios, interceptors, and the Go process-control bundle; run with node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "Five non-signing argv variants (verification markers, -Y=sign, -- end-of-options, find-principals, selector-looking values) match direct ssh-keygen in exit status, stdout, stderr, argv, provider, selector, and cwd.",
+      "reason": "Exercises the packaged Go signer binary, native-provider call sequence, process lifecycle, timeout bounds, and fixture finalization at runtime; Nix only builds the subject."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/signer-adapter.test.js",
+        "test": "routes supported signing forms through the fixed injected provider without fallback"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-signer.nix and the Git MCP process-control fixture",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged signer/admin/acceptance, fake native sc_auth/ssh-keygen/provider tools, signing scenarios, interceptors, and the Go process-control bundle; run with node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "Both -Y sign and -Ysign use the fixed provider sequence sc_auth list, ssh-keygen stub, provider load, ssh-keygen fingerprint, ssh-keygen sign, provider sign; no agent socket or fallback is used.",
+      "reason": "Exercises the packaged Go signer binary, native-provider call sequence, process lifecycle, timeout bounds, and fixture finalization at runtime; Nix only builds the subject."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/signer-adapter.test.js",
+        "test": "fails a public preflight before delegated signing with an actionable non-secret diagnostic"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-signer.nix and the Git MCP process-control fixture",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged signer/admin/acceptance, fake native sc_auth/ssh-keygen/provider tools, signing scenarios, interceptors, and the Go process-control bundle; run with node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "A wrong SSH_SK_PROVIDER fails before delegated signing with restore/retry guidance and no private-key or resident-handle material.",
+      "reason": "Exercises the packaged Go signer binary, native-provider call sequence, process lifecycle, timeout bounds, and fixture finalization at runtime; Nix only builds the subject."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/signer-adapter.test.js",
+        "test": "Git command-scoped Go signing overrides conflicting global values and records a matching SSH signature"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-signer.nix and the Git MCP process-control fixture",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged signer/admin/acceptance, fake native sc_auth/ssh-keygen/provider tools, signing scenarios, interceptors, and the Go process-control bundle; run with node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "Explicit and retry-shaped commits override conflicting global Git config, sign with the configured resident key, log the fixed preflight/signing sequence, and verify under the fixture public key.",
+      "reason": "Exercises the packaged Go signer binary, native-provider call sequence, process lifecycle, timeout bounds, and fixture finalization at runtime; Nix only builds the subject."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/signer-adapter.test.js",
+        "test": "Git explicit and retry-shaped signing rejection attempts fail closed without fallback"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-signer.nix and the Git MCP process-control fixture",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged signer/admin/acceptance, fake native sc_auth/ssh-keygen/provider tools, signing scenarios, interceptors, and the Go process-control bundle; run with node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "Provider rejection fails Git, preserves the staged change and HEAD, emits the native and public recovery diagnostics, and contacts neither fallback nor agent socket.",
+      "reason": "Exercises the packaged Go signer binary, native-provider call sequence, process lifecycle, timeout bounds, and fixture finalization at runtime; Nix only builds the subject."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/signer-adapter.test.js",
+        "test": "agent trap startup rejects unowned or delayed registration and finalizes through Go"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-signer.nix and the Git MCP process-control fixture",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged signer/admin/acceptance, fake native sc_auth/ssh-keygen/provider tools, signing scenarios, interceptors, and the Go process-control bundle; run with node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "The raw-pid-before-ready, delay-ownership-record, synthetic-ownership-record, and recycled-ownership-record modes each fail with their specific diagnostic while Go finalization closes the child and leaves no live owned process.",
+      "reason": "Exercises the packaged Go signer binary, native-provider call sequence, process lifecycle, timeout bounds, and fixture finalization at runtime; Nix only builds the subject."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/signer-adapter.test.js",
+        "test": "Git bounds every fixture-native hang for explicit and retry-shaped signing attempts"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-signer.nix and the Git MCP process-control fixture",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged signer/admin/acceptance, fake native sc_auth/ssh-keygen/provider tools, signing scenarios, interceptors, and the Go process-control bundle; run with node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "Six native hang phases under explicit and retry-shaped commits each fail within the 20-second work deadline (<=22s ceiling), preserve HEAD/staging, log only terminal calls, and leave no owned process behind.",
+      "reason": "Exercises the packaged Go signer binary, native-provider call sequence, process lifecycle, timeout bounds, and fixture finalization at runtime; Nix only builds the subject."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/signer-adapter.test.js",
+        "test": "a failed assertion finalizes a fixture-native worker group through Go process control"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-signer.nix and the Git MCP process-control fixture",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged signer/admin/acceptance, fake native sc_auth/ssh-keygen/provider tools, signing scenarios, interceptors, and the Go process-control bundle; run with node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "A deliberate assertion failure after fixture-native worker startup triggers Go cleanup, child close, zero non-gone owned processes, and root removal only after verification.",
+      "reason": "Exercises the packaged Go signer binary, native-provider call sequence, process lifecycle, timeout bounds, and fixture finalization at runtime; Nix only builds the subject."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/acceptance-client.test.js",
+        "test": "standalone acceptance client emits the git-mcp commit request without OpenCode"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-acceptance.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged acceptance/admin packages plus the fixture mcpproxy and fake git wrappers; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "probe --dry-run emits a git-mcp:git_commit request with the realpath repo, one staged acceptance file, and the expected message, leaves no marker directory, and never references OpenCode.",
+      "reason": "Executes the packaged acceptance client against fixture mcpproxy and filesystem state; runtime CLI/process behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/acceptance-client.test.js",
+        "test": "standalone acceptance client dry-run skips the mcpproxy health check"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-acceptance.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged acceptance/admin packages plus the fixture mcpproxy and fake git wrappers; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "A dry run succeeds even when --health-url points at an unreachable port.",
+      "reason": "Executes the packaged acceptance client against fixture mcpproxy and filesystem state; runtime CLI/process behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/acceptance-client.test.js",
+        "test": "standalone acceptance client rejects an unknown physical state"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-acceptance.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged acceptance/admin packages plus the fixture mcpproxy and fake git wrappers; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "probe --state interactive-agent fails with the invalid probe state diagnostic.",
+      "reason": "Executes the packaged acceptance client against fixture mcpproxy and filesystem state; runtime CLI/process behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/acceptance-client.test.js",
+        "test": "standalone acceptance client refuses a pre-staged index"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-acceptance.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged acceptance/admin packages plus the fixture mcpproxy and fake git wrappers; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "A repository with a pre-staged file is refused with the pre-staged files diagnostic.",
+      "reason": "Executes the packaged acceptance client against fixture mcpproxy and filesystem state; runtime CLI/process behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/acceptance-client.test.js",
+        "test": "standalone acceptance client calls mcpproxy and records public evidence"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-acceptance.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged acceptance/admin packages plus the fixture mcpproxy and fake git wrappers; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "The fixture mcpproxy creates one fake commit and the client records a verified probe with commit, fingerprint, and public evidence under XDG_STATE_HOME.",
+      "reason": "Executes the packaged acceptance client against fixture mcpproxy and filesystem state; runtime CLI/process behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/acceptance-client.test.js",
+        "test": "standalone acceptance client requires all five probes before recording"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-acceptance.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged acceptance/admin packages plus the fixture mcpproxy and fake git wrappers; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "record with only one verified probe fails with the five verified, distinct probe commits requirement.",
+      "reason": "Executes the packaged acceptance client against fixture mcpproxy and filesystem state; runtime CLI/process behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "generated-output policy allows signing-only commands and explicit prohibition guidance"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "The generated-output policy accepts signing-only GitHub commands and explicit prohibition guidance across the allowed-output matrix.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "generated-output policy rejects normalized private, authentication, SSH, and secret-pipeline material"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "The generated-output policy rejects private keys, authentication-key registration, SSH client/agent/server key additions, and SOPS or generic-password material across normalized and coordinated variants.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "doctor and probe reject duplicate CTK rows for the active label before signing"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "doctor and probe exit 1 with the exact duplicate-CTK-row diagnostic, change no marker or identity state, and stop after the first sc_auth list call.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "doctor and probe validate a matching active enrollment without persistent probe data"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "doctor and probe exit 0 with verified/healthy output, leave state and config read-only, clean temporary files, and perform exactly one local sign and verify with the active selector.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "doctor and probe require githubSigningKeyRegistered to be boolean true"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "False, string, and missing githubSigningKeyRegistered marker values fail both commands with the exact marker diagnostic and no native calls.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "diagnosis reports the exact missing active marker and leaves state untouched"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "doctor reports the exact missing active marker path, creates no managed identities or temporary files, and makes no native calls.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "diagnosis rejects an active marker selecting the wrong hash with expected and observed values"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "doctor reports the wrong selected CTK hash with expected and observed values, cleans temporary data, and makes no native calls.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "diagnosis reports a missing state directory, resident stub, or public key by exact path"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "doctor names the missing state directory, resident stub, or public key path for each setup variant and cleans temporary data.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "diagnosis reports public-key, fingerprint, and CTK identity mismatches exactly"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "doctor reports the exact public-key, malformed key, fingerprint, malformed fingerprint, CTK identity, label, stub, selector, and missing-identity diagnostics across all mismatch fixtures.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "diagnosis identifies missing native tools by their fixed paths"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "doctor reports each missing provider, sc_auth, or ssh-keygen fixed path as absent, not executable, or unreadable and cleans temporary data.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "diagnosis refuses duplicate SSH identity rows for the active label"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "doctor exits 1 with the exact duplicate SSH identity diagnostic and does not reach local signing.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "diagnosis reports first-unlock listing failure and provider rejection, cleaning probe data on failure"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "First-unlock listing failure and provider rejection both fail with their diagnostics, preserve state and config, clean temporary data, and leave only the managed stub artifacts.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "bootstraps one CTK identity and atomically installs verified public artifacts"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "bootstrap emits only the public declaration, preserves native stderr, installs files with 0700/0600/0644 modes, creates no marker, refuses pre-registration acceptance, and follows the exact native call sequence.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "bootstraps the requested identity while preserving an unrelated CTK identity"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "bootstrap creates exactly one identity, never deletes the unrelated identity, and exports only the requested selector.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "accepts macOS ISO CTK validity dates during bootstrap"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "Raw CTK rows with macOS ISO validity dates parse and bootstrap succeeds with the expected declaration and identity directory.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "rejects unsafe CTK identity-set transitions before resident export"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "No-new, multiple-new, removed, relabeled, wrong-protection, wrong-key-type, and wrong-label transitions fail with their diagnostics and orphan hashes before any ssh-keygen call.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "reports a created orphan and leaves no partial state when atomic bootstrap installation fails"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "A forced mv failure reports the orphan hash, emits no declaration, installs no managed state, and verifies only after one local verification.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "stages additive rotation as a distinct unregistered candidate without changing the active enrollment"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "rotate emits the candidate declaration, leaves the active marker/config/identity/acceptance untouched, installs candidate artifacts with expected modes, and uses only the candidate selector.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "rotation preserves the active enrollment when candidate creation or verification fails"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "Candidate creation and verification failures emit no replacement declaration, report the orphan where applicable, preserve state/config, and install no candidate artifacts.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "rotation atomic-install failure cleans staging and preserves the complete active enrollment"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "A forced rotation mv failure reports the orphan, removes staging, preserves the active state/config, and leaves the created candidate visible for explicit cleanup.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "decommission refuses the identity selected by the active marker before native deletion"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "decommission refuses the active target before native calls and preserves state, config, and temporary data.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "decommission removes only an exact inactive identity with an absent or replacement marker"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "With an absent or replacement marker, decommission removes only the target identity and acceptance record, preserves the replacement, prints GitHub/platform guidance, and performs one exact delete without delete-all.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "decommission rejects malformed or mismatched hash/fingerprint confirmation without state changes"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "Malformed hash, malformed fingerprint, and observed fingerprint mismatch each fail with the confirmation diagnostic and no native deletion.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "decommission preserves valid local state when exact native deletion fails"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "A failing exact CTK deletion reports the failure, preserves local state and config, and performs one delete call.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "decommission refuses absent, non-directory, or symlinked acceptance state before native deletion"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "Absent, file, and symlinked managed acceptance directories are refused with their diagnostics before native deletion and preserve identity state.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "decommission rejects duplicate SHA1 label mapping before SSH lookup and preserves state"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "Duplicate SHA1 label mapping fails with the exact diagnostic before SSH lookup or deletion and preserves identity and acceptance state.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "decommission reports an absent target with bootstrap and recovery guidance"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "An absent CTK target fails with the absent-hash, recover-stub, and bootstrap guidance and performs no deletion.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "refuses active, symlinked, or non-empty managed state before creating a CTK identity"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "Active-marker, symlinked-state, and non-empty-identities setups are refused before any native call and preserve exact bytes, modes, and symlink targets.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "reports the created orphan and installs nothing when local verification fails"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "A provider failure during bootstrap reports the created orphan, emits no declaration, installs no state or marker, and skips local verification.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "recovers only the matching resident stub for the active hash and exact selector"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "recover-stub restores the matching stub and public key with expected modes, preserves the marker, exports and signs once with the active selector, and verifies once.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "recover-stub preserves valid state on missing, ambiguous, and failed recovery"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "Ten missing, duplicate, mismatch, ambiguous, failed-export, public-key, provider, and verification cases fail with their diagnostics, preserve state/config, and bound resident exports accordingly.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "restores exact prior state when atomic recovery installation fails"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "A forced mv failure rolls back to the exact prior state, leaves no staging or backup directory, and cleans temporary data.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "retains the valid backup when installation and rollback renames both fail"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "A double rename failure retains one exact recovery backup with precise restore guidance, preserves config and acceptance, and cleans staging.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "recover-stub refuses a requested hash that differs from the active marker"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "A requested hash differing from the active marker fails with the marker-selection diagnostic, preserves state/config, and makes no native calls.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "selects the export matching the independently listed CTK SSH fingerprint"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "bootstrap fingerprints all exported candidates, installs only the export matching the independently listed CTK SSH fingerprint, and signs with that stub.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "rejects zero, mismatched, or ambiguous resident-public-key matches and preserves the orphan diagnostic"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "Zero, mismatched, and ambiguous resident-public-key scenarios fail with their diagnostics plus orphan hash, install nothing, and create no marker.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "reports a known or unknown orphan when post-create CTK state cannot be confirmed"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "Post-create listing failure and malformed identity report a known or unknown CTK orphan with recovery guidance, perform one create, and skip ssh-keygen.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "refuses a requested label that already existed before CTK creation"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "A requested label present before bootstrap is refused with the existing-label diagnostic before any create or ssh-keygen call.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "records complete acceptance evidence only after verifying every signed commit"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "Five distinct signed commits are verified with find-principals/verify pairs, the exact public record is installed with 0600 mode, no signing occurs, and revalidation atomically replaces evidence.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "rejects duplicate acceptance commit references before verification and preserves prior evidence"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "Duplicate acceptance commit references fail with the duplicate/distinct diagnostic before native verification and preserve prior evidence.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "rejects every incomplete acceptance command and requires explicit GitHub verification"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "Each missing acceptance flag and the missing --github-verified attestation fail with usage/attestation diagnostics while preserving prior evidence.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "rejects missing state commits and inactive or mismatched active enrollment while preserving prior evidence"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "A missing commit for each state, an inactive hash, and an unregistered active enrollment fail with their diagnostics while preserving prior evidence.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "rejects unsigned and active-key-mismatched commits"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "An unsigned locked commit and an active-key-mismatched sleep commit fail with verification diagnostics while preserving prior evidence.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/admin-contract.test.js",
+        "test": "preserves prior acceptance evidence when atomic replacement fails and leaves no staging artifact"
+      },
+      "subject": "flakes/mcp/scripts/git-mcp-secure-enclave-admin.nix",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix: packaged admin variants (default, rename-failure, acceptance-failure, missing native tools), signing scenarios, and the Go process-control bundle; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "A forced acceptance replacement failure preserves prior evidence and leaves no staging artifact.",
+      "reason": "Executes the packaged admin CLI against fixture CTK identity state, filesystem mutations, and generated-output policy; runtime CLI behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/upstream-isolation.test.js",
+        "test": "fixture finalization removes temporary state without replacing the primary failure"
+      },
+      "subject": "flakes/mcp packages git-mcp-server, mcpproxy-go, git-mcp-secure-enclave-signer, and the Go process-control fixture",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix plus transient mcpproxy config/data directories, recording-exec wrappers, a sibling MCP upstream, and Go ownership records; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "Finalization attaches cleanup errors to the primary failure, still removes the temporary root, and rethrows the original error.",
+      "reason": "Exercises packaged mcpproxy, git-mcp-server, signer, and sibling processes over loopback with Go ownership records; runtime protocol/process behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/upstream-isolation.test.js",
+        "test": "Go fixture cleanup refuses foreign and stale ownership records before signaling"
+      },
+      "subject": "flakes/mcp packages git-mcp-server, mcpproxy-go, git-mcp-secure-enclave-signer, and the Go process-control fixture",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix plus transient mcpproxy config/data directories, recording-exec wrappers, a sibling MCP upstream, and Go ownership records; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "A foreign session token and a stale start-identity record are both refused; the owned worker remains live until the correct token cleans it up.",
+      "reason": "Exercises packaged mcpproxy, git-mcp-server, signer, and sibling processes over loopback with Go ownership records; runtime protocol/process behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/upstream-isolation.test.js",
+        "test": "recording exec converts a signaled wrapped child into a normal nonzero exit"
+      },
+      "subject": "flakes/mcp packages git-mcp-server, mcpproxy-go, git-mcp-secure-enclave-signer, and the Go process-control fixture",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix plus transient mcpproxy config/data directories, recording-exec wrappers, a sibling MCP upstream, and Go ownership records; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "With GIT_MCP_CHECK_RUNTIME=1, a signaled wrapped child makes the wrapper exit 128+SIGTERM rather than forwarding the signal, and no wrapper or child process remains.",
+      "reason": "Exercises packaged mcpproxy, git-mcp-server, signer, and sibling processes over loopback with Go ownership records; runtime protocol/process behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/upstream-isolation.test.js",
+        "test": "early-failure finalization reaps a separately grouped signer/native worker"
+      },
+      "subject": "flakes/mcp packages git-mcp-server, mcpproxy-go, git-mcp-secure-enclave-signer, and the Go process-control fixture",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix plus transient mcpproxy config/data directories, recording-exec wrappers, a sibling MCP upstream, and Go ownership records; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "With GIT_MCP_CHECK_RUNTIME=1, early task-body failure finalizes the captured signer/native worker group and leaves no non-gone owned process.",
+      "reason": "Exercises packaged mcpproxy, git-mcp-server, signer, and sibling processes over loopback with Go ownership records; runtime protocol/process behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/upstream-isolation.test.js",
+        "test": "failed Git signing leaves mcpproxy and an independent sibling upstream available"
+      },
+      "subject": "flakes/mcp packages git-mcp-server, mcpproxy-go, git-mcp-secure-enclave-signer, and the Go process-control fixture",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt by flakes/mcp/tests/git-mcp/fixture-env.nix plus transient mcpproxy config/data directories, recording-exec wrappers, a sibling MCP upstream, and Go ownership records; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "With GIT_MCP_CHECK_RUNTIME=1, a rejected Git commit leaves HEAD/staging intact, preserves mcpproxy and sibling process identities, keeps the proxy healthy, and lets the sibling tool answer with no signing environment.",
+      "reason": "Exercises packaged mcpproxy, git-mcp-server, signer, and sibling processes over loopback with Go ownership records; runtime protocol/process behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/fixtures/signing-tools.test.js",
+        "test": "exports a Go process-control fixture with validated group cleanup"
+      },
+      "subject": "flakes/mcp/tests/git-mcp/fixtures/signing-tools.nix fixture bundle",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt fixture bundle with fake sc_auth/ssh-keygen/provider, agent socket trap and fallback interceptors, worker groups, and the Go process-control CLI; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "The exported Go process-control fixture preserves identity/session/group inspection, restricts lifecycle roles to agent-socket-trap-lifecycle, refuses foreign tokens and stale identities, and cleans the owned worker.",
+      "reason": "Spawns the Go process-control fixture and fake native tools and inspects call logs, hang handling, and cleanup; fixture runtime behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/fixtures/signing-tools.test.js",
+        "test": "fixture process control leaves no legacy C or JavaScript ownership helper"
+      },
+      "subject": "flakes/mcp/tests/git-mcp/fixtures/signing-tools.nix fixture bundle",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt fixture bundle with fake sc_auth/ssh-keygen/provider, agent socket trap and fallback interceptors, worker groups, and the Go process-control CLI; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "The legacy process-identity C source and process-ownership JavaScript helper are absent.",
+      "reason": "Spawns the Go process-control fixture and fake native tools and inspects call logs, hang handling, and cleanup; fixture runtime behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/fixtures/signing-tools.test.js",
+        "test": "waits for complete process-tree records after the file is created"
+      },
+      "subject": "flakes/mcp/tests/git-mcp/fixtures/signing-tools.nix fixture bundle",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt fixture bundle with fake sc_auth/ssh-keygen/provider, agent socket trap and fallback interceptors, worker groups, and the Go process-control CLI; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "The process-tree wait resolves the complete PID list after the file appears.",
+      "reason": "Spawns the Go process-control fixture and fake native tools and inspects call logs, hang handling, and cleanup; fixture runtime behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/fixtures/signing-tools.test.js",
+        "test": "raw process inspection waits for the child lifecycle"
+      },
+      "subject": "flakes/mcp/tests/git-mcp/fixtures/signing-tools.nix fixture bundle",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt fixture bundle with fake sc_auth/ssh-keygen/provider, agent socket trap and fallback interceptors, worker groups, and the Go process-control CLI; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "Raw PID inspection is deferred until the tracked child exits and closes.",
+      "reason": "Spawns the Go process-control fixture and fake native tools and inspects call logs, hang handling, and cleanup; fixture runtime behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/fixtures/signing-tools.test.js",
+        "test": "terminateHungFixture waits for a complete attested worker group before cleanup"
+      },
+      "subject": "flakes/mcp/tests/git-mcp/fixtures/signing-tools.nix fixture bundle",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt fixture bundle with fake sc_auth/ssh-keygen/provider, agent socket trap and fallback interceptors, worker groups, and the Go process-control CLI; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "A hanging native invocation publishes one complete worker-group manifest with member identity fields before cleanup, and the harness result records SIGKILL, gone PIDs, and no native result.",
+      "reason": "Spawns the Go process-control fixture and fake native tools and inspects call logs, hang handling, and cleanup; fixture runtime behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/fixtures/signing-tools.test.js",
+        "test": "hang fixtures do not enter their hang before Go publishes worker-group readiness"
+      },
+      "subject": "flakes/mcp/tests/git-mcp/fixtures/signing-tools.nix fixture bundle",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt fixture bundle with fake sc_auth/ssh-keygen/provider, agent socket trap and fallback interceptors, worker groups, and the Go process-control CLI; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "Fixture processes remain out of their hang until Go publishes worker-group readiness, then both enter it.",
+      "reason": "Spawns the Go process-control fixture and fake native tools and inspects call logs, hang handling, and cleanup; fixture runtime behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/fixtures/signing-tools.test.js",
+        "test": "terminateHungFixture observes a child that exits before group cleanup"
+      },
+      "subject": "flakes/mcp/tests/git-mcp/fixtures/signing-tools.nix fixture bundle",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt fixture bundle with fake sc_auth/ssh-keygen/provider, agent socket trap and fallback interceptors, worker groups, and the Go process-control CLI; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "A child that exits before worker-group cleanup still yields exit/close lifecycle evidence and harness results without a native result claim.",
+      "reason": "Spawns the Go process-control fixture and fake native tools and inspects call logs, hang handling, and cleanup; fixture runtime behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/fixtures/signing-tools.test.js",
+        "test": "raw identity deletion preserves every unrelated SHA1 and SSH listing row"
+      },
+      "subject": "flakes/mcp/tests/git-mcp/fixtures/signing-tools.nix fixture bundle",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt fixture bundle with fake sc_auth/ssh-keygen/provider, agent socket trap and fallback interceptors, worker groups, and the Go process-control CLI; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "Exact CTK deletion preserves unrelated SHA1 and SSH listing rows byte-for-byte across raw and structured SSH listing sources; an ambiguous deleted label is refused.",
+      "reason": "Spawns the Go process-control fixture and fake native tools and inspects call logs, hang handling, and cleanup; fixture runtime behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/fixtures/signing-tools.test.js",
+        "test": "signing fixtures expose isolated native scenarios and inspectable calls"
+      },
+      "subject": "flakes/mcp/tests/git-mcp/fixtures/signing-tools.nix fixture bundle",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt fixture bundle with fake sc_auth/ssh-keygen/provider, agent socket trap and fallback interceptors, worker groups, and the Go process-control CLI; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "All 32 fixture scenarios, native/interceptor paths, probes, raw tables, export counts, identity creation/deletion, provider failure, and hang-phase executions are inspectable and logged.",
+      "reason": "Spawns the Go process-control fixture and fake native tools and inspects call logs, hang handling, and cleanup; fixture runtime behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/fixtures/signing-tools.test.js",
+        "test": "agent and fallback interceptors record only controlled fixture attempts"
+      },
+      "subject": "flakes/mcp/tests/git-mcp/fixtures/signing-tools.nix fixture bundle",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt fixture bundle with fake sc_auth/ssh-keygen/provider, agent socket trap and fallback interceptors, worker groups, and the Go process-control CLI; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "The agent trap releases readiness/socket only after Go lifecycle signaling and records one agent attempt; the fallback records one invocation and exits 97.",
+      "reason": "Spawns the Go process-control fixture and fake native tools and inspects call logs, hang handling, and cleanup; fixture runtime behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/fixtures/signing-tools.test.js",
+        "test": "role-qualified lifecycle cleanup isolates stale agent startup records"
+      },
+      "subject": "flakes/mcp/tests/git-mcp/fixtures/signing-tools.nix fixture bundle",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt fixture bundle with fake sc_auth/ssh-keygen/provider, agent socket trap and fallback interceptors, worker groups, and the Go process-control CLI; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "Synthetic and recycled ownership modes keep the stale ordinary agent-socket-trap record while role-qualified cleanup removes only the lifecycle record.",
+      "reason": "Spawns the Go process-control fixture and fake native tools and inspects call logs, hang handling, and cleanup; fixture runtime behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:git-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/git-mcp/fixtures/signing-tools.test.js",
+        "test": "fake signing binds the stub, public key, and allowed-signers artifact"
+      },
+      "subject": "flakes/mcp/tests/git-mcp/fixtures/signing-tools.nix fixture bundle",
+      "fixture": "GIT_MCP_FIXTURE_ENV_FILE prebuilt fixture bundle with fake sc_auth/ssh-keygen/provider, agent socket trap and fallback interceptors, worker groups, and the Go process-control CLI; node --test inside git-mcp-fixture.",
+      "gate": "git-mcp-fixture is registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin with GIT_MCP_CHECK_RUNTIME=1; available on aarch64-darwin and x86_64-darwin, absent on aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin",
+      "expectedBehavior": "Fixture signing binds the stub and public key, verification uses the exact allowed-signers line, and a mismatched derived public key fails with status 45.",
+      "reason": "Spawns the Go process-control fixture and fake native tools and inspects call logs, hang handling, and cleanup; fixture runtime behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:gh-stack-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/gh-stack-mcp/proxy-contract.test.js",
+        "test": "the MCP area Darwin check runs vendored Go contracts across all packages"
+      },
+      "subject": "flakes/mcp/pkgs/gh-stack-mcp, flakes/mcp/pkgs/mcp-servers.nix mcpproxy-go, and the vendored gh-stack-mcp Go tests",
+      "fixture": "GH_STACK_MCP_PACKAGE_PATH and MCPPROXY_PACKAGE_PATH prebuilt packages plus generated MCP upstream fixtures, transient proxy config/data directories, and the vendored gh-stack Go module tree; node --test inside gh-stack-mcp-fixture.",
+      "gate": "gh-stack-mcp-fixture is registered only when system == \"aarch64-darwin\"; gh-stack-mcp is Darwin-only and resolves through nixpkgs-unstable, which dropped x86_64-darwin; excluded on x86_64-darwin and aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin",
+      "expectedBehavior": "The gh-stack fixture check source pins aarch64-darwin, the package goModules vendor tree, Go 1.26, offline go test -mod=vendor ./..., and the production gh-stack-mcp dependency.",
+      "reason": "Asserts the source text of the gh-stack runtime fixture check (Darwin gate, vendored Go modules, Go 1.26); a guard for the retained runtime suite, not a module/package contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:gh-stack-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/gh-stack-mcp/proxy-contract.test.js",
+        "test": "mcpproxy routes Stack view through write and every mutation through destructive"
+      },
+      "subject": "flakes/mcp/pkgs/gh-stack-mcp, flakes/mcp/pkgs/mcp-servers.nix mcpproxy-go, and the vendored gh-stack-mcp Go tests",
+      "fixture": "GH_STACK_MCP_PACKAGE_PATH and MCPPROXY_PACKAGE_PATH prebuilt packages plus generated MCP upstream fixtures, transient proxy config/data directories, and the vendored gh-stack Go module tree; node --test inside gh-stack-mcp-fixture.",
+      "gate": "gh-stack-mcp-fixture is registered only when system == \"aarch64-darwin\"; gh-stack-mcp is Darwin-only and resolves through nixpkgs-unstable, which dropped x86_64-darwin; excluded on x86_64-darwin and aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin",
+      "expectedBehavior": "mcpproxy discovers all ten Stack tools, routes stack_view through call_tool_write with non-read-only/non-destructive annotations, routes every mutation through call_tool_destructive, and rejects each tool on an invalid worktree before invoking gh-stack.",
+      "reason": "Exercises packaged gh-stack-mcp and mcpproxy runtime routing, annotation, failure, and deadline behavior; runtime protocol behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:gh-stack-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/gh-stack-mcp/proxy-contract.test.js",
+        "test": "a missing Stack upstream reports its failure without blocking an unrelated upstream"
+      },
+      "subject": "flakes/mcp/pkgs/gh-stack-mcp, flakes/mcp/pkgs/mcp-servers.nix mcpproxy-go, and the vendored gh-stack-mcp Go tests",
+      "fixture": "GH_STACK_MCP_PACKAGE_PATH and MCPPROXY_PACKAGE_PATH prebuilt packages plus generated MCP upstream fixtures, transient proxy config/data directories, and the vendored gh-stack Go module tree; node --test inside gh-stack-mcp-fixture.",
+      "gate": "gh-stack-mcp-fixture is registered only when system == \"aarch64-darwin\"; gh-stack-mcp is Darwin-only and resolves through nixpkgs-unstable, which dropped x86_64-darwin; excluded on x86_64-darwin and aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin",
+      "expectedBehavior": "A missing gh-stack-mcp upstream reports its startup failure while the unrelated fixture stays indexed, readable, and callable.",
+      "reason": "Exercises packaged gh-stack-mcp and mcpproxy runtime routing, annotation, failure, and deadline behavior; runtime protocol behavior, not a Nix contract."
+    },
+    {
+      "owner": "mcp",
+      "registration": "flakes/mcp/checks/default.nix:gh-stack-mcp-fixture",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "retained",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/gh-stack-mcp/proxy-contract.test.js",
+        "test": "a shortened nested deadline bounds Stack calls while unrelated tools remain callable"
+      },
+      "subject": "flakes/mcp/pkgs/gh-stack-mcp, flakes/mcp/pkgs/mcp-servers.nix mcpproxy-go, and the vendored gh-stack-mcp Go tests",
+      "fixture": "GH_STACK_MCP_PACKAGE_PATH and MCPPROXY_PACKAGE_PATH prebuilt packages plus generated MCP upstream fixtures, transient proxy config/data directories, and the vendored gh-stack Go module tree; node --test inside gh-stack-mcp-fixture.",
+      "gate": "gh-stack-mcp-fixture is registered only when system == \"aarch64-darwin\"; gh-stack-mcp is Darwin-only and resolves through nixpkgs-unstable, which dropped x86_64-darwin; excluded on x86_64-darwin and aarch64-linux.",
+      "expectedOutcome": "pass on aarch64-darwin",
+      "expectedBehavior": "A 2s nested call deadline returns a timeout error for the delayed Stack tool while the unrelated fixture remains callable.",
+      "reason": "Exercises packaged gh-stack-mcp and mcpproxy runtime routing, annotation, failure, and deadline behavior; runtime protocol behavior, not a Nix contract."
+    }
+  ]
+}

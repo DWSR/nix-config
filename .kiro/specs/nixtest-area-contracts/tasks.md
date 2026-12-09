@@ -25,7 +25,7 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 5.1_
   - _Boundary: AgentMemory and Pi census_
 
-- [ ] 1.4 (P) Inventory MCP and oMLX area suites
+- [x] 1.4 (P) Inventory MCP and oMLX area suites
   - Separate module and rendered-service declarations from packaged signer/proxy execution and service runtime behavior.
   - Record fixture subjects, expected diagnostics, and supported systems.
   - **Observable completion:** both owner coverage files classify all registered cases and their existing runtime gates.
