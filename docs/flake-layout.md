@@ -38,7 +38,7 @@ nix flake check --no-build 'path:.'
 | `agentmemory` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder) | `agentmemory-importer-fixture`, `agentmemory-module-fixture`, `agentmemory-package-fixture` | `nix build --no-link 'path:.?dir=flakes/agentmemory#checks.<system>.<check>'` |
 | `builders` | `aarch64-darwin` (builder roles route to Linux; the positive Lima cases stay on change triggers); `aarch64-linux` | `builder-roles-fixture`, `lima-vm-fixture`, `nixtest-builder-roles`, `nixtest-lima-vm` | `nix build --no-link 'path:.?dir=flakes/builders#checks.<system>.<check>'` |
 | `fabro` | `aarch64-darwin` (standalone row omitted by the area execution policy; root selectors cover only the legacy composed Darwin suites, and `nixtest-fabro-service` Darwin routing is deferred to `nixtest-ci-cutover`); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `fabro-service`, `fabro-tailscale-reconcile`, `nixtest-fabro-service` | `nix build --no-link 'path:.?dir=flakes/fabro#checks.<system>.<check>'` |
-| `fabro-vm` | `aarch64-darwin` (standalone row omitted by the area execution policy; root guest and sandbox selectors cover the real Darwin guest); `aarch64-linux` (the iii engine publishes no x86 artifacts) | `boot-image-fixture`, `fabro-service-fixture`, `iii-packages`, `sandbox-loader-fixture`, `sandbox-pin-fixture`, `sandbox-rules-fixture` | `nix build --no-link 'path:.?dir=flakes/fabro-vm#checks.<system>.<check>'` |
+| `fabro-vm` | `aarch64-darwin` (standalone row omitted by the area execution policy; root guest and sandbox selectors cover the real Darwin guest); `aarch64-linux` (the iii engine publishes no x86 artifacts) | `boot-image-fixture`, `fabro-service-fixture`, `iii-packages`, `nixtest-sandbox-loader`, `nixtest-sandbox-pin`, `nixtest-sandbox-rules`, `sandbox-loader-fixture`, `sandbox-pin-fixture`, `sandbox-rules-fixture` | `nix build --no-link 'path:.?dir=flakes/fabro-vm#checks.<system>.<check>'` |
 | `fly` | `aarch64-linux` | `fly-app-consumer`, `fly-app-image`, `fly-app-module` | `nix build --no-link 'path:.?dir=flakes/fly#checks.<system>.<check>'` |
 | `home-base` | `aarch64-darwin` (standalone row omitted by the area execution policy; root clone-isolation host and personal Tailscale selectors cover the personal-host wiring); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `git-cache-clone`, `git-cache-clone-package`, `git-clone-isolation`, `git-clone-isolation-package`, `nixtest-tailscale-serve`, `shell-render`, `tailscale-serve-render` | `nix build --no-link 'path:.?dir=flakes/home-base#checks.<system>.<check>'` |
 | `litellm` | `aarch64-darwin` (standalone row omitted by the area execution policy; root routing, affinity, and service selectors cover the composed Darwin service); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `litellm-affinity-bridge-fixture`, `litellm-catalog-fixture`, `litellm-gateway-fixture`, `litellm-home-manager-fixture`, `litellm-package-provenance` (the home-manager fixture is omitted on x86_64-darwin and the provenance check is Linux-only) | `nix build --no-link 'path:.?dir=flakes/litellm#checks.<system>.<check>'` |
@@ -92,6 +92,17 @@ the actual `fabro-vm` guest subject) and `fabro-sandbox-pinned` (root
 `packages.aarch64-linux.fabro-sandbox-{image,image-digest,smoke,verify}`
 selectors; the four selectors and the fixture checks use the area's shared
 artifact constructors.
+
+The area also owns the migrating Nixtest contracts over the same synthetic
+subjects: `nixtest-sandbox-rules` asserts the neutral NixOS subject's units,
+mounts, image tree, artifact constructors, and prewarm binding;
+`nixtest-sandbox-loader` asserts the script sources, guest install block, and
+archive/digest binding; and `nixtest-sandbox-pin` asserts the pure lock-edge
+resolution, wrapper identity, prewarm walk, and manifest. The owner-scoped
+`nixtest-eval-sandbox-pin` app evaluates the fixed wrapper negative locks
+outside the sandbox so their named messages stay observable. The synthetic
+area subjects never import root; the real-guest `fabro-sandbox-tests`,
+`fabro-sandbox-pinned`, and verify process suite remain the root runtime gate.
 
 ## CI planning
 
@@ -252,12 +263,13 @@ the legacy composed Darwin checks, `nixtest-fabro-service` Darwin routing is
 deferred to `nixtest-ci-cutover`, and the `aarch64-linux` area row runs all
 three suites natively.
 
-The Fabro VM area keeps its Darwin declaration and all six checks, but the
+The Fabro VM area keeps its Darwin declaration and all nine checks, but the
 policy omits its standalone Darwin row because root `fabro-vm-guest-eval`
 compares the real guest to the Mac host's Lima mount tags, root
 `fabro-sandbox-pinned` and `fabro-sandbox-tests` cover the sandbox integration,
 root `iii-packages` covers the Darwin metadata, and the `aarch64-linux` area row
-runs all six fixtures natively.
+runs all nine checks natively. Darwin routing for the three `nixtest-sandbox-*`
+checks is deferred to `nixtest-ci-cutover`.
 
 The LiteLLM area keeps its Darwin declaration and checks, but the policy omits
 its standalone Darwin row because root `litellm-routing`,
@@ -353,7 +365,8 @@ edit therefore runs no desktop Darwin row.
   `.github/ci-area-policy.json`; root `fabro-vm-guest-eval`,
   `fabro-sandbox-pinned`, `fabro-sandbox-tests`, and `iii-packages` cover the
   real Darwin guest and sandbox integration, and the `aarch64-linux` area row
-  runs all six fixtures natively.
+  runs all nine checks natively; the `nixtest-sandbox-*` Darwin routing is
+  deferred to `nixtest-ci-cutover`.
 - `litellm`'s standalone `aarch64-darwin` row is omitted by
   `.github/ci-area-policy.json`; root `litellm-routing`,
   `litellm-affinity-bridge`, and `litellm-service` cover the composed Darwin

@@ -228,6 +228,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
       inputs.packages.follows = "area-packages";
+      inputs.nixtest.follows = "nixtest";
     };
 
     # OpenCode area (spec flake-repository-layout, tasks 34-36): the

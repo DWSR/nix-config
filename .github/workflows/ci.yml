@@ -439,6 +439,9 @@ jobs:
               "boot-image-fixture",
               "fabro-service-fixture",
               "iii-packages",
+              "nixtest-sandbox-loader",
+              "nixtest-sandbox-pin",
+              "nixtest-sandbox-rules",
               "sandbox-loader-fixture",
               "sandbox-pin-fixture",
               "sandbox-rules-fixture"
@@ -447,6 +450,9 @@ jobs:
               "boot-image-fixture",
               "fabro-service-fixture",
               "iii-packages",
+              "nixtest-sandbox-loader",
+              "nixtest-sandbox-pin",
+              "nixtest-sandbox-rules",
               "sandbox-loader-fixture",
               "sandbox-pin-fixture",
               "sandbox-rules-fixture"
@@ -838,6 +844,18 @@ jobs:
             nix build --no-link "path:.?dir=flakes/${AREA}#checks.${SYSTEM}.${check}"
             echo "::endgroup::"
           done
+
+      # The sandboxed checks cannot observe the evaluator diagnostic, so the
+      # fabro-vm row also runs the owner-scoped pinned-wrapper companion app on
+      # its native runner. The three expected lock-edge diagnostics are one
+      # complete pilot run; a nonzero app exit fails the lane and is never
+      # masked. (The reviewed policy omits the Darwin fabro-vm row, so the app
+      # runs on the native aarch64-linux row.)
+      - name: Run the fabro-vm evaluator app
+        if: matrix.area == 'fabro-vm'
+        run: |
+          set -euo pipefail
+          nix run 'path:.?dir=flakes/fabro-vm#nixtest-eval-sandbox-pin' -- --output "$RUNNER_TEMP/nixtest-eval-sandbox-pin.json"
 
       # The sandboxed check cannot observe the evaluator diagnostic, so the
       # Home Base row also runs the owner-scoped companion app on its native
