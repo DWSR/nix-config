@@ -104,7 +104,7 @@
   - _Boundary: Pi area_
   - _Depends: 1.3_
 
-- [ ] 2.8 (P) Migrate MCP area module and package contracts
+- [x] 2.8 (P) Migrate MCP area module and package contracts
   - Port Nix module configuration and declarative package contracts from the area fixture.
   - Retain proxy, signer, and packaged-tool execution behavior and their fixtures.
   - **Observable completion:** migrated MCP cases run in a focused area selector and the existing signer/proxy runtime gates remain executable.

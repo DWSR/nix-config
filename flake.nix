@@ -131,6 +131,7 @@
       inputs.nix-darwin.follows = "darwin";
       inputs.sops-nix.follows = "sops-nix";
       inputs.packages.follows = "area-packages";
+      inputs.nixtest.follows = "nixtest";
     };
 
     # SDD area (spec flake-repository-layout, task 26): the kiro-spec CLI,

@@ -13,7 +13,7 @@
       "owner": "mcp",
       "sourceKind": "native-check",
       "runtimeDisposition": "port",
-      "state": "candidate",
+      "state": "ported",
       "baselineCase": {
         "file": "flakes/mcp/checks/default.nix",
         "test": "mcp-packages"
@@ -22,12 +22,17 @@
       "subject": "flakes/mcp/pkgs/mcp-servers.nix overlay surface",
       "fixture": "The mcp overlay applied to the area package set plus the expected pname/version/mainProgram table, foreign-dependency checks, and platform gates in flakes/mcp/checks/default.nix.",
       "gate": "mcp-packages and its package assertions evaluate on all area systems (aarch64-darwin, x86_64-darwin, aarch64-linux); hasGhStack is false only on x86_64-darwin, so gh-stack-mcp package assertions are skipped there while surface, foreign-dependency, and unix platform-gate checks remain.",
-      "expectedOutcome": "pass on aarch64-darwin, x86_64-darwin, and aarch64-linux; gh-stack-mcp version/pname/mainProgram/platform assertions are skipped on x86_64-darwin",
+      "expectedOutcome": "pass on aarch64-darwin and aarch64-linux; x86_64-darwin is blocked because nixpkgs 26.11 dropped x86_64-darwin, while the gh-stack-mcp version/pname/mainProgram/platform assertion skip remains encoded for that system",
       "expectedBehavior": "The overlay exposes exactly the 15 declared MCP packages with the declared versions, pnames, and mainPrograms (slack-mcp-server mainProgram null); foreign dependencies obsidian-importer-deps and opencode-cost-diagnosis-deps stay out; gh-stack-mcp keeps the Darwin platform gate and git-mcp-server and mcp-server-time keep the unix platform gate.",
       "replacement": {
         "selector": "mcp/packages",
         "check": "nixtest-packages",
-        "case": "MCP overlay package surface and platform gates"
+        "case": "mcp-packages"
+      },
+      "evidence": {
+        "check": "nixtest-packages",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (1/1 case suite; the case exposes the package table, foreign-dependency exclusion, and platform gates)",
+        "x86_64-darwin": "blocked: nixpkgs 26.11 dropped x86_64-darwin, so the area checks fail evaluation with 'Nixpkgs 26.11 has dropped support for x86_64-darwin'; no Intel builder or CI lane exists and the lane is never reported as passed"
       },
       "systems": [
         "aarch64-darwin",
@@ -39,7 +44,7 @@
       "owner": "mcp",
       "sourceKind": "native-check",
       "runtimeDisposition": "port",
-      "state": "candidate",
+      "state": "ported",
       "baselineCase": {
         "file": "flakes/mcp/checks/default.nix",
         "test": "grep-app-mcp-fixture"
@@ -48,12 +53,17 @@
       "subject": "flakes/mcp/modules/mcp.nix home.mcp render via flakes/mcp/tests/mcp-render.nix",
       "fixture": "The neutral Home Manager fixture with placeholder keychain/token references, area grep-app/ast-grep extraServers, the Linux launchd option shim, and the rendered xdg.configFile.mcpproxy/mcp_config.json parsed at evaluation.",
       "gate": "grep-app-mcp-fixture evaluates on all area systems (aarch64-darwin, x86_64-darwin, aarch64-linux); on non-Darwin the launchd shim supplies launchd.agents so the shared module evaluates.",
-      "expectedOutcome": "pass on aarch64-darwin, x86_64-darwin, and aarch64-linux",
+      "expectedOutcome": "pass on aarch64-darwin and aarch64-linux; x86_64-darwin is blocked because nixpkgs 26.11 dropped x86_64-darwin",
       "expectedBehavior": "The rendered home.mcp config declares grep-app with stdio protocol, enabled true, quarantined false, no args, and a command resolving to the area grep-app-mcp binary; github, time, instances-mcp, and git-mcp base servers remain present.",
       "replacement": {
         "selector": "mcp/module-render",
         "check": "nixtest-module-render",
-        "case": "home.mcp renders grep-app from the area binary"
+        "case": "grep-app-mcp-fixture"
+      },
+      "evidence": {
+        "check": "nixtest-module-render",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (2/2 case suite)",
+        "x86_64-darwin": "blocked: nixpkgs 26.11 dropped x86_64-darwin, so the area checks fail evaluation with 'Nixpkgs 26.11 has dropped support for x86_64-darwin'; no Intel builder or CI lane exists and the lane is never reported as passed"
       },
       "systems": [
         "aarch64-darwin",
@@ -65,7 +75,7 @@
       "owner": "mcp",
       "sourceKind": "native-check",
       "runtimeDisposition": "port",
-      "state": "candidate",
+      "state": "ported",
       "baselineCase": {
         "file": "flakes/mcp/checks/default.nix",
         "test": "ast-grep-mcp-fixture"
@@ -74,12 +84,17 @@
       "subject": "flakes/mcp/modules/mcp.nix home.mcp render via flakes/mcp/tests/mcp-render.nix",
       "fixture": "The neutral Home Manager fixture with placeholder keychain/token references, area grep-app/ast-grep extraServers, the Linux launchd option shim, and the rendered xdg.configFile.mcpproxy/mcp_config.json parsed at evaluation.",
       "gate": "ast-grep-mcp-fixture evaluates on all area systems (aarch64-darwin, x86_64-darwin, aarch64-linux); on non-Darwin the launchd shim supplies launchd.agents so the shared module evaluates.",
-      "expectedOutcome": "pass on aarch64-darwin, x86_64-darwin, and aarch64-linux",
+      "expectedOutcome": "pass on aarch64-darwin and aarch64-linux; x86_64-darwin is blocked because nixpkgs 26.11 dropped x86_64-darwin",
       "expectedBehavior": "The rendered home.mcp config declares ast-grep with stdio protocol, enabled true, quarantined false, no args, and a command resolving to the area ast-grep-mcp binary; github, time, instances-mcp, and git-mcp base servers remain present.",
       "replacement": {
         "selector": "mcp/module-render",
         "check": "nixtest-module-render",
-        "case": "home.mcp renders ast-grep from the area binary"
+        "case": "ast-grep-mcp-fixture"
+      },
+      "evidence": {
+        "check": "nixtest-module-render",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (2/2 case suite)",
+        "x86_64-darwin": "blocked: nixpkgs 26.11 dropped x86_64-darwin, so the area checks fail evaluation with 'Nixpkgs 26.11 has dropped support for x86_64-darwin'; no Intel builder or CI lane exists and the lane is never reported as passed"
       },
       "systems": [
         "aarch64-darwin",
@@ -91,7 +106,7 @@
       "owner": "mcp",
       "sourceKind": "native-check",
       "runtimeDisposition": "port",
-      "state": "candidate",
+      "state": "ported",
       "baselineCase": {
         "file": "flakes/mcp/checks/default.nix",
         "test": "mcp-sops-bridge-fixture"
@@ -100,12 +115,17 @@
       "subject": "flakes/mcp/modules/mcp-sops-bridge.nix",
       "fixture": "The nix-darwin fixture in flakes/mcp/tests/mcp-sops-bridge.nix with a neutral SOPS file, fixture keychain secret and gh token, a fixture home-manager user, and the area sops-nix input.",
       "gate": "Registered under lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin, so the check exists only on aarch64-darwin and x86_64-darwin and is absent on aarch64-linux.",
-      "expectedOutcome": "pass on aarch64-darwin and x86_64-darwin; excluded on aarch64-linux (Darwin-only registration)",
+      "expectedOutcome": "pass on aarch64-darwin; excluded on aarch64-linux (Darwin-only registration); x86_64-darwin is blocked because nixpkgs 26.11 dropped x86_64-darwin",
       "expectedBehavior": "The bridge declares sops.secrets mcp-github-token and gh-token from the fixture SOPS file, runs /bin/mcp-secrets-activate for the fixture user in postActivation, and orders that fragment after sops-install-secrets.",
       "replacement": {
         "selector": "mcp/sops-bridge",
         "check": "nixtest-sops-bridge",
         "case": "SOPS bridge declares fixture secrets and activation ordering"
+      },
+      "evidence": {
+        "check": "nixtest-sops-bridge",
+        "result": "focused check built on aarch64-darwin (1/1 case suite with five named assertions); the check is absent on aarch64-linux by Darwin-only registration",
+        "x86_64-darwin": "blocked: nixpkgs 26.11 dropped x86_64-darwin, so the Darwin-only check cannot evaluate there; no Intel builder or CI lane exists and the lane is never reported as passed"
       },
       "systems": [
         "aarch64-darwin",
