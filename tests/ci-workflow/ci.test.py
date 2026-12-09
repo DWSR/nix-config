@@ -197,7 +197,7 @@ MCP_CHECKS = {
 MCP_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 SDD_CHECKS = ["kiro-spec-cli", "sdd-packages"]
 SDD_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
-PI_CHECKS = ["pi-module-fixture", "pi-packages-fixture"]
+PI_CHECKS = ["nixtest-module-render", "pi-module-fixture", "pi-packages-fixture"]
 PI_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 LITELLM_DARWIN_CHECKS = [
     "litellm-affinity-bridge-fixture",

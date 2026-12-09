@@ -24,7 +24,12 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-module-render",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (3/3 case suite)",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; the existing pi-module-fixture and pi-packages-fixture fail evaluation identically; no Intel builder or CI lane"
+      }
     },
     {
       "owner": "pi",
@@ -49,7 +54,12 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-module-render",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (3/3 case suite)",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; the existing pi-module-fixture and pi-packages-fixture fail evaluation identically; no Intel builder or CI lane"
+      }
     },
     {
       "owner": "pi",
@@ -74,7 +84,12 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-module-render",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (3/3 case suite)",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; the existing pi-module-fixture and pi-packages-fixture fail evaluation identically; no Intel builder or CI lane"
+      }
     },
     {
       "owner": "pi",

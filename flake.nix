@@ -170,6 +170,7 @@
       inputs.pi.follows = "pi";
       inputs.packages.follows = "area-packages";
       inputs.sdd.follows = "area-sdd";
+      inputs.nixtest.follows = "nixtest";
     };
 
     # Builders area (task 29): portable Lima launcher modules and their

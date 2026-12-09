@@ -358,6 +358,9 @@
         "packages": [
           "area-packages"
         ],
+        "nixtest": [
+          "nixtest"
+        ],
         "pi": [
           "pi"
         ],
