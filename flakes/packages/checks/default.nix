@@ -81,6 +81,12 @@ assert lib.assertMsg
 assert lib.assertMsg
   (builtins.elem "test_notification_triggering" pkgs.python3Packages.a2a-sdk.disabledTests)
   "packages: fixed-packages must keep the a2a-sdk notification tests disabled";
+assert lib.assertMsg
+  (builtins.elem "test_h2_timeout_during_request" pkgs.python3Packages.httpcore2.disabledTests)
+  "packages: fixed-packages must keep the httpcore2 10ms cancellation-timing tests disabled";
+assert lib.assertMsg
+  (builtins.elem "test_h2_timeout_during_response" pkgs.python3Packages.httpcore2.disabledTests)
+  "packages: fixed-packages must keep the httpcore2 10ms cancellation-timing tests disabled";
 assert lib.assertMsg (
   !pkgs.stdenv.hostPlatform.isDarwin
   || builtins.elem "test_add_non_recursive" pkgs.python3Packages.watchfiles.disabledTests
