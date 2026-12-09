@@ -20,7 +20,6 @@ in
     ./deskflow.nix
     ./fabro-cli.nix
     ./git.nix
-    inputs.area-omlx.homeManagerModules.omlx
     ./opencode.nix
     ./sqlite-backup.nix
   ];
@@ -33,8 +32,6 @@ in
   home = {
     stateVersion = "26.05";
 
-    omlx.enable = true;
-
     packages = with pkgs; [
       butane
       fastmail-mcp
@@ -44,7 +41,6 @@ in
       hcloud
       kagimcp
       nh
-      omlx
       slack-mcp-server
       vfkit
       wireshark
@@ -79,12 +75,6 @@ in
         # from the Keychain and runs the one-time `fabro auth login`
         # exchange against svc:fabro.
         "fabro-dev-token" = "op://Private/Fabro/Dev Token";
-        # oMLX local inference server API key (secrets/Brandons-MacBook-Pro.yaml
-        # `omlx-api-key`). mcp-secrets-activate writes it to the Keychain
-        # under -s mcpproxy -a omlx-api-key; the personal opencode wrapper
-        # (configurations/personal/home-manager/opencode.nix) reads it and
-        # exports OMLX_API_KEY for the provider.omlx `{env:...}` reference.
-        "omlx-api-key" = "op://Private/oMLX/API Key";
         # mcpproxy daemon bearer (its `${env:MCP_PROXY_API_KEY}` top-level
         # api_key; formerly a bridge-owned non-1Password entry that the
         # 1Password sync silently dropped — now an ordinary item). One-time

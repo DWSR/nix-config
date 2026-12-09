@@ -1682,14 +1682,6 @@ in
                       "sqlite-backup-cli"
                     ];
                   };
-                  omlx = {
-                    aarch64-darwin = [
-                      "omlx-package"
-                      "omlx-service"
-                    ];
-                    x86_64-darwin = [ "omlx-service" ];
-                    aarch64-linux = [ "omlx-service" ];
-                  };
                   mcp = {
                     aarch64-darwin = [
                       "github-mcp-server"
@@ -1858,7 +1850,6 @@ in
                   macos-desktop = [ ];
                   mcp = [ "packages" ];
                   nixvim = [ "packages" ];
-                  omlx = [ "packages" ];
                   packages = [ ];
                   pi = [
                     "packages"
@@ -1933,16 +1924,6 @@ in
             source = inputs.area-sqlite-backup.checks.${system};
           }
         );
-        # The oMLX launchd service moved to the omlx area (spec
-        # flake-repository-layout, task 23; Requirements 2.2, 3.2, 4.1,
-        # 5.2). The published selector keeps its original three-system
-        # gate and aliases the area check in the root pin context; the
-        # Darwin-gated package artifact proof is not re-exported.
-        omlx = compat.reExport {
-          origin = "omlx";
-          names = [ "omlx-service" ];
-          source = inputs.area-omlx.checks.${system};
-        };
         # The MCP package surface moved to the mcp area (spec
         # flake-repository-layout, task 24; Requirements 2.2, 3.2, 4.1,
         # 5.4). The published package proof keeps its original

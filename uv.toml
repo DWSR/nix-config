@@ -2,6 +2,5 @@
 # freshly compromised release cannot be locked before the ecosystem has had
 # time to notice it (issue #241). uv reads the nearest `uv.toml` or
 # `pyproject.toml` starting at the current directory, so every uv command run
-# inside this checkout inherits the window, including a regeneration of the
-# vendored `flakes/omlx/overlays/omlx/uv.lock`.
+# inside this checkout inherits the window.
 exclude-newer = "7 days"

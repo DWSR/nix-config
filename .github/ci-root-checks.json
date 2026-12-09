@@ -403,12 +403,6 @@
       "system": "aarch64-darwin",
       "triggers": ["flake/**", "checks/integration/systemd-credentials/**", "tests/systemd-credentials/**", "configurations/**", "flakes/fabro-vm/**", "home-manager/**"]
     },
-    "omlx-service": {
-      "lane": "root",
-      "owner": "flakes/omlx",
-      "system": "aarch64-darwin",
-      "triggers": ["flakes/omlx/**"]
-    },
     "opencode-nono-audit-tests": {
       "lane": "excluded",
       "owner": "flakes/opencode",

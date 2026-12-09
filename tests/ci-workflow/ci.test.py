@@ -146,9 +146,6 @@ SQLITE_BACKUP_LINUX_CHECKS = [
     "sqlite-backup-cli",
 ]
 SQLITE_BACKUP_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
-OMLX_DARWIN_CHECKS = ["omlx-package", "omlx-service"]
-OMLX_OTHER_CHECKS = ["omlx-service"]
-OMLX_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 MCP_DARWIN_CHECKS = [
     "github-mcp-server",
     "mcp-packages",
@@ -492,11 +489,6 @@ class MatrixEntrypointTests(unittest.TestCase):
                             "x86_64-darwin": SQLITE_BACKUP_X86_CHECKS,
                             "aarch64-linux": SQLITE_BACKUP_LINUX_CHECKS,
                         },
-                        "omlx": {
-                            "aarch64-darwin": OMLX_DARWIN_CHECKS,
-                            "x86_64-darwin": OMLX_OTHER_CHECKS,
-                            "aarch64-linux": OMLX_OTHER_CHECKS,
-                        },
                         "mcp": MCP_CHECKS,
                         "sdd": {system: SDD_CHECKS for system in SDD_SYSTEMS},
                         "pi": {system: PI_CHECKS for system in PI_SYSTEMS},
@@ -516,7 +508,6 @@ class MatrixEntrypointTests(unittest.TestCase):
                 "macos-desktop": [],
                 "nixvim": ["packages"],
                 "mcp": ["packages"],
-                "omlx": ["packages"],
                 "packages": [],
                 "pi": ["packages", "sdd"],
                 "sdd": ["packages"],
@@ -541,7 +532,6 @@ class MatrixEntrypointTests(unittest.TestCase):
              ("macos-desktop", "aarch64-darwin"), ("macos-desktop", "aarch64-linux"),
              ("nixvim", "aarch64-darwin"), ("nixvim", "aarch64-linux"),
              ("mcp", "aarch64-darwin"), ("mcp", "aarch64-linux"),
-             ("omlx", "aarch64-darwin"), ("omlx", "aarch64-linux"),
              ("opencode", "aarch64-darwin"), ("opencode", "aarch64-linux"),
              ("packages", "aarch64-darwin"), ("packages", "aarch64-linux"),
              ("pi", "aarch64-darwin"), ("pi", "aarch64-linux"),
@@ -604,12 +594,6 @@ class MatrixEntrypointTests(unittest.TestCase):
         self.assertEqual(
             rows[("mcp", "aarch64-linux")]["checks"], sorted(MCP_LINUX_CHECKS)
         )
-        self.assertEqual(
-            rows[("omlx", "aarch64-darwin")]["checks"], OMLX_DARWIN_CHECKS
-        )
-        self.assertEqual(
-            rows[("omlx", "aarch64-linux")]["checks"], OMLX_OTHER_CHECKS
-        )
         self.assertEqual(rows[("sdd", "aarch64-darwin")]["checks"], SDD_CHECKS)
         self.assertEqual(rows[("sdd", "aarch64-linux")]["checks"], SDD_CHECKS)
         self.assertEqual(rows[("pi", "aarch64-darwin")]["checks"], PI_CHECKS)
@@ -660,10 +644,10 @@ class MatrixEntrypointTests(unittest.TestCase):
 
 
 class InventoryCrossCheckTests(unittest.TestCase):
-    def test_workflow_inventory_covers_the_final_sixteen_areas(self):
+    def test_workflow_inventory_covers_the_final_fifteen_areas(self):
         checks, dag = workflow_area_inventory(CI.read_text())
         areas = area_directories()
-        self.assertEqual(len(areas), 16)
+        self.assertEqual(len(areas), 15)
         self.assertEqual(sorted(checks), areas)
         self.assertEqual(sorted(dag), areas)
         for area in areas:
@@ -694,9 +678,9 @@ class InventoryCrossCheckTests(unittest.TestCase):
             else:
                 self.assertTrue(entry["reason"], name)
                 self.assertTrue(pattern.match(name), name)
-        self.assertEqual(len(root), 66)
+        self.assertEqual(len(root), 65)
         self.assertEqual(sum(1 for system in root.values()
-                             if system == "aarch64-darwin"), 58)
+                             if system == "aarch64-darwin"), 57)
         self.assertEqual(sum(1 for system in root.values()
                              if system == "aarch64-linux"), 8)
         self.assertIn("dependency-cooldown", root)
@@ -801,11 +785,6 @@ class InventoryCrossCheckTests(unittest.TestCase):
             "x86_64-darwin": SQLITE_BACKUP_X86_CHECKS,
             "aarch64-linux": SQLITE_BACKUP_LINUX_CHECKS,
         })
-        self.assertEqual(checks["omlx"], {
-            "aarch64-darwin": OMLX_DARWIN_CHECKS,
-            "x86_64-darwin": OMLX_OTHER_CHECKS,
-            "aarch64-linux": OMLX_OTHER_CHECKS,
-        })
         self.assertEqual(checks["mcp"], MCP_CHECKS)
         self.assertEqual(checks["sdd"], {system: SDD_CHECKS for system in SDD_SYSTEMS})
         self.assertEqual(checks["pi"], {system: PI_CHECKS for system in PI_SYSTEMS})
@@ -821,7 +800,6 @@ class InventoryCrossCheckTests(unittest.TestCase):
             "macos-desktop": [],
             "nixvim": ["packages"],
             "mcp": ["packages"],
-            "omlx": ["packages"],
             "opencode": ["packages"],
             "packages": [],
             "pi": ["packages", "sdd"],
@@ -874,14 +852,6 @@ class InventoryCrossCheckTests(unittest.TestCase):
                 "aarch64-linux": SQLITE_BACKUP_LINUX_CHECKS,
             },
         )
-        self.assertEqual(
-            flake_scope_inventory("omlx"),
-            {
-                "aarch64-darwin": OMLX_DARWIN_CHECKS,
-                "x86_64-darwin": OMLX_OTHER_CHECKS,
-                "aarch64-linux": OMLX_OTHER_CHECKS,
-            },
-        )
         self.assertEqual(flake_scope_inventory("mcp"), MCP_CHECKS)
         self.assertEqual(
             flake_scope_inventory("sdd"), {system: SDD_CHECKS for system in SDD_SYSTEMS}
@@ -912,8 +882,6 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(macos_desktop["systems"], MACOS_DESKTOP_SYSTEMS)
         sqlite_backup = load(REPO / "flakes" / "sqlite-backup" / "area.json")
         self.assertEqual(sqlite_backup["systems"], SQLITE_BACKUP_SYSTEMS)
-        omlx = load(REPO / "flakes" / "omlx" / "area.json")
-        self.assertEqual(omlx["systems"], OMLX_SYSTEMS)
         mcp = load(REPO / "flakes" / "mcp" / "area.json")
         self.assertEqual(mcp["systems"], MCP_SYSTEMS)
         sdd = load(REPO / "flakes" / "sdd" / "area.json")
@@ -1093,7 +1061,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("python3 scripts/flake-scope.py matrix", matrix)
         self.assertIn("--policy .github/ci-area-policy.json", matrix)
         checks, _ = workflow_area_inventory(self.text)
-        self.assertEqual(len(checks), 16)
+        self.assertEqual(len(checks), 15)
         for area in checks:
             self.assertIn('"%s": {' % area, matrix)
         area = self.text.split("\n  area-checks:\n", 1)[1].split("\n  fly-shell:\n", 1)[0]
@@ -1470,10 +1438,10 @@ class PlanTests(unittest.TestCase):
         result, plan = self.plan(["flakes/packages/pkgs/example.nix"])
         self.assertEqual(result.returncode, 0, result.stderr)
         selected = set(plan["areas"]["selected"])
-        self.assertEqual(len(selected), 14)
+        self.assertEqual(len(selected), 13)
         self.assertNotIn("fly", selected)
         self.assertNotIn("macos-desktop", selected)
-        self.assertEqual(plan["rowCount"], 19)
+        self.assertEqual(plan["rowCount"], 17)
 
     def test_dependency_cooldown_plans_only_the_linux_root_job(self):
         result, plan = self.plan(["tests/dependency-cooldown/cooldown.test.py"])
@@ -1511,7 +1479,7 @@ class PlanTests(unittest.TestCase):
         rows = {(row["area"], row["system"]) for row in full["matrix"]["include"]}
         self.assertNotIn(("sdd", "aarch64-darwin"), rows)
         self.assertNotIn(("fabro", "aarch64-darwin"), rows)
-        self.assertEqual(full["rowCount"], 22)
+        self.assertEqual(full["rowCount"], 20)
 
     def test_fabro_omits_the_darwin_area_row(self):
         result, plan = self.plan(["flakes/fabro/checks/default.nix"])
@@ -1668,25 +1636,6 @@ class PlanTests(unittest.TestCase):
         self.assertIn("sqlite-backup-tests",
                       row(plan, "sqlite-backup", "aarch64-darwin")["checks"])
 
-    def test_omlx_splits_service_render_from_package(self):
-        def row(plan, area, system):
-            return next(row for row in plan["matrix"]["include"]
-                        if row["area"] == area and row["system"] == system)
-
-        result, plan = self.plan([
-            "flakes/omlx/tests/omlx-service/hm-render.test.js",
-        ])
-        self.assertEqual(result.returncode, 0, result.stderr)
-        rows = {(row["area"], row["system"]) for row in plan["matrix"]["include"]}
-        self.assertIn(("omlx", "aarch64-linux"), rows)
-        self.assertNotIn(("omlx", "aarch64-darwin"), rows)
-        self.assertEqual(row(plan, "omlx", "aarch64-linux")["checks"],
-                         ["omlx-service"])
-
-        result, plan = self.plan(["flakes/omlx/overlays/omlx/default.nix"])
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("omlx-package", row(plan, "omlx", "aarch64-darwin")["checks"])
-
     def test_macos_desktop_splits_renderers_from_native_artifacts(self):
         def row(plan, area, system):
             return next(row for row in plan["matrix"]["include"]
@@ -1780,9 +1729,9 @@ class PlanTests(unittest.TestCase):
         for path in ("flake.lock", "flake.nix", "flake/outputs.nix"):
             result, plan = self.plan([path])
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(plan["rowCount"], 22, path)
+            self.assertEqual(plan["rowCount"], 20, path)
             self.assertEqual(plan["rootMode"], "full", path)
-            self.assertEqual(len(plan["rootSelectors"]), 58, path)
+            self.assertEqual(len(plan["rootSelectors"]), 57, path)
             self.assertEqual(len(plan["rootSelectorsLinux"]), 8, path)
             self.assertTrue(plan["limaConfig"])
             self.assertTrue(plan["flyShell"])
@@ -1790,7 +1739,7 @@ class PlanTests(unittest.TestCase):
     def test_unknown_path_and_broken_matrix_are_explicit(self):
         result, plan = self.plan(["unclassified/blob.bin"])
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(plan["rowCount"], 22)
+        self.assertEqual(plan["rowCount"], 20)
         self.assertEqual(plan["fallback"], "unclassified path")
 
         broken = json.loads(json.dumps(self.report))

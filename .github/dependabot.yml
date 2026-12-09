@@ -41,7 +41,6 @@ updates:
       - /flakes/pi/pkgs/rpiv-todo
       - /flakes/home-base/tests/tailscale-serve
       - /flakes/home-base/tests/git-clone-isolation
-      - /flakes/omlx/tests/omlx-service
       - /tests/fabro-darwin-builds
       - /flakes/fabro-vm/tests/sandbox
       - /flakes/fabro/tests/fabro-service
@@ -74,7 +73,6 @@ updates:
       - /flakes/macos-desktop
       - /flakes/mcp
       - /flakes/nixvim
-      - /flakes/omlx
       - /flakes/opencode
       - /flakes/packages
       - /flakes/pi
