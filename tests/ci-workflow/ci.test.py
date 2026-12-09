@@ -35,7 +35,11 @@ BUILDERS_CHECKS = [
     "nixtest-lima-vm",
 ]
 BUILDERS_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
-FABRO_CHECKS = ["fabro-service", "fabro-tailscale-reconcile"]
+FABRO_CHECKS = [
+    "fabro-service",
+    "fabro-tailscale-reconcile",
+    "nixtest-fabro-service",
+]
 FABRO_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 FABRO_VM_CHECKS = [
     "boot-image-fixture",

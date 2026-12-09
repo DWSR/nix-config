@@ -1789,14 +1789,17 @@ in
                     aarch64-darwin = [
                       "fabro-service"
                       "fabro-tailscale-reconcile"
+                      "nixtest-fabro-service"
                     ];
                     x86_64-darwin = [
                       "fabro-service"
                       "fabro-tailscale-reconcile"
+                      "nixtest-fabro-service"
                     ];
                     aarch64-linux = [
                       "fabro-service"
                       "fabro-tailscale-reconcile"
+                      "nixtest-fabro-service"
                     ];
                   };
                   fabro-vm = {

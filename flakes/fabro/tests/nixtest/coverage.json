@@ -24,7 +24,13 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-fabro-service",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing fabro checks fail identically"
+      }
     },
     {
       "owner": "fabro",
@@ -49,7 +55,13 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-fabro-service",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing fabro checks fail identically"
+      }
     },
     {
       "owner": "fabro",
@@ -74,7 +86,13 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-fabro-service",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing fabro checks fail identically"
+      }
     },
     {
       "owner": "fabro",
@@ -99,7 +117,13 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-fabro-service",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing fabro checks fail identically"
+      }
     },
     {
       "owner": "fabro",
@@ -124,7 +148,13 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-fabro-service",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing fabro checks fail identically"
+      }
     },
     {
       "owner": "fabro",
@@ -149,7 +179,13 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-fabro-service",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing fabro checks fail identically"
+      }
     },
     {
       "owner": "fabro",
@@ -174,7 +210,13 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-fabro-service",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing fabro checks fail identically"
+      }
     },
     {
       "owner": "fabro",
@@ -199,7 +241,13 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-fabro-service",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing fabro checks fail identically"
+      }
     },
     {
       "owner": "fabro",
@@ -224,7 +272,13 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-fabro-service",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing fabro checks fail identically"
+      }
     },
     {
       "owner": "fabro",
@@ -249,7 +303,13 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-fabro-service",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing fabro checks fail identically"
+      }
     },
     {
       "owner": "fabro",
@@ -274,7 +334,13 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-fabro-service",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing fabro checks fail identically"
+      }
     },
     {
       "owner": "fabro",
@@ -299,7 +365,13 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-fabro-service",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing fabro checks fail identically"
+      }
     },
     {
       "owner": "fabro",
@@ -317,14 +389,21 @@
       "replacement": {
         "selector": "fabro/fabro-service",
         "check": "nixtest-fabro-service",
-        "case": "undeclared keychain secret references fail the eval loudly"
+        "case": "undeclared keychain secret references fail the eval loudly",
+        "evaluatorApp": "nixtest-eval-fabro-service"
       },
       "systems": [
         "aarch64-darwin",
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "app": "nixtest-eval-fabro-service",
+        "aarch64-darwin": "real app run exited 0 with status 1 and the exact module diagnostic; valid control passed",
+        "aarch64-linux": "real app run on the Linux builder exited 0 with status 1 and the exact module diagnostic; valid control passed",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing fabro checks fail identically"
+      }
     },
     {
       "owner": "fabro",
@@ -349,7 +428,13 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-fabro-service",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing fabro checks fail identically"
+      }
     },
     {
       "owner": "fabro",
@@ -374,7 +459,13 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-fabro-service",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux",
+        "x86_64-darwin": "blocked: the area nixpkgs pin (26.11) dropped x86_64-darwin; existing fabro checks fail identically"
+      }
     },
     {
       "owner": "fabro",

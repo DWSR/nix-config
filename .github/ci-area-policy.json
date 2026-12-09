@@ -13,7 +13,7 @@
       "systems": {
         "aarch64-darwin": {
           "run": false,
-          "coverage": "root fabro-service and fabro-tailscale-reconcile selectors cover the composed Darwin checks; the aarch64-linux area row runs both suites natively"
+          "coverage": "root fabro-service and fabro-tailscale-reconcile selectors cover the legacy composed Darwin suites; nixtest-fabro-service Darwin routing is deferred to nixtest-ci-cutover; the aarch64-linux area row runs all three suites natively"
         }
       }
     },
