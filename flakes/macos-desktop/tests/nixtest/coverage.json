@@ -24,7 +24,12 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-hammerspoon-keybindings",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (9/9 cases)",
+        "x86_64-darwin": "blocked: the shared nixpkgs 26.11 pin dropped x86_64-darwin; existing macos-desktop checks fail identically"
+      }
     },
     {
       "owner": "macos-desktop",
@@ -49,7 +54,12 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-hammerspoon-keybindings",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (9/9 cases)",
+        "x86_64-darwin": "blocked: the shared nixpkgs 26.11 pin dropped x86_64-darwin; existing macos-desktop checks fail identically"
+      }
     },
     {
       "owner": "macos-desktop",
@@ -74,7 +84,12 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-hammerspoon-keybindings",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (9/9 cases)",
+        "x86_64-darwin": "blocked: the shared nixpkgs 26.11 pin dropped x86_64-darwin; existing macos-desktop checks fail identically"
+      }
     },
     {
       "owner": "macos-desktop",
@@ -93,14 +108,23 @@
       "replacement": {
         "selector": "macos-desktop/hammerspoon-keybindings",
         "check": "nixtest-hammerspoon-keybindings",
-        "case": "malformed set \"duplicate\" aborts renderer evaluation naming the offence (4.3)"
+        "case": "malformed set \"duplicate\" aborts renderer evaluation naming the offence (4.3)",
+        "evaluatorApp": "nixtest-eval-hammerspoon-keybindings"
       },
       "systems": [
         "aarch64-darwin",
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "app": "nixtest-eval-hammerspoon-keybindings",
+        "result": "validMulti control passed; the focused check rejects the fixture via a narrow tryEval",
+        "routing": "run beside nixtest-hammerspoon-keybindings on the checked system",
+        "linux": "focused check built on aarch64-linux (9/9); the CI app step runs on the aarch64-linux row",
+        "x86_64-darwin": "blocked: the shared nixpkgs 26.11 pin dropped x86_64-darwin; existing macos-desktop checks fail identically",
+        "diagnostics": "status 1 with the named offence observed from the real app on aarch64-darwin"
+      }
     },
     {
       "owner": "macos-desktop",
@@ -119,14 +143,23 @@
       "replacement": {
         "selector": "macos-desktop/hammerspoon-keybindings",
         "check": "nixtest-hammerspoon-keybindings",
-        "case": "malformed set \"zeroAction\" aborts renderer evaluation naming the offence (4.3)"
+        "case": "malformed set \"zeroAction\" aborts renderer evaluation naming the offence (4.3)",
+        "evaluatorApp": "nixtest-eval-hammerspoon-keybindings"
       },
       "systems": [
         "aarch64-darwin",
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "app": "nixtest-eval-hammerspoon-keybindings",
+        "result": "validMulti control passed; the focused check rejects the fixture via a narrow tryEval",
+        "routing": "run beside nixtest-hammerspoon-keybindings on the checked system",
+        "linux": "focused check built on aarch64-linux (9/9); the CI app step runs on the aarch64-linux row",
+        "x86_64-darwin": "blocked: the shared nixpkgs 26.11 pin dropped x86_64-darwin; existing macos-desktop checks fail identically",
+        "diagnostics": "status 1 with the named offence observed from the real app on aarch64-darwin"
+      }
     },
     {
       "owner": "macos-desktop",
@@ -145,14 +178,23 @@
       "replacement": {
         "selector": "macos-desktop/hammerspoon-keybindings",
         "check": "nixtest-hammerspoon-keybindings",
-        "case": "malformed set \"twoAction\" aborts renderer evaluation naming the offence (4.3)"
+        "case": "malformed set \"twoAction\" aborts renderer evaluation naming the offence (4.3)",
+        "evaluatorApp": "nixtest-eval-hammerspoon-keybindings"
       },
       "systems": [
         "aarch64-darwin",
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "app": "nixtest-eval-hammerspoon-keybindings",
+        "result": "validMulti control passed; the focused check rejects the fixture via a narrow tryEval",
+        "routing": "run beside nixtest-hammerspoon-keybindings on the checked system",
+        "linux": "focused check built on aarch64-linux (9/9); the CI app step runs on the aarch64-linux row",
+        "x86_64-darwin": "blocked: the shared nixpkgs 26.11 pin dropped x86_64-darwin; existing macos-desktop checks fail identically",
+        "diagnostics": "status 1 with the named offence observed from the real app on aarch64-darwin"
+      }
     },
     {
       "owner": "macos-desktop",
@@ -171,14 +213,23 @@
       "replacement": {
         "selector": "macos-desktop/hammerspoon-keybindings",
         "check": "nixtest-hammerspoon-keybindings",
-        "case": "malformed set \"emptyKey\" aborts renderer evaluation naming the offence (4.3)"
+        "case": "malformed set \"emptyKey\" aborts renderer evaluation naming the offence (4.3)",
+        "evaluatorApp": "nixtest-eval-hammerspoon-keybindings"
       },
       "systems": [
         "aarch64-darwin",
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "app": "nixtest-eval-hammerspoon-keybindings",
+        "result": "validMulti control passed; the focused check rejects the fixture via a narrow tryEval",
+        "routing": "run beside nixtest-hammerspoon-keybindings on the checked system",
+        "linux": "focused check built on aarch64-linux (9/9); the CI app step runs on the aarch64-linux row",
+        "x86_64-darwin": "blocked: the shared nixpkgs 26.11 pin dropped x86_64-darwin; existing macos-desktop checks fail identically",
+        "diagnostics": "status 1 with the named offence observed from the real app on aarch64-darwin"
+      }
     },
     {
       "owner": "macos-desktop",
@@ -197,14 +248,23 @@
       "replacement": {
         "selector": "macos-desktop/hammerspoon-keybindings",
         "check": "nixtest-hammerspoon-keybindings",
-        "case": "malformed set \"badMod\" aborts renderer evaluation naming the offence (4.3)"
+        "case": "malformed set \"badMod\" aborts renderer evaluation naming the offence (4.3)",
+        "evaluatorApp": "nixtest-eval-hammerspoon-keybindings"
       },
       "systems": [
         "aarch64-darwin",
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "app": "nixtest-eval-hammerspoon-keybindings",
+        "result": "validMulti control passed; the focused check rejects the fixture via a narrow tryEval",
+        "routing": "run beside nixtest-hammerspoon-keybindings on the checked system",
+        "linux": "focused check built on aarch64-linux (9/9); the CI app step runs on the aarch64-linux row",
+        "x86_64-darwin": "blocked: the shared nixpkgs 26.11 pin dropped x86_64-darwin; existing macos-desktop checks fail identically",
+        "diagnostics": "status 1 with the named offence observed from the real app on aarch64-darwin"
+      }
     },
     {
       "owner": "macos-desktop",
@@ -223,14 +283,23 @@
       "replacement": {
         "selector": "macos-desktop/hammerspoon-keybindings",
         "check": "nixtest-hammerspoon-keybindings",
-        "case": "malformed set \"badKey\" aborts renderer evaluation naming the offence (4.3)"
+        "case": "malformed set \"badKey\" aborts renderer evaluation naming the offence (4.3)",
+        "evaluatorApp": "nixtest-eval-hammerspoon-keybindings"
       },
       "systems": [
         "aarch64-darwin",
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "app": "nixtest-eval-hammerspoon-keybindings",
+        "result": "validMulti control passed; the focused check rejects the fixture via a narrow tryEval",
+        "routing": "run beside nixtest-hammerspoon-keybindings on the checked system",
+        "linux": "focused check built on aarch64-linux (9/9); the CI app step runs on the aarch64-linux row",
+        "x86_64-darwin": "blocked: the shared nixpkgs 26.11 pin dropped x86_64-darwin; existing macos-desktop checks fail identically",
+        "diagnostics": "status 1 with the named offence observed from the real app on aarch64-darwin"
+      }
     },
     {
       "owner": "macos-desktop",

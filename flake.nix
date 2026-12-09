@@ -98,6 +98,7 @@
       url = "path:./flakes/macos-desktop";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
+      inputs.nixtest.follows = "nixtest";
     };
 
     # SQLite backup area (spec flake-repository-layout, task 22): the

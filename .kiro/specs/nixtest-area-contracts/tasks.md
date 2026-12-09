@@ -80,7 +80,7 @@
   - _Boundary: Home Base area, excluding the foundation pilot row_
   - _Depends: 1.2_
 
-- [ ] 2.5 (P) Migrate macOS Desktop render and validation cases
+- [x] 2.5 (P) Migrate macOS Desktop render and validation cases
   - Port the Hammerspoon semantic/render Nix contract cases and their valid/invalid controls.
   - Keep the `luac` syntax process check and its diagnostic in the existing runtime gate.
   - **Observable completion:** the focused Desktop selector verifies every Nix case while the existing Lua syntax gate still executes.
