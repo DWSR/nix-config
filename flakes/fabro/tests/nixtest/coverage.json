@@ -1,0 +1,581 @@
+{
+  "owner": "fabro",
+  "rows": [
+    {
+      "owner": "fabro",
+      "baselineCase": {
+        "file": "flakes/fabro/tests/fabro-service/hm-render.test.js",
+        "test": "default configuration registers the launchd agent on fabro defaults"
+      },
+      "registration": "flakes/fabro/checks/default.nix:fabro-service",
+      "subject": "flakes/fabro/modules/fabro.nix",
+      "fixture": "fabro-service-render.json rendered at evaluation by home-manager configs over modules/fabro.nix with a neutral fabro fixture package, passed as FABRO_SERVICE_RENDER; NIXPKGS_PATH, HOME_MANAGER_PATH, and FABRO_ROOT feed the negative case's nested `nix eval` in a temporary chroot store.",
+      "gate": "fabro-service node check builds on all three declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux); only the negative keychain case may skip when the nested read-only evaluator is unavailable.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "The default fabro service registers the dev.dwsr.fabro launchd agent with server start --foreground arguments, RunAtLoad, KeepAlive true, the FABRO_HOME/FABRO_STORAGE_DIR/FABRO_LOG_DESTINATION/FABRO_NO_UPGRADE_CHECK/FABRO_TELEMETRY environment, no FABRO_CONFIG, a seven-component PATH ending in the fixed system directories, and the fabro log paths.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "fabro/fabro-service",
+        "check": "nixtest-fabro-service",
+        "case": "default configuration registers the launchd agent on fabro defaults"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "fabro",
+      "baselineCase": {
+        "file": "flakes/fabro/tests/fabro-service/hm-render.test.js",
+        "test": "service PATH finds nix git and the user home packages"
+      },
+      "registration": "flakes/fabro/checks/default.nix:fabro-service",
+      "subject": "flakes/fabro/modules/fabro.nix",
+      "fixture": "fabro-service-render.json rendered at evaluation by home-manager configs over modules/fabro.nix with a neutral fabro fixture package, passed as FABRO_SERVICE_RENDER; NIXPKGS_PATH, HOME_MANAGER_PATH, and FABRO_ROOT feed the negative case's nested `nix eval` in a temporary chroot store.",
+      "gate": "fabro-service node check builds on all three declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux); only the negative keychain case may skip when the nested read-only evaluator is unavailable.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "The service PATH contains a Nix git package directory and the home-manager package path, and its last component is /sbin.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "fabro/fabro-service",
+        "check": "nixtest-fabro-service",
+        "case": "service PATH finds nix git and the user home packages"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "fabro",
+      "baselineCase": {
+        "file": "flakes/fabro/tests/fabro-service/hm-render.test.js",
+        "test": "home-manager switch places the package on the user PATH"
+      },
+      "registration": "flakes/fabro/checks/default.nix:fabro-service",
+      "subject": "flakes/fabro/modules/fabro.nix",
+      "fixture": "fabro-service-render.json rendered at evaluation by home-manager configs over modules/fabro.nix with a neutral fabro fixture package, passed as FABRO_SERVICE_RENDER; NIXPKGS_PATH, HOME_MANAGER_PATH, and FABRO_ROOT feed the negative case's nested `nix eval` in a temporary chroot store.",
+      "gate": "fabro-service node check builds on all three declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux); only the negative keychain case may skip when the nested read-only evaluator is unavailable.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "home.sessionVariables carries FABRO_HOME under the XDG state directory and FABRO_STORAGE_DIR under the XDG data directory.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "fabro/fabro-service",
+        "check": "nixtest-fabro-service",
+        "case": "home-manager switch places the package on the user PATH"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "fabro",
+      "baselineCase": {
+        "file": "flakes/fabro/tests/fabro-service/hm-render.test.js",
+        "test": "custom configuration reflects bind and extra arguments"
+      },
+      "registration": "flakes/fabro/checks/default.nix:fabro-service",
+      "subject": "flakes/fabro/modules/fabro.nix",
+      "fixture": "fabro-service-render.json rendered at evaluation by home-manager configs over modules/fabro.nix with a neutral fabro fixture package, passed as FABRO_SERVICE_RENDER; NIXPKGS_PATH, HOME_MANAGER_PATH, and FABRO_ROOT feed the negative case's nested `nix eval` in a temporary chroot store.",
+      "gate": "fabro-service node check builds on all three declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux); only the negative keychain case may skip when the nested read-only evaluator is unavailable.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "Custom bind and extraArgs render as --bind 127.0.0.1:32276 and --max-concurrent-runs 2 after server start --foreground, and the custom storageDir is exported as FABRO_STORAGE_DIR.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "fabro/fabro-service",
+        "check": "nixtest-fabro-service",
+        "case": "custom configuration reflects bind and extra arguments"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "fabro",
+      "baselineCase": {
+        "file": "flakes/fabro/tests/fabro-service/hm-render.test.js",
+        "test": "disabling web appends --no-web for a headless service"
+      },
+      "registration": "flakes/fabro/checks/default.nix:fabro-service",
+      "subject": "flakes/fabro/modules/fabro.nix",
+      "fixture": "fabro-service-render.json rendered at evaluation by home-manager configs over modules/fabro.nix with a neutral fabro fixture package, passed as FABRO_SERVICE_RENDER; NIXPKGS_PATH, HOME_MANAGER_PATH, and FABRO_ROOT feed the negative case's nested `nix eval` in a temporary chroot store.",
+      "gate": "fabro-service node check builds on all three declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux); only the negative keychain case may skip when the nested read-only evaluator is unavailable.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "With web disabled the agent arguments are server start --foreground --no-web, producing a headless service.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "fabro/fabro-service",
+        "check": "nixtest-fabro-service",
+        "case": "disabling web appends --no-web for a headless service"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "fabro",
+      "baselineCase": {
+        "file": "flakes/fabro/tests/fabro-service/hm-render.test.js",
+        "test": "enabled web passes neither --web nor --no-web"
+      },
+      "registration": "flakes/fabro/checks/default.nix:fabro-service",
+      "subject": "flakes/fabro/modules/fabro.nix",
+      "fixture": "fabro-service-render.json rendered at evaluation by home-manager configs over modules/fabro.nix with a neutral fabro fixture package, passed as FABRO_SERVICE_RENDER; NIXPKGS_PATH, HOME_MANAGER_PATH, and FABRO_ROOT feed the negative case's nested `nix eval` in a temporary chroot store.",
+      "gate": "fabro-service node check builds on all three declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux); only the negative keychain case may skip when the nested read-only evaluator is unavailable.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "With web enabled the agent arguments omit both --web and --no-web and keep the bind and foreground server arguments.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "fabro/fabro-service",
+        "check": "nixtest-fabro-service",
+        "case": "enabled web passes neither --web nor --no-web"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "fabro",
+      "baselineCase": {
+        "file": "flakes/fabro/tests/fabro-service/hm-render.test.js",
+        "test": "declared settings are installed into FABRO_HOME at activation"
+      },
+      "registration": "flakes/fabro/checks/default.nix:fabro-service",
+      "subject": "flakes/fabro/modules/fabro.nix",
+      "fixture": "fabro-service-render.json rendered at evaluation by home-manager configs over modules/fabro.nix with a neutral fabro fixture package, passed as FABRO_SERVICE_RENDER; NIXPKGS_PATH, HOME_MANAGER_PATH, and FABRO_ROOT feed the negative case's nested `nix eval` in a temporary chroot store.",
+      "gate": "fabro-service node check builds on all three declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux); only the negative keychain case may skip when the nested read-only evaluator is unavailable.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "Declared settings add a writeBoundary activation that creates the state, data, and log directories and installs the generated fabro-settings.toml as settings.toml, with no FABRO_CONFIG environment override.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "fabro/fabro-service",
+        "check": "nixtest-fabro-service",
+        "case": "declared settings are installed into FABRO_HOME at activation"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "fabro",
+      "baselineCase": {
+        "file": "flakes/fabro/tests/fabro-service/hm-render.test.js",
+        "test": "undeclared settings leave the wizard-owned settings.toml alone"
+      },
+      "registration": "flakes/fabro/checks/default.nix:fabro-service",
+      "subject": "flakes/fabro/modules/fabro.nix",
+      "fixture": "fabro-service-render.json rendered at evaluation by home-manager configs over modules/fabro.nix with a neutral fabro fixture package, passed as FABRO_SERVICE_RENDER; NIXPKGS_PATH, HOME_MANAGER_PATH, and FABRO_ROOT feed the negative case's nested `nix eval` in a temporary chroot store.",
+      "gate": "fabro-service node check builds on all three declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux); only the negative keychain case may skip when the nested read-only evaluator is unavailable.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "With no declared settings the activation data does not mention settings.toml, leaving the wizard-owned file untouched.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "fabro/fabro-service",
+        "check": "nixtest-fabro-service",
+        "case": "undeclared settings leave the wizard-owned settings.toml alone"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "fabro",
+      "baselineCase": {
+        "file": "flakes/fabro/tests/fabro-service/hm-render.test.js",
+        "test": "settings render as TOML at the pinned target path"
+      },
+      "registration": "flakes/fabro/checks/default.nix:fabro-service",
+      "subject": "flakes/fabro/modules/fabro.nix",
+      "fixture": "fabro-service-render.json rendered at evaluation by home-manager configs over modules/fabro.nix with a neutral fabro fixture package, passed as FABRO_SERVICE_RENDER; NIXPKGS_PATH, HOME_MANAGER_PATH, and FABRO_ROOT feed the negative case's nested `nix eval` in a temporary chroot store.",
+      "gate": "fabro-service node check builds on all three declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux); only the negative keychain case may skip when the nested read-only evaluator is unavailable.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "Declared settings render a non-null settings file at the pinned state path whose TOML contains server.scheduler.max_concurrent_runs = 2.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "fabro/fabro-service",
+        "check": "nixtest-fabro-service",
+        "case": "settings render as TOML at the pinned target path"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "fabro",
+      "baselineCase": {
+        "file": "flakes/fabro/tests/fabro-service/hm-render.test.js",
+        "test": "prompt-free wrapper passes through when no keychain secrets are declared"
+      },
+      "registration": "flakes/fabro/checks/default.nix:fabro-service",
+      "subject": "flakes/fabro/modules/fabro.nix",
+      "fixture": "fabro-service-render.json rendered at evaluation by home-manager configs over modules/fabro.nix with a neutral fabro fixture package, passed as FABRO_SERVICE_RENDER; NIXPKGS_PATH, HOME_MANAGER_PATH, and FABRO_ROOT feed the negative case's nested `nix eval` in a temporary chroot store.",
+      "gate": "fabro-service node check builds on all three declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux); only the negative keychain case may skip when the nested read-only evaluator is unavailable.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "With no keychainSecrets the wrapper is null and the agent executes the fabro binary directly.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "fabro/fabro-service",
+        "check": "nixtest-fabro-service",
+        "case": "prompt-free wrapper passes through when no keychain secrets are declared"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "fabro",
+      "baselineCase": {
+        "file": "flakes/fabro/tests/fabro-service/hm-render.test.js",
+        "test": "keychainSecrets route the agent through a keychain-resolving wrapper"
+      },
+      "registration": "flakes/fabro/checks/default.nix:fabro-service",
+      "subject": "flakes/fabro/modules/fabro.nix",
+      "fixture": "fabro-service-render.json rendered at evaluation by home-manager configs over modules/fabro.nix with a neutral fabro fixture package, passed as FABRO_SERVICE_RENDER; NIXPKGS_PATH, HOME_MANAGER_PATH, and FABRO_ROOT feed the negative case's nested `nix eval` in a temporary chroot store.",
+      "gate": "fabro-service node check builds on all three declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux); only the negative keychain case may skip when the nested read-only evaluator is unavailable.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "Declaring keychainSecrets makes the agent execute only fabro-launchd-wrapper; the wrapper resolves both named Keychain secrets, exports SESSION_SECRET and FABRO_DEV_TOKEN, exits 1 once per missing secret, and execs fabro with the configured server flags.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "fabro/fabro-service",
+        "check": "nixtest-fabro-service",
+        "case": "keychainSecrets route the agent through a keychain-resolving wrapper"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "fabro",
+      "baselineCase": {
+        "file": "flakes/fabro/tests/fabro-service/hm-render.test.js",
+        "test": "declared keychain secrets never land in the launchd plist"
+      },
+      "registration": "flakes/fabro/checks/default.nix:fabro-service",
+      "subject": "flakes/fabro/modules/fabro.nix",
+      "fixture": "fabro-service-render.json rendered at evaluation by home-manager configs over modules/fabro.nix with a neutral fabro fixture package, passed as FABRO_SERVICE_RENDER; NIXPKGS_PATH, HOME_MANAGER_PATH, and FABRO_ROOT feed the negative case's nested `nix eval` in a temporary chroot store.",
+      "gate": "fabro-service node check builds on all three declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux); only the negative keychain case may skip when the nested read-only evaluator is unavailable.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "A declared SESSION_SECRET keychain reference is absent from the launchd agent EnvironmentVariables, so the plist never carries the secret value.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "fabro/fabro-service",
+        "check": "nixtest-fabro-service",
+        "case": "declared keychain secrets never land in the launchd plist"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "fabro",
+      "baselineCase": {
+        "file": "flakes/fabro/tests/fabro-service/hm-render.test.js",
+        "test": "undeclared keychain secret references fail the eval loudly"
+      },
+      "registration": "flakes/fabro/checks/default.nix:fabro-service",
+      "subject": "flakes/fabro/modules/fabro.nix",
+      "fixture": "fabro-service-render.json rendered at evaluation by home-manager configs over modules/fabro.nix with a neutral fabro fixture package, passed as FABRO_SERVICE_RENDER; NIXPKGS_PATH, HOME_MANAGER_PATH, and FABRO_ROOT feed the negative case's nested `nix eval` in a temporary chroot store.",
+      "gate": "fabro-service node check builds on all three declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux); only the negative keychain case may skip when the nested read-only evaluator is unavailable.",
+      "expectedOutcome": "fails with programs.fabro.keychainSecrets.SESSION_SECRET must name a home.mcp.keychainSecrets entry; skipped when the nested read-only evaluator is unavailable; owner-scoped evaluator app/observation required to observe the evaluator failure",
+      "expectedBehavior": "A programs.fabro.keychainSecrets reference that is absent from home.mcp.keychainSecrets fails evaluation with the named cross-assertion message, while a declared pair remains valid.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "fabro/fabro-service",
+        "check": "nixtest-fabro-service",
+        "case": "undeclared keychain secret references fail the eval loudly"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "fabro",
+      "baselineCase": {
+        "file": "flakes/fabro/tests/fabro-service/hm-render.test.js",
+        "test": "undeclared-home contexts skip the keychainSecrets cross-assertion"
+      },
+      "registration": "flakes/fabro/checks/default.nix:fabro-service",
+      "subject": "flakes/fabro/modules/fabro.nix",
+      "fixture": "fabro-service-render.json rendered at evaluation by home-manager configs over modules/fabro.nix with a neutral fabro fixture package, passed as FABRO_SERVICE_RENDER; NIXPKGS_PATH, HOME_MANAGER_PATH, and FABRO_ROOT feed the negative case's nested `nix eval` in a temporary chroot store.",
+      "gate": "fabro-service node check builds on all three declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux); only the negative keychain case may skip when the nested read-only evaluator is unavailable.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "When home.mcp.keychainSecrets is not declared, the agent still exists and routes through the fabro-launchd-wrapper without the cross-assertion firing.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "fabro/fabro-service",
+        "check": "nixtest-fabro-service",
+        "case": "undeclared-home contexts skip the keychainSecrets cross-assertion"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "fabro",
+      "baselineCase": {
+        "file": "flakes/fabro/tests/fabro-service/hm-render.test.js",
+        "test": "disabled configuration registers no launchd agent"
+      },
+      "registration": "flakes/fabro/checks/default.nix:fabro-service",
+      "subject": "flakes/fabro/modules/fabro.nix",
+      "fixture": "fabro-service-render.json rendered at evaluation by home-manager configs over modules/fabro.nix with a neutral fabro fixture package, passed as FABRO_SERVICE_RENDER; NIXPKGS_PATH, HOME_MANAGER_PATH, and FABRO_ROOT feed the negative case's nested `nix eval` in a temporary chroot store.",
+      "gate": "fabro-service node check builds on all three declared systems (aarch64-darwin, x86_64-darwin, aarch64-linux); only the negative keychain case may skip when the nested read-only evaluator is unavailable.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "Disabling programs.fabro registers no launchd agent and leaves the agent and activation null.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "fabro/fabro-service",
+        "check": "nixtest-fabro-service",
+        "case": "disabled configuration registers no launchd agent"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "candidate"
+    },
+    {
+      "owner": "fabro",
+      "baselineCase": {
+        "file": "flakes/fabro/tests/fabro-tailscale/reconcile.test.js",
+        "test": "healthy running node is a no-op"
+      },
+      "registration": "flakes/fabro/checks/default.nix:fabro-tailscale-reconcile",
+      "subject": "flakes/fabro/scripts/fabro-tailscale-reconcile.nix",
+      "fixture": "per-test temporary directory containing a stub `tailscale` shell script (logs argv to calls.jsonl and serves status.json), status.json, an optional credential file, and RECONCILE_EXECUTABLE pointing at the packaged fabro-tailscale-reconcile.",
+      "gate": "fabro-tailscale-reconcile node check builds on all three declared systems; each case runs the packaged reconciler as a subprocess against the local stubs.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "With BackendState Running and Self.Online true, the reconciler exits 0 and writes no tailscale up invocation.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Operator reconciler process behavior against a stubbed tailscale CLI and status file: the assertions cover subprocess exit status, emitted `tailscale up` argv, and stderr, not declarative Nix metadata."
+    },
+    {
+      "owner": "fabro",
+      "baselineCase": {
+        "file": "flakes/fabro/tests/fabro-tailscale/reconcile.test.js",
+        "test": "running but offline node re-registers (ephemeral reap)"
+      },
+      "registration": "flakes/fabro/checks/default.nix:fabro-tailscale-reconcile",
+      "subject": "flakes/fabro/scripts/fabro-tailscale-reconcile.nix",
+      "fixture": "per-test temporary directory containing a stub `tailscale` shell script (logs argv to calls.jsonl and serves status.json), status.json, an optional credential file, and RECONCILE_EXECUTABLE pointing at the packaged fabro-tailscale-reconcile.",
+      "gate": "fabro-tailscale-reconcile node check builds on all three declared systems; each case runs the packaged reconciler as a subprocess against the local stubs.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "A Running-but-offline node exits 0 and writes the tagged ephemeral tailscale up argv with the dummy auth key, reporting Online=false.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Operator reconciler process behavior against a stubbed tailscale CLI and status file: the assertions cover subprocess exit status, emitted `tailscale up` argv, and stderr, not declarative Nix metadata."
+    },
+    {
+      "owner": "fabro",
+      "baselineCase": {
+        "file": "flakes/fabro/tests/fabro-tailscale/reconcile.test.js",
+        "test": "pending AuthURL re-registers even while running"
+      },
+      "registration": "flakes/fabro/checks/default.nix:fabro-tailscale-reconcile",
+      "subject": "flakes/fabro/scripts/fabro-tailscale-reconcile.nix",
+      "fixture": "per-test temporary directory containing a stub `tailscale` shell script (logs argv to calls.jsonl and serves status.json), status.json, an optional credential file, and RECONCILE_EXECUTABLE pointing at the packaged fabro-tailscale-reconcile.",
+      "gate": "fabro-tailscale-reconcile node check builds on all three declared systems; each case runs the packaged reconciler as a subprocess against the local stubs.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "A Running node with an AuthURL exits 0 and writes the same tagged ephemeral up argv, reporting AuthURL=present.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Operator reconciler process behavior against a stubbed tailscale CLI and status file: the assertions cover subprocess exit status, emitted `tailscale up` argv, and stderr, not declarative Nix metadata."
+    },
+    {
+      "owner": "fabro",
+      "baselineCase": {
+        "file": "flakes/fabro/tests/fabro-tailscale/reconcile.test.js",
+        "test": "NeedsLogin re-registers with the tagged ephemeral key",
+        "variant": "NeedsLogin"
+      },
+      "registration": "flakes/fabro/checks/default.nix:fabro-tailscale-reconcile",
+      "subject": "flakes/fabro/scripts/fabro-tailscale-reconcile.nix",
+      "fixture": "per-test temporary directory containing a stub `tailscale` shell script (logs argv to calls.jsonl and serves status.json), status.json, an optional credential file, and RECONCILE_EXECUTABLE pointing at the packaged fabro-tailscale-reconcile.",
+      "gate": "fabro-tailscale-reconcile node check builds on all three declared systems; each case runs the packaged reconciler as a subprocess against the local stubs.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "A NeedsLogin node exits 0 and writes the tagged ephemeral tailscale up argv with the dummy auth key.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Operator reconciler process behavior against a stubbed tailscale CLI and status file: the assertions cover subprocess exit status, emitted `tailscale up` argv, and stderr, not declarative Nix metadata."
+    },
+    {
+      "owner": "fabro",
+      "baselineCase": {
+        "file": "flakes/fabro/tests/fabro-tailscale/reconcile.test.js",
+        "test": "NeedsMachineAuth re-registers with the tagged ephemeral key",
+        "variant": "NeedsMachineAuth"
+      },
+      "registration": "flakes/fabro/checks/default.nix:fabro-tailscale-reconcile",
+      "subject": "flakes/fabro/scripts/fabro-tailscale-reconcile.nix",
+      "fixture": "per-test temporary directory containing a stub `tailscale` shell script (logs argv to calls.jsonl and serves status.json), status.json, an optional credential file, and RECONCILE_EXECUTABLE pointing at the packaged fabro-tailscale-reconcile.",
+      "gate": "fabro-tailscale-reconcile node check builds on all three declared systems; each case runs the packaged reconciler as a subprocess against the local stubs.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "A NeedsMachineAuth node exits 0 and writes the tagged ephemeral tailscale up argv with the dummy auth key.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Operator reconciler process behavior against a stubbed tailscale CLI and status file: the assertions cover subprocess exit status, emitted `tailscale up` argv, and stderr, not declarative Nix metadata."
+    },
+    {
+      "owner": "fabro",
+      "baselineCase": {
+        "file": "flakes/fabro/tests/fabro-tailscale/reconcile.test.js",
+        "test": "Stopped re-registers with the tagged ephemeral key",
+        "variant": "Stopped"
+      },
+      "registration": "flakes/fabro/checks/default.nix:fabro-tailscale-reconcile",
+      "subject": "flakes/fabro/scripts/fabro-tailscale-reconcile.nix",
+      "fixture": "per-test temporary directory containing a stub `tailscale` shell script (logs argv to calls.jsonl and serves status.json), status.json, an optional credential file, and RECONCILE_EXECUTABLE pointing at the packaged fabro-tailscale-reconcile.",
+      "gate": "fabro-tailscale-reconcile node check builds on all three declared systems; each case runs the packaged reconciler as a subprocess against the local stubs.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "A Stopped node exits 0 and writes the tagged ephemeral tailscale up argv with the dummy auth key.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Operator reconciler process behavior against a stubbed tailscale CLI and status file: the assertions cover subprocess exit status, emitted `tailscale up` argv, and stderr, not declarative Nix metadata."
+    },
+    {
+      "owner": "fabro",
+      "baselineCase": {
+        "file": "flakes/fabro/tests/fabro-tailscale/reconcile.test.js",
+        "test": "starting or unknown backends defer without a login attempt"
+      },
+      "registration": "flakes/fabro/checks/default.nix:fabro-tailscale-reconcile",
+      "subject": "flakes/fabro/scripts/fabro-tailscale-reconcile.nix",
+      "fixture": "per-test temporary directory containing a stub `tailscale` shell script (logs argv to calls.jsonl and serves status.json), status.json, an optional credential file, and RECONCILE_EXECUTABLE pointing at the packaged fabro-tailscale-reconcile.",
+      "gate": "fabro-tailscale-reconcile node check builds on all three declared systems; each case runs the packaged reconciler as a subprocess against the local stubs.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "NoState, Starting, and InUseOtherUser each exit 0 and write no tailscale up invocation, deferring the login attempt.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Operator reconciler process behavior against a stubbed tailscale CLI and status file: the assertions cover subprocess exit status, emitted `tailscale up` argv, and stderr, not declarative Nix metadata."
+    },
+    {
+      "owner": "fabro",
+      "baselineCase": {
+        "file": "flakes/fabro/tests/fabro-tailscale/reconcile.test.js",
+        "test": "missing or empty credential fails without up and names its path"
+      },
+      "registration": "flakes/fabro/checks/default.nix:fabro-tailscale-reconcile",
+      "subject": "flakes/fabro/scripts/fabro-tailscale-reconcile.nix",
+      "fixture": "per-test temporary directory containing a stub `tailscale` shell script (logs argv to calls.jsonl and serves status.json), status.json, an optional credential file, and RECONCILE_EXECUTABLE pointing at the packaged fabro-tailscale-reconcile.",
+      "gate": "fabro-tailscale-reconcile node check builds on all three declared systems; each case runs the packaged reconciler as a subprocess against the local stubs.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "A missing or empty credential exits nonzero, writes no up call, and names the credential file path on stderr.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Operator reconciler process behavior against a stubbed tailscale CLI and status file: the assertions cover subprocess exit status, emitted `tailscale up` argv, and stderr, not declarative Nix metadata."
+    },
+    {
+      "owner": "fabro",
+      "baselineCase": {
+        "file": "flakes/fabro/tests/fabro-tailscale/reconcile.test.js",
+        "test": "unresponsive daemon fails without up"
+      },
+      "registration": "flakes/fabro/checks/default.nix:fabro-tailscale-reconcile",
+      "subject": "flakes/fabro/scripts/fabro-tailscale-reconcile.nix",
+      "fixture": "per-test temporary directory containing a stub `tailscale` shell script (logs argv to calls.jsonl and serves status.json), status.json, an optional credential file, and RECONCILE_EXECUTABLE pointing at the packaged fabro-tailscale-reconcile.",
+      "gate": "fabro-tailscale-reconcile node check builds on all three declared systems; each case runs the packaged reconciler as a subprocess against the local stubs.",
+      "expectedOutcome": "pass",
+      "expectedBehavior": "A failing tailscale status exits nonzero with a 'tailscale status failed' stderr and no up call.",
+      "runtimeDisposition": "retain",
+      "replacement": null,
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "reason": "Operator reconciler process behavior against a stubbed tailscale CLI and status file: the assertions cover subprocess exit status, emitted `tailscale up` argv, and stderr, not declarative Nix metadata."
+    }
+  ]
+}

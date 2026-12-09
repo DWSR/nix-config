@@ -4,7 +4,7 @@
 
 - [ ] 1. Inventory area-owned contracts
 
-- [ ] 1.1 (P) Inventory builders, Fabro, and Fabro VM suites
+- [x] 1.1 (P) Inventory builders, Fabro, and Fabro VM suites
   - Record every registered JS/TS case that asserts an area Nix contract, its fixture, gate, expected outcome, and runtime disposition.
   - Record generated registrations and direct-only entrypoints in owner coverage files.
   - **Observable completion:** each in-scope case in these three owners is mapped to a replacement candidate or an explicit retained/out-of-scope reason.
