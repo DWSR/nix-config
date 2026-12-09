@@ -1674,16 +1674,19 @@ in
                       "hammerspoon-package"
                       "hammerspoon-timezone-menubar-semantic"
                       "hammerspoon-timezone-menubar-tests"
+                      "nixtest-hammerspoon-keybindings"
                     ];
                     x86_64-darwin = [
                       "deskflow-render"
                       "hammerspoon-annotations"
                       "hammerspoon-keybindings"
                       "hammerspoon-package"
+                      "nixtest-hammerspoon-keybindings"
                     ];
                     aarch64-linux = [
                       "deskflow-render"
                       "hammerspoon-keybindings"
+                      "nixtest-hammerspoon-keybindings"
                     ];
                   };
                   sqlite-backup = {

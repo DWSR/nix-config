@@ -232,6 +232,10 @@
             "run": false,
             "coverage": "the aarch64-linux area row runs the host-free keybindings validation natively"
           },
+          "nixtest-hammerspoon-keybindings": {
+            "run": false,
+            "coverage": "the aarch64-linux area row runs the focused keybindings contract and its evaluator app natively"
+          },
           "hammerspoon-annotations": {
             "run": false,
             "triggers": [

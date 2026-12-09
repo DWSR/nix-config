@@ -7,10 +7,19 @@
       url = "github:nix-community/home-manager/475da2fb56cd614867ca5609822d0423463df245";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Test-only Nixtest runner source (spec nixtest-area-contracts, task 2.5).
+    # Keep this standalone pin at the same immutable revision and `dir=lib`
+    # as the root pin; the composed root edge follows the root `nixtest`.
+    nixtest.url = "gitlab:TECHNOFAB/nixtest/c4ab29d7964ac1fabca4960aad12fe8c71242077?dir=lib";
   };
 
   outputs =
-    { nixpkgs, home-manager, ... }:
+    {
+      nixpkgs,
+      home-manager,
+      nixtest,
+      ...
+    }:
     let
       systems = [
         "aarch64-darwin"
@@ -20,9 +29,27 @@
       forAllSystems = nixpkgs.lib.genAttrs systems;
 
       overlays.hammerspoon = import ./overlays/hammerspoon.nix;
+
+      evaluatorApps = forAllSystems (
+        system:
+        let
+          pkgs = import nixpkgs { inherit system; };
+        in
+        {
+          nixtest-eval-hammerspoon-keybindings = {
+            type = "app";
+            program = "${import ./scripts/nixtest-eval-hammerspoon-keybindings.nix {
+              inherit pkgs nixpkgs;
+              areaRoot = ./.;
+            }}";
+          };
+        }
+      );
     in
     {
       inherit overlays;
+
+      apps = evaluatorApps;
 
       homeManagerModules = {
         deskflow = ./modules/deskflow;
@@ -61,8 +88,16 @@
 
       checks = forAllSystems (
         system:
+        let
+          pkgs = import nixpkgs { inherit system; };
+        in
         import ./checks/default.nix {
           inherit system nixpkgs home-manager;
+        }
+        // {
+          nixtest-hammerspoon-keybindings = import ./checks/nixtest-hammerspoon-keybindings.nix {
+            inherit pkgs nixpkgs nixtest;
+          };
         }
       );
     };

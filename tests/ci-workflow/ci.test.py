@@ -135,16 +135,19 @@ MACOS_DESKTOP_DARWIN_CHECKS = [
     "hammerspoon-package",
     "hammerspoon-timezone-menubar-semantic",
     "hammerspoon-timezone-menubar-tests",
+    "nixtest-hammerspoon-keybindings",
 ]
 MACOS_DESKTOP_X86_CHECKS = [
     "deskflow-render",
     "hammerspoon-annotations",
     "hammerspoon-keybindings",
     "hammerspoon-package",
+    "nixtest-hammerspoon-keybindings",
 ]
 MACOS_DESKTOP_LINUX_CHECKS = [
     "deskflow-render",
     "hammerspoon-keybindings",
+    "nixtest-hammerspoon-keybindings",
 ]
 MACOS_DESKTOP_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 SQLITE_BACKUP_DARWIN_CHECKS = [
@@ -1884,6 +1887,7 @@ class PlanTests(unittest.TestCase):
         self.assertNotIn(("macos-desktop", "aarch64-darwin"), rows)
         self.assertEqual(row(plan, "macos-desktop", "aarch64-linux")["checks"], [
             "deskflow-render", "hammerspoon-keybindings",
+            "nixtest-hammerspoon-keybindings",
         ])
 
         result, plan = self.plan(["flakes/macos-desktop/pkgs/hammerspoon/default.nix"])

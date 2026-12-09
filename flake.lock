@@ -211,6 +211,9 @@
         ],
         "nixpkgs": [
           "nixpkgs"
+        ],
+        "nixtest": [
+          "nixtest"
         ]
       },
       "locked": {

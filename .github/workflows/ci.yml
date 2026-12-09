@@ -585,17 +585,20 @@ jobs:
               "hammerspoon-keybindings",
               "hammerspoon-package",
               "hammerspoon-timezone-menubar-semantic",
-              "hammerspoon-timezone-menubar-tests"
+              "hammerspoon-timezone-menubar-tests",
+              "nixtest-hammerspoon-keybindings"
             ],
             "x86_64-darwin": [
               "deskflow-render",
               "hammerspoon-annotations",
               "hammerspoon-keybindings",
-              "hammerspoon-package"
+              "hammerspoon-package",
+              "nixtest-hammerspoon-keybindings"
             ],
             "aarch64-linux": [
               "deskflow-render",
-              "hammerspoon-keybindings"
+              "hammerspoon-keybindings",
+              "nixtest-hammerspoon-keybindings"
             ]
           },
           "sqlite-backup": {
@@ -847,6 +850,18 @@ jobs:
             nix build --no-link "path:.?dir=flakes/${AREA}#checks.${SYSTEM}.${check}"
             echo "::endgroup::"
           done
+
+      # The sandboxed check cannot observe the renderer's failure text, so the
+      # macOS Desktop row also runs the owner-scoped keybindings companion app
+      # on its runner. The valid control and the six fixed malformed-fixture
+      # diagnostics are one complete run; a nonzero app exit fails the lane and
+      # is never masked. (The reviewed policy omits the focused check from the
+      # Darwin row; the app runs on whichever macOS Desktop row the plan emits.)
+      - name: Run the macOS Desktop evaluator app
+        if: matrix.area == 'macos-desktop'
+        run: |
+          set -euo pipefail
+          nix run 'path:.?dir=flakes/macos-desktop#nixtest-eval-hammerspoon-keybindings' -- --output "$RUNNER_TEMP/nixtest-eval-hammerspoon-keybindings.json"
 
       # The sandboxed checks cannot observe the evaluator diagnostic, so the
       # fabro-vm row also runs the owner-scoped pinned-wrapper companion app on
