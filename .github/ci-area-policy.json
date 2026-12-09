@@ -129,6 +129,14 @@
             "run": false,
             "coverage": "the aarch64-linux area row runs the portable ast-grep renderer natively"
           },
+          "nixtest-packages": {
+            "run": false,
+            "coverage": "the aarch64-linux area row runs the focused package contract check natively"
+          },
+          "nixtest-module-render": {
+            "run": false,
+            "coverage": "the aarch64-linux area row runs the focused module render contract check natively"
+          },
           "github-mcp-server": {
             "run": false,
             "triggers": [
@@ -169,6 +177,18 @@
               "flakes/packages/**"
             ],
             "coverage": "the Darwin SOPS bridge fixture stays for bridge, fixture, and activation-contract changes and full plans"
+          },
+          "nixtest-sops-bridge": {
+            "run": false,
+            "triggers": [
+              "flakes/mcp/modules/mcp-sops-bridge.nix",
+              "flakes/mcp/tests/mcp-sops-bridge.nix",
+              "flakes/mcp/tests/fixtures/mcp-sops-bridge.yaml",
+              "flakes/mcp/tests/nixtest/sops-bridge.nix",
+              "flakes/mcp/checks/nixtest-sops-bridge.nix",
+              "flakes/packages/**"
+            ],
+            "coverage": "the Darwin SOPS bridge contract stays for bridge, fixture, and activation-contract changes and full plans"
           }
         }
       }

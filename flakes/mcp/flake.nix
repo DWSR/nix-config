@@ -21,6 +21,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
     };
+    # Test-only Nixtest runner source (spec nixtest-area-contracts, task 2.8).
+    # Keep this standalone pin at the same immutable revision and `dir=lib`
+    # as the root pin; the composed root edge follows the root `nixtest`.
+    nixtest.url = "gitlab:TECHNOFAB/nixtest/c4ab29d7964ac1fabca4960aad12fe8c71242077?dir=lib";
   };
 
   outputs =
@@ -30,6 +34,7 @@
       nix-darwin,
       packages,
       sops-nix,
+      nixtest,
       ...
     }:
     let
@@ -102,6 +107,9 @@
 
       checks = forAllSystems (
         system:
+        let
+          pkgs = pkgsFor system;
+        in
         import ./checks/default.nix {
           inherit
             system
@@ -109,7 +117,35 @@
             nix-darwin
             sops-nix
             ;
-          pkgs = pkgsFor system;
+          inherit pkgs;
+        }
+        // {
+          nixtest-packages = import ./checks/nixtest-packages.nix {
+            inherit
+              pkgs
+              nixtest
+              system
+              ;
+          };
+          nixtest-module-render = import ./checks/nixtest-module-render.nix {
+            inherit
+              pkgs
+              nixtest
+              system
+              ;
+            homeManager = home-manager;
+          };
+        }
+        // nixpkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+          nixtest-sops-bridge = import ./checks/nixtest-sops-bridge.nix {
+            inherit
+              pkgs
+              nixtest
+              system
+              nix-darwin
+              sops-nix
+              ;
+          };
         }
       );
     };

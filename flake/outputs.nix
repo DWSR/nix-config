@@ -1717,6 +1717,9 @@ in
                       "grep-app-mcp-fixture"
                       "ast-grep-mcp-fixture"
                       "mcp-sops-bridge-fixture"
+                      "nixtest-packages"
+                      "nixtest-module-render"
+                      "nixtest-sops-bridge"
                     ];
                     x86_64-darwin = [
                       "github-mcp-server"
@@ -1725,12 +1728,17 @@ in
                       "grep-app-mcp-fixture"
                       "ast-grep-mcp-fixture"
                       "mcp-sops-bridge-fixture"
+                      "nixtest-packages"
+                      "nixtest-module-render"
+                      "nixtest-sops-bridge"
                     ];
                     aarch64-linux = [
                       "github-mcp-server"
                       "mcp-packages"
                       "grep-app-mcp-fixture"
                       "ast-grep-mcp-fixture"
+                      "nixtest-packages"
+                      "nixtest-module-render"
                     ];
                   };
                   sdd = {

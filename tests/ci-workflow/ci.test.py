@@ -174,6 +174,9 @@ MCP_DARWIN_CHECKS = [
     "grep-app-mcp-fixture",
     "ast-grep-mcp-fixture",
     "mcp-sops-bridge-fixture",
+    "nixtest-packages",
+    "nixtest-module-render",
+    "nixtest-sops-bridge",
 ]
 MCP_X86_CHECKS = [
     "github-mcp-server",
@@ -182,12 +185,17 @@ MCP_X86_CHECKS = [
     "grep-app-mcp-fixture",
     "ast-grep-mcp-fixture",
     "mcp-sops-bridge-fixture",
+    "nixtest-packages",
+    "nixtest-module-render",
+    "nixtest-sops-bridge",
 ]
 MCP_LINUX_CHECKS = [
     "github-mcp-server",
     "mcp-packages",
     "grep-app-mcp-fixture",
     "ast-grep-mcp-fixture",
+    "nixtest-packages",
+    "nixtest-module-render",
 ]
 MCP_CHECKS = {
     "aarch64-darwin": MCP_DARWIN_CHECKS,
@@ -1823,7 +1831,7 @@ class PlanTests(unittest.TestCase):
         self.assertNotIn(("mcp", "aarch64-darwin"), rows)
         self.assertEqual(row(plan, "mcp", "aarch64-linux")["checks"], [
             "ast-grep-mcp-fixture", "github-mcp-server", "grep-app-mcp-fixture",
-            "mcp-packages",
+            "mcp-packages", "nixtest-module-render", "nixtest-packages",
         ])
 
         result, plan = self.plan(["flakes/mcp/scripts/git-mcp-secure-enclave-signer/cmd/main.go"])
