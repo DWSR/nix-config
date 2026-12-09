@@ -64,7 +64,7 @@
   - _Boundary: Fabro area_
   - _Depends: 1.1_
 
-- [ ] 2.3 (P) Migrate Fabro VM sandbox fixture contracts
+- [x] 2.3 (P) Migrate Fabro VM sandbox fixture contracts
   - Port rules, loader, and lock-pin fixture assertions, preserving distinct synthetic-fixture and real-guest subjects.
   - Retain the package verifier process and its existing execution gate.
   - **Observable completion:** the sandbox fixture selector passes its valid cases, rejects its intended invalid fixtures, and does not replace the real-guest suite.
@@ -160,3 +160,4 @@
 - Preserve baseline platform splits by conditionally including cases: Darwin-only cases are absent from the non-Darwin manifest and the non-Darwin platform-gate case is absent from Darwin, so no excluded case is reported as passed.
 - Expected evaluator diagnostics use the Home Base evaluator-app pattern: a check cannot observe the stderr in its sandbox, so an owner-scoped app evaluates a fixed valid control and invalid fixture outside the sandbox, rejects unrelated store/daemon/read-only failures, and emits a collector-compatible observation; the coverage row links the check and app as one complete run.
 - The shared nixpkgs pin has dropped x86_64-darwin; record Intel lanes as blocked on that evaluation error, never passed. The fabro area lane omits its Darwin row by policy, so the new Fabro check's Darwin CI routing is deferred to `nixtest-ci-cutover`.
+- Fabro VM splits the census into three synthetic-fixture checks (`nixtest-sandbox-{pin,loader,rules}`) plus an owner-scoped `nixtest-eval-sandbox-pin` app for the three named pinned-wrapper rejects; the `fabro-sandbox-verify` process cases and the real-guest selectors stay in their existing gates, and the fabro-vm lane runs the app after its checks.

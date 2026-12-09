@@ -9,12 +9,17 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
     };
+    # Test-only Nixtest runner source (spec nixtest-area-contracts, task 2.3).
+    # Keep this standalone pin at the same immutable revision and `dir=lib`
+    # as the root pin; the composed root edge follows the root `nixtest`.
+    nixtest.url = "gitlab:TECHNOFAB/nixtest/c4ab29d7964ac1fabca4960aad12fe8c71242077?dir=lib";
   };
 
   outputs =
     {
       nixpkgs,
       packages,
+      nixtest,
       ...
     }:
     let
@@ -41,9 +46,27 @@
             overlays.iii
           ];
         };
+
+      evaluatorApps = forAllSystems (
+        system:
+        let
+          pkgs = import nixpkgs { inherit system; };
+        in
+        {
+          nixtest-eval-sandbox-pin = {
+            type = "app";
+            program = "${import ./scripts/nixtest-eval-sandbox-pin.nix {
+              inherit pkgs;
+              areaRoot = ./.;
+            }}";
+          };
+        }
+      );
     in
     {
       inherit overlays;
+
+      apps = evaluatorApps;
 
       nixosModules = {
         boot = ./boot.nix;
@@ -84,10 +107,36 @@
 
       checks = forAllSystems (
         system:
+        let
+          pkgs = pkgsFor system;
+        in
         import ./checks/default.nix {
           inherit nixpkgs;
-          pkgs = pkgsFor system;
+          inherit pkgs;
           iiiOverlay = overlays.iii;
+        }
+        // {
+          nixtest-sandbox-loader = import ./checks/nixtest-sandbox-loader.nix {
+            inherit
+              pkgs
+              nixpkgs
+              nixtest
+              ;
+          };
+          nixtest-sandbox-pin = import ./checks/nixtest-sandbox-pin.nix {
+            inherit
+              pkgs
+              nixpkgs
+              nixtest
+              ;
+          };
+          nixtest-sandbox-rules = import ./checks/nixtest-sandbox-rules.nix {
+            inherit
+              pkgs
+              nixpkgs
+              nixtest
+              ;
+          };
         }
       );
     };

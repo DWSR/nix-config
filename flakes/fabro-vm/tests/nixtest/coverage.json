@@ -23,7 +23,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -47,7 +52,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -71,7 +81,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -95,7 +110,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -119,7 +139,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -143,7 +168,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -167,7 +197,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -191,7 +226,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -215,7 +255,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -239,7 +284,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -263,7 +313,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -287,7 +342,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -311,7 +371,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -335,7 +400,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -359,7 +429,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -383,7 +458,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -407,7 +487,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -431,7 +516,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -455,7 +545,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -479,7 +574,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -503,7 +603,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -527,7 +632,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -551,7 +661,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -575,7 +690,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -599,7 +719,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -896,7 +1021,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-loader",
+        "result": "focused check built on aarch64-darwin (26/26)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -920,7 +1050,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-pin",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -944,7 +1079,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-pin",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -968,7 +1108,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-pin",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -992,7 +1137,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-pin",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1016,7 +1166,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-pin",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1040,7 +1195,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-pin",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1064,7 +1224,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-pin",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1088,7 +1253,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-pin",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1112,7 +1282,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-pin",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1130,13 +1305,19 @@
       "replacement": {
         "selector": "fabro-vm/sandbox-pin",
         "check": "nixtest-sandbox-pin",
-        "case": "the pinned wrapper rejects an unpinned node with the named message"
+        "case": "the pinned wrapper rejects an unpinned node with the named message",
+        "evaluatorApp": "nixtest-eval-sandbox-pin"
       },
       "systems": [
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "app": "nixtest-eval-sandbox-pin",
+        "result": "status 1 with the named wrapper message; renamed and follows controls passed",
+        "routing": "run beside nixtest-sandbox-pin on the checked system"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1154,13 +1335,19 @@
       "replacement": {
         "selector": "fabro-vm/sandbox-pin",
         "check": "nixtest-sandbox-pin",
-        "case": "the pinned wrapper rejects a lock without the root edge with the named message"
+        "case": "the pinned wrapper rejects a lock without the root edge with the named message",
+        "evaluatorApp": "nixtest-eval-sandbox-pin"
       },
       "systems": [
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "app": "nixtest-eval-sandbox-pin",
+        "result": "status 1 with the named wrapper message; renamed and follows controls passed",
+        "routing": "run beside nixtest-sandbox-pin on the checked system"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1178,13 +1365,19 @@
       "replacement": {
         "selector": "fabro-vm/sandbox-pin",
         "check": "nixtest-sandbox-pin",
-        "case": "the pinned wrapper rejects a dangling root edge with the named message"
+        "case": "the pinned wrapper rejects a dangling root edge with the named message",
+        "evaluatorApp": "nixtest-eval-sandbox-pin"
       },
       "systems": [
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "app": "nixtest-eval-sandbox-pin",
+        "result": "status 1 with the named wrapper message; renamed and follows controls passed",
+        "routing": "run beside nixtest-sandbox-pin on the checked system"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1208,7 +1401,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-pin",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1232,7 +1430,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-pin",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1256,7 +1459,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-pin",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1280,7 +1488,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-pin",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1304,7 +1517,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-pin",
+        "result": "focused check built on aarch64-darwin (14/14)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1370,7 +1588,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-rules",
+        "result": "focused check built on aarch64-darwin (15/15)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1394,7 +1617,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-rules",
+        "result": "focused check built on aarch64-darwin (15/15)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1418,7 +1646,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-rules",
+        "result": "focused check built on aarch64-darwin (15/15)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1442,7 +1675,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-rules",
+        "result": "focused check built on aarch64-darwin (15/15)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1466,7 +1704,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-rules",
+        "result": "focused check built on aarch64-darwin (15/15)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1490,7 +1733,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-rules",
+        "result": "focused check built on aarch64-darwin (15/15)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1514,7 +1762,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-rules",
+        "result": "focused check built on aarch64-darwin (15/15)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1538,7 +1791,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-rules",
+        "result": "focused check built on aarch64-darwin (15/15)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1562,7 +1820,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-rules",
+        "result": "focused check built on aarch64-darwin (15/15)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1586,7 +1849,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-rules",
+        "result": "focused check built on aarch64-darwin (15/15)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1610,7 +1878,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-rules",
+        "result": "focused check built on aarch64-darwin (15/15)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1634,7 +1907,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-rules",
+        "result": "focused check built on aarch64-darwin (15/15)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1658,7 +1936,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-rules",
+        "result": "focused check built on aarch64-darwin (15/15)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1682,7 +1965,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-rules",
+        "result": "focused check built on aarch64-darwin (15/15)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
@@ -1706,7 +1994,12 @@
         "aarch64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-sandbox-rules",
+        "result": "focused check built on aarch64-darwin (15/15)",
+        "linux": "focused check built on aarch64-linux"
+      }
     },
     {
       "owner": "fabro-vm",
