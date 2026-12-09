@@ -88,7 +88,7 @@
   - _Boundary: macOS Desktop area_
   - _Depends: 1.2_
 
-- [ ] 2.6 (P) Migrate AgentMemory area module and package contracts
+- [x] 2.6 (P) Migrate AgentMemory area module and package contracts
   - Port module-render and declarative package/patch-selection assertions from the area suite.
   - Retain importer mapping, packaged bytes, patched-program behavior, and runtime tests in their existing harnesses.
   - **Observable completion:** the focused area check reports each ported Nix case and the surviving runtime importer/package suites remain unchanged in reachability.

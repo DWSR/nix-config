@@ -1595,11 +1595,15 @@ in
                       "agentmemory-importer-fixture"
                       "agentmemory-module-fixture"
                       "agentmemory-package-fixture"
+                      "nixtest-module-render"
+                      "nixtest-package-contract"
                     ];
                     x86_64-darwin = [
                       "agentmemory-importer-fixture"
                       "agentmemory-module-fixture"
                       "agentmemory-package-fixture"
+                      "nixtest-module-render"
+                      "nixtest-package-contract"
                     ];
                   };
                   home-base = {
