@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Evaluate the fixed root LiteLLM catalog diagnostic fixtures.
+"""Evaluate the fixed root LiteLLM catalog diagnostic fixtures (spec
+nixtest-root-contracts, tasks 2.5-2.6).
 
 The production evaluator `flakes/litellm/catalog.nix` rejects inconsistent
 catalog tables with `litellm-catalog:` messages. The sandboxed root check
@@ -90,6 +91,48 @@ CASES = (
             "litellm-catalog: logical model 'solo' deployment 'solo@p' must "
             "set an integer order of at least 1"
         ),
+    },
+    {
+        "fixture": "empty-group.nix",
+        "case": "an empty group names the logical model",
+        "diagnostic": "litellm-catalog: logical model 'foo' has no deployments",
+    },
+    {
+        "fixture": "unknown-provider.nix",
+        "case": "an unknown provider names the deployment and the provider",
+        "diagnostic": (
+            "litellm-catalog: logical model 'foo' deployment 'foo@nope' "
+            "names unknown provider 'nope'"
+        ),
+    },
+    {
+        "fixture": "logical-id-slash.nix",
+        "case": "a logical id containing a slash names the id and the token",
+        "diagnostic": (
+            "litellm-catalog: logical model 'foo/bar' must not contain "
+            "provider or path token '/'"
+        ),
+    },
+    {
+        "fixture": "logical-id-provider-token.nix",
+        "case": "a logical id containing a provider token names the id and the token",
+        "diagnostic": (
+            "litellm-catalog: logical model 'chatgptfoo' must not contain "
+            "provider or path token 'chatgpt'"
+        ),
+    },
+    {
+        "fixture": "duplicate-deployment-id.nix",
+        "case": "a duplicate deployment id names the logical model and the duplicate",
+        "diagnostic": (
+            "litellm-catalog: logical model 'baz' has duplicate deployment "
+            "id 'baz@p'"
+        ),
+    },
+    {
+        "fixture": "invalid-default-model.nix",
+        "case": "an invalid default model names the model",
+        "diagnostic": "litellm-catalog: default model 'nope' is not a logical model",
     },
 )
 
