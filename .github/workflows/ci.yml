@@ -413,6 +413,9 @@ jobs:
               "fly-app-module"
             ]
           },
+          "audiomxd-governor": {
+            "aarch64-darwin": ["audiomxd-governor"]
+          },
           "builders": {
             "aarch64-darwin": ["builder-roles-fixture", "lima-vm-fixture", "nixtest-builder-roles", "nixtest-lima-vm"],
             "aarch64-linux": ["builder-roles-fixture", "lima-vm-fixture", "nixtest-builder-roles", "nixtest-lima-vm"]
@@ -713,7 +716,7 @@ jobs:
           }
         }
       AREA_DAG: |
-        {"agentmemory": ["packages"], "builders": ["packages"], "fabro": ["packages"], "fabro-vm": ["packages"], "fly": [], "home-base": ["packages"], "litellm": ["packages"], "macos-desktop": [], "mcp": ["packages"], "nixvim": ["packages"], "opencode": ["packages"], "packages": [], "pi": ["packages", "sdd"], "sdd": ["packages"], "sqlite-backup": ["packages"]}
+        {"agentmemory": ["packages"], "audiomxd-governor": [], "builders": ["packages"], "fabro": ["packages"], "fabro-vm": ["packages"], "fly": [], "home-base": ["packages"], "litellm": ["packages"], "macos-desktop": [], "mcp": ["packages"], "nixvim": ["packages"], "opencode": ["packages"], "packages": [], "pi": ["packages", "sdd"], "sdd": ["packages"], "sqlite-backup": ["packages"]}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1

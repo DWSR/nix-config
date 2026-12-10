@@ -51,6 +51,23 @@
       },
       "parent": []
     },
+    "area-audiomxd-governor": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "upstream": "upstream"
+      },
+      "locked": {
+        "path": "./flakes/audiomxd-governor",
+        "type": "path"
+      },
+      "original": {
+        "path": "./flakes/audiomxd-governor",
+        "type": "path"
+      },
+      "parent": []
+    },
     "area-builders": {
       "inputs": {
         "home-manager": [
@@ -1524,6 +1541,7 @@
       "inputs": {
         "agentmemory": "agentmemory",
         "area-agentmemory": "area-agentmemory",
+        "area-audiomxd-governor": "area-audiomxd-governor",
         "area-builders": "area-builders",
         "area-fabro": "area-fabro",
         "area-fabro-vm": "area-fabro-vm",
@@ -1862,6 +1880,22 @@
       "original": {
         "owner": "numtide",
         "repo": "treefmt-nix",
+        "type": "github"
+      }
+    },
+    "upstream": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1786947201,
+        "narHash": "sha256-A+hGM52tMBGKhBByCpufl8yw8/RMBM5FXQvjjmJ6Bg8=",
+        "owner": "je4yfc",
+        "repo": "macos-audiomxd-governor-bugfix",
+        "rev": "0b7528632165b2b356bf2c2f5636b1c7315d5694",
+        "type": "github"
+      },
+      "original": {
+        "owner": "je4yfc",
+        "repo": "macos-audiomxd-governor-bugfix",
         "type": "github"
       }
     }

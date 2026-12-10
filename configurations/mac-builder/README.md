@@ -1,5 +1,12 @@
 # Fabro macOS builder tailnet and smoke test
 
+## Headless audio workaround
+
+The `com.macfixes.audiomxd-governor` LaunchDaemon pauses `audiomxd` at
+`loginwindow` and resumes it when a user logs in. It runs on macOS 15, Tahoe
+releases older than 26.6.1, and macOS 27.0.1 or newer. It exits without
+signaling `audiomxd` on other versions.
+
 ## Tailnet console policy
 
 In the Tailscale admin console, add the following scoped policy entries. They

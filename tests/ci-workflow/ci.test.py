@@ -506,6 +506,7 @@ class MatrixEntrypointTests(unittest.TestCase):
                         "agentmemory": {
                             system: AGENTMEMORY_CHECKS for system in AGENTMEMORY_SYSTEMS
                         },
+                        "audiomxd-governor": {"aarch64-darwin": ["audiomxd-governor"]},
                         "home-base": {
                             system: HOME_BASE_CHECKS for system in HOME_BASE_SYSTEMS
                         },
@@ -534,6 +535,7 @@ class MatrixEntrypointTests(unittest.TestCase):
             )
             dag.write_text(json.dumps({
                 "agentmemory": ["packages"],
+                "audiomxd-governor": [],
                 "builders": ["packages"],
                 "fabro": ["packages"],
                 "fabro-vm": ["packages"],
@@ -558,7 +560,7 @@ class MatrixEntrypointTests(unittest.TestCase):
         rows = {(row["area"], row["system"]): row for row in matrix["include"]}
         self.assertEqual(
             set(rows),
-            {("agentmemory", "aarch64-darwin"),
+            {("agentmemory", "aarch64-darwin"), ("audiomxd-governor", "aarch64-darwin"),
              ("builders", "aarch64-darwin"), ("builders", "aarch64-linux"),
              ("fabro", "aarch64-darwin"), ("fabro", "aarch64-linux"),
              ("fabro-vm", "aarch64-darwin"), ("fabro-vm", "aarch64-linux"),
@@ -680,10 +682,9 @@ class MatrixEntrypointTests(unittest.TestCase):
 
 
 class InventoryCrossCheckTests(unittest.TestCase):
-    def test_workflow_inventory_covers_the_final_fifteen_areas(self):
+    def test_workflow_inventory_covers_all_areas(self):
         checks, dag = workflow_area_inventory(CI.read_text())
         areas = area_directories()
-        self.assertEqual(len(areas), 15)
         self.assertEqual(sorted(checks), areas)
         self.assertEqual(sorted(dag), areas)
         for area in areas:
@@ -834,6 +835,7 @@ class InventoryCrossCheckTests(unittest.TestCase):
     def test_area_inventories_match_workflow_and_root_scope(self):
         checks, dag = workflow_area_inventory(CI.read_text())
         self.assertEqual(checks["fly"]["aarch64-linux"], FLY_CHECKS)
+        self.assertEqual(checks["audiomxd-governor"], {"aarch64-darwin": ["audiomxd-governor"]})
         self.assertEqual(checks["builders"], {
             system: BUILDERS_CHECKS for system in BUILDERS_SYSTEMS
         })
@@ -868,6 +870,7 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(checks["litellm"], LITELLM_CHECKS)
         self.assertEqual(dag, {
             "agentmemory": ["packages"],
+            "audiomxd-governor": [],
             "builders": ["packages"],
             "fabro": ["packages"],
             "fabro-vm": ["packages"],
@@ -1211,7 +1214,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("python3 scripts/flake-scope.py matrix", matrix)
         self.assertIn("--policy .github/ci-area-policy.json", matrix)
         checks, _ = workflow_area_inventory(self.text)
-        self.assertEqual(len(checks), 15)
+        self.assertEqual(sorted(checks), area_directories())
         for area in checks:
             self.assertIn('"%s": {' % area, matrix)
         area = self.text.split("\n  area-checks:\n", 1)[1].split("\n  fly-shell:\n", 1)[0]
@@ -1727,7 +1730,7 @@ class PlanTests(unittest.TestCase):
         rows = {(row["area"], row["system"]) for row in full["matrix"]["include"]}
         self.assertNotIn(("sdd", "aarch64-darwin"), rows)
         self.assertNotIn(("fabro", "aarch64-darwin"), rows)
-        self.assertEqual(full["rowCount"], 20)
+        self.assertEqual(full["rowCount"], 21)
 
     def test_fabro_omits_the_darwin_area_row(self):
         result, plan = self.plan(["flakes/fabro/checks/default.nix"])
@@ -1985,7 +1988,7 @@ class PlanTests(unittest.TestCase):
         for path in ("flake.lock", "flake.nix", "flake/outputs.nix"):
             result, plan = self.plan([path])
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(plan["rowCount"], 20, path)
+            self.assertEqual(plan["rowCount"], 21, path)
             self.assertEqual(plan["rootMode"], "full", path)
             self.assertEqual(len(plan["rootSelectors"]), 58, path)
             self.assertEqual(len(plan["rootSelectorsLinux"]), 8, path)
@@ -1995,7 +1998,7 @@ class PlanTests(unittest.TestCase):
     def test_unknown_path_and_broken_matrix_are_explicit(self):
         result, plan = self.plan(["unclassified/blob.bin"])
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(plan["rowCount"], 20)
+        self.assertEqual(plan["rowCount"], 21)
         self.assertEqual(plan["fallback"], "unclassified path")
 
         broken = json.loads(json.dumps(self.report))
