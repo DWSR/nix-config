@@ -9,7 +9,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     pi = {
-      url = "github:lukasl-dev/pi.nix/00ad9b10f40b508c0bb9555485bb650396f1858e";
+      url = "github:lukasl-dev/pi.nix/f88231e7dbc27c22d3ef4187733de21863171404";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     packages = {
