@@ -24,6 +24,8 @@ SCRIPT = REPO / "scripts" / "flake-scope.py"
 PLAN_SCRIPT = REPO / "scripts" / "ci-plan.py"
 ROOT_CHECKS = REPO / ".github" / "ci-root-checks.json"
 CI = REPO / ".github" / "workflows" / "ci.yml"
+AUTO_MERGE = REPO / ".github" / "workflows" / "auto-merge.yml"
+LOCKFILE_HASHES = REPO / ".github" / "ci-lockfile-hashes.json"
 FIXTURES = REPO / "tests" / "flake-layout" / "fixtures" / "scope"
 FLY_CHECKS = ["fly-app-consumer", "fly-app-image", "fly-app-module"]
 BUILDERS_CHECKS = ["builder-roles-fixture", "lima-vm-fixture"]
@@ -303,6 +305,7 @@ class ShellStep:
         github.mkdir()
         shutil.copy(REPO / ".github" / "ci-root-checks.json",
                     github / "ci-root-checks.json")
+        shutil.copy(LOCKFILE_HASHES, github / "ci-lockfile-hashes.json")
         for area in (path.name for path in (REPO / "flakes").iterdir()
                      if (path / "area.json").is_file()):
             directory = self.root / "flakes" / area
@@ -698,6 +701,47 @@ class InventoryCrossCheckTests(unittest.TestCase):
         # a second regex, so a migrated check cannot reappear on macOS.
         self.assertIn("root-selectors", CI.read_text())
 
+    def test_lockfile_hash_inventory_maps_reviewed_dependency_outputs(self):
+        inventory = load(LOCKFILE_HASHES)
+        self.assertEqual(inventory["schemaVersion"], 1)
+        self.assertEqual(CI_PLAN.validate_lockfile_inventory(inventory), [])
+        entries = {entry["id"]: entry for entry in inventory["entries"]}
+        self.assertEqual(sorted(entries), [
+            "gh-stack-mcp", "mcpproxy-purge-tool-calls", "pi-lens",
+            "pi-mcpproxy-go", "rpiv-ask-user-question", "rpiv-todo",
+        ])
+        expected = {
+            "gh-stack-mcp": ("flakes/mcp", "goModules",
+                             "flakes/mcp/pkgs/mcp-servers.nix", "vendorHash"),
+            "mcpproxy-purge-tool-calls": (
+                "flakes/mcp", "goModules", "flakes/mcp/pkgs/mcp-servers.nix",
+                "vendorHash"),
+            "pi-lens": ("flakes/pi", "npmDeps", "flakes/pi/pkgs/pi-lens.nix",
+                        "npmDepsHash"),
+            "pi-mcpproxy-go": (
+                "flakes/pi", "npmDeps", "flakes/pi/pkgs/pi-mcpproxy-go.nix",
+                "npmDepsHash"),
+            "rpiv-ask-user-question": (
+                "flakes/pi", "npmDeps",
+                "flakes/pi/pkgs/rpiv-ask-user-question.nix", "npmDepsHash"),
+            "rpiv-todo": ("flakes/pi", "npmDeps", "flakes/pi/pkgs/rpiv-todo.nix",
+                          "npmDepsHash"),
+        }
+        for package_id, fields in expected.items():
+            entry = entries[package_id]
+            self.assertEqual(
+                (entry["flake"], entry["output"], entry["hashFile"],
+                 entry["hashField"]), fields, package_id)
+            hash_file = REPO / entry["hashFile"]
+            self.assertTrue(hash_file.is_file(), package_id)
+            self.assertIn(entry["hashField"], hash_file.read_text(), package_id)
+        self.assertEqual(entries["gh-stack-mcp"]["paths"], [
+            "flakes/mcp/pkgs/gh-stack-mcp/go.mod",
+            "flakes/mcp/pkgs/gh-stack-mcp/go.sum",
+        ])
+        for entry in inventory["entries"]:
+            self.assertTrue(entry["paths"], entry["id"])
+
     def test_check_inventory_fails_by_name_on_drift(self):
         inventory = load(ROOT_CHECKS)
         live = sorted(inventory["selectors"])
@@ -920,7 +964,6 @@ class WorkflowContractTests(unittest.TestCase):
             "commit-count": "true",
             "size": "true",
             "codeql": "true",
-            "auto-merge": "false",
             "prek": "true",
             "gitleaks": "true",
             "flake-check": "true",
@@ -963,16 +1006,10 @@ class WorkflowContractTests(unittest.TestCase):
         scheduled = self.dispatch(EVENT_NAME="schedule")
         self.assertEqual(scheduled["codeql"], "true")
         for key in ("commit-count", "size", "prek", "gitleaks", "flake-check",
-                    "lima-config", "area", "auto-merge"):
+                    "lima-config", "area"):
             self.assertEqual(scheduled[key], "false", key)
         self.assertEqual(scheduled["nix-mode"], "off")
-
-        dependabot = self.dispatch(
-            EVENT_NAME="pull_request_target", ACTION="", PR_AUTHOR="dependabot[bot]")
-        self.assertEqual(dependabot["auto-merge"], "true")
-        for key in ("codeql", "prek", "gitleaks", "flake-check", "lima-config", "area"):
-            self.assertEqual(dependabot[key], "false", key)
-        self.assertEqual(dependabot["nix-mode"], "off")
+        self.assertEqual(scheduled["lockfile-hashes"], "[]")
 
     def test_kiro_only_skip_still_disables_codeql_and_area_lanes(self):
         outputs = self.dispatch(FAKE_GIT_DIFF=".kiro/specs/example/tasks.md")
@@ -1008,6 +1045,85 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertEqual(missing["nix-mode"], "full")
         self.assertIn("merge base", json.loads(missing["plan"])["reason"])
 
+    def lockfile_plan(self, outputs):
+        return (json.loads(outputs["lockfile-hashes"]),
+                json.loads(outputs["lockfile-hashes-triggers"]))
+
+    def test_lockfile_hash_plan_selects_watched_npm_and_go_owners(self):
+        outputs = self.dispatch(
+            FAKE_GIT_DIFF="flakes/pi/pkgs/pi-lens/package-lock.json")
+        packages, triggers = self.lockfile_plan(outputs)
+        self.assertEqual(packages, ["pi-lens"])
+        self.assertEqual(triggers, {
+            "pi-lens": ["flakes/pi/pkgs/pi-lens/package-lock.json"]})
+
+        outputs = self.dispatch(
+            FAKE_GIT_DIFF="flakes/pi/extensions/pi-mcpproxy-go/package-lock.json")
+        self.assertEqual(self.lockfile_plan(outputs)[0], ["pi-mcpproxy-go"])
+
+        outputs = self.dispatch(
+            FAKE_GIT_DIFF="flakes/mcp/pkgs/gh-stack-mcp/go.mod "
+                          "flakes/mcp/pkgs/gh-stack-mcp/go.sum")
+        packages, triggers = self.lockfile_plan(outputs)
+        self.assertEqual(packages, ["gh-stack-mcp"])
+        self.assertEqual(triggers, {"gh-stack-mcp": [
+            "flakes/mcp/pkgs/gh-stack-mcp/go.mod",
+            "flakes/mcp/pkgs/gh-stack-mcp/go.sum",
+        ]})
+
+        outputs = self.dispatch(
+            FAKE_GIT_DIFF="flakes/mcp/scripts/mcpproxy-purge-tool-calls/go.sum")
+        self.assertEqual(self.lockfile_plan(outputs)[0],
+                         ["mcpproxy-purge-tool-calls"])
+
+    def test_lockfile_hash_plan_ignores_unregistered_paths(self):
+        for path in (
+            "docs/flake-layout.md",
+            "flakes/pi/flake.lock",
+            "flakes/mcp/flake.nix",
+            "flakes/mcp/pkgs/storage-mcp/package-lock.json",
+            "scripts/ci-plan.py",
+        ):
+            outputs = self.dispatch(FAKE_GIT_DIFF=path)
+            self.assertEqual(self.lockfile_plan(outputs), ([], {}), path)
+
+    def test_lockfile_hash_plan_survives_skips_authors_labels_and_plan_bounds(self):
+        watched = "flakes/pi/pkgs/pi-lens/package-lock.json"
+        stacked = self.dispatch(
+            STACK_POSITION="3", STACK_SIZE="4", FAKE_GIT_DIFF=watched)
+        self.assertEqual(stacked["nix-mode"], "off")
+        self.assertEqual(self.lockfile_plan(stacked)[0], ["pi-lens"])
+
+        dependabot = self.dispatch(
+            PR_AUTHOR="dependabot[bot]", FAKE_GIT_DIFF=watched)
+        self.assertEqual(self.lockfile_plan(dependabot)[0], ["pi-lens"])
+
+        labeled = self.dispatch(
+            LABELS="Override: PR Size Check", FAKE_GIT_DIFF=watched)
+        self.assertEqual(self.lockfile_plan(labeled)[0], ["pi-lens"])
+
+        with tempfile.TemporaryDirectory() as workdir:
+            paths = pathlib.Path(workdir) / "paths"
+            filler = [".kiro/specs/filler-%05d.md" % index for index in range(5000)]
+            payload = "\0".join(filler + [watched]).encode()
+            paths.write_bytes(payload + b"\0")
+            bounded = self.dispatch(FAKE_GIT_DIFF="", FAKE_GIT_DIFF_FILE=str(paths))
+        plan = json.loads(bounded["plan"])
+        self.assertEqual(bounded["nix-mode"], "full")
+        self.assertEqual(plan["paths"], [])
+        self.assertIn("plan bound", plan["reason"])
+        self.assertEqual(self.lockfile_plan(bounded)[0], ["pi-lens"])
+
+    def test_uncomputable_diff_verifies_every_mapped_package(self):
+        outputs = self.dispatch(FAKE_GIT_MERGE_FAIL="1",
+                                FAKE_GIT_DIFF="flakes/pi/pkgs/pi-lens/package-lock.json")
+        inventory = load(LOCKFILE_HASHES)
+        packages, triggers = self.lockfile_plan(outputs)
+        self.assertEqual(outputs["nix-mode"], "full")
+        self.assertEqual(len(packages), len(inventory["entries"]))
+        self.assertEqual(sorted(packages), sorted(entry["id"] for entry in inventory["entries"]))
+        self.assertEqual(triggers, {package: [] for package in packages})
+
     def test_dispatch_keeps_nul_delimited_paths_with_spaces_and_newlines(self):
         with tempfile.TemporaryDirectory() as workdir:
             paths = pathlib.Path(workdir) / "paths"
@@ -1020,9 +1136,10 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertEqual(outputs["nix-mode"], "scoped")
 
     def test_legacy_root_jobs_and_exclusions_remain(self):
-        for job in ("dispatch:", "commit-count:", "size:", "auto-merge:", "prek:",
+        for job in ("dispatch:", "commit-count:", "size:", "prek:",
                     "gitleaks:", "flake-check:", "lima-config:", "analyze:"):
             self.assertRegex(self.text, r"(?m)^  " + re.escape(job))
+        self.assertNotRegex(self.text, r"(?m)^  auto-merge:")
         self.assertIn("prek run --all-files", self.text)
         self.assertIn("gitleaks/gitleaks-action@v3.0.0", self.text)
         self.assertIn("github/codeql-action/analyze@v4.39.5", self.text)
@@ -1254,6 +1371,29 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("branch-protection required check", result)
         self.assertIn("name: Required result", result)
 
+    def test_lockfile_hashes_job_checks_the_merge_ref_read_only_on_apple_silicon(self):
+        job = self.text.split("\n  lockfile-hashes:\n", 1)[1].split("\n  result:\n", 1)[0]
+        self.assertIn("needs: dispatch", job)
+        self.assertIn("if: needs.dispatch.outputs.lockfile-hashes != '[]'", job)
+        self.assertIn("runs-on: macos-latest", job)
+        self.assertIn("contents: read", job)
+        self.assertIn("ref: ${{ github.sha }}", job)
+        self.assertIn("persist-credentials: false", job)
+        self.assertIn("python3 scripts/ci-plan.py verify-lockfile-hashes", job)
+        self.assertIn('--run-id "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"', job)
+
+    def test_lockfile_hash_verifier_forces_the_fetcher_to_run(self):
+        script = PLAN_SCRIPT.read_text()
+        self.assertIn('"build", "--no-link", "-L", "--no-update-lock-file"', script)
+        self.assertIn("dependency.overrideAttrs", script)
+        self.assertIn("old.name +", script)
+
+    def test_auto_merge_is_separate_and_never_checks_out_pull_request_code(self):
+        self.assertNotIn("pull_request_target", self.text)
+        workflow = AUTO_MERGE.read_text()
+        self.assertIn("pull_request_target:", workflow)
+        self.assertNotIn("actions/checkout", workflow)
+
     def aggregate(self, needs):
         result, _ = self.shell.run(
             step_run(self.text, "Evaluate required results"),
@@ -1274,6 +1414,8 @@ class WorkflowContractTests(unittest.TestCase):
             "lima-config": nix,
             "area": nix,
             "nix-mode": mode,
+            "lockfile-hashes": "[]",
+            "lockfile-hashes-triggers": "{}",
         }
 
     def scope(self, root_mode="full", area=True, lima=True, fly=True,
@@ -1296,7 +1438,7 @@ class WorkflowContractTests(unittest.TestCase):
         needs = {"dispatch": {"result": "success", "outputs": plan}}
         for job in ("commit-count", "size", "analyze", "prek", "gitleaks",
                     "flake-check", "flake-check-linux", "lima-config",
-                    "scope-matrix", "area-checks", "fly-shell"):
+                    "scope-matrix", "area-checks", "fly-shell", "lockfile-hashes"):
             needs[job] = {"result": results.get(job, "skipped"), "outputs": {}}
         if plan.get("nix-mode") in ("scoped", "full"):
             needs["scope-matrix"]["outputs"] = scope or self.scope()
@@ -1306,7 +1448,7 @@ class WorkflowContractTests(unittest.TestCase):
         results = {job: "success" for job in (
             "commit-count", "size", "analyze", "prek", "gitleaks", "flake-check",
             "flake-check-linux", "lima-config", "scope-matrix", "area-checks",
-            "fly-shell")}
+            "fly-shell", "lockfile-hashes")}
         self.assertEqual(self.aggregate(self.needs(results)).returncode, 0)
         for job in ("scope-matrix", "area-checks", "fly-shell", "flake-check",
                     "flake-check-linux"):
@@ -1318,7 +1460,7 @@ class WorkflowContractTests(unittest.TestCase):
         results = {job: "success" for job in (
             "commit-count", "size", "analyze", "prek", "gitleaks", "flake-check",
             "flake-check-linux", "lima-config", "scope-matrix", "area-checks",
-            "fly-shell")}
+            "fly-shell", "lockfile-hashes")}
         for missing in ("scope-matrix", "area-checks", "fly-shell", "flake-check",
                         "lima-config"):
             result = self.aggregate(self.needs(dict(results, **{missing: "skipped"})))
@@ -1329,7 +1471,7 @@ class WorkflowContractTests(unittest.TestCase):
         results = {job: "success" for job in (
             "commit-count", "size", "analyze", "prek", "gitleaks", "flake-check",
             "flake-check-linux", "lima-config", "scope-matrix", "area-checks",
-            "fly-shell")}
+            "fly-shell", "lockfile-hashes")}
         for key in ("matrix", "area-checks", "root-mode", "root-selectors",
                     "root-selectors-linux", "root-darwin", "root-linux",
                     "lima-config", "fly-shell"):
@@ -1343,11 +1485,84 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertNotEqual(
             self.aggregate(self.needs(results, scope=broken)).returncode, 0)
 
+    def test_planned_lockfile_hash_job_must_succeed(self):
+        results = {job: "success" for job in (
+            "commit-count", "size", "analyze", "prek", "gitleaks", "flake-check",
+            "flake-check-linux", "lima-config", "scope-matrix", "area-checks",
+            "fly-shell", "lockfile-hashes")}
+        plan = self.planned()
+        plan["lockfile-hashes"] = '["pi-lens"]'
+        plan["lockfile-hashes-triggers"] = (
+            '{"pi-lens":["flakes/pi/pkgs/pi-lens/package-lock.json"]}')
+        self.assertEqual(
+            self.aggregate(self.needs(results, planned=plan)).returncode, 0)
+        for bad in ("failure", "cancelled", "skipped"):
+            result = self.aggregate(self.needs(
+                dict(results, **{"lockfile-hashes": bad}), planned=plan))
+            self.assertNotEqual(result.returncode, 0, bad)
+            self.assertIn("lockfile-hashes", result.stdout + result.stderr)
+
+        mode_off = self.planned("off")
+        mode_off["lockfile-hashes"] = '["gh-stack-mcp"]'
+        mode_off["lockfile-hashes-triggers"] = (
+            '{"gh-stack-mcp":["flakes/mcp/pkgs/gh-stack-mcp/go.mod"]}')
+        off_skipped = dict(results, **{
+            "flake-check": "skipped", "flake-check-linux": "skipped",
+            "lima-config": "skipped", "scope-matrix": "skipped",
+            "area-checks": "skipped", "fly-shell": "skipped",
+        })
+        self.assertNotEqual(
+            self.aggregate(self.needs(dict(off_skipped, **{
+                "lockfile-hashes": "skipped"}), planned=mode_off)).returncode, 0)
+        self.assertEqual(
+            self.aggregate(self.needs(off_skipped, planned=mode_off)).returncode, 0)
+
+    def test_missing_or_invalid_lockfile_hash_plan_fails_the_required_result(self):
+        results = {job: "success" for job in (
+            "commit-count", "size", "analyze", "prek", "gitleaks", "flake-check",
+            "flake-check-linux", "lima-config", "scope-matrix", "area-checks",
+            "fly-shell", "lockfile-hashes")}
+        cases = {
+            "missing list": (None, None),
+            "broken list": ("{not json", "{}"),
+            "wrong type": ('"pi-lens"', "{}"),
+            "duplicate id": ('["pi-lens","pi-lens"]',
+                             '{"pi-lens":["flakes/pi/pkgs/pi-lens/package-lock.json"]}'),
+            "missing triggers": ('["pi-lens"]', None),
+            "broken triggers": ('["pi-lens"]', "{not json"),
+            "trigger mismatch": ('["pi-lens"]', '{"gh-stack-mcp":[]}'),
+            "bad trigger paths": ('["pi-lens"]', '{"pi-lens":"not-a-list"}'),
+        }
+        for label, (packages, triggers) in cases.items():
+            plan = self.planned()
+            if packages is None:
+                del plan["lockfile-hashes"]
+            else:
+                plan["lockfile-hashes"] = packages
+            if triggers is None:
+                plan.pop("lockfile-hashes-triggers", None)
+            else:
+                plan["lockfile-hashes-triggers"] = triggers
+            with self.subTest(label=label):
+                result = self.aggregate(self.needs(results, planned=plan))
+                self.assertNotEqual(result.returncode, 0, label)
+                self.assertIn("lockfile-hashes", result.stdout + result.stderr)
+
+    def test_unplanned_lockfile_hash_job_may_skip_but_not_fail(self):
+        results = {job: "success" for job in (
+            "commit-count", "size", "analyze", "prek", "gitleaks", "flake-check",
+            "flake-check-linux", "lima-config", "scope-matrix", "area-checks",
+            "fly-shell", "lockfile-hashes")}
+        self.assertEqual(self.aggregate(self.needs(results)).returncode, 0)
+        self.assertNotEqual(
+            self.aggregate(self.needs(dict(results, **{
+                "lockfile-hashes": "failure"}))).returncode, 0)
+
     def test_linux_only_root_selector_requires_the_linux_job(self):
         results = {job: "success" for job in (
             "commit-count", "size", "analyze", "prek", "gitleaks", "flake-check",
             "flake-check-linux", "lima-config", "scope-matrix", "area-checks",
-            "fly-shell")}
+            "fly-shell", "lockfile-hashes")}
         results["flake-check"] = "skipped"
         scope = self.scope(root_mode="scoped", area=False, lima=False, fly=False,
                            root_selectors=(), linux_selectors=("dependency-cooldown",))
@@ -1866,6 +2081,7 @@ class GitHistoryTests(unittest.TestCase):
         command = [
             sys.executable, str(PLAN_SCRIPT), "dispatch",
             "--repo", str(self.repo), "--root-checks", str(ROOT_CHECKS),
+            "--lockfile-hashes", str(LOCKFILE_HASHES),
             "--event", "pull_request", "--action", "opened",
             "--base-sha", base, "--head-sha", head, "--merge-sha", merge,
             "--github-output", str(output)]
