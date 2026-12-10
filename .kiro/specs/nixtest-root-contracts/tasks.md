@@ -2,7 +2,7 @@
 
 > Roadmap dependency: complete `nixtest-foundation` first. The area-owned fixtures remain in `nixtest-area-contracts`; this plan uses actual root/guest subjects. Root tasks are sequential because each family is registered through the shared root output map.
 
-- [ ] 1. Establish root case registration
+- [x] 1. Establish root case registration
   - Connect the foundation adapter to root-owned case modules and per-case diagnostic apps without changing production host outputs.
   - Add a conformance case proving one selected root case does not force an unrelated host/probe.
   - **Observable completion:** the root output exposes a focused check and lazy companion fixture with the expected owner/case identity.

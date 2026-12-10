@@ -1,10 +1,12 @@
 # Focused conformance gate for the root Nixtest contract adapter
 # (spec nixtest-foundation, tasks 1.2 and 2.1; Requirements 1.1-1.4, 2.1-2.4,
-# 4.1, 4.2). The driver evaluates the adapter through nested `nix eval` only,
-# so the manifest checks stay offline and never start a nested build. The
-# observation adapter checks are ordinary dependencies: the passing variants
-# must build, and the failing variants are wrapped by `testers.testBuildFailure`
-# so the driver can assert their diagnostics without a nested Nix build.
+# 4.1, 4.2) and the root case registry (spec nixtest-root-contracts, task 1;
+# Requirements 2.1-2.4, 4.1-4.3, 5.1, 5.2). The driver evaluates the adapter
+# through nested `nix eval` only, so the manifest checks stay offline and never
+# start a nested build. The observation adapter checks are ordinary
+# dependencies: the passing variants must build, and the failing variants are
+# wrapped by `testers.testBuildFailure` so the driver can assert their
+# diagnostics without a nested Nix build.
 {
   pkgs,
   nixtest,
@@ -15,6 +17,13 @@ let
   conformanceDir = ../tests/nixtest-migration/conformance;
   observeFixture = conformanceDir + "/fixtures/observe/slot.nix";
   observeObservations = conformanceDir + "/fixtures/observe/passing.json";
+
+  rootFamilies = import ../tests/nixtest-migration/root/families.nix;
+  root = import ./lib/nixtest-root.nix {
+    inherit pkgs nixtest;
+    inherit (rootFamilies) cases companions;
+  };
+  registrationManifest = pkgs.writeText "nixtest-root-registration-manifest.json" root.manifests.registration.json;
 
   literalObservations = [
     {
@@ -98,11 +107,31 @@ pkgs.runCommand "nixtest-conformance"
     NIXTEST_OBSERVE_ADAPTER_DERIVATION = "${passingDerivation}";
     NIXTEST_OBSERVE_ADAPTER_MISSING = "${missingFailure}";
     NIXTEST_OBSERVE_ADAPTER_EXTRA = "${extraFailure}";
+    NIXTEST_ROOT_HELPER = "${./lib}/nixtest-root.nix";
+    NIXTEST_ROOT_FAMILIES = "${../tests/nixtest-migration/root}/families.nix";
+    NIXTEST_ROOT_FIXTURES = "${../tests/nixtest-migration/root}/fixtures";
+    NIXTEST_ROOT_PROBE_APP = "${./lib}/nixtest-root-probe.py";
+    NIXTEST_ROOT_POISONED_HOST = "${../tests/nixtest-migration/root}/fixtures/poisoned-host.nix";
+    NIXTEST_ROOT_REGISTRATION_MANIFEST = "${registrationManifest}";
+    NIXTEST_ROOT_REGISTRATION_APP = "${root.apps.registration}";
+    NIXTEST_ROOT_REGISTRATION_CHECK = "${root.checks.registration}";
+    NIXTEST_ROOT_REGISTRATION_DRV = root.checks.registration.drvPath;
+    NIXTEST_ROOT_REGISTRATION_OWNER = rootFamilies.registration.owner;
+    NIXTEST_ROOT_REGISTRATION_SUITE = rootFamilies.registration.suite;
+    NIXTEST_ROOT_REGISTRATION_IDENTITY_CASE = rootFamilies.registration.identityCase;
+    NIXTEST_ROOT_REGISTRATION_CASE = rootFamilies.registration.case;
+    NIXTEST_ROOT_REGISTRATION_COMPANION = rootFamilies.registration.companion;
+    NIXTEST_ROOT_REGISTRATION_REJECTION = rootFamilies.registration.rejection;
+    NIXTEST_ROOT_REGISTRATION_OBSERVATION = builtins.toJSON (
+      builtins.head rootFamilies.cases.registration.observations
+    );
   }
   ''
     export HOME=$(mktemp -d)
     export NIX_CONFIG="experimental-features = nix-command flakes"
     python3 ${conformanceDir}/conformance.test.py
     python3 ${conformanceDir}/observe.test.py
+    python3 ${../tests/nixtest-migration/root}/root-conformance.test.py
+    python3 ${../tests/nixtest-migration/root}/probe-app.test.py
     touch $out
   ''
