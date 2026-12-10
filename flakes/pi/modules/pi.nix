@@ -61,7 +61,7 @@ let
       jdk
       kotlin-language-server
       sourcekit-lsp
-      swift
+      (lib.hiPrio swift)
       dart
       haskell-language-server
       elixir-ls
