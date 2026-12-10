@@ -112,6 +112,7 @@ pkgs.runCommand "nixtest-conformance"
     NIXTEST_ROOT_FIXTURES = "${../tests/nixtest-migration/root}/fixtures";
     NIXTEST_ROOT_PROBE_APP = "${./lib}/nixtest-root-probe.py";
     NIXTEST_ROOT_README_APP = "${./lib}/nixtest-root-readme.py";
+    NIXTEST_ROOT_PIN_APP = "${./lib}/nixtest-root-pin.py";
     NIXTEST_ROOT_POISONED_HOST = "${../tests/nixtest-migration/root}/fixtures/poisoned-host.nix";
     NIXTEST_ROOT_REGISTRATION_MANIFEST = "${registrationManifest}";
     NIXTEST_ROOT_REGISTRATION_APP = "${root.apps.registration}";
@@ -135,5 +136,6 @@ pkgs.runCommand "nixtest-conformance"
     python3 ${../tests/nixtest-migration/root}/root-conformance.test.py
     python3 ${../tests/nixtest-migration/root}/probe-app.test.py
     python3 ${../tests/nixtest-migration/root}/readme-app.test.py
+    python3 ${../tests/nixtest-migration/root}/pin-app.test.py
     touch $out
   ''

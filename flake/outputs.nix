@@ -115,6 +115,9 @@ in
       rootReadme = import ../checks/lib/nixtest-root-readme.nix {
         inherit pkgs;
       };
+      rootPin = import ../checks/lib/nixtest-root-pin.nix {
+        inherit pkgs;
+      };
     in
     {
       nixtest-eval-root-registration = {
@@ -124,6 +127,10 @@ in
       nixtest-eval-root-linux-builder-readme = {
         type = "app";
         program = "${rootReadme}";
+      };
+      nixtest-eval-root-linux-builder-pin = {
+        type = "app";
+        program = "${rootPin}";
       };
       git-cache-clone = {
         type = "app";
