@@ -376,7 +376,13 @@
     "nixtest-conformance": {
       "lane": "root",
       "owner": "checks/nixtest-conformance.nix",
-      "triggers": ["flake.lock", "checks/lib/nixtest.nix", "checks/lib/nixtest-observe.py", "checks/lib/nixtest-root.nix", "checks/lib/nixtest-root-probe.py", "checks/lib/nixtest-root-readme.py", "checks/lib/nixtest-root-readme.nix", "checks/lib/nixtest-root-pin.py", "checks/lib/nixtest-root-pin.nix", "checks/nixtest-conformance.nix", "tests/nixtest-migration/**"]
+      "triggers": ["flake.lock", "checks/lib/nixtest.nix", "checks/lib/nixtest-observe.py", "checks/lib/nixtest-root.nix", "checks/lib/nixtest-root-probe.py", "checks/lib/nixtest-root-readme.py", "checks/lib/nixtest-root-readme.nix", "checks/lib/nixtest-root-pin.py", "checks/lib/nixtest-root-pin.nix", "checks/lib/nixtest-root-litellm-catalog.py", "checks/lib/nixtest-root-litellm-catalog.nix", "checks/nixtest-conformance.nix", "tests/nixtest-migration/**", "tests/litellm-routing/**"]
+    },
+    "nixtest-root-litellm-catalog": {
+      "lane": "root",
+      "owner": "checks/integration/root-litellm-catalog.nix",
+      "system": "aarch64-darwin",
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-litellm-catalog.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/litellm-catalog.nix", "tests/nixtest-migration/root/litellm-catalog-app.test.py", "tests/nixtest-migration/root/fixtures/litellm-catalog/**", "flakes/litellm/**", "tests/litellm-routing/**"]
     },
     "nixtest-root-linux-builder": {
       "lane": "root",
