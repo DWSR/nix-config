@@ -4,12 +4,14 @@ use std::path::{Path, PathBuf};
 use crate::error::AppError;
 
 pub const HELP_TEXT: &str = "\
+kiro-spec [--root <path>] list [--json]
 kiro-spec [--root <path>] --spec <name> <next|tasks|status|validate> [--json]
 kiro-spec [--root <path>] --spec <name> <complete <task-id>|block <task-id> --reason <text>>
 
-Report and update the state of one Kiro spec.
+List every Kiro spec, or report and update the state of one.
 
 Subcommands:
+  list        List every spec with its stage and task counts
   next        Report the first incomplete non-grouping task entry
   tasks       List every task entry with its identifier and state
   status      Report task counts and the current spec stage
@@ -19,7 +21,7 @@ Subcommands:
 
 Options:
   --root <path>      Repository or worktree root (default: .)
-  --spec <name>      Spec directory name beneath .kiro/specs/
+  --spec <name>      Spec directory name beneath .kiro/specs/ (all but list)
   --json             Emit a JSON document (read subcommands only)
   --reason <text>    Blocked reason (block only)
   -h, --help         Print this help and exit
@@ -28,6 +30,7 @@ Options:
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Command {
+    List,
     Next,
     Tasks,
     Status,
@@ -39,6 +42,7 @@ pub enum Command {
 impl Command {
     pub fn name(&self) -> &'static str {
         match self {
+            Self::List => "list",
             Self::Next => "next",
             Self::Tasks => "tasks",
             Self::Status => "status",
@@ -56,13 +60,13 @@ impl Command {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Invocation {
     root: PathBuf,
-    spec: String,
+    spec: Option<String>,
     json: bool,
     command: Command,
 }
 
 impl Invocation {
-    fn new(root: PathBuf, spec: String, json: bool, command: Command) -> Self {
+    fn new(root: PathBuf, spec: Option<String>, json: bool, command: Command) -> Self {
         Self {
             root,
             spec,
@@ -75,8 +79,8 @@ impl Invocation {
         &self.root
     }
 
-    pub fn spec(&self) -> &str {
-        &self.spec
+    pub fn spec(&self) -> Option<&str> {
+        self.spec.as_deref()
     }
 
     pub fn json(&self) -> bool {
@@ -208,20 +212,38 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Parsed, AppErro
     }
 
     let command_name = command.ok_or_else(|| {
-        usage("missing subcommand; expected next, tasks, status, validate, complete, or block")
+        usage(
+            "missing subcommand; expected list, next, tasks, status, validate, complete, or block",
+        )
     })?;
 
     if !matches!(
         command_name.as_str(),
-        "next" | "tasks" | "status" | "validate" | "complete" | "block"
+        "list" | "next" | "tasks" | "status" | "validate" | "complete" | "block"
     ) {
         return Err(usage(format!("unknown subcommand `{command_name}`")));
     }
 
-    let spec = spec.ok_or_else(|| usage("missing required option `--spec <name>`"))?;
+    let spec = if command_name == "list" {
+        if spec.is_some() {
+            return Err(usage("option `--spec` is not supported by `list`"));
+        }
+        None
+    } else {
+        Some(spec.ok_or_else(|| usage("missing required option `--spec <name>`"))?)
+    };
     let root = PathBuf::from(root.unwrap_or_else(|| ".".to_owned()));
 
     let command = match command_name.as_str() {
+        "list" => {
+            if let Some(task) = task {
+                return Err(usage(format!("unexpected argument `{task}` for `list`")));
+            }
+            if reason.is_some() {
+                return Err(usage("option `--reason` is only supported by `block`"));
+            }
+            Command::List
+        }
         "next" | "tasks" | "status" | "validate" => {
             if let Some(task) = task {
                 return Err(usage(format!(
@@ -242,7 +264,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Parsed, AppErro
             let task = task.ok_or_else(|| usage("missing `<task-id>` for `complete`"))?;
             if json {
                 return Err(usage(
-                    "flag `--json` is only supported by next, tasks, status, and validate",
+                    "flag `--json` is only supported by list, next, tasks, status, and validate",
                 ));
             }
             if reason.is_some() {
@@ -256,7 +278,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Parsed, AppErro
                 .ok_or_else(|| usage("missing required option `--reason <text>` for `block`"))?;
             if json {
                 return Err(usage(
-                    "flag `--json` is only supported by next, tasks, status, and validate",
+                    "flag `--json` is only supported by list, next, tasks, status, and validate",
                 ));
             }
             Command::Block { task, reason }
@@ -305,10 +327,25 @@ mod tests {
         ] {
             let invocation = run_invocation(&["--spec", "demo", name]);
             assert_eq!(invocation.command(), &expected, "{name}");
-            assert_eq!(invocation.spec(), "demo", "{name}");
+            assert_eq!(invocation.spec(), Some("demo"), "{name}");
             assert_eq!(invocation.root(), Path::new("."), "{name}");
             assert!(!invocation.json(), "{name}");
         }
+    }
+
+    #[test]
+    fn parses_list_without_a_spec() {
+        let invocation = run_invocation(&["list"]);
+        assert_eq!(invocation.command(), &Command::List);
+        assert_eq!(invocation.spec(), None);
+        assert_eq!(invocation.root(), Path::new("."));
+        assert!(!invocation.json());
+
+        let with_root = run_invocation(&["--root", "repo", "--json", "list"]);
+        assert_eq!(with_root.command(), &Command::List);
+        assert_eq!(with_root.spec(), None);
+        assert_eq!(with_root.root(), Path::new("repo"));
+        assert!(with_root.json());
     }
 
     #[test]
@@ -342,7 +379,7 @@ mod tests {
         let equals = run_invocation(&["--root=repo", "--spec=demo", "--json", "tasks"]);
         assert_eq!(spaced, equals);
         assert_eq!(spaced.root(), Path::new("repo"));
-        assert_eq!(spaced.spec(), "demo");
+        assert_eq!(spaced.spec(), Some("demo"));
         assert!(spaced.json());
         assert_eq!(spaced.command(), &Command::Tasks);
 
@@ -364,7 +401,7 @@ mod tests {
             "--spec", "one", "--root", "a", "--root=b", "--spec=two", "block", "--reason",
             "first", "1.2", "--reason=second",
         ]);
-        assert_eq!(invocation.spec(), "two");
+        assert_eq!(invocation.spec(), Some("two"));
         assert_eq!(invocation.root(), Path::new("b"));
         assert_eq!(
             invocation.command(),
@@ -378,7 +415,7 @@ mod tests {
     #[test]
     fn options_may_follow_positionals() {
         let invocation = run_invocation(&["complete", "1.1", "--spec", "demo", "--root", "repo"]);
-        assert_eq!(invocation.spec(), "demo");
+        assert_eq!(invocation.spec(), Some("demo"));
         assert_eq!(invocation.root(), Path::new("repo"));
         assert_eq!(
             invocation.command(),
@@ -408,7 +445,9 @@ mod tests {
     #[test]
     fn help_lists_every_subcommand_and_flag() {
         let help = help_text();
-        for command in ["next", "tasks", "status", "validate", "complete", "block"] {
+        for command in [
+            "list", "next", "tasks", "status", "validate", "complete", "block",
+        ] {
             assert!(help.contains(command), "help is missing {command}");
         }
         for flag in [
@@ -468,6 +507,13 @@ mod tests {
     }
 
     #[test]
+    fn rejects_spec_on_list() {
+        let error = usage_error(&["--spec", "demo", "list"]);
+        assert!(error.detail().contains("--spec"), "{error}");
+        assert!(error.detail().contains("list"), "{error}");
+    }
+
+    #[test]
     fn rejects_missing_option_values() {
         for (args, flag) in [
             (&["--spec"][..], "--spec"),
@@ -490,6 +536,7 @@ mod tests {
             (&["--spec", "demo", "next", "tasks"][..], "tasks"),
             (&["--spec", "demo", "next", "1.2"][..], "1.2"),
             (&["--spec", "demo", "complete", "1.2", "1.3"][..], "1.3"),
+            (&["list", "extra"][..], "extra"),
         ] {
             let error = usage_error(args);
             assert!(error.detail().contains(offending), "{args:?}: {error}");
@@ -530,6 +577,8 @@ mod tests {
             let error = usage_error(&args);
             assert!(error.detail().contains("--reason"), "{command}: {error}");
         }
+        let error = usage_error(&["--reason", "waiting", "list"]);
+        assert!(error.detail().contains("--reason"), "{error}");
     }
 
     #[test]

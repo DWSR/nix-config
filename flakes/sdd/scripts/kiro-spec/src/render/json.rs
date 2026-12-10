@@ -1,9 +1,24 @@
 use serde::Serialize;
 use serde_json::to_string_pretty;
 
-use super::{entry_view, EntryView, JSON_SCHEMA_VERSION};
+use super::{entry_view, EntryView, SpecStatus, JSON_SCHEMA_VERSION};
 use crate::tasks::{TaskCounts, TaskDocument, TaskEntry};
 use crate::validate::{Finding, Severity, ValidationReport};
+
+#[derive(Serialize)]
+struct SpecListDocument<'a> {
+    schema_version: u32,
+    specs: Vec<SpecListEntry<'a>>,
+}
+
+#[derive(Serialize)]
+struct SpecListEntry<'a> {
+    name: &'a str,
+    stage: &'a str,
+    total: usize,
+    counts: StatusCounts,
+    optional_pending: usize,
+}
 
 #[derive(Serialize)]
 struct TasksDocument<'a> {
@@ -51,6 +66,27 @@ struct FindingView<'a> {
     message: &'a str,
     file: &'a str,
     line: Option<usize>,
+}
+
+pub fn render_spec_list(specs: &[SpecStatus]) -> String {
+    document(&SpecListDocument {
+        schema_version: JSON_SCHEMA_VERSION,
+        specs: specs.iter().map(spec_list_entry).collect(),
+    })
+}
+
+fn spec_list_entry(spec: &SpecStatus) -> SpecListEntry<'_> {
+    SpecListEntry {
+        name: &spec.name,
+        stage: &spec.stage,
+        total: spec.counts.total,
+        counts: StatusCounts {
+            completed: spec.counts.completed,
+            pending: spec.counts.pending,
+            blocked: spec.counts.blocked,
+        },
+        optional_pending: spec.counts.optional_pending,
+    }
 }
 
 pub fn render_tasks(doc: &TaskDocument, spec: &str) -> String {
@@ -130,6 +166,85 @@ mod tests {
              - [!]* 1.2 Blocked work\n\
              \x20 - _Blocked: Waiting on credentials_\n",
         )
+    }
+
+    fn spec_list() -> Vec<SpecStatus> {
+        vec![
+            SpecStatus {
+                name: "alpha".to_owned(),
+                stage: "implemented".to_owned(),
+                counts: TaskCounts {
+                    total: 3,
+                    completed: 3,
+                    ..TaskCounts::default()
+                },
+            },
+            SpecStatus {
+                name: "beta".to_owned(),
+                stage: "tasks-generated".to_owned(),
+                counts: TaskCounts {
+                    total: 4,
+                    completed: 1,
+                    pending: 2,
+                    blocked: 1,
+                    optional_pending: 1,
+                },
+            },
+        ]
+    }
+
+    #[test]
+    fn spec_list_document_matches_schema_golden() {
+        let expected = r#"{
+  "schema_version": 1,
+  "specs": [
+    {
+      "name": "alpha",
+      "stage": "implemented",
+      "total": 3,
+      "counts": {
+        "completed": 3,
+        "pending": 0,
+        "blocked": 0
+      },
+      "optional_pending": 0
+    },
+    {
+      "name": "beta",
+      "stage": "tasks-generated",
+      "total": 4,
+      "counts": {
+        "completed": 1,
+        "pending": 2,
+        "blocked": 1
+      },
+      "optional_pending": 1
+    }
+  ]
+}
+"#;
+        assert_eq!(render_spec_list(&spec_list()), expected);
+    }
+
+    #[test]
+    fn empty_spec_list_document_renders_an_empty_array() {
+        let expected = r#"{
+  "schema_version": 1,
+  "specs": []
+}
+"#;
+        assert_eq!(render_spec_list(&[]), expected);
+    }
+
+    #[test]
+    fn spec_list_schema_version_is_the_first_key() {
+        let text = render_spec_list(&spec_list());
+        assert_eq!(text.find("\"schema_version\": 1"), Some(4));
+        assert!(
+            text.find("\"schema_version\": 1") < text.find("\"specs\""),
+            "{text}"
+        );
+        assert!(!text.contains("\"spec\":"), "{text}");
     }
 
     #[test]
@@ -359,6 +474,7 @@ mod tests {
             render_validation(&report, SPEC),
             render_validation(&report, SPEC)
         );
+        assert_eq!(render_spec_list(&spec_list()), render_spec_list(&spec_list()));
     }
 
     #[test]
@@ -371,6 +487,7 @@ mod tests {
             render_next(document.next_actionable(), SPEC),
             render_status("tasks-generated", &counts, SPEC),
             render_validation(&report, SPEC),
+            render_spec_list(&spec_list()),
         ];
         for text in documents {
             assert!(!text.contains(".kiro"));

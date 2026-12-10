@@ -636,7 +636,9 @@ fn help_lists_the_synopsis_every_subcommand_and_every_option() {
             stdout.contains("kiro-spec [--root <path>] --spec <name>"),
             "{args:?}: {stdout}"
         );
-        for command in ["next", "tasks", "status", "validate", "complete", "block"] {
+        for command in [
+            "list", "next", "tasks", "status", "validate", "complete", "block",
+        ] {
             assert!(stdout.contains(command), "{args:?}: missing `{command}`");
         }
         for option in [
@@ -672,6 +674,7 @@ fn usage_errors_exit_two_with_a_diagnostic_and_leave_the_tree_unchanged() {
         (&["bogus"], "bogus"),
         (&["--bogus", "tasks"], "--bogus"),
         (&["-x", "tasks"], "-x"),
+        (&["--spec", "demo", "list"], "--spec"),
         (&["--json", "complete", "1"], "--json"),
         (&["--json", "block", "1", "--reason", "waiting"], "--json"),
         (&["complete", "abc"], "abc"),
