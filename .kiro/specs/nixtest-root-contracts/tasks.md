@@ -37,7 +37,7 @@ Each family task adds its separate case module and coverage row, registers its f
   - _Boundary: Personal Linux builder pin cases_
   - _Depends: 2.1_
 
-- [ ] 2.4 Migrate personal Tailscale host contracts
+- [x] 2.4 Migrate personal Tailscale host contracts
   - Map and port personal-host defaults, disabled state, and declarative service/activation values.
   - Keep live service or activation behavior in its existing runtime gate.
   - **Observable completion:** the focused root selector uses the actual personal configuration without activation, live infrastructure, or credentials.
