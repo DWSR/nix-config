@@ -1,0 +1,88 @@
+# Implementation Plan
+
+- [ ] 1. Establish the test and contract foundations
+- [ ] 1.1 Prepare staged CI validation and capture the legacy plan
+  - Verify an operator-approved isolated Actions context can run `main` pushes, PRs, and both native labels without changing production triggers or settings.
+  - Prepare same-revision IFD-off catalog probes and cold-to-warm cache and peak-disk measurements through cache post steps.
+  - Record the baseline revision, selected IDs and companions for the [test cases](design.md#testing-strategy), worker counts, cache time, and elapsed time.
+  - _Boundary: Cutover validation_
+  - _Requirements: 1.1, 4.4, 5.4_
+- [ ] 1.2 Separate offline layout checks from the live catalog
+  - Keep whole-repo structure and policy-shape validation available without Nix; validate system and name relationships against an explicit live catalog.
+  - Remove the layout derivation's copied selector list and port its offline tests and the workflow test helper that reads that list. Structural regression tests pass, and legacy workflow planning remains operational.
+  - _Boundary: Layout validator, offline derivation, and direct inventory tests_
+  - _Requirements: 1.1, 1.4, 3.5_
+- [ ] 1.3 (P) Define and test the shared shard contract
+  - Validate typed items, platform and slot binding, identity, order, and partition completeness. Fixture plans exercise Linux counts of 0, 1, 4, 5, and more than 5; multiple Darwin items still produce one row.
+  - Reject invalid or oversized manifests and duplicate identities, including Home Base member builds.
+  - _Boundary: Shared shard contract and partition tests_
+  - _Depends: 1.1_
+  - _Requirements: 2.1, 2.2, 2.3, 2.4, 5.2_
+
+- [ ] 2. Discover and select live checks
+- [ ] 2.1 Discover locked names before filtering
+  - Add an independently runnable discovery step for both lock contexts. Test bad outputs, missing declared sets, and unexpected non-empty systems.
+  - Compare real Linux discovery with native names for both targets with IFD disabled. Record matching catalogs or the blocking flake and system; do not add a production discovery runner.
+  - _Boundary: Discovery in the CI planner_
+  - _Depends: 1.1, 1.2_
+  - _Requirements: 1.2, 1.4, 3.5_
+- [ ] 2.2 Apply routing policy and emit validated work
+  - Match incumbent selection, including special-only and no-work plans. Tests show a new eligible output schedules without a copied name and an unruled root output does not expand scoped platform coverage.
+  - Use the tested SHA and event/ref to select the Darwin evaluation. Compare main push and PR controls.
+  - Emit the bounded [matrix contract](design.md#work-items-and-matrix) and selection summary. Fail on stale rules or inconsistent or oversized plans.
+  - _Boundary: CI planner and root routing policy_
+  - _Depends: 1.3, 2.1_
+  - _Requirements: 1.1, 1.3, 1.4, 1.5, 2.4, 3.4, 3.5, 5.1, 5.3_
+
+- [ ] 3. Execute each shard serially
+- [ ] 3.1 Run and account for ordinary builds
+  - Verify manifest, SHA, and native system. Build each root or area selector in its original lock context.
+  - Command-trace tests show serial execution and at most one transition to nested-build daemon mode. A failed item does not prevent later independent work; failed or missing items make the worker fail.
+  - _Boundary: Shared shard executor_
+  - _Depends: 1.3_
+  - _Requirements: 2.5, 2.6, 5.1, 5.2_
+- [ ] 3.2 Place Lima and Fly before the daemon override
+  - Move Lima's non-root build and Fly's shell recipe with its loopback fixtures. A command trace shows both are executed once on their target systems before any nested-build preparation.
+  - _Boundary: Executor installed-daemon phase and Fly shell recipe_
+  - _Requirements: 2.5, 3.1, 3.2, 5.1_
+- [ ] 3.3 Preserve Home Base and Darwin evaluation
+  - Run the selected Home Base operations in dependency order and Darwin IFD materialization before no-build evaluation. Run the Darwin evaluation only when present in the manifest.
+  - Command traces distinguish a blocked dependent operation, failed companion, and evaluation-only success.
+  - _Boundary: Executor nested-daemon companions_
+  - _Requirements: 2.6, 3.3, 3.4, 3.5, 5.1, 5.2_
+
+- [ ] 4. Integrate the staged candidate workflow
+- [ ] 4.1 Prepare and verify the shard cache steps
+  - Stage the cache steps without switching the job graph. Contract tests show one restore and save at most per type, distinct system/slot namespaces, same-slot fallbacks, main-push-only store saves, and no worker purge.
+  - _Boundary: Candidate cache step integration and tests_
+  - _Depends: 1.1, 1.3_
+  - _Requirements: 4.1, 4.2, 4.3_
+- [ ] 4.2 Prepare the checkout-free verdict
+  - Pass bounded outputs separately from dispatch flags and statuses. Test the [verdict table](design.md#required-verdict) for valid skips, missing outputs, revision/mode/count mismatches, failure, and cancellation.
+  - _Boundary: Required result verdict and tests_
+  - _Depends: 2.2_
+  - _Requirements: 1.5, 5.2, 5.3, 5.4_
+- [ ] 4.3 Switch the candidate job graph and topology assertions
+  - Connect the staged planner, native matrix, cache steps, and verdict. Gate empty expansion at job level and remove the five old worker jobs from the candidate only.
+  - The candidate topology tests pass with independent gates, the `Required result` name, pre-plan tests, non-CI layout baselines, and Actions lock validation intact. Regenerate action references only if needed.
+  - _Boundary: Candidate workflow graph and topology tests_
+  - _Depends: 2.2, 3.3, 4.1, 4.2_
+  - _Requirements: 2.1, 2.2, 2.3, 2.6, 4.1, 5.4_
+
+- [ ] 5. Validate readiness for cutover
+- [ ] 5.1 Prove complete cold and warm hosted plans
+  - Run the [staged trials](design.md#cutover-and-rollback) on equivalent checked inputs. Record planned versus executed IDs, daemon sequence, companion proofs, runner counts, cache hits and timings, elapsed time, and peak disk use against the baseline.
+  - Both full trials use one Darwin and five Linux workers, finish within the job and disk limits including cache post steps, and demonstrate the cold miss and warm same-lock restore paths.
+  - _Boundary: Hosted coverage and capacity validation_
+  - _Depends: 1.1, 2.1, 4.3_
+  - _Requirements: 2.1, 2.2, 3.1, 3.2, 3.3, 3.4, 4.1, 4.2, 4.4, 5.1_
+- [ ] 5.2 Prove skips and failures cannot mask missing work
+  - Show no store save on a staged PR. Record a hosted run with a failed or cancelled matrix instance and a passing sibling, plus a valid no-work control. The required verdict rejects the former and accepts the latter when independent gates pass.
+  - _Boundary: Hosted failure, cache-scope, and skip validation_
+  - _Requirements: 2.6, 4.3, 5.2, 5.3, 5.4_
+- [ ] 5.3 Retire the legacy planning interface in the candidate
+  - After the proofs pass, remove unused outputs and inventory compatibility paths, retain parity controls, and update contributor routing instructions.
+  - Re-run planner, topology, and lock checks. Record the cutover verdict and run links without deploying. If evidence is missing or fails, keep the legacy production graph; do not omit checks or add workers.
+  - _Boundary: Cutover cleanup and regression integration_
+  - _Depends: 5.1, 5.2_
+  - _Requirements: 1.1, 1.2, 1.3, 4.4, 5.4_
