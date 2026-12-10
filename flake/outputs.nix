@@ -2102,10 +2102,11 @@ in
       # check is the flake-level proof: it runs the PACKAGED binary over a
       # writable copy of the committed `.kiro` tree, requires repeated read
       # output to be identical, and fails if the copied tree's hash
-      # changes. Task-oriented commands run only for specs with a task
-      # list, so a partially authored spec in a stacked PR still has its
-      # validate output checked. Neither check sets KIRO_SPEC_CORPUS or
-      # touches the network.
+      # changes. The whole-tree list command runs once; task-oriented
+      # commands run only for specs with a task list, so a partially
+      # authored spec in a stacked PR still has its validate output
+      # checked. Neither check sets KIRO_SPEC_CORPUS or touches the
+      # network.
       inherit (pkgs) kiro-spec;
 
       kiro-spec-corpus =
@@ -2159,12 +2160,13 @@ in
             run_read_twice() {
               local spec="$1"
               local command="$2"
+              shift 2
               local first_status=0
               local second_status=0
 
-              kiro-spec --root "$root" --spec "$spec" "$command" \
+              kiro-spec --root "$root" "$@" "$command" \
                 >"$first_out" 2>"$first_err" || first_status=$?
-              kiro-spec --root "$root" --spec "$spec" "$command" \
+              kiro-spec --root "$root" "$@" "$command" \
                 >"$second_out" 2>"$second_err" || second_status=$?
 
               if [ "$command" = validate ]; then
@@ -2185,6 +2187,8 @@ in
 
             before="$(hash_corpus)"
 
+            run_read_twice all list
+
             specs=0
             for spec_dir in "$root"/.kiro/specs/*/; do
               [ -d "$spec_dir" ] || continue
@@ -2196,7 +2200,7 @@ in
                 if [ "$command" != validate ] && [ ! -f "$spec_dir/tasks.md" ]; then
                   continue
                 fi
-                run_read_twice "$spec" "$command"
+                run_read_twice "$spec" "$command" --spec "$spec"
               done
               specs=$((specs + 1))
             done

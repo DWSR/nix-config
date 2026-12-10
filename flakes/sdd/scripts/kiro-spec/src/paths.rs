@@ -12,7 +12,7 @@ pub struct SpecPaths {
 impl SpecPaths {
     pub fn resolve(root: &Path, name: &str) -> Result<Self, SpecError> {
         validate_name(name)?;
-        let directory = root.join(".kiro").join("specs").join(name);
+        let directory = specs_directory(root).join(name);
         if !directory.is_dir() {
             return Err(SpecError::resolution(
                 directory.display().to_string(),
@@ -49,6 +49,58 @@ impl SpecPaths {
     pub fn requirements_md(&self) -> PathBuf {
         self.directory.join("requirements.md")
     }
+}
+
+pub fn specs_directory(root: &Path) -> PathBuf {
+    root.join(".kiro").join("specs")
+}
+
+pub fn list_specs(root: &Path) -> Result<Vec<SpecPaths>, SpecError> {
+    let directory = specs_directory(root);
+    let context = directory.display().to_string();
+    if !directory.is_dir() {
+        return Err(SpecError::resolution(
+            context,
+            "specs directory does not exist or is not a directory",
+        ));
+    }
+    let entries = std::fs::read_dir(&directory).map_err(|error| {
+        SpecError::resolution(
+            directory.display().to_string(),
+            format!("cannot read directory: {error}"),
+        )
+    })?;
+    let mut names = Vec::new();
+    for entry in entries {
+        let entry = entry.map_err(|error| {
+            SpecError::resolution(
+                directory.display().to_string(),
+                format!("cannot read directory entry: {error}"),
+            )
+        })?;
+        let file_type = entry.file_type().map_err(|error| {
+            SpecError::resolution(
+                entry.path().display().to_string(),
+                format!("cannot stat directory entry: {error}"),
+            )
+        })?;
+        if !file_type.is_dir() {
+            continue;
+        }
+        let name = entry.file_name().into_string().map_err(|name| {
+            SpecError::resolution(
+                directory.display().to_string(),
+                format!("spec directory name is not valid UTF-8: {name:?}"),
+            )
+        })?;
+        names.push(name);
+    }
+    names.sort();
+    let mut specs = Vec::with_capacity(names.len());
+    for name in names {
+        specs.push(SpecPaths::resolve(root, &name)?);
+    }
+    Ok(specs)
 }
 
 fn validate_name(name: &str) -> Result<(), SpecError> {
@@ -237,6 +289,49 @@ mod tests {
         assert_eq!(paths.spec_json(), directory.join("spec.json"));
         assert_eq!(paths.tasks_md(), directory.join("tasks.md"));
         assert_eq!(paths.requirements_md(), directory.join("requirements.md"));
+    }
+
+    #[test]
+    fn list_specs_returns_sorted_directories_and_ignores_files() {
+        let temp = TempRoot::new("list");
+        temp.create_spec("zeta");
+        temp.create_spec("alpha");
+        temp.create_spec("middle");
+        let specs = temp.path().join(".kiro").join("specs");
+        fs::write(specs.join("stray-file"), "not a spec").expect("write stray file");
+
+        let listed = list_specs(temp.path()).expect("list specs");
+
+        let names: Vec<&str> = listed.iter().map(SpecPaths::name).collect();
+        assert_eq!(names, ["alpha", "middle", "zeta"]);
+        for paths in &listed {
+            assert!(paths.directory().is_dir());
+        }
+    }
+
+    #[test]
+    fn list_specs_reports_a_missing_specs_directory_by_path() {
+        let temp = TempRoot::new("list-missing");
+
+        let error = list_specs(temp.path()).expect_err("missing specs directory");
+
+        assert_eq!(error.category(), ErrorCategory::Resolution);
+        assert_eq!(
+            error.context(),
+            temp.path().join(".kiro/specs").display().to_string()
+        );
+        assert!(
+            error.detail().contains("does not exist"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn list_specs_returns_an_empty_list_for_an_empty_specs_directory() {
+        let temp = TempRoot::new("list-empty");
+        fs::create_dir_all(temp.path().join(".kiro").join("specs")).expect("create specs dir");
+
+        assert!(list_specs(temp.path()).expect("list specs").is_empty());
     }
 
     #[test]

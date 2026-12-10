@@ -14,6 +14,20 @@ pub enum Format {
 
 pub const JSON_SCHEMA_VERSION: u32 = 1;
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SpecStatus {
+    pub name: String,
+    pub stage: String,
+    pub counts: TaskCounts,
+}
+
+pub fn render_spec_list(specs: &[SpecStatus], format: Format) -> String {
+    match format {
+        Format::Human => human::render_spec_list(specs),
+        Format::Json => json::render_spec_list(specs),
+    }
+}
+
 pub fn render_tasks(doc: &TaskDocument, spec: &str, format: Format) -> String {
     match format {
         Format::Human => human::render_tasks(doc),
@@ -111,6 +125,49 @@ mod tests {
             "tasks.md",
             Some(4),
         )])
+    }
+
+    fn dispatch_spec_list() -> Vec<SpecStatus> {
+        vec![
+            SpecStatus {
+                name: "alpha".to_owned(),
+                stage: "implemented".to_owned(),
+                counts: TaskCounts {
+                    total: 3,
+                    completed: 3,
+                    ..TaskCounts::default()
+                },
+            },
+            SpecStatus {
+                name: "beta".to_owned(),
+                stage: "tasks-generated".to_owned(),
+                counts: TaskCounts {
+                    total: 4,
+                    completed: 1,
+                    pending: 2,
+                    blocked: 1,
+                    optional_pending: 1,
+                },
+            },
+        ]
+    }
+
+    #[test]
+    fn spec_list_dispatch_selects_the_requested_format() {
+        let specs = dispatch_spec_list();
+        assert_eq!(
+            render_spec_list(&specs, Format::Human),
+            "alpha  implemented      total: 3  completed: 3  pending: 0 (optional: 0)  blocked: 0\n\
+             beta   tasks-generated  total: 4  completed: 1  pending: 2 (optional: 1)  blocked: 1\n"
+        );
+        assert_eq!(
+            render_spec_list(&specs, Format::Json),
+            json::render_spec_list(&specs)
+        );
+        assert_eq!(
+            render_spec_list(&[], Format::Human),
+            "No specs.\n"
+        );
     }
 
     #[test]

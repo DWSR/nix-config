@@ -83,7 +83,9 @@ fn help_lists_every_subcommand_and_flag() {
     assert_eq!(output.status.code(), Some(0));
     assert!(output.stderr.is_empty(), "stderr: {:?}", output.stderr);
     let stdout = String::from_utf8(output.stdout).expect("utf-8 help");
-    for command in ["next", "tasks", "status", "validate", "complete", "block"] {
+    for command in [
+        "list", "next", "tasks", "status", "validate", "complete", "block",
+    ] {
         assert!(stdout.contains(command), "help is missing {command}:\n{stdout}");
     }
     for flag in [
@@ -141,6 +143,7 @@ fn invalid_argv_leaves_the_fixture_byte_identical() {
         &["--spec", "demo", "--reason", "waiting", "next"],
         &["--spec"],
         &["--spec", "demo", "next", "tasks"],
+        &["--spec", "demo", "list"],
     ];
     for args in cases {
         let output = fixture.run(args);

@@ -1,8 +1,41 @@
 use std::fmt::Write;
 
-use crate::render::state_name;
+use crate::render::{state_name, SpecStatus};
 use crate::tasks::{TaskCounts, TaskDocument, TaskEntry, TaskState};
 use crate::validate::{Severity, ValidationReport};
+
+pub fn render_spec_list(specs: &[SpecStatus]) -> String {
+    if specs.is_empty() {
+        return "No specs.\n".to_owned();
+    }
+    let name_width = specs
+        .iter()
+        .map(|spec| spec.name.chars().count())
+        .max()
+        .unwrap_or(0);
+    let stage_width = specs
+        .iter()
+        .map(|spec| spec.stage.chars().count())
+        .max()
+        .unwrap_or(0);
+    let mut text = String::new();
+    for spec in specs {
+        let _ = writeln!(
+            text,
+            "{:<name_width$}  {:<stage_width$}  total: {}  completed: {}  pending: {} (optional: {})  blocked: {}",
+            spec.name,
+            spec.stage,
+            spec.counts.total,
+            spec.counts.completed,
+            spec.counts.pending,
+            spec.counts.optional_pending,
+            spec.counts.blocked,
+            name_width = name_width,
+            stage_width = stage_width,
+        );
+    }
+    text
+}
 
 pub fn render_tasks(doc: &TaskDocument) -> String {
     if doc.entries().is_empty() {
@@ -100,6 +133,50 @@ mod tests {
 
     fn tasks(text: &str) -> String {
         render_tasks(&parse_tasks(text))
+    }
+
+    fn spec_status(name: &str, stage: &str, counts: TaskCounts) -> SpecStatus {
+        SpecStatus {
+            name: name.to_owned(),
+            stage: stage.to_owned(),
+            counts,
+        }
+    }
+
+    #[test]
+    fn spec_list_pads_the_name_and_stage_columns() {
+        let specs = [
+            spec_status(
+                "alpha",
+                "implemented",
+                TaskCounts {
+                    total: 3,
+                    completed: 3,
+                    ..TaskCounts::default()
+                },
+            ),
+            spec_status(
+                "beta",
+                "tasks-generated",
+                TaskCounts {
+                    total: 4,
+                    completed: 1,
+                    pending: 2,
+                    blocked: 1,
+                    optional_pending: 1,
+                },
+            ),
+        ];
+        assert_eq!(
+            render_spec_list(&specs),
+            "alpha  implemented      total: 3  completed: 3  pending: 0 (optional: 0)  blocked: 0\n\
+             beta   tasks-generated  total: 4  completed: 1  pending: 2 (optional: 1)  blocked: 1\n"
+        );
+    }
+
+    #[test]
+    fn empty_spec_list_prints_no_specs() {
+        assert_eq!(render_spec_list(&[]), "No specs.\n");
     }
 
     #[test]
@@ -305,6 +382,7 @@ mod tests {
             render_next(document.next_actionable()),
             render_status("tasks-generated", &counts, "demo"),
             render_validation(&report),
+            render_spec_list(&[spec_status("demo", "tasks-generated", counts)]),
         ];
         for text in outputs {
             assert!(!text.contains('\u{1b}'));

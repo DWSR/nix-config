@@ -43,19 +43,20 @@ pkgs.runCommand "kiro-spec-cli"
 
     run_read_twice() {
       local command="$1"
+      shift
       local first_status=0
       local second_status=0
 
       stdout="$work/first.out"
       stderr="$work/first.err"
-      kiro-spec --root "$root" --spec sdd-fixture "$command" \
+      kiro-spec --root "$root" "$@" "$command" \
         >"$stdout" 2>"$stderr" || first_status=$?
 
       [ "$first_status" -eq 0 ] || fail "$command exited $first_status (expected 0)"
       [ -s "$stdout" ] || fail "$command produced no stdout"
       [ ! -s "$stderr" ] || fail "$command wrote to stderr"
 
-      kiro-spec --root "$root" --spec sdd-fixture "$command" \
+      kiro-spec --root "$root" "$@" "$command" \
         >"$work/second.out" 2>"$work/second.err" || second_status=$?
 
       [ "$second_status" -eq 0 ] || fail "$command exited $second_status on the second run"
@@ -66,8 +67,9 @@ pkgs.runCommand "kiro-spec-cli"
     kiro-spec --version | grep -qx 'kiro-spec 0.1.0'
 
     before="$(hash_corpus)"
+    run_read_twice list
     for command in tasks next status validate; do
-      run_read_twice "$command"
+      run_read_twice "$command" --spec sdd-fixture
     done
     after="$(hash_corpus)"
     [ "$before" = "$after" ] || fail "read commands modified the copied corpus"
@@ -88,5 +90,5 @@ pkgs.runCommand "kiro-spec-cli"
     grep -q 'tasks.md' "$work/malformed.out" || fail "malformed validation did not report tasks.md"
     grep -q 'error' "$work/malformed.out" || fail "malformed validation did not report an error"
 
-    printf 'kiro-spec-cli: packaged binary read four local-corpus commands deterministically\n' > "$out"
+    printf 'kiro-spec-cli: packaged binary read five local-corpus commands deterministically\n' > "$out"
   ''

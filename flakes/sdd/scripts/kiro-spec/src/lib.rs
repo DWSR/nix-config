@@ -17,7 +17,7 @@ use crate::edit::Change;
 use crate::error::{AppError, ErrorCategory, SpecError};
 use crate::paths::SpecPaths;
 use crate::render::Format;
-use crate::tasks::{parse_tasks, TaskDocument};
+use crate::tasks::{parse_tasks, TaskCounts, TaskDocument};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Outcome {
@@ -83,6 +83,12 @@ pub fn execute(args: impl IntoIterator<Item = OsString>) -> Outcome {
 }
 
 fn dispatch(invocation: &Invocation) -> Outcome {
+    if let Command::List = invocation.command() {
+        return match read_list(invocation) {
+            Ok(stdout) => Outcome::success(Some(stdout)),
+            Err(error) => Outcome::failure(error),
+        };
+    }
     let result = match invocation.command() {
         Command::Tasks => read_tasks(invocation),
         Command::Next => read_next(invocation),
@@ -98,6 +104,7 @@ fn dispatch(invocation: &Invocation) -> Outcome {
                 },
             )
         }
+        Command::List => unreachable!(),
     };
     match result {
         Ok(stdout) => Outcome::success(Some(stdout)),
@@ -105,8 +112,18 @@ fn dispatch(invocation: &Invocation) -> Outcome {
     }
 }
 
+fn spec_name(invocation: &Invocation) -> Result<&str, AppError> {
+    invocation.spec().ok_or_else(|| {
+        AppError::usage("usage", "missing required option `--spec <name>`")
+    })
+}
+
 fn run_validate(invocation: &Invocation) -> Outcome {
-    let paths = match SpecPaths::resolve(invocation.root(), invocation.spec()) {
+    let spec = match spec_name(invocation) {
+        Ok(spec) => spec,
+        Err(error) => return Outcome::failure(error),
+    };
+    let paths = match SpecPaths::resolve(invocation.root(), spec) {
         Ok(paths) => paths,
         Err(error) => return Outcome::failure(error.into()),
     };
@@ -127,7 +144,11 @@ fn run_mutation(invocation: &Invocation, task: &str, change: Change) -> Outcome 
             Err(error) => return Outcome::failure(error),
         },
     };
-    let paths = match SpecPaths::resolve(invocation.root(), invocation.spec()) {
+    let spec = match spec_name(invocation) {
+        Ok(spec) => spec,
+        Err(error) => return Outcome::failure(error),
+    };
+    let paths = match SpecPaths::resolve(invocation.root(), spec) {
         Ok(paths) => paths,
         Err(error) => return Outcome::failure(error.into()),
     };
@@ -206,7 +227,7 @@ fn read_next(invocation: &Invocation) -> Result<String, AppError> {
 }
 
 fn read_status(invocation: &Invocation) -> Result<String, AppError> {
-    let paths = SpecPaths::resolve(invocation.root(), invocation.spec())?;
+    let paths = SpecPaths::resolve(invocation.root(), spec_name(invocation)?)?;
     let spec_json_path = paths.spec_json();
     let value = spec_json::read_value(&spec_json_path)?;
     let phase =
@@ -220,6 +241,28 @@ fn read_status(invocation: &Invocation) -> Result<String, AppError> {
     ))
 }
 
+fn read_list(invocation: &Invocation) -> Result<String, AppError> {
+    let specs = paths::list_specs(invocation.root())?;
+    let mut entries = Vec::with_capacity(specs.len());
+    for spec in &specs {
+        let spec_json_path = spec.spec_json();
+        let value = spec_json::read_value(&spec_json_path)?;
+        let stage = spec_json::phase_of(&value)
+            .map_err(|error| named_artifact(&spec_json_path, error))?;
+        let counts = read_task_document_if_present(spec)?
+            .map_or_else(TaskCounts::default, |document| document.counts());
+        entries.push(render::SpecStatus {
+            name: spec.name().to_owned(),
+            stage,
+            counts,
+        });
+    }
+    Ok(render::render_spec_list(
+        &entries,
+        selected_format(invocation),
+    ))
+}
+
 fn named_artifact(path: &Path, error: SpecError) -> AppError {
     AppError::new(
         error.category(),
@@ -229,7 +272,7 @@ fn named_artifact(path: &Path, error: SpecError) -> AppError {
 }
 
 fn read_task_document(invocation: &Invocation) -> Result<(SpecPaths, TaskDocument), AppError> {
-    let paths = SpecPaths::resolve(invocation.root(), invocation.spec())?;
+    let paths = SpecPaths::resolve(invocation.root(), spec_name(invocation)?)?;
     let document = read_task_document_at(&paths)?;
     Ok((paths, document))
 }
@@ -252,6 +295,30 @@ fn read_task_document_at(paths: &SpecPaths) -> Result<TaskDocument, AppError> {
         )
     })?;
     Ok(parse_tasks(&text))
+}
+
+fn read_task_document_if_present(paths: &SpecPaths) -> Result<Option<TaskDocument>, AppError> {
+    let path = paths.tasks_md();
+    let context = path.display().to_string();
+    let bytes = match std::fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => {
+            return Err(AppError::new(
+                ErrorCategory::ArtifactRead,
+                context,
+                format!("cannot read file: {error}"),
+            ))
+        }
+    };
+    let text = String::from_utf8(bytes).map_err(|_| {
+        AppError::new(
+            ErrorCategory::ArtifactRead,
+            context,
+            "file is not valid UTF-8",
+        )
+    })?;
+    Ok(Some(parse_tasks(&text)))
 }
 
 fn selected_format(invocation: &Invocation) -> Format {

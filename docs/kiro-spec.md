@@ -1,13 +1,14 @@
 # kiro-spec
 
-`kiro-spec` reports and updates one Kiro spec at a time. It resolves
-`.kiro/specs/<name>/` beneath an explicit root, works offline, and never
-touches another spec. The four read subcommands are read-only; `complete` and
-`block` write only `tasks.md`.
+`kiro-spec` lists every Kiro spec and reports and updates one spec at a time.
+It resolves `.kiro/specs/<name>/` beneath an explicit root, works offline, and
+never touches another spec. The five read subcommands are read-only; `complete`
+and `block` write only `tasks.md`.
 
 ## Usage
 
 ```text
+kiro-spec [--root <path>] list [--json]
 kiro-spec [--root <path>] --spec <name> <next|tasks|status|validate> [--json]
 kiro-spec [--root <path>] --spec <name> <complete <task-id>|block <task-id> --reason <text>>
 ```
@@ -15,17 +16,37 @@ kiro-spec [--root <path>] --spec <name> <complete <task-id>|block <task-id> --re
 | Option | Subcommands | Meaning |
 | --- | --- | --- |
 | `--root <path>` | all | Repository or worktree root; defaults to `.` |
-| `--spec <name>` | all, required | Spec directory name beneath `.kiro/specs/` |
-| `--json` | `next`, `tasks`, `status`, `validate` | Emit one JSON document instead of human text |
+| `--spec <name>` | all except `list`, required | Spec directory name beneath `.kiro/specs/` |
+| `--json` | `list`, `next`, `tasks`, `status`, `validate` | Emit one JSON document instead of human text |
 | `--reason <text>` | `block`, required | Blocked reason; non-empty after trimming and free of line breaks |
 | `-h`, `--help` | | Print the synopsis and subcommand list, exit 0 |
 | `-V`, `--version` | | Print `kiro-spec <version>`, exit 0 |
 
 Long options accept both `--opt value` and `--opt=value`. When a value option
-is repeated, the last occurrence wins. `--json` on `complete` or `block`, and
-`--reason` outside `block`, are usage errors.
+is repeated, the last occurrence wins. `--json` on `complete` or `block`,
+`--reason` outside `block`, and `--spec` on `list` are usage errors.
 
 ## Subcommands
+
+### `list`
+
+Print every spec directory beneath `.kiro/specs/`, sorted by name, one line
+each. Each line shows the name, the `spec.json` phase, and the task counts;
+name and stage columns are padded to align. A specs directory entry that is not
+a directory is ignored.
+
+```sh
+kiro-spec --root flakes/sdd/scripts/kiro-spec/tests/fixtures/basic list
+```
+
+```text
+basic  initialized  total: 9  completed: 2  pending: 6 (optional: 2)  blocked: 1
+```
+
+`list` requires a readable, valid `spec.json` for every spec; a missing or
+invalid file is exit 1 with no result on stdout. A spec without `tasks.md`
+reports zero counts, because its tasks may not be generated yet. An empty specs
+directory prints `No specs.`
 
 ### `next`
 
@@ -214,7 +235,7 @@ kiro-spec --root flakes/sdd/scripts/kiro-spec/tests/fixtures/basic --spec basic 
 ```
 
 ```text
-kiro-spec: usage: flag `--json` is only supported by next, tasks, status, and validate
+kiro-spec: usage: flag `--json` is only supported by list, next, tasks, status, and validate
 ```
 
 That command exits 2. `block` on a completed entry exits 1:
@@ -227,11 +248,12 @@ kiro-spec: tasks.md: unsupported transition: completed task `3` cannot be blocke
 
 ### Schema version 1
 
-Every JSON document is one object with `schema_version: 1` first, `spec`
-second, and the command payload after them, in the key order shown below. The
-document is pretty-printed with two spaces and ends with one newline. Adding a
-field does not change the version; removing a field or changing its meaning or
-type requires a new version. A task object has `id`, `description`, `state`,
+Every JSON document is one object with `schema_version: 1` first. The
+single-spec subcommands put `spec` second and the command payload after it, in
+the key order shown below; `list` puts `specs` second. The document is
+pretty-printed with two spaces and ends with one newline. Adding a field does
+not change the version; removing a field or changing its meaning or type
+requires a new version. A task object has `id`, `description`, `state`,
 `optional`, and `blocked_reason`; `blocked_reason` is null unless the entry is
 blocked.
 
@@ -363,6 +385,30 @@ An empty task list emits an empty array:
 }
 ```
 
+`list` emits a `specs` array sorted by name. Each entry has `name`, `stage`,
+`total`, `counts`, and `optional_pending`, mirroring the `status` document:
+
+```json
+{
+  "schema_version": 1,
+  "specs": [
+    {
+      "name": "basic",
+      "stage": "initialized",
+      "total": 9,
+      "counts": {
+        "completed": 2,
+        "pending": 6,
+        "blocked": 1
+      },
+      "optional_pending": 2
+    }
+  ]
+}
+```
+
+An empty specs directory emits `"specs": []`.
+
 `validate` emits `valid` and every finding. `valid` is true exactly when no
 error-severity finding exists. Each finding has `severity`, `code`, `message`,
 `file`, and `line`; `line` is `null` when no line applies.
@@ -405,6 +451,15 @@ source.
 
 `tasks` with no entries prints `No tasks.` `next` with no actionable entry
 prints `No incomplete task.`
+
+`list` prints one aligned line per spec; `{name}` and `{phase}` are padded to
+the widest value in the listing:
+
+```text
+{name}  {phase}  total: {n}  completed: {n}  pending: {n} (optional: {m})  blocked: {n}
+```
+
+`list` with an empty specs directory prints `No specs.`
 
 `status` prints exactly six lines:
 
