@@ -1,0 +1,225 @@
+{
+  "owner": "root",
+  "task": "2.2",
+  "boundary": "Mac builder root projections",
+  "selector": "root/mac-builder",
+  "check": "nixtest-root-mac-builder",
+  "evaluatorApps": [],
+  "systems": [
+    "aarch64-darwin",
+    "x86_64-darwin",
+    "aarch64-linux"
+  ],
+  "rows": [
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/mac-nix-remote-builder/builder-host-render.test.js",
+        "test": "evaluated mac-builder host is an aarch64-darwin builder host"
+      },
+      "subject": "darwinConfigurations.mac-builder.config (actual mac-builder Darwin host)",
+      "fixture": "none (actual host)",
+      "gate": "checks.<system>.nixtest-root-mac-builder runs the pinned Nixtest CLI over the root/mac-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the actual host reports the aarch64-darwin platform, builder account, SSH, GC, SOPS, and no-virtualisation values the baseline asserts",
+      "expectedBehavior": "The actual host reports hostPlatform aarch64-darwin, nix-builder trusted, OpenSSH enabled with password authentication off, the uid-502 gid-20 hidden non-admin nix-builder account with home /Users/nix-builder and zsh, the weekly 03:15 GC with seven-day retention, the root-wheel mode-0644 builder-authorized-keys secret from mac-builder.yaml, and no Lima or virtualisation configuration.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/mac-builder",
+        "check": "nixtest-root-mac-builder",
+        "case": "evaluated mac-builder host is an aarch64-darwin builder host"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-mac-builder",
+        "result": "focused check built on aarch64-darwin; 7/7 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/mac-nix-remote-builder/builder-host-render.test.js",
+        "test": "mac-builder configuration source has no Lima/image/provisioning/boot/FRE reference"
+      },
+      "subject": "configurations/mac-builder/default.nix (actual mac-builder configuration source)",
+      "fixture": "none (real source)",
+      "gate": "checks.<system>.nixtest-root-mac-builder runs the pinned Nixtest CLI over the root/mac-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the real source contains no Lima, first-run, FRE, provisioning, or boot reference",
+      "expectedBehavior": "The actual configurations/mac-builder/default.nix source contains no case-insensitive lima, first-run, provisioning, or boot text and no standalone FRE token.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/mac-builder",
+        "check": "nixtest-root-mac-builder",
+        "case": "mac-builder configuration source has no Lima/image/provisioning/boot/FRE reference"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-mac-builder",
+        "result": "focused check built on aarch64-darwin; 7/7 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/mac-nix-remote-builder/secret-value.test.js",
+        "test": "rendered builder artifacts expose secret paths but never the poisoned value"
+      },
+      "subject": "darwinConfigurations.mac-builder.config activation text plus the actual personal Home Manager mac-builder deploy and Mac-guest YAML artifacts",
+      "fixture": "none (actual generated artifacts); synthetic POISONED_BUILDER_SECRET_VALUE sentinel asserted absent",
+      "gate": "checks.<system>.nixtest-root-mac-builder runs the pinned Nixtest CLI over the root/mac-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass only when the generated artifacts expose the documented secret paths and contain no poisoned value",
+      "expectedBehavior": "The activation text resolves /run/secrets/builder-authorized-keys into /Users/nix-builder/.ssh/authorized_keys, the deploy program names /var/lib/sops-nix/key.txt, and none of the activation, deploy, or guest YAML artifacts contains POISONED_BUILDER_SECRET_VALUE.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/mac-builder",
+        "check": "nixtest-root-mac-builder",
+        "case": "rendered builder artifacts expose secret paths but never the poisoned value"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-mac-builder",
+        "result": "focused check built on aarch64-darwin; 7/7 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/mac-nix-remote-builder/secret-value.test.js",
+        "test": "no rendered builder artifact contains the poisoned secret value"
+      },
+      "subject": "darwinConfigurations.mac-builder.config activation text plus the actual personal Home Manager mac-builder deploy and Mac-guest YAML artifacts",
+      "fixture": "none (actual generated artifacts); synthetic POISONED_BUILDER_SECRET_VALUE sentinel asserted absent",
+      "gate": "checks.<system>.nixtest-root-mac-builder runs the pinned Nixtest CLI over the root/mac-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass only when every rendered builder artifact excludes the poisoned value and keeps its secret-path reference",
+      "expectedBehavior": "The activation text keeps the builder-authorized-keys reference, the deploy program keeps the key.txt reference, and none of the activation, deploy, or guest YAML artifacts contains POISONED_BUILDER_SECRET_VALUE.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/mac-builder",
+        "check": "nixtest-root-mac-builder",
+        "case": "no rendered builder artifact contains the poisoned secret value"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-mac-builder",
+        "result": "focused check built on aarch64-darwin; 7/7 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/fabro-darwin-builds/builder-cache-policy.test.js",
+        "test": "mac-builder evaluates to exactly the public cache keys and Darwin-only policy"
+      },
+      "subject": "darwinConfigurations.mac-builder.config (actual mac-builder Darwin host)",
+      "fixture": "none (actual host); the positive control keeps zero failed host assertions",
+      "gate": "checks.<system>.nixtest-root-mac-builder runs the pinned Nixtest CLI over the root/mac-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the actual host trusts exactly the public caches with no extra platforms or private cache host",
+      "expectedBehavior": "The actual host reports aarch64-darwin, no extra-platforms, exactly the cache.nixos.org and nix-community.cachix.org substituters and keys, no extra substituters or post-build hook, no private cache host, and zero failed assertions.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/mac-builder",
+        "check": "nixtest-root-mac-builder",
+        "case": "mac-builder evaluates to exactly the public cache keys and Darwin-only policy"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-mac-builder",
+        "result": "focused check built on aarch64-darwin; 7/7 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/fabro-darwin-builds/builder-cache-policy.test.js",
+        "test": "mac-builder assertion rejects a private cache host in substituters"
+      },
+      "subject": "darwinConfigurations.mac-builder.config extended with the fixed private-cache fixture",
+      "fixture": "tests/nixtest-migration/root/fixtures/mac-builder/private-cache-substituter.nix applied to the real mac-builder host",
+      "gate": "checks.<system>.nixtest-root-mac-builder runs the pinned Nixtest CLI over the root/mac-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass only when the fixture really adds the private cache host and the host assertion rejects it with the documented message",
+      "expectedBehavior": "The extended host renders the private substituter and its only failed assertion is 'mac-builder cache policy must not include a private cache host'.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/mac-builder",
+        "check": "nixtest-root-mac-builder",
+        "case": "mac-builder assertion rejects a private cache host in substituters"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-mac-builder",
+        "result": "focused check built on aarch64-darwin; 7/7 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/fabro-darwin-builds/builder-cache-policy.test.js",
+        "test": "mac-builder assertion rejects extra-platforms"
+      },
+      "subject": "darwinConfigurations.mac-builder.config extended with the fixed extra-platforms fixture",
+      "fixture": "tests/nixtest-migration/root/fixtures/mac-builder/extra-platforms.nix applied to the real mac-builder host",
+      "gate": "checks.<system>.nixtest-root-mac-builder runs the pinned Nixtest CLI over the root/mac-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass only when the fixture really advertises x86_64-darwin and the host assertion rejects it with the documented message",
+      "expectedBehavior": "The extended host renders extra-platforms [x86_64-darwin] and its only failed assertion is 'mac-builder must not configure nix.settings.extra-platforms'.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/mac-builder",
+        "check": "nixtest-root-mac-builder",
+        "case": "mac-builder assertion rejects extra-platforms"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-mac-builder",
+        "result": "focused check built on aarch64-darwin; 7/7 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    }
+  ]
+}

@@ -1,0 +1,225 @@
+{
+  "owner": "root",
+  "task": "2.2",
+  "boundary": "Lima root projections",
+  "selector": "root/lima",
+  "check": "nixtest-root-lima",
+  "evaluatorApps": [],
+  "systems": [
+    "aarch64-darwin",
+    "x86_64-darwin",
+    "aarch64-linux"
+  ],
+  "rows": [
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/mac-nix-remote-builder/personal-guest-render.test.js",
+        "test": "disabled configuration registers no launchd agents"
+      },
+      "subject": "standalone virtualisation.limaMacGuest configuration from the real module and locked home-manager/nixpkgs inputs (disabled)",
+      "fixture": "flakes/builders/modules/lima-mac-guest.nix with the macguest-test Home Manager identity and no enable override",
+      "gate": "checks.<system>.nixtest-root-lima runs the pinned Nixtest CLI over the root/lima selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without starting or stopping Lima",
+      "expectedOutcome": "pass when the disabled standalone configuration registers no supervisor or forward agent and renders no artifacts",
+      "expectedBehavior": "The disabled configuration has no lima-mac-builder or lima-mac-builder-forward agent and a null config YAML, supervisor, and forward script.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/lima",
+        "check": "nixtest-root-lima",
+        "case": "disabled configuration registers no launchd agents"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-lima",
+        "result": "focused check built on aarch64-darwin; 7/7 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/mac-nix-remote-builder/personal-guest-render.test.js",
+        "test": "enabled configuration registers both launchd agents"
+      },
+      "subject": "standalone virtualisation.limaMacGuest configuration from the real module and locked home-manager/nixpkgs inputs (enabled)",
+      "fixture": "flakes/builders/modules/lima-mac-guest.nix with the macguest-test Home Manager identity and virtualisation.limaMacGuest.enable = true",
+      "gate": "checks.<system>.nixtest-root-lima runs the pinned Nixtest CLI over the root/lima selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without starting or stopping Lima",
+      "expectedOutcome": "pass when the enabled standalone configuration registers both agents with the baseline labels, programs, environment, and log paths",
+      "expectedBehavior": "The supervisor agent uses dev.dwsr.lima-mac-builder, the supervisor program, RunAtLoad, KeepAlive.SuccessfulExit false, Background process type, the macguest-test LIMA_HOME/HOME, and the Lima log paths; the forward agent uses dev.dwsr.lima-mac-builder-forward, KeepAlive true, and its matching log paths.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/lima",
+        "check": "nixtest-root-lima",
+        "case": "enabled configuration registers both launchd agents"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-lima",
+        "result": "focused check built on aarch64-darwin; 7/7 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/mac-nix-remote-builder/personal-guest-render.test.js",
+        "test": "rendered guest YAML matches the module contract"
+      },
+      "subject": "standalone virtualisation.limaMacGuest._configYaml rendered from the real module (enabled)",
+      "fixture": "flakes/builders/modules/lima-mac-guest.nix with the macguest-test Home Manager identity and virtualisation.limaMacGuest.enable = true",
+      "gate": "checks.<system>.nixtest-root-lima runs the pinned Nixtest CLI over the root/lima selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without starting or stopping Lima",
+      "expectedOutcome": "pass when the rendered guest YAML carries the Darwin VZ image, digest, first-login suppression, empty mounts, ignored forwarding, and no containerd",
+      "expectedBehavior": "The rendered YAML declares os Darwin, vmType vz, the pinned Apple restore image and sha256 digest, suppressFirstLoginSetup true, mounts [], the 0.0.0.0/any ignored forwarding rule, and no containerd.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/lima",
+        "check": "nixtest-root-lima",
+        "case": "rendered guest YAML matches the module contract"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-lima",
+        "result": "focused check built on aarch64-darwin; 7/7 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/mac-nix-remote-builder/personal-guest-render.test.js",
+        "test": "supervisor creates the instance on first run"
+      },
+      "subject": "standalone virtualisation.limaMacGuest._supervisor script rendered from the real module (enabled)",
+      "fixture": "flakes/builders/modules/lima-mac-guest.nix with the macguest-test Home Manager identity and virtualisation.limaMacGuest.enable = true",
+      "gate": "checks.<system>.nixtest-root-lima runs the pinned Nixtest CLI over the root/lima selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without executing the supervisor",
+      "expectedOutcome": "pass when the rendered supervisor script exports the standalone LIMA_HOME, creates a missing instance, and starts it in the foreground",
+      "expectedBehavior": "The supervisor script exports LIMA_HOME for macguest-test, guards limactl list, creates the named instance from the rendered config, and execs the foreground start.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/lima",
+        "check": "nixtest-root-lima",
+        "case": "supervisor creates the instance on first run"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-lima",
+        "result": "focused check built on aarch64-darwin; 7/7 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/mac-nix-remote-builder/personal-guest-render.test.js",
+        "test": "forward agent renders the SSH forward command"
+      },
+      "subject": "standalone virtualisation.limaMacGuest._forward script rendered from the real module (enabled)",
+      "fixture": "flakes/builders/modules/lima-mac-guest.nix with the macguest-test Home Manager identity and virtualisation.limaMacGuest.enable = true",
+      "gate": "checks.<system>.nixtest-root-lima runs the pinned Nixtest CLI over the root/lima selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without executing the forward agent",
+      "expectedOutcome": "pass when the rendered forward script uses the Lima SSH config, fails on a broken forward, stays foreground, and exposes 2222 to guest SSH",
+      "expectedBehavior": "The forward script runs ssh -F $LIMA_HOME/mac-builder/ssh.config with ExitOnForwardFailure=yes, -N, and -L <address>:2222:127.0.0.1:22.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/lima",
+        "check": "nixtest-root-lima",
+        "case": "forward agent renders the SSH forward command"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-lima",
+        "result": "focused check built on aarch64-darwin; 7/7 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/mac-nix-remote-builder/personal-guest-render.test.js",
+        "test": "personal host enables the guest and keeps the fabro instance"
+      },
+      "subject": "darwinConfigurations.Brandons-MacBook-Pro.config.home-manager.users.brandonmcnama (actual personal host)",
+      "fixture": "none (actual personal host)",
+      "gate": "checks.<system>.nixtest-root-lima runs the pinned Nixtest CLI over the root/lima selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without starting or stopping Lima",
+      "expectedOutcome": "pass when the actual personal host enables the Mac guest with both agents and preserves the Fabro Lima instance and its YAML",
+      "expectedBehavior": "The personal host enables the mac-builder guest with both agents and their labels, keeps the Darwin guest YAML contract, keeps the fabro instance enabled with hostname fabro, guestSystem fabro-vm, the lima-fabro agent, and the Fabro hostname/podman/mount/forwarding YAML.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/lima",
+        "check": "nixtest-root-lima",
+        "case": "personal host enables the guest and keeps the fabro instance"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-lima",
+        "result": "focused check built on aarch64-darwin; 7/7 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/lima-vm/personal-host.test.js",
+        "test": "personal host enables builder resources without changing its Fabro Lima instance"
+      },
+      "subject": "darwinConfigurations.Brandons-MacBook-Pro.config.home-manager.users.brandonmcnama (actual personal host builder and Fabro Lima resources)",
+      "fixture": "none (actual personal host)",
+      "gate": "checks.<system>.nixtest-root-lima runs the pinned Nixtest CLI over the root/lima selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without starting or stopping Lima",
+      "expectedOutcome": "pass when the actual personal builder and Fabro Lima resources keep the baseline resources, packages, mounts, tags, and agent identity",
+      "expectedBehavior": "The actual host reports deploy and supervisor programs, the linux-builder resource profile, the fabro resource profile with the fabro state mount and lima-d479868a8ddc8da2 tag, both package names and drv paths equal the Mac guest package, and the fabro agent label/program/LIMA_HOME.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/lima",
+        "check": "nixtest-root-lima",
+        "case": "personal host enables builder resources without changing its Fabro Lima instance"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-lima",
+        "result": "focused check built on aarch64-darwin; 7/7 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    }
+  ]
+}
