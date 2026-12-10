@@ -1,5 +1,5 @@
 # Focused root LiteLLM catalog contract check (spec
-# nixtest-root-contracts, task 2.5; Requirements 1.1-1.4, 2.1, 2.2, 3.1-3.3,
+# nixtest-root-contracts, tasks 2.5-2.6; Requirements 1.1-1.4, 2.1, 2.2, 3.1-3.3,
 # 4.1-4.4, 5.1, 5.2).
 #
 # The check imports the actual `flakes/litellm/catalog.nix` evaluator with the
