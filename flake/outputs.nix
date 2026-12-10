@@ -118,6 +118,9 @@ in
       rootPin = import ../checks/lib/nixtest-root-pin.nix {
         inherit pkgs;
       };
+      rootLitellmCatalog = import ../checks/lib/nixtest-root-litellm-catalog.nix {
+        inherit pkgs;
+      };
     in
     {
       nixtest-eval-root-registration = {
@@ -131,6 +134,10 @@ in
       nixtest-eval-root-linux-builder-pin = {
         type = "app";
         program = "${rootPin}";
+      };
+      nixtest-eval-root-litellm-catalog = {
+        type = "app";
+        program = "${rootLitellmCatalog}";
       };
       git-cache-clone = {
         type = "app";
@@ -309,6 +316,11 @@ in
       };
 
       rootPersonalTailscaleIntegration = import ../checks/integration/root-personal-tailscale.nix {
+        inherit pkgs;
+        inherit (inputs) nixtest;
+      };
+
+      rootLitellmCatalogIntegration = import ../checks/integration/root-litellm-catalog.nix {
         inherit pkgs;
         inherit (inputs) nixtest;
       };
@@ -1302,6 +1314,16 @@ in
           };
           personal = personalHost.config.home-manager.users.brandonmcnama;
         };
+
+      # Focused root Nixtest LiteLLM catalog contract (spec
+      # nixtest-root-contracts, task 2.5). It imports the actual production
+      # catalog evaluator with the locked nixpkgs `lib` and runs the positive
+      # weight/order/real-catalog controls. The fixed negative fixtures are
+      # evaluated by the lazy app `nixtest-eval-root-litellm-catalog`.
+      nixtest-root-litellm-catalog = rootLitellmCatalogIntegration {
+        catalogPath = ../flakes/litellm/catalog.nix;
+        catalogLib = nixpkgs.lib;
+      };
 
       fabro-darwin-builds =
         let
