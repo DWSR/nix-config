@@ -28,7 +28,7 @@ final: _prev: {
   # tree is rebuilt by the cc-sdd-skills derivation below.
   cc-sdd =
     let
-      version = "3.0.2";
+      version = "3.1.0";
     in
     final.stdenv.mkDerivation {
       pname = "cc-sdd";
@@ -37,7 +37,7 @@ final: _prev: {
       src = final.fetchurl {
         url = "https://registry.npmjs.org/cc-sdd/-/cc-sdd-${version}.tgz";
         # sha512 from `npm view cc-sdd@${version} dist.integrity`.
-        hash = "sha512-7r9hyUhY35aeKVoqhViad28/JTT5SdDH3pPhGccY8nFpmT25+EP6vywetUwVL8wUCi3deJQBg/YcFU2gNnhC6w==";
+        hash = "sha512-4G9zOhWui/ajyQmqp+yJzTcuLr+TK32hNqG6uey5J5oTc4HDxPuxWvV6YLViXthesE/wGV60IfTaF6yxL45igQ==";
       };
 
       nativeBuildInputs = [ final.makeWrapper ];

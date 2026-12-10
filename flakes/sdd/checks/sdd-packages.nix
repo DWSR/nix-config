@@ -5,7 +5,7 @@
 let
   inherit (pkgs) lib;
 
-  expectedCcSddVersion = "3.0.2";
+  expectedCcSddVersion = "3.1.0";
   expectedKiroSpecVersion = "0.1.0";
   expectedCcSddUrl = "https://registry.npmjs.org/cc-sdd/-/cc-sdd-${expectedCcSddVersion}.tgz";
 
