@@ -80,8 +80,8 @@ test('model_list is exactly the catalog projection with unique ids, orders, and 
   const { model_list: modelList } = settings;
 
   assert.deepEqual(modelList, catalog.modelList);
-  assert.equal(modelList.length, 12);
-  assert.equal(catalog.modelList.length, 12);
+  assert.equal(modelList.length, 19);
+  assert.equal(catalog.modelList.length, 19);
 
   const deploymentIds = modelList.map((entry) => entry.model_info.id);
   assert.equal(
@@ -176,13 +176,18 @@ test('header forwarding equals the catalog projection', () => {
   assert.deepEqual(forwarding, [
     'beam-free',
     'big-pickle',
+    'deepseek-v4-pro',
     'deepseek-v4.1-flash',
+    'glm-5.3',
     'glm-5.3-flash',
+    'glm-5.4',
     'gpt-6-luna',
+    'kimi-k3',
+    'kimi-k3.1-pro',
     'longcat-2.0',
     'omen-alpha',
   ]);
-  assert.equal(forwarding.length, 7);
+  assert.equal(forwarding.length, 12);
   assert.equal(new Set(forwarding).size, forwarding.length);
 });
 
@@ -254,8 +259,11 @@ test('the real settings and rendered YAML carry no credential values', () => {
   );
   assert.equal(yaml.includes('sk-'), false, 'rendered YAML must not contain sk- values');
 
+  const keyedDeployments = (settings.model_list ?? []).filter((entry) =>
+    Object.hasOwn(entry.litellm_params ?? {}, 'api_key'));
   const apiKeyLines = Array.from(yaml.matchAll(/^\s*api_key:\s*(.+)$/gm), (match) => match[1].trim());
-  assert.equal(apiKeyLines.length, 8);
+  // One rendered line per deployment that declares a runtime key reference.
+  assert.equal(apiKeyLines.length, keyedDeployments.length);
   for (const value of apiKeyLines) {
     assert.ok(
       value.startsWith('os.environ/'),

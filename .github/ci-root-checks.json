@@ -367,7 +367,7 @@
       "lane": "root",
       "owner": "flake/outputs.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flakes/litellm/**", "tests/litellm-service/**", "configurations/fabro-vm/**", "home-manager/**"]
+      "triggers": ["flakes/litellm/**", "tests/litellm-service/**", "configurations/fabro-vm/**", "configurations/personal/**", "home-manager/**"]
     },
     "mac-nix-remote-builder": {
       "lane": "root",

@@ -351,8 +351,8 @@ test('a non-positive order names the deployment', () => {
 test('the real catalog weights every deployment and keeps deployment ids unique', () => {
   const catalog = realCatalog();
 
-  assert.equal(catalog.modelList.length, 12);
-  assert.equal(catalog.logicalIds.length, 11);
+  assert.equal(catalog.modelList.length, 19);
+  assert.equal(catalog.logicalIds.length, 18);
   assert.equal(catalog.maxGroupSize, 2);
 
   const deploymentIds = catalog.modelList.map((entry) => entry.model_info.id);
@@ -400,9 +400,14 @@ test('the real catalog forwards client headers for exactly the OpenCode-backed i
   const expected = [
     'beam-free',
     'big-pickle',
+    'deepseek-v4-pro',
     'deepseek-v4.1-flash',
+    'glm-5.3',
     'glm-5.3-flash',
+    'glm-5.4',
     'gpt-6-luna',
+    'kimi-k3',
+    'kimi-k3.1-pro',
     'longcat-2.0',
     'omen-alpha',
   ];

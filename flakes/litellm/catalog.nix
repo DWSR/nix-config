@@ -167,6 +167,50 @@ let
       ];
     };
 
+    # The newest Sol/Astra generations are ChatGPT-only: OpenCode Go's model
+    # list stops at `gpt-6-luna`, and a Go request for a 6.2 id is rejected
+    # with "isn't included in OpenCode Go". They get no ordered sibling, so a
+    # failed subscription call is the only outage signal the client sees.
+    "gpt-6.2-sol" = {
+      displayName = "GPT-6.2 Sol (xhigh)";
+      reasoningEffortLevels = [ "xhigh" ];
+      deployments = [
+        {
+          provider = "chatgpt";
+          upstreamModel = "gpt-6.2-sol";
+          mode = "responses";
+          requestDefaults = {
+            reasoning_effort = "xhigh";
+          };
+          limits = {
+            contextTokens = 1050000;
+            maxOutputTokens = 128000;
+          };
+          weight = 1;
+        }
+      ];
+    };
+
+    "gpt-6.2-astra" = {
+      displayName = "GPT-6.2 Astra (xhigh)";
+      reasoningEffortLevels = [ "xhigh" ];
+      deployments = [
+        {
+          provider = "chatgpt";
+          upstreamModel = "gpt-6.2-astra";
+          mode = "responses";
+          requestDefaults = {
+            reasoning_effort = "xhigh";
+          };
+          limits = {
+            contextTokens = 1050000;
+            maxOutputTokens = 128000;
+          };
+          weight = 1;
+        }
+      ];
+    };
+
     "deepseek-v4.1-flash" = {
       displayName = "DeepSeek V4.1 Flash";
       smallDefault = true;
@@ -179,6 +223,49 @@ let
           limits = {
             contextTokens = 1000000;
             maxOutputTokens = 384000;
+          };
+          weight = 1;
+        }
+      ];
+    };
+
+    "deepseek-v4-pro" = {
+      displayName = "DeepSeek V4 Pro";
+      reasoningEffortLevels = [
+        "high"
+        "max"
+      ];
+      deployments = [
+        {
+          provider = "opencode-go";
+          upstreamModel = "deepseek-v4-pro";
+          mode = "chat";
+          requestDefaults = { };
+          limits = {
+            contextTokens = 1000000;
+            maxOutputTokens = 384000;
+          };
+          weight = 1;
+        }
+      ];
+    };
+
+    "glm-5.3" = {
+      displayName = "GLM-5.3";
+      reasoningEffortLevels = [
+        "low"
+        "high"
+        "max"
+      ];
+      deployments = [
+        {
+          provider = "opencode-go";
+          upstreamModel = "glm-5.3";
+          mode = "chat";
+          requestDefaults = { };
+          limits = {
+            contextTokens = 1000000;
+            maxOutputTokens = 131072;
           };
           weight = 1;
         }
@@ -201,6 +288,68 @@ let
           limits = {
             contextTokens = 1000000;
             maxOutputTokens = 131072;
+          };
+          weight = 1;
+        }
+      ];
+    };
+
+    "glm-5.4" = {
+      displayName = "GLM-5.4";
+      reasoningEffortLevels = [
+        "low"
+        "high"
+        "max"
+      ];
+      deployments = [
+        {
+          provider = "opencode-go";
+          upstreamModel = "glm-5.4";
+          mode = "chat";
+          requestDefaults = { };
+          limits = {
+            contextTokens = 1000000;
+            maxOutputTokens = 131072;
+          };
+          weight = 1;
+        }
+      ];
+    };
+
+    "kimi-k3" = {
+      displayName = "Kimi K3";
+      reasoningEffortLevels = [ "max" ];
+      deployments = [
+        {
+          provider = "opencode-go";
+          upstreamModel = "kimi-k3";
+          mode = "chat";
+          requestDefaults = { };
+          limits = {
+            contextTokens = 1048576;
+            maxOutputTokens = 1048576;
+          };
+          weight = 1;
+        }
+      ];
+    };
+
+    "kimi-k3.1-pro" = {
+      displayName = "Kimi K3.1 Pro";
+      reasoningEffortLevels = [
+        "low"
+        "high"
+        "max"
+      ];
+      deployments = [
+        {
+          provider = "opencode-go";
+          upstreamModel = "kimi-k3.1-pro";
+          mode = "chat";
+          requestDefaults = { };
+          limits = {
+            contextTokens = 1048576;
+            maxOutputTokens = 1048576;
           };
           weight = 1;
         }

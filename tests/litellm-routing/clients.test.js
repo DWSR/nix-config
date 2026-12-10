@@ -78,7 +78,7 @@ function assertNoLegacyIds(filePath, sourceText) {
 test('both client projections expose exactly the client-facing catalog ids', () => {
   const { logicalIds, clientLogicalIds, openCode, fabro } = clientCatalog();
 
-  assert.equal(logicalIds.length, 11);
+  assert.equal(logicalIds.length, 18);
   assert.deepEqual(Object.keys(openCode.models).sort(), clientLogicalIds.slice().sort());
   assert.deepEqual(Object.keys(fabro.models).sort(), clientLogicalIds.slice().sort());
 

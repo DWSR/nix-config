@@ -20,6 +20,7 @@ in
     ./deskflow.nix
     ./fabro-cli.nix
     ./git.nix
+    ./litellm.nix
     ./opencode.nix
     ./sqlite-backup.nix
   ];
@@ -87,6 +88,12 @@ in
         # OpenCode Console; if opencode on this host is already connected,
         # the same key lives in ~/.local/share/opencode/auth.json.
         "opencode-api-key" = "op://Private/OpenCode/API Key";
+        # LiteLLM master key: the `Authorization: Bearer` value every local
+        # consumer presents to the host's gateway. The same 1Password item
+        # backs the fabro-vm guest's LITELLM_MASTER_KEY sops template, so the
+        # two gateways share one credential. Read by
+        # configurations/personal/home-manager/litellm.nix.
+        "litellm-master-key" = "op://Private/LiteLLM/Master Key";
       };
 
       # gh CLI auth token. Reuses the same PAT as mcp-github-token because

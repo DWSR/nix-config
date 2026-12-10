@@ -52,7 +52,7 @@ class ModelFallbackTests(unittest.TestCase):
         text = CATALOG_NIX.read_text()
         _, _, tail = text.partition('"deepseek-v4.1-flash" = {')
         self.assertTrue(tail, "deepseek-v4.1-flash catalog group is missing")
-        block = tail.split('"glm-5.3-flash" = {', 1)[0]
+        block = tail.split('"deepseek-v4-pro" = {', 1)[0]
         self.assertIn('provider = "opencode-go";', block)
         self.assertIn('upstreamModel = "deepseek-v4.1-flash";', block)
 
@@ -109,7 +109,7 @@ class ModelFallbackTests(unittest.TestCase):
         text = CATALOG_NIX.read_text()
         _, _, tail = text.partition('"deepseek-v4.1-flash" = {')
         self.assertTrue(tail, "deepseek-v4.1-flash catalog group is missing")
-        block = tail.split('"glm-5.3-flash" = {', 1)[0]
+        block = tail.split('"deepseek-v4-pro" = {', 1)[0]
         self.assertIn("requestDefaults = { };", block)
         self.assertNotIn("reasoning_effort", block)
 
@@ -119,7 +119,7 @@ class ModelFallbackTests(unittest.TestCase):
         text = CATALOG_NIX.read_text()
         _, _, tail = text.partition('"deepseek-v4.1-flash" = {')
         self.assertTrue(tail, "deepseek-v4.1-flash catalog group is missing")
-        block = tail.split('"glm-5.3-flash" = {', 1)[0]
+        block = tail.split('"deepseek-v4-pro" = {', 1)[0]
         self.assertNotIn("reasoningEffortLevels", block)
 
     def test_gpt_6_luna_deployments_pin_xhigh_effort(self):
