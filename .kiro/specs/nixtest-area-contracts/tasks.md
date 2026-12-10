@@ -145,7 +145,7 @@
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 4.1, 4.2, 4.3, 4.4, 5.1, 5.2, 5.3_
   - _Boundary: Module-area contract inventory_
 
-- [ ] 3.2 Verify application-area selectors and inventories
+- [x] 3.2 Verify application-area selectors and inventories
   - Reconcile AgentMemory, Pi, MCP, oMLX, and OpenCode results against their baseline rows, runtime dispositions, and supported systems.
   - Record each standalone source identity for the downstream composed-lock audit; use full source capture for declared siblings.
   - **Observable completion:** every application-area row is `ported` with focused evidence or remains `blocked`/`retained`; no unbuilt system is marked passed.
