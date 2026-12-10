@@ -1,0 +1,75 @@
+{
+  "owner": "root",
+  "task": "2.4",
+  "boundary": "Personal Tailscale root projection",
+  "selector": "root/personal-tailscale",
+  "check": "nixtest-root-personal-tailscale",
+  "evaluatorApps": [],
+  "systems": [
+    "aarch64-darwin",
+    "x86_64-darwin",
+    "aarch64-linux"
+  ],
+  "rows": [
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/personal-tailscale-service/personal-host.test.js",
+        "test": "helper evaluates the repository root personal host"
+      },
+      "subject": "repository root flake `self` and darwinConfigurations.Brandons-MacBook-Pro (actual root outputs)",
+      "fixture": "none (actual root flake projection)",
+      "gate": "checks.<system>.nixtest-root-personal-tailscale runs the pinned Nixtest CLI over the root/personal-tailscale selector; the check is published on every system where the legacy personal-tailscale-service selector exists (aarch64-darwin, x86_64-darwin, aarch64-linux) without host activation or secret values",
+      "expectedOutcome": "pass when the actual root flake exposes darwinConfigurations and the Brandons-MacBook-Pro personal host",
+      "expectedBehavior": "The actual root output reports hasDarwinConfigurations true and hasPersonalHost true; no host is activated, built, or read for credentials.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/personal-tailscale",
+        "check": "nixtest-root-personal-tailscale",
+        "case": "helper evaluates the repository root personal host"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-personal-tailscale",
+        "result": "focused check built on aarch64-darwin; 2/2 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/personal-tailscale-service/personal-host.test.js",
+        "test": "personal host receives dormant Tailscale Serve namespace through common imports"
+      },
+      "subject": "darwinConfigurations.Brandons-MacBook-Pro.config.home-manager.users.brandonmcnama (actual personal host)",
+      "fixture": "none (actual personal host through the common Home Manager imports)",
+      "gate": "checks.<system>.nixtest-root-personal-tailscale runs the pinned Nixtest CLI over the root/personal-tailscale selector; the check is published on every system where the legacy personal-tailscale-service selector exists (aarch64-darwin, x86_64-darwin, aarch64-linux) without host activation, live service commands, or secret values",
+      "expectedOutcome": "pass when the actual personal host exposes the dormant Tailscale Serve defaults and no Tailscale activation content",
+      "expectedBehavior": "The actual personal Home Manager configuration reports enable false, the default cliPath /Applications/Tailscale.app/Contents/MacOS/Tailscale, entries {}, _renderedCommands [], no Tailscale activation names, and no serve flag, localhost/loopback target, or login/auth/ACL/cert/device text in the Tailscale activation text.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/personal-tailscale",
+        "check": "nixtest-root-personal-tailscale",
+        "case": "personal host receives dormant Tailscale Serve namespace through common imports"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-personal-tailscale",
+        "result": "focused check built on aarch64-darwin; 2/2 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    }
+  ]
+}

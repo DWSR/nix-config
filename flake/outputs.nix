@@ -308,6 +308,11 @@ in
         inherit (inputs) nixtest;
       };
 
+      rootPersonalTailscaleIntegration = import ../checks/integration/root-personal-tailscale.nix {
+        inherit pkgs;
+        inherit (inputs) nixtest;
+      };
+
       limaIntegration = import ../checks/integration/lima.nix {
         inherit pkgs;
       };
@@ -1280,6 +1285,22 @@ in
           unstableOverlay = outputs.overlays.unstable-packages;
           macGuestModule = ../flakes/builders/modules/lima-mac-guest.nix;
           guestSystem = "aarch64-darwin";
+        };
+
+      # Focused root Nixtest personal Tailscale contract (spec
+      # nixtest-root-contracts, task 2.4). The subject is the actual personal
+      # Home Manager configuration reached through the common imports; the
+      # root projection only witnesses the flake host presence. No host is
+      # activated and no secret or live service is read.
+      nixtest-root-personal-tailscale =
+        let
+          personalHost = self.darwinConfigurations."Brandons-MacBook-Pro";
+        in
+        rootPersonalTailscaleIntegration {
+          root = {
+            inherit (self) darwinConfigurations;
+          };
+          personal = personalHost.config.home-manager.users.brandonmcnama;
         };
 
       fabro-darwin-builds =

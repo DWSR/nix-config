@@ -404,6 +404,12 @@
       "system": "aarch64-darwin",
       "triggers": ["flake.lock", "flake/**", "checks/integration/root-mac-builder.nix", "checks/integration/builders.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/**", "tests/mac-nix-remote-builder/**", "tests/fabro-darwin-builds/**", "configurations/mac-builder/**", "flakes/builders/**", "home-manager/**", "secrets/mac-builder.yaml"]
     },
+    "nixtest-root-personal-tailscale": {
+      "lane": "root",
+      "owner": "checks/integration/root-personal-tailscale.nix",
+      "system": "aarch64-darwin",
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-personal-tailscale.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/**", "tests/personal-tailscale-service/**", "flakes/home-base/**", "home-manager/**", "configurations/personal/**"]
+    },
     "nixvim-config": {
       "lane": "root",
       "owner": "flakes/nixvim",
