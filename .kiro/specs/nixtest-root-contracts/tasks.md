@@ -13,7 +13,7 @@
 
 Each family task adds its separate case module and coverage row, registers its focused root check and any required companion in the shared output map, and runs that family selection before proceeding to the next task.
 
-- [ ] 2.1 Migrate Linux builder root projections and README source contract
+- [x] 2.1 Migrate Linux builder root projections and README source contract
   - Map and port actual Linux builder values, rendered builder-file content, `meta.mainProgram`, and the documented README expression.
   - Preserve the root host subject, positive control, supported systems, and the documented `meta.mainProgram` expression.
   - **Observable completion:** the root Linux selector and any declared companion pass the valid fixture and distinguish each mapped failure.

@@ -1,0 +1,888 @@
+{
+  "owner": "root",
+  "task": "2.1",
+  "boundary": "Root Linux builder case and output",
+  "selector": "root/linux-builder",
+  "check": "nixtest-root-linux-builder",
+  "evaluatorApps": [
+    "nixtest-eval-root-linux-builder-readme"
+  ],
+  "systems": [
+    "aarch64-darwin",
+    "x86_64-darwin",
+    "aarch64-linux"
+  ],
+  "rows": [
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/builder-host.test.js",
+        "test": "linux-builder is a native, standalone NixOS remote builder"
+      },
+      "subject": "nixosConfigurations.linux-builder.config (actual portable NixOS builder host)",
+      "fixture": "none (actual host); the positive control includes the native-platform policy value",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the actual builder is native aarch64-linux with no extra platform and the documented Nix/user settings",
+      "expectedBehavior": "The actual host reports hostPlatform aarch64-linux, extra-platforms [], nix-command and flakes enabled, max-jobs 4, build-users-group nixbld, trusted-users [builder], passwordless wheel sudo, hostName linux-builder, and the dedicated non-root builder account.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "linux-builder is a native, standalone NixOS remote builder"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/builder-host.test.js",
+        "test": "linux-builder keeps Lima initialization and guest-agent services enabled"
+      },
+      "subject": "nixosConfigurations.linux-builder.config (actual portable NixOS builder host)",
+      "fixture": "none (actual host)",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the actual host keeps Lima initialization and the guest agent enabled",
+      "expectedBehavior": "The actual host enables services.lima, keeps the lima-init service, and wants lima-guestagent at multi-user.target.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "linux-builder keeps Lima initialization and guest-agent services enabled"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/builder-host.test.js",
+        "test": "a wrong builder platform is rejected"
+      },
+      "subject": "nixosConfigurations.linux-builder.config (actual portable NixOS builder host)",
+      "fixture": "tests/linux-nix-remote-builder/fixtures/builder-capability.nix { hostPlatform = \"x86_64-linux\"; }",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass only when the fixture really changes the platform and the native-builder policy rejects it",
+      "expectedBehavior": "The fixture reports hostPlatform x86_64-linux and the shared policy returns accepted = false; the positive control in the first case remains accepted = true.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "a wrong builder platform is rejected"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/combined-check.test.js",
+        "test": "an extra builder execution platform fails the builder-capability check"
+      },
+      "subject": "nixosConfigurations.linux-builder.config (actual portable NixOS builder host)",
+      "fixture": "tests/linux-nix-remote-builder/fixtures/builder-capability.nix { extraPlatforms = [ \"x86_64-linux\" ]; }",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass only when the fixture really adds an execution platform and the native-builder policy rejects it",
+      "expectedBehavior": "The fixture reports extra-platforms [x86_64-linux] and the shared policy returns accepted = false.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "an extra builder execution platform is rejected"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/builder-host.test.js",
+        "test": "Lima EFI system partition stays mounted for future system switches"
+      },
+      "subject": "nixosConfigurations.linux-builder.config (actual portable NixOS builder host)",
+      "fixture": "none (actual host)",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the actual /boot ESP and GRUB generation limit match the baseline",
+      "expectedBehavior": "The actual host mounts /dev/disk/by-label/ESP as vfat and keeps boot.loader.grub.configurationLimit = 2.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "Lima EFI system partition stays mounted for future system switches"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/builder-host.test.js",
+        "test": "SSH authorization and host identity are delivered outside the Nix store"
+      },
+      "subject": "nixosConfigurations.linux-builder.config (actual portable NixOS builder host)",
+      "fixture": "none (actual host)",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the actual SSH, firewall, SOPS secret, ordering, and materializer declarations match the baseline",
+      "expectedBehavior": "The actual host keeps SSH off the global firewall but on eth0/enp0s1/tailscale0, uses the SOPS runtime host key, allows builder and wheel, keeps root login/password auth off, declares root-only mode-0400 secret paths from the builder store, retains the SOPS pre-start guards text, and orders sshd after the key materializer and sops activation.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "SSH authorization and host identity are delivered outside the Nix store"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/builder-host.test.js",
+        "test": "Tailscale and Nix maintenance stay independent of host-side Lima lifecycle"
+      },
+      "subject": "nixosConfigurations.linux-builder.config (actual portable NixOS builder host)",
+      "fixture": "none (actual host); source check reads configurations/linux-builder/default.nix",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when Tailscale enrollment, GC/optimise, absence of host-side Lima VMs, and the source constraints match the baseline",
+      "expectedBehavior": "The actual host enables open-firewall Tailscale with no authKeyFile, orders builder-tailscale-auth after sops and tailscaled with the documented up arguments, keeps daily GC/optimise, does not define limaVM/limaMacGuest, and configurations/linux-builder/default.nix contains no limactl, builtins.readFile, or authorizedKeys.keys.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "Tailscale and Nix maintenance stay independent of host-side Lima lifecycle"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/personal-dispatch.test.js",
+        "test": "personal host renders both machine records with the dedicated SOPS key and unchanged policy"
+      },
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\".config extended with nix-config.linuxBuilder.hostKeyPin = tests/linux-nix-remote-builder/fixtures/ssh_host_ed25519_key.pub",
+      "fixture": "tests/linux-nix-remote-builder/fixtures/ssh_host_ed25519_key.pub applied to the real personal host",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the actual personal host renders exactly the unchanged Darwin record and the pinned Linux record with the zero-local-job cache policy",
+      "expectedBehavior": "The generated builders text is exactly the Darwin record followed by the Linux record carrying the fixture pin base64; the Linux client key is a root-only mode-0400 runtime secret in the personal store; max-jobs is 0, distributed builds are off, and the cache/substituter policy is unchanged.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "personal host renders both machine records with the dedicated SOPS key and unchanged policy"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/personal-dispatch.test.js",
+        "test": "personal policy rejects a missing Linux machine record"
+      },
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\".config extended with nix-config.linuxBuilder.hostKeyPin = tests/linux-nix-remote-builder/fixtures/ssh_host_ed25519_key.pub",
+      "fixture": "tests/nixtest-migration/root/fixtures/linux-builder/personal-missing-linux-record.nix (Darwin-only builders file via builtins.toFile)",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass only when the fixture really removes the Linux record and the policy rejects with machine-record-count",
+      "expectedBehavior": "The fixture renders one machine record and the policy's first failure is machine-record-count; the real host still renders two records.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "personal policy rejects a missing Linux machine record"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/personal-dispatch.test.js",
+        "test": "personal policy rejects a Linux client key outside the runtime SOPS path"
+      },
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\".config extended with nix-config.linuxBuilder.hostKeyPin = tests/linux-nix-remote-builder/fixtures/ssh_host_ed25519_key.pub",
+      "fixture": "tests/nixtest-migration/root/fixtures/linux-builder/personal-wrong-client-key.nix",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass only when the fixture really changes the Linux client-key path and the policy rejects with linux-client-key",
+      "expectedBehavior": "The fixture renders /tmp/linux-builder-client-key in the Linux record and the policy's first failure is linux-client-key.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "personal policy rejects a Linux client key outside the runtime SOPS path"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/personal-dispatch.test.js",
+        "test": "personal policy rejects a Linux machine entry on an unsupported system"
+      },
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\".config extended with nix-config.linuxBuilder.hostKeyPin = tests/linux-nix-remote-builder/fixtures/ssh_host_ed25519_key.pub",
+      "fixture": "tests/linux-nix-remote-builder/fixtures/personal-client-dispatch.nix { system = \"aarch64-darwin\"; }",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass only when the fixture really changes the Linux system and the policy rejects with linux-system",
+      "expectedBehavior": "The fixture renders aarch64-darwin in the Linux record and the policy's first failure is linux-system.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "personal policy rejects a Linux machine entry on an unsupported system"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/personal-dispatch.test.js",
+        "test": "personal policy rejects an altered Darwin machine record"
+      },
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\".config extended with nix-config.linuxBuilder.hostKeyPin = tests/linux-nix-remote-builder/fixtures/ssh_host_ed25519_key.pub",
+      "fixture": "tests/nixtest-migration/root/fixtures/linux-builder/personal-altered-darwin-record.nix",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass only when the fixture really changes the existing Darwin record and the policy rejects with darwin-system",
+      "expectedBehavior": "The fixture changes the Darwin record system to aarch64-linux and the policy's first failure is darwin-system.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "personal policy rejects an altered Darwin machine record"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/personal-dispatch.test.js",
+        "test": "personal policy rejects a nonzero local job limit"
+      },
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\".config extended with nix-config.linuxBuilder.hostKeyPin = tests/linux-nix-remote-builder/fixtures/ssh_host_ed25519_key.pub",
+      "fixture": "tests/nixtest-migration/root/fixtures/linux-builder/personal-nonzero-max-jobs.nix",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass only when the fixture really sets max-jobs and the policy rejects with max-jobs",
+      "expectedBehavior": "The fixture reports max-jobs = 2 and the policy's first failure is max-jobs.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "personal policy rejects a nonzero local job limit"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/personal-dispatch.test.js",
+        "test": "personal policy rejects enabling global distributed builds"
+      },
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\".config extended with nix-config.linuxBuilder.hostKeyPin = tests/linux-nix-remote-builder/fixtures/ssh_host_ed25519_key.pub",
+      "fixture": "tests/nixtest-migration/root/fixtures/linux-builder/personal-distributed-builds.nix",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass only when the fixture really enables distributed builds and the policy rejects with distributed-builds",
+      "expectedBehavior": "The fixture reports distributedBuilds = true and the policy's first failure is distributed-builds.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "personal policy rejects enabling global distributed builds"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/personal-dispatch.test.js",
+        "test": "personal policy rejects a changed cache policy"
+      },
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\".config extended with nix-config.linuxBuilder.hostKeyPin = tests/linux-nix-remote-builder/fixtures/ssh_host_ed25519_key.pub",
+      "fixture": "tests/nixtest-migration/root/fixtures/linux-builder/personal-changed-cache.nix",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass only when the fixture really changes the cache policy and the policy rejects with extra-substituters",
+      "expectedBehavior": "The fixture reports extra-substituters [https://attic.private.example] and the policy's first failure is extra-substituters.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "personal policy rejects a changed cache policy"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/personal-dispatch.test.js",
+        "test": "personal policy detects an injected private key in generated machine data"
+      },
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\".config extended with nix-config.linuxBuilder.hostKeyPin = tests/linux-nix-remote-builder/fixtures/ssh_host_ed25519_key.pub",
+      "fixture": "tests/nixtest-migration/root/fixtures/linux-builder/personal-injected-private-key.nix",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass only when the fixture really injects private-key material and the policy reports secret-material with private-key",
+      "expectedBehavior": "The generated builders text contains the poisoned private key, the fixture witness lists the private-key violation, and the policy's first failure is secret-material.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "personal policy detects an injected private key in generated machine data"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/personal-dispatch.test.js",
+        "test": "personal policy detects an injected OAuth value in generated machine data"
+      },
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\".config extended with nix-config.linuxBuilder.hostKeyPin = tests/linux-nix-remote-builder/fixtures/ssh_host_ed25519_key.pub",
+      "fixture": "tests/nixtest-migration/root/fixtures/linux-builder/personal-injected-oauth.nix",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass only when the fixture really injects an OAuth value and the policy reports secret-material with oauth",
+      "expectedBehavior": "The generated builders text contains the poisoned OAuth token, the fixture witness lists the oauth violation, and the policy's first failure is secret-material.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "personal policy detects an injected OAuth value in generated machine data"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/personal-dispatch.test.js",
+        "test": "personal policy detects a private key placed in the client-key Nix store"
+      },
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\".config extended with nix-config.linuxBuilder.hostKeyPin = tests/linux-nix-remote-builder/fixtures/ssh_host_ed25519_key.pub",
+      "fixture": "tests/nixtest-migration/root/fixtures/linux-builder/personal-client-key-store.nix",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass only when the fixture really places a private key in the client-key SOPS store and the policy reports secret-material with private-key",
+      "expectedBehavior": "The client-key SOPS store text contains the poisoned private key, the fixture witness lists the private-key violation, and the policy's first failure is secret-material.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "personal policy detects a private key placed in the client-key Nix store"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/personal-dispatch.test.js",
+        "test": "builder OAuth secret stays a root-only runtime path and out of plaintext Nix stores"
+      },
+      "subject": "nixosConfigurations.linux-builder.config (actual portable NixOS builder host)",
+      "fixture": "none (actual host)",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the actual builder OAuth declaration is a root-only mode-0400 runtime secret from the builder store with no plaintext credential",
+      "expectedBehavior": "The actual builder declares /run/secrets/builder-tailscale-oauth-secret mode 0400 owner root from linux-builder.yaml, and the encrypted store and declaration contain no private-key, OAuth-token, or age-key material.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "builder OAuth secret stays a root-only runtime path and out of plaintext Nix stores"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/personal-dispatch.test.js",
+        "test": "builder OAuth secret wiring detects an injected plaintext credential"
+      },
+      "subject": "nixosConfigurations.linux-builder.config (actual portable NixOS builder host)",
+      "fixture": "tests/nixtest-migration/root/fixtures/linux-builder/builder-oauth-store.nix",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass only when the fixture really replaces the OAuth store with a plaintext credential and the policy reports the oauth violation",
+      "expectedBehavior": "The forced OAuth store contains the poisoned tskey value, the store witness is true, and the secret scan reports the oauth violation.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "builder OAuth secret wiring detects an injected plaintext credential"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/readme-contract.test.js",
+        "test": "documents the Linux builder store layout, sources, and recipients"
+      },
+      "subject": "secrets/README.md scoped to the ## Linux builder host store section",
+      "fixture": "none (real runbook)",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the real runbook section names both stores, both recipients, all builder keys, and the operator sources, and explains the fails-closed recipient rule",
+      "expectedBehavior": "The scoped section contains every documented store/key/recipient/source fragment and the fails-closed explanation.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "documents the Linux builder store layout, sources, and recipients"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/readme-contract.test.js",
+        "test": "documents the bootstrap order and the builder sync commands"
+      },
+      "subject": "secrets/README.md scoped to the ## Linux builder host store section",
+      "fixture": "none (real runbook)",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the real runbook documents the bootstrap order, sync commands, age-key prerequisite, exit codes, and no-minting rule",
+      "expectedBehavior": "The scoped section names both sync commands, the builder deploy command, the age-key path, op signin, the exit codes, the age-key-before-deploy order, and the no-mint/generate/rotate rule.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "documents the bootstrap order and the builder sync commands"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/readme-contract.test.js",
+        "test": "the documented builder sync command resolves to the checked-in script"
+      },
+      "subject": "secrets/README.md sync invocation plus flakes/builders/scripts/linux-builder-sync-from-1password.nix",
+      "fixture": "none (real runbook and checked-in script); the documented expression's meta.mainProgram is evaluated by the companion app",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the documented invocation names the sync program, imports the checked-in script, resolves the flake, enables unfree packages, avoids nix run, and the script produces the same program; the companion app must evaluate the documented expression's meta.mainProgram to linux-builder-sync-from-1password",
+      "expectedBehavior": "The parsed invocation runs linux-builder-sync-from-1password with an expression containing the checked-in script, builtins.getFlake, and allowUnfree = true; the README does not document nix run; the script declares the same name; the companion app resolves meta.mainProgram to the same program.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "the documented builder sync command resolves to the checked-in script"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; the documented expression's meta.mainProgram resolved to linux-builder-sync-from-1password with the companion app",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      },
+      "evaluatorApp": "nixtest-eval-root-linux-builder-readme"
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/readme-contract.test.js",
+        "test": "documents the builder Tailscale credential, tag ownership, and SSH-only grants"
+      },
+      "subject": "secrets/README.md scoped to the ## Linux builder host store section",
+      "fixture": "none (real runbook)",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the real runbook documents the OAuth credential, shared tag, service, MagicDNS name, admin-console ownership, and external-policy boundary",
+      "expectedBehavior": "The scoped section contains the tag, auth_keys scope, service, runtime credential path, and MagicDNS name; it says the tag is shared, names the admin console, and describes the policy as external to the repository.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "documents the builder Tailscale credential, tag ownership, and SSH-only grants"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/readme-contract.test.js",
+        "test": "documents runtime consumption and secret-safe verification"
+      },
+      "subject": "secrets/README.md scoped to the ## Linux builder host store section",
+      "fixture": "none (real runbook)",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the real runbook documents every runtime path, service, and secret-safe verification command",
+      "expectedBehavior": "The scoped section contains the builder and client runtime paths, the materializer service, sops extraction, ssh-keygen -y, systemctl is-active, and tailscale status --json.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "documents runtime consumption and secret-safe verification"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/readme-contract.test.js",
+        "test": "documents host-key pin capture and verification"
+      },
+      "subject": "secrets/README.md scoped to the ## Linux builder host store section",
+      "fixture": "none (real runbook)",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the real runbook documents the committed pin, SOPS host key, source field, fingerprint verification, and no-commit/hard-failure rules",
+      "expectedBehavior": "The scoped section contains the committed pin path, runtime host key path, 1Password public-key field, ssh-keygen -lf, the private-host-key warning, the never-commit-private rule, and the hard-failure/fails-closed rule.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "documents host-key pin capture and verification"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/readme-contract.test.js",
+        "test": "documents the post-provisioning live acceptance sequence"
+      },
+      "subject": "secrets/README.md scoped to the ## Linux builder host store section",
+      "fixture": "none (real runbook)",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the real runbook documents the live acceptance commands and no-local-fallback behavior",
+      "expectedBehavior": "The scoped section contains the Fabro/Mac Linux build commands, both supported systems, the unsupported x86_64-linux rejection, the stop command, max-jobs, test -e, and the no-local-build/fallback rule.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "documents the post-provisioning live acceptance sequence"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/readme-contract.test.js",
+        "test": "points operators at the design Operator Provisioning section"
+      },
+      "subject": "secrets/README.md scoped to the ## Linux builder host store section and .kiro/specs/create-a-linux-nix-remote-builder-instance/design.md",
+      "fixture": "none (real runbook and design)",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the runbook links the design and the design carries the Operator Provisioning heading",
+      "expectedBehavior": "The scoped section contains the design path and the Operator Provisioning heading, and the real design file has a line equal to ## Operator Provisioning.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "points operators at the design Operator Provisioning section"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/readme-contract.test.js",
+        "test": "records no private key or credential values"
+      },
+      "subject": "secrets/README.md",
+      "fixture": "none (real runbook)",
+      "gate": "checks.<system>.nixtest-root-linux-builder runs the pinned Nixtest CLI over the root/linux-builder selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the real README contains no private-key block, age secret key, or tskey credential value",
+      "expectedBehavior": "The README contains no BEGIN PRIVATE KEY block, no AGE-SECRET-KEY-1 value, and no tskey- token.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "case": "records no private key or credential values"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-linux-builder",
+        "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    }
+  ]
+}
