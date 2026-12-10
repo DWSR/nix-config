@@ -376,7 +376,13 @@
     "nixtest-conformance": {
       "lane": "root",
       "owner": "checks/nixtest-conformance.nix",
-      "triggers": ["flake.lock", "checks/lib/nixtest.nix", "checks/lib/nixtest-observe.py", "checks/nixtest-conformance.nix", "tests/nixtest-migration/**"]
+      "triggers": ["flake.lock", "checks/lib/nixtest.nix", "checks/lib/nixtest-observe.py", "checks/lib/nixtest-root.nix", "checks/lib/nixtest-root-probe.py", "checks/lib/nixtest-root-readme.py", "checks/lib/nixtest-root-readme.nix", "checks/nixtest-conformance.nix", "tests/nixtest-migration/**"]
+    },
+    "nixtest-root-linux-builder": {
+      "lane": "root",
+      "owner": "checks/integration/root-linux-builder.nix",
+      "system": "aarch64-darwin",
+      "triggers": ["flake.lock", "checks/integration/root-linux-builder.nix", "checks/lib/nixtest*", "flakes/builders/**", "tests/nixtest-migration/root/**", "tests/linux-nix-remote-builder/**", "configurations/linux-builder/**", "configurations/personal/**", ".kiro/specs/create-a-linux-nix-remote-builder-instance/design.md", "secrets/README.md", "secrets/linux-builder.yaml", "secrets/Brandons-MacBook-Pro.yaml"]
     },
     "nixvim-config": {
       "lane": "root",

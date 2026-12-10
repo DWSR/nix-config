@@ -83,6 +83,7 @@ paths = [
   '''tests/linux-nix-remote-builder/combined-check\.test\.js''',
   '''tests/linux-nix-remote-builder/negative-fixtures\.test\.js''',
   '''tests/linux-nix-remote-builder/fixtures/personal-client-dispatch\.nix''',
+  '''tests/nixtest-migration/root/fixtures/linux-builder/.*''',
   '''\.kiro/specs/caffeinate-hammerspoon-migration/design\.md''',
   '''home-manager/common/hammerspoon-caffeinate/caffeinate\.lua''',
 ]
