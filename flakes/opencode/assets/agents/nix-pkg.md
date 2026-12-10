@@ -110,8 +110,8 @@ Three overlays are applied via `nixpkgs.overlays` in `configurations/common-darw
 - `fzf` override (pinned to a pre-release commit).
 - `shadowenv-vim` (fetchFromGitHub Shopify vim plugin).
 - `git-issue-tracker` (pulled from flake input, installed from `bin/`).
-- `python312` override (injects `kagiapi` Python dep).
-- `kagimcp` (buildPythonApplication).
+- `kagimcp` (buildPythonApplication on a scoped python312 set that pins
+  `mcp` 1.26 and `kagiapi`).
 - `tokscale` (rustPlatform.buildRustPackage, the canonical case study below).
 
 `opencode-pinned` lives in the OpenCode area overlay,
