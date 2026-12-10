@@ -1,0 +1,44 @@
+{
+  "nodes": {
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1796216051,
+        "narHash": "sha256-8heQn7gY8OhypjTV+yNDoFKHWIEHAaL4RbQdwBCEMTQ=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "24fa04fa841017cb27eb4c30b116ab36c6bc399d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "24fa04fa841017cb27eb4c30b116ab36c6bc399d",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "nixpkgs": "nixpkgs",
+        "upstream": "upstream"
+      }
+    },
+    "upstream": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1786947201,
+        "narHash": "sha256-A+hGM52tMBGKhBByCpufl8yw8/RMBM5FXQvjjmJ6Bg8=",
+        "owner": "je4yfc",
+        "repo": "macos-audiomxd-governor-bugfix",
+        "rev": "0b7528632165b2b356bf2c2f5636b1c7315d5694",
+        "type": "github"
+      },
+      "original": {
+        "owner": "je4yfc",
+        "repo": "macos-audiomxd-governor-bugfix",
+        "type": "github"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

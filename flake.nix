@@ -186,6 +186,11 @@
       inputs.nixtest.follows = "nixtest";
     };
 
+    area-audiomxd-governor = {
+      url = "path:./flakes/audiomxd-governor";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # LiteLLM area (spec flake-repository-layout, task 32): the catalog,
     # NixOS gateway and database modules, Home Manager agent, affinity
     # bridge, Prisma overlay, and schema/views live in `flakes/litellm/`.

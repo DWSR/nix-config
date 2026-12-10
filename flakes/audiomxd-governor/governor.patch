@@ -1,0 +1,48 @@
+--- a/daemons/audiomxd-governor.py
++++ b/daemons/audiomxd-governor.py
+@@ -16,7 +16,7 @@
+ """
+
+ import os
+-import sys
++import platform
+ import time
+ import signal
+ import subprocess
+@@ -33,7 +33,7 @@
+     """Query the active PID and process state string for audiomxd."""
+     try:
+         out = subprocess.check_output(
+-            "ps -p $(pgrep audiomxd) -o pid,stat",
++            "pid=$(/usr/bin/pgrep -fx /usr/libexec/audiomxd) && /bin/ps -p \"$pid\" -o pid,stat",
+             shell=True,
+             text=True
+         ).strip().splitlines()
+@@ -43,7 +43,27 @@
+     except Exception:
+         pass
+     return None, None
+
++def resume_on_shutdown(signum, frame):
++    pid, stat = get_audiomxd_pid_and_stat()
++    if pid is not None and "T" in stat:
++        try:
++            os.kill(pid, signal.SIGCONT)
++        except ProcessLookupError:
++            pass
++    raise SystemExit(0)
++
+ def main():
++    # Fixed in Tahoe 26.6.1, but present again starting in 27.0.1.
++    release = platform.mac_ver()[0]
++    version = tuple(map(int, (release + ".0.0").split(".")[:3])) if release else ()
++    if not version or not (
++        version[0] == 15
++        or (26, 0, 0) <= version < (26, 6, 1)
++        or version >= (27, 0, 1)
++    ):
++        return
++
++    signal.signal(signal.SIGTERM, resume_on_shutdown)
+     while True:
+         try:

@@ -1590,6 +1590,7 @@ in
                       "fly-app-module"
                     ];
                   };
+                  audiomxd-governor.aarch64-darwin = [ "audiomxd-governor" ];
                   agentmemory = {
                     aarch64-darwin = [
                       "agentmemory-importer-fixture"
@@ -1899,6 +1900,7 @@ in
                   builders = [ "packages" ];
                   fly = [ ];
                   agentmemory = [ "packages" ];
+                  audiomxd-governor = [ ];
                   fabro = [ "packages" ];
                   fabro-vm = [ "packages" ];
                   opencode = [ "packages" ];

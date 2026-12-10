@@ -24,6 +24,7 @@ FIXTURES = HERE / "fixtures" / "scope"
 DISTINCT_PINS = ("nixpkgs-image", "rsync34", "nix-stock")
 FINAL_AREAS = (
     "agentmemory",
+    "audiomxd-governor",
     "builders",
     "fabro",
     "fabro-vm",
@@ -430,6 +431,7 @@ class FlakeScopeTests(unittest.TestCase):
                     "aarch64-darwin": agentmemory_checks,
                     "x86_64-darwin": agentmemory_checks,
                 },
+                "audiomxd-governor": {"aarch64-darwin": ["audiomxd-governor"]},
                 "builders": {
                     "aarch64-darwin": builders_checks,
                     "aarch64-linux": builders_checks,
@@ -497,6 +499,7 @@ class FlakeScopeTests(unittest.TestCase):
             },
             "dag": {
                 "agentmemory": ["packages"],
+                "audiomxd-governor": [],
                 "builders": ["packages"],
                 "fabro": ["packages"],
                 "fabro-vm": ["packages"],
@@ -525,12 +528,9 @@ class FlakeScopeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         report = json.loads(result.stdout)
         self.assertEqual(report["status"], "pass", report["failures"])
-        self.assertEqual([area["id"] for area in report["areas"]],
-                         ["agentmemory", "builders", "fabro", "fabro-vm", "fly", "home-base", "litellm",
-                          "macos-desktop", "mcp", "nixvim", "opencode", "packages", "pi",
-                          "sdd", "sqlite-backup"])
-        self.assertEqual(report["checked"]["locks"], 15)
-        self.assertEqual(report["checked"]["manifests"], 15)
+        self.assertEqual([area["id"] for area in report["areas"]], list(FINAL_AREAS))
+        self.assertEqual(report["checked"]["locks"], len(FINAL_AREAS))
+        self.assertEqual(report["checked"]["manifests"], len(FINAL_AREAS))
         self.assertEqual(report["failures"], [])
 
     def test_cli_validate_fixture_fails_by_name_with_json_report(self):
@@ -789,7 +789,7 @@ def docs_area_rows():
 
 
 class FinalRepositoryLayoutTests(unittest.TestCase):
-    """Enforce the final 15-area layout against the live checkout."""
+    """Enforce the scoped area layout against the live checkout."""
 
     @classmethod
     def setUpClass(cls):
@@ -842,7 +842,7 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
                 report["checked"]["manifests"],
                 report["checked"]["locks"],
             ),
-            (15, 15, 15, 15),
+            (len(FINAL_AREAS),) * 4,
         )
 
     def test_area_policy_omits_the_sdd_darwin_row(self):

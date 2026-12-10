@@ -2,12 +2,12 @@
 
 `tests/flake-layout/baseline_check.py` checks a live inventory against
 `baseline.json`; runner blockers are reported separately, never as a pass.
-`tests/flake-layout/flake_scope.test.py` enforces the final fifteen-area
+`tests/flake-layout/flake_scope.test.py` enforces the scoped area
 registration, manifest, lock/pin, root-line-cap, and command-map contracts.
 
 ## Area commands
 
-The final layout has fifteen registered areas. Each area owns `area.json`,
+Each registered area owns `area.json`,
 `flake.nix`, and `flake.lock`; root registers it as `area-<id>` and the
 manifest `systems` must match the reviewed checks inventory. Areas with sibling
 `path:` inputs must be addressed through the full capture; a direct
@@ -36,6 +36,7 @@ nix flake check --no-build 'path:.'
 | Area | Systems | Checks | Command |
 | --- | --- | --- | --- |
 | `agentmemory` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder; the nixtest checks fail evaluation because the shared nixpkgs pin 26.11 dropped x86_64-darwin) | `agentmemory-importer-fixture`, `agentmemory-module-fixture`, `agentmemory-package-fixture`, `nixtest-module-render`, `nixtest-package-contract` | `nix build --no-link 'path:.?dir=flakes/agentmemory#checks.<system>.<check>'` |
+| `audiomxd-governor` | `aarch64-darwin` | `audiomxd-governor` | `nix build --no-link 'path:.?dir=flakes/audiomxd-governor#checks.<system>.<check>'` |
 | `builders` | `aarch64-darwin` (builder roles route to Linux; the positive Lima cases stay on change triggers); `aarch64-linux` | `builder-roles-fixture`, `lima-vm-fixture`, `nixtest-builder-roles`, `nixtest-lima-vm` | `nix build --no-link 'path:.?dir=flakes/builders#checks.<system>.<check>'` |
 | `fabro` | `aarch64-darwin` (standalone row omitted by the area execution policy; root selectors cover only the legacy composed Darwin suites, and `nixtest-fabro-service` Darwin routing is deferred to `nixtest-ci-cutover`); `x86_64-darwin` evaluate-only (no Intel builder; the nixtest check fails evaluation because the shared nixpkgs pin 26.11 dropped x86_64-darwin); `aarch64-linux` | `fabro-service`, `fabro-tailscale-reconcile`, `nixtest-fabro-service` | `nix build --no-link 'path:.?dir=flakes/fabro#checks.<system>.<check>'` |
 | `fabro-vm` | `aarch64-darwin` (standalone row omitted by the area execution policy; root guest and sandbox selectors cover the real Darwin guest); `aarch64-linux` (the iii engine publishes no x86 artifacts) | `boot-image-fixture`, `fabro-service-fixture`, `iii-packages`, `nixtest-sandbox-loader`, `nixtest-sandbox-pin`, `nixtest-sandbox-rules`, `sandbox-loader-fixture`, `sandbox-pin-fixture`, `sandbox-rules-fixture` | `nix build --no-link 'path:.?dir=flakes/fabro-vm#checks.<system>.<check>'` |

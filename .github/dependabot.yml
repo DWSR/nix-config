@@ -64,6 +64,7 @@ updates:
       - /
       - /flakes/agentmemory
       - /flakes/builders
+      - /flakes/audiomxd-governor
       - /flakes/fabro
       - /flakes/fabro-vm
       - /flakes/fly
