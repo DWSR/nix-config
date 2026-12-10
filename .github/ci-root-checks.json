@@ -386,6 +386,24 @@
       "system": "aarch64-darwin",
       "triggers": ["flake.lock", "checks/integration/root-linux-builder.nix", "checks/lib/nixtest*", "flakes/builders/**", "tests/nixtest-migration/root/**", "tests/linux-nix-remote-builder/**", "configurations/linux-builder/**", "configurations/personal/**", ".kiro/specs/create-a-linux-nix-remote-builder-instance/design.md", "secrets/README.md", "secrets/linux-builder.yaml", "secrets/Brandons-MacBook-Pro.yaml"]
     },
+    "nixtest-root-fabro-darwin": {
+      "lane": "root",
+      "owner": "checks/integration/root-fabro-darwin.nix",
+      "system": "aarch64-darwin",
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-fabro-darwin.nix", "checks/integration/builders.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/**", "tests/fabro-darwin-builds/**", "configurations/fabro-vm/**", "configurations/mac-builder/**", "flakes/builders/**", "flakes/fabro-vm/**", "scripts/fabro-darwin-live-validate.nix", "secrets/fabro-vm.yaml"]
+    },
+    "nixtest-root-lima": {
+      "lane": "root",
+      "owner": "checks/integration/root-lima.nix",
+      "system": "aarch64-darwin",
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-lima.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/**", "tests/mac-nix-remote-builder/**", "tests/lima-vm/**", "flakes/builders/**", "home-manager/**", "configurations/personal/**", "secrets/Brandons-MacBook-Pro.yaml"]
+    },
+    "nixtest-root-mac-builder": {
+      "lane": "root",
+      "owner": "checks/integration/root-mac-builder.nix",
+      "system": "aarch64-darwin",
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-mac-builder.nix", "checks/integration/builders.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/**", "tests/mac-nix-remote-builder/**", "tests/fabro-darwin-builds/**", "configurations/mac-builder/**", "flakes/builders/**", "home-manager/**", "secrets/mac-builder.yaml"]
+    },
     "nixvim-config": {
       "lane": "root",
       "owner": "flakes/nixvim",

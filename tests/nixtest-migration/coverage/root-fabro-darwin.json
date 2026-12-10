@@ -1,0 +1,465 @@
+{
+  "owner": "root",
+  "task": "2.2",
+  "boundary": "Fabro Darwin root projections",
+  "selector": "root/fabro-darwin",
+  "check": "nixtest-root-fabro-darwin",
+  "evaluatorApps": [],
+  "systems": [
+    "aarch64-darwin",
+    "x86_64-darwin",
+    "aarch64-linux"
+  ],
+  "rows": [
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/fabro-darwin-builds/guest-dispatch.test.js",
+        "test": "guest dispatch options expose the dedicated Linux builder inputs"
+      },
+      "subject": "nixosConfigurations.fabro-vm.config (actual Fabro guest)",
+      "fixture": "none (actual guest)",
+      "gate": "checks.<system>.nixtest-root-fabro-darwin runs the pinned Nixtest CLI over the root/fabro-darwin selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the actual guest declares the Linux builder machine, runtime client key, pinned host key with store context, and renderer flags",
+      "expectedBehavior": "The guest reports linux-builder.tuxedo-musical.ts.net as aarch64-linux with max-jobs 4, /run/secrets/linux-builder-client-key, a context-carrying /nix/store linux-builder host-key pin, the runtime machines file, and matching --linux-* renderer arguments.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/fabro-darwin",
+        "check": "nixtest-root-fabro-darwin",
+        "case": "guest dispatch options expose the dedicated Linux builder inputs"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-fabro-darwin",
+        "result": "focused check built on aarch64-darwin; 15/15 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/fabro-darwin-builds/guest-dispatch.test.js",
+        "test": "guest dispatch option defaults remain available when dispatch is disabled"
+      },
+      "subject": "nixosConfigurations.fabro-vm.config extended with the fixed dispatch-disabled fixture",
+      "fixture": "tests/nixtest-migration/root/fixtures/fabro-darwin/darwin-builder-disabled.nix applied to the real Fabro guest",
+      "gate": "checks.<system>.nixtest-root-fabro-darwin runs the pinned Nixtest CLI over the root/fabro-darwin selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass only when the fixture really disables dispatch, the defaults survive, and the renderer service disappears",
+      "expectedBehavior": "The extended guest reports enable false, the unchanged Darwin and Linux machine defaults, runtime secret paths, the context-carrying host-key pin, the runtime machines file, and no fabro-darwin-builders service.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/fabro-darwin",
+        "check": "nixtest-root-fabro-darwin",
+        "case": "guest dispatch option defaults remain available when dispatch is disabled"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-fabro-darwin",
+        "result": "focused check built on aarch64-darwin; 15/15 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/fabro-darwin-builds/guest-dispatch.test.js",
+        "test": "fabro-vm enables dispatch and Nix distributed builds from the real configuration"
+      },
+      "subject": "nixosConfigurations.fabro-vm.config (actual Fabro guest)",
+      "fixture": "none (actual guest)",
+      "gate": "checks.<system>.nixtest-root-fabro-darwin runs the pinned Nixtest CLI over the root/fabro-darwin selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the actual guest enables dispatch, uses runtime build machines, and orders nix-daemon after the renderer",
+      "expectedBehavior": "The guest reports dispatch enabled, the tagged Darwin builder machine, runtime secret paths, distributed builds with max-jobs 0, no eval-time buildMachines, builders @ the runtime machines file, substituters enabled, the Darwin renderer flags, and nix-daemon after the renderer.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/fabro-darwin",
+        "check": "nixtest-root-fabro-darwin",
+        "case": "fabro-vm enables dispatch and Nix distributed builds from the real configuration"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-fabro-darwin",
+        "result": "focused check built on aarch64-darwin; 15/15 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/fabro-darwin-builds/guest-dispatch.test.js",
+        "test": "renderer unit ordering, daemon ordering, and tmpfiles provision the machines file"
+      },
+      "subject": "nixosConfigurations.fabro-vm.config (actual Fabro guest)",
+      "fixture": "none (actual guest)",
+      "gate": "checks.<system>.nixtest-root-fabro-darwin runs the pinned Nixtest CLI over the root/fabro-darwin selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the actual renderer unit, Nix daemon ordering, and tmpfiles rule match the baseline",
+      "expectedBehavior": "The renderer is a oneshot with runtime directory fabro-darwin-builders preserved, follows sops-install-secrets, precedes nix-daemon, is wanted and ordered-after but not required by nix-daemon, and tmpfiles creates the private machines file.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/fabro-darwin",
+        "check": "nixtest-root-fabro-darwin",
+        "case": "renderer unit ordering, daemon ordering, and tmpfiles provision the machines file"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-fabro-darwin",
+        "result": "focused check built on aarch64-darwin; 15/15 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/fabro-darwin-builds/guest-dispatch.test.js",
+        "test": "live validator restarts the guest daemon and allows its temporary local Nix expression import"
+      },
+      "subject": "scripts/fabro-darwin-live-validate.nix (real validator source)",
+      "fixture": "none (real source); no validator execution",
+      "gate": "checks.<system>.nixtest-root-fabro-darwin runs the pinned Nixtest CLI over the root/fabro-darwin selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the real validator source restarts the guest daemon, reports a missing machines file, and builds its temporary importable expression",
+      "expectedBehavior": "The validator source contains the lima_sudo systemctl restart nix-daemon.service command, the Guest machines file is missing diagnostic, and the nix build --no-link --impure --expr invocation.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/fabro-darwin",
+        "check": "nixtest-root-fabro-darwin",
+        "case": "live validator restarts the guest daemon and allows its temporary local Nix expression import"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-fabro-darwin",
+        "result": "focused check built on aarch64-darwin; 15/15 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/fabro-darwin-builds/guest-dispatch.test.js",
+        "test": "both build secrets are declared at root-only runtime paths with unit restarts"
+      },
+      "subject": "nixosConfigurations.fabro-vm.config (actual Fabro guest)",
+      "fixture": "none (actual guest)",
+      "gate": "checks.<system>.nixtest-root-fabro-darwin runs the pinned Nixtest CLI over the root/fabro-darwin selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when both build secrets and the Linux client key are root-only runtime files with restarts and the exact 1Password mappings",
+      "expectedBehavior": "The client, host, and Linux client secrets resolve to /run/secrets paths with mode 0400 root:root and restart fabro-darwin-builders plus nix-daemon; the three 1Password mappings match the baseline references.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/fabro-darwin",
+        "check": "nixtest-root-fabro-darwin",
+        "case": "both build secrets are declared at root-only runtime paths with unit restarts"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-fabro-darwin",
+        "result": "focused check built on aarch64-darwin; 15/15 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/fabro-darwin-builds/guest-dispatch.test.js",
+        "test": "sandbox wiring retains exactly the shared store, daemon socket, and tmpfs mounts"
+      },
+      "subject": "nixosConfigurations.fabro-vm.config (actual Fabro guest)",
+      "fixture": "none (actual guest)",
+      "gate": "checks.<system>.nixtest-root-fabro-darwin runs the pinned Nixtest CLI over the root/fabro-darwin selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the container mounts are exactly the shared store, daemon socket, and tmpfs",
+      "expectedBehavior": "The guest renders exactly the read-only /nix/store bind, the /nix/var/nix/daemon-socket bind, and the /tmp tmpfs mount.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/fabro-darwin",
+        "check": "nixtest-root-fabro-darwin",
+        "case": "sandbox wiring retains exactly the shared store, daemon socket, and tmpfs mounts"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-fabro-darwin",
+        "result": "focused check built on aarch64-darwin; 15/15 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/fabro-darwin-builds/guest-dispatch.test.js",
+        "test": "sandbox image uses the host Nix daemon and contains no builder trust or tailnet wiring"
+      },
+      "subject": "nixosConfigurations.fabro-vm.config plus flakes/fabro-vm/sandbox.nix and flakes/fabro-vm/sandbox-image.nix (actual sandbox sources)",
+      "fixture": "none (actual guest and sources)",
+      "gate": "checks.<system>.nixtest-root-fabro-darwin runs the pinned Nixtest CLI over the root/fabro-darwin selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the image uses the guest daemon and the evaluated wiring and real sandbox sources contain no build-key or tailnet material",
+      "expectedBehavior": "The image environment includes NIX_REMOTE=daemon and the evaluated wiring text, sandbox source, and sandbox image source contain none of build-client-key, build-host-key, /run/secrets/, tailscale, tailnet, tag:fabro, or tag:nix-remote-builder.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/fabro-darwin",
+        "check": "nixtest-root-fabro-darwin",
+        "case": "sandbox image uses the host Nix daemon and contains no builder trust or tailnet wiring"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-fabro-darwin",
+        "result": "focused check built on aarch64-darwin; 15/15 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/fabro-darwin-builds/guest-dispatch.test.js",
+        "test": "boundary assertions reject a missing 1Password mapping and leaked sandbox materials"
+      },
+      "subject": "nixosConfigurations.fabro-vm.config (actual guest) with synthetic missing-mapping and leaked-material fixtures",
+      "fixture": "synthetic missing build-client-key and linux-builder-client-key mappings plus leaked build-key and tailnet wiring strings constructed in the case module",
+      "gate": "checks.<system>.nixtest-root-fabro-darwin runs the pinned Nixtest CLI over the root/fabro-darwin selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass only when the boundary policy accepts the real mappings and rejects each missing mapping and leaked sandbox fixture",
+      "expectedBehavior": "The real three 1Password mappings are accepted; removing build-client-key or linux-builder-client-key is rejected; build-key and tailnet wiring strings are flagged by the sandbox boundary policy.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/fabro-darwin",
+        "check": "nixtest-root-fabro-darwin",
+        "case": "boundary assertions reject a missing 1Password mapping and leaked sandbox materials"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-fabro-darwin",
+        "result": "focused check built on aarch64-darwin; 15/15 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/fabro-darwin-builds/builder-tailnet.test.js",
+        "test": "mac-builder tailnet module declares the open-source service and root-only OAuth secret"
+      },
+      "subject": "darwinConfigurations.mac-builder.config (actual Mac builder) with root app deploy/readiness programs",
+      "fixture": "none (actual host and apps)",
+      "gate": "checks.<system>.nixtest-root-fabro-darwin runs the pinned Nixtest CLI over the root/fabro-darwin selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the actual builder declares the open-source Tailscale service, root-only OAuth secret, authorized-key activation, and deploy/readiness binaries",
+      "expectedBehavior": "The builder reports the baseline platform, trust, user, SSH, GC/optimise, authorized-keys activation and SOPS ordering, deploy/readiness programs, open-source Tailscale package and auth wrapper, no Home Manager, and the root-wheel mode-0400 OAuth secret.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/fabro-darwin",
+        "check": "nixtest-root-fabro-darwin",
+        "case": "mac-builder tailnet module declares the open-source service and root-only OAuth secret"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-fabro-darwin",
+        "result": "focused check built on aarch64-darwin; 15/15 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/fabro-darwin-builds/builder-tailnet.test.js",
+        "test": "mac-builder auth daemon waits for /nix and invokes the wrapper with the exact credential and node identity"
+      },
+      "subject": "darwinConfigurations.mac-builder.config (actual Mac builder)",
+      "fixture": "none (actual host)",
+      "gate": "checks.<system>.nixtest-root-fabro-darwin runs the pinned Nixtest CLI over the root/fabro-darwin selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the actual auth daemon waits for /nix, passes the exact credential and node identity, and tailscaled stays SSH-free",
+      "expectedBehavior": "The auth daemon arguments start with the wait4path shell, pass --auth-key-file /run/secrets/builder-tailscale-oauth-secret, --hostname mac-builder, tag:nix-remote-builder, and the default tailscale binary; the daemon keeps the baseline load/throttle/log settings; the generated tailscaled plist and daemon contain no SSH or inline auth key.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/fabro-darwin",
+        "check": "nixtest-root-fabro-darwin",
+        "case": "mac-builder auth daemon waits for /nix and invokes the wrapper with the exact credential and node identity"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-fabro-darwin",
+        "result": "focused check built on aarch64-darwin; 15/15 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/fabro-darwin-builds/builder-tailnet.test.js",
+        "test": "mac-builder endpoint has no bespoke build service, root SSH, or extra platforms"
+      },
+      "subject": "darwinConfigurations.mac-builder.config (actual Mac builder)",
+      "fixture": "none (actual host)",
+      "gate": "checks.<system>.nixtest-root-fabro-darwin runs the pinned Nixtest CLI over the root/fabro-darwin selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the actual endpoint trusts only root and nix-builder, denies root SSH, has no extra platforms or private caches, and declares no bespoke build service",
+      "expectedBehavior": "The builder reports no extra-platforms, root plus nix-builder trusted only, exactly the public caches with no private host or extra substituters or post-build hook, non-admin nix-builder, root login denied, and no build/queue/scheduler/api LaunchDaemon other than mac-builder-tailscale-auth.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/fabro-darwin",
+        "check": "nixtest-root-fabro-darwin",
+        "case": "mac-builder endpoint has no bespoke build service, root SSH, or extra platforms"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-fabro-darwin",
+        "result": "focused check built on aarch64-darwin; 15/15 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/fabro-darwin-builds/secret-material.test.js",
+        "test": "machines file is runtime-only and referenced through Nix builders @ path"
+      },
+      "subject": "nixosConfigurations.fabro-vm.config (actual Fabro guest)",
+      "fixture": "none (actual guest)",
+      "gate": "checks.<system>.nixtest-root-fabro-darwin runs the pinned Nixtest CLI over the root/fabro-darwin selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when the actual guest uses the runtime machines file, no etc machines declaration, and a renderer command without private key material",
+      "expectedBehavior": "The guest reports /run/fabro-darwin-builders/machines, not a store or etc path, builders @ that path, no dependent nix/machines etc entry, and a renderer command with --client-key /run/secrets/build-client-key and no PRIVATE CLIENT KEY text.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/fabro-darwin",
+        "check": "nixtest-root-fabro-darwin",
+        "case": "machines file is runtime-only and referenced through Nix builders @ path"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-fabro-darwin",
+        "result": "focused check built on aarch64-darwin; 15/15 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/fabro-darwin-builds/secret-material.test.js",
+        "test": "synthetic poisoned secret values never enter evaluated guest configuration or builder activation"
+      },
+      "subject": "nixosConfigurations.fabro-vm.config projection plus darwinConfigurations.mac-builder.config activation text",
+      "fixture": "none (actual subjects); the baseline synthetic client-key, host-key, and authorized-key poisons are asserted absent",
+      "gate": "checks.<system>.nixtest-root-fabro-darwin runs the pinned Nixtest CLI over the root/fabro-darwin selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass only when none of the poisoned values appears in the evaluated guest projection or builder activation and the runtime path remains",
+      "expectedBehavior": "The evaluated guest machines projection and the builder activation contain none of the three synthetic poison values, and the activation still names /run/secrets/builder-authorized-keys. Renderer execution stays in the runtime suite.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/fabro-darwin",
+        "check": "nixtest-root-fabro-darwin",
+        "case": "synthetic poisoned secret values never enter evaluated guest configuration or builder activation"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-fabro-darwin",
+        "result": "focused check built on aarch64-darwin; 15/15 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/fabro-darwin-builds/secret-material.test.js",
+        "test": "tailnet node identity is not configured as build-session authentication"
+      },
+      "subject": "darwinConfigurations.mac-builder.config (actual Mac builder)",
+      "fixture": "none (actual host)",
+      "gate": "checks.<system>.nixtest-root-fabro-darwin runs the pinned Nixtest CLI over the root/fabro-darwin selector; the check is published on aarch64-darwin, x86_64-darwin, and aarch64-linux without host activation or secret values",
+      "expectedOutcome": "pass when tailscaled carries no build authentication and the builder activation installs authorized_keys without tailnet wiring",
+      "expectedBehavior": "The tailscaled arguments omit --ssh and any auth/authorized key flag, the auth daemon uses --auth-key-file, the activation installs authorized_keys, and the activation contains no tailscale or tailnet text.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/fabro-darwin",
+        "check": "nixtest-root-fabro-darwin",
+        "case": "tailnet node identity is not configured as build-session authentication"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-fabro-darwin",
+        "result": "focused check built on aarch64-darwin; 15/15 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    }
+  ]
+}
