@@ -1,6 +1,6 @@
 # Miscellaneous package overrides and custom packages
 { inputs }:
-final: prev: {
+final: _prev: {
   git-issue-tracker = final.stdenv.mkDerivation {
     pname = "git-issue-tracker";
     version = inputs.git-issue-tracker.shortRev or "unknown";
@@ -46,51 +46,108 @@ final: prev: {
     };
   };
 
-  python312 = prev.python312.override {
-    packageOverrides = pyFinal: _pyPrev: {
-      kagiapi = pyFinal.buildPythonPackage rec {
-        pname = "kagiapi";
-        version = "0.2.1";
-        format = "wheel";
+  kagimcp =
+    let
+      # kagimcp 0.1.x targets the mcp 1.x SDK, whose FastMCP API mcp 2.x
+      # removed. Keep the app on a scoped Python set pinned to mcp 1.26
+      # instead of downgrading mcp for every python312 consumer.
+      python = final.python312.override {
+        packageOverrides = pyFinal: _pyPrev: {
+          kagiapi = pyFinal.buildPythonPackage rec {
+            pname = "kagiapi";
+            version = "0.2.1";
+            format = "wheel";
 
-        src = pyFinal.fetchPypi {
-          inherit pname version format;
-          dist = "py3";
-          python = "py3";
-          abi = "none";
-          platform = "any";
-          hash = "sha256-8/FGaQgEHRF3cLf5O+4SCX4RTdUYxN2jVBPfeFVGeZo=";
+            src = pyFinal.fetchPypi {
+              inherit pname version format;
+              dist = "py3";
+              python = "py3";
+              abi = "none";
+              platform = "any";
+              hash = "sha256-8/FGaQgEHRF3cLf5O+4SCX4RTdUYxN2jVBPfeFVGeZo=";
+            };
+            dependencies = with pyFinal; [
+              requests
+              typing-extensions
+            ];
+          };
+
+          mcp = pyFinal.buildPythonPackage {
+            pname = "mcp";
+            version = "1.26.0";
+            format = "wheel";
+
+            src = pyFinal.fetchPypi {
+              pname = "mcp";
+              version = "1.26.0";
+              format = "wheel";
+              dist = "py3";
+              python = "py3";
+              abi = "none";
+              platform = "any";
+              hash = "sha256-kEohwzwlqpjdvrRycwM8Q15ZW7rP2xd/S9h/bc7r4co=";
+            };
+
+            dependencies =
+              with pyFinal;
+              [
+                anyio
+                httpx
+                httpx-sse
+                jsonschema
+                pydantic
+                pydantic-settings
+                pyjwt
+                python-multipart
+                sse-starlette
+                starlette
+                typing-extensions
+                typing-inspection
+                uvicorn
+              ]
+              ++ pyjwt.optional-dependencies.crypto;
+
+            optional-dependencies = {
+              cli = with pyFinal; [
+                python-dotenv
+                typer
+              ];
+            };
+          };
         };
-        dependencies = with pyFinal; [
-          requests
-          typing-extensions
-        ];
       };
-    };
-  };
-
-  kagimcp = final.python312Packages.buildPythonApplication {
-    pname = "kagimcp";
-    version = "0.1.4";
-    format = "wheel";
-
-    src = final.python312Packages.fetchPypi {
+    in
+    python.pkgs.buildPythonApplication {
       pname = "kagimcp";
-      version = "0.1.4";
+      version = "0.1.5";
       format = "wheel";
-      dist = "py3";
-      python = "py3";
-      abi = "none";
-      platform = "any";
-      hash = "sha256-gJhxPOKy9i+wpjsvCvWwytSkDdKb1jD8z4DvjQHq8Hs=";
-    };
 
-    dependencies = with final.python312Packages; [
-      kagiapi
-      mcp
-      pydantic
-    ];
-  };
+      src = python.pkgs.fetchPypi {
+        pname = "kagimcp";
+        version = "0.1.5";
+        format = "wheel";
+        dist = "py3";
+        python = "py3";
+        abi = "none";
+        platform = "any";
+        hash = "sha256-uIglxAY5CwW0QwSPUCLQXFjFeFtcya39dS3sE5FB43Q=";
+      };
+
+      # Upstream pins pydantic~=2.12.5 while nixpkgs ships 2.13.x; the
+      # import check below still exercises the installed runtime.
+      dontCheckRuntimeDeps = true;
+
+      dependencies = with python.pkgs; [
+        kagiapi
+        mcp
+        pydantic
+      ];
+
+      # kagimcp instantiates KagiClient at import time and requires a key.
+      env.KAGI_API_KEY = "import-check";
+
+      pythonImportsCheck = [ "kagimcp" ];
+    };
 
   tokscale = final.rustPlatform.buildRustPackage rec {
     pname = "tokscale";
