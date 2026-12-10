@@ -39,9 +39,9 @@ cc-sdd-init
 ```
 
 (Provided by `flakes/sdd/scripts/cc-sdd-init.nix`, on PATH via the `cc-sdd` HM
-module.) Materialises `.kiro/settings/templates/`,
-`.kiro/settings/steering/`, and `.kiro/settings/steering-custom/` from
-the Nix-managed cc-sdd template tree. After that, all `/kiro-*` skills
+module.) Materialises `.kiro/settings/templates/` (with `specs/`,
+`steering/`, and `steering-custom/` subtrees) from the Nix-managed
+cc-sdd template tree. After that, all `/kiro-*` skills
 work end-to-end. Commit `.kiro/` to the project (recommended for
 shared specs) or `.gitignore` it (solo / experimental).
 
@@ -50,7 +50,9 @@ Skills are located in `.opencode/skills/kiro-*/SKILL.md`
 - Each skill is a directory with a `SKILL.md` file
 - Use `/skills` to inspect currently available skills
 - Invoke a skill directly with `/kiro-<skill-name>`
-- **If there is even a 1% chance a skill applies to the current task, invoke it.** Do not skip skills because the task seems simple.
+- Use skills explicitly requested by the user and skills relevant to the task's domain, including design, accessibility, and UX.
+- Select skills from their descriptions or metadata first, then read only the selected skills and the references needed for the task.
+- Follow explicit host and project rules and retain required workflow checks. Do not skip relevant skills just because the task is small.
 - `kiro-review` — task-local adversarial review protocol used by reviewer subagents
 - `kiro-debug` — root-cause-first debug protocol used by debugger subagents
 - `kiro-verify-completion` — fresh-evidence gate before success or completion claims
@@ -68,10 +70,13 @@ Skills are located in `.opencode/skills/kiro-*/SKILL.md`
   `/kiro-validate-gap` → `/kiro-spec-design {feature} [-y]` → optional
   `/kiro-validate-design` → `/kiro-spec-tasks {feature} [-y]`).
   Multi-spec → `/kiro-spec-batch` (parallel by dependency wave).
-- **Phase 2 (Implementation):** `/kiro-impl {feature} [tasks]`. Without
-  task numbers → autonomous (subagent per task + independent review +
-  final validation). With task numbers → manual (selected tasks in
-  main context, still reviewer-gated).
+- **Phase 2 (Implementation):** `/kiro-impl {feature} [tasks]
+  [--review required|inline|off]`. Without task numbers → autonomous
+  (subagent per task + independent review + final validation). With
+  task numbers → manual (selected tasks in main context, still
+  reviewer-gated). `--review off` skips task-local review; use it
+  intentionally and keep `/kiro-validate-impl {feature}` as the final
+  quality gate.
 - **Validation:** `/kiro-validate-impl {feature}` (standalone re-run).
 - **Progress check:** `/kiro-spec-status {feature}` (anytime).
 
