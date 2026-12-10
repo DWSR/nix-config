@@ -128,7 +128,7 @@
   - _Boundary: OpenCode area module/render families_
   - _Depends: 1.5, 1.6_
 
-- [ ] 2.11 Migrate OpenCode Nix package-selection contracts
+- [x] 2.11 Migrate OpenCode Nix package-selection contracts
   - Port area-owned patch/package-selection assertions only where the test proves declarative Nix wiring.
   - Preserve patch semantics, TUI/plugin behavior, and all runtime-only OpenCode families in Node/TypeScript.
   - **Observable completion:** each mapped Nix package-selection row has a focused case; runtime-only rows remain in their current runner.
@@ -163,3 +163,4 @@
 - Fabro VM splits the census into three synthetic-fixture checks (`nixtest-sandbox-{pin,loader,rules}`) plus an owner-scoped `nixtest-eval-sandbox-pin` app for the three named pinned-wrapper rejects; the `fabro-sandbox-verify` process cases and the real-guest selectors stay in their existing gates, and the fabro-vm lane runs the app after its checks.
 - Home Base extends the one-observation pilot app to a 12-case observation table and adds rejection assertions to the check, so each remaining invalid Tailscale variant maps to both a focused selector result and the app diagnostic; the new `nixtest-git-clone-isolation` check keeps the Git/LFS runtime suite untouched.
 - Task 2.9 is vacuous: commit `89cfdc99` removed `flakes/omlx` (area, module, checks, service render tests, CI lane, policy) before implementation. The MCP coverage ledger records `removedOwners.omlx` with zero cases, and design.md's no-empty-suites rule forbids inventing a selector, so no oMLX check is added.
+- Task 2.11 is vacuous: the inventory classified all 12 `opencode-turn-timestamps/patch-contract.test.js` rows as retained patch-source semantics; none reads `overlays/opencode.nix` or the patch/package-selection wiring, so no row proves declarative Nix package selection. The runtime-only rows remain in their Node runner.
