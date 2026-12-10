@@ -112,11 +112,18 @@ in
         inherit (inputs) nixtest;
         inherit (import ../tests/nixtest-migration/root/families.nix) cases companions;
       };
+      rootReadme = import ../checks/lib/nixtest-root-readme.nix {
+        inherit pkgs;
+      };
     in
     {
       nixtest-eval-root-registration = {
         type = "app";
         program = "${rootNixtest.apps.registration}";
+      };
+      nixtest-eval-root-linux-builder-readme = {
+        type = "app";
+        program = "${rootReadme}";
       };
       git-cache-clone = {
         type = "app";
@@ -272,6 +279,11 @@ in
 
       buildersIntegration = import ../checks/integration/builders.nix {
         inherit pkgs;
+      };
+
+      rootLinuxBuilderIntegration = import ../checks/integration/root-linux-builder.nix {
+        inherit pkgs;
+        inherit (inputs) nixtest;
       };
 
       limaIntegration = import ../checks/integration/lima.nix {
@@ -1151,6 +1163,40 @@ in
               ];
             }).config;
           withFabroFixture = extend guestHost;
+          src = ../.;
+        };
+
+      # Focused root Nixtest Linux builder contract (spec
+      # nixtest-root-contracts, task 2.1). It uses the same live builder and
+      # personal subjects and fixed host extensions as the legacy combined
+      # check, but runs the named Nixtest cases without the Node runtime
+      # suite. The documented sync-expression evaluation is the lazy companion
+      # app `nixtest-eval-root-linux-builder-readme`.
+      nixtest-root-linux-builder =
+        let
+          builderHost = self.nixosConfigurations.linux-builder;
+          personalHost = self.darwinConfigurations."Brandons-MacBook-Pro";
+          personalPinModule = {
+            nix-config.linuxBuilder.hostKeyPin = ../tests/linux-nix-remote-builder/fixtures/ssh_host_ed25519_key.pub;
+          };
+          extend =
+            host: module:
+            (host.extendModules {
+              modules = [ module ];
+            }).config;
+        in
+        rootLinuxBuilderIntegration {
+          builder = builderHost.config;
+          personal = (personalHost.extendModules { modules = [ personalPinModule ]; }).config;
+          withBuilderFixture = extend builderHost;
+          withPersonalFixture =
+            module:
+            (personalHost.extendModules {
+              modules = [
+                personalPinModule
+                module
+              ];
+            }).config;
           src = ../.;
         };
 
