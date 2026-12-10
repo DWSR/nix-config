@@ -1,0 +1,81 @@
+{
+  "owner": "root",
+  "task": "2.3",
+  "boundary": "Personal Linux builder pin cases",
+  "selector": "root/linux-builder",
+  "check": "nixtest-root-linux-builder",
+  "evaluatorApps": [
+    "nixtest-eval-root-linux-builder-pin"
+  ],
+  "systems": [
+    "aarch64-darwin",
+    "x86_64-darwin",
+    "aarch64-linux"
+  ],
+  "rows": [
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/personal-dispatch.test.js",
+        "test": "a missing Linux host-key pin keeps evaluation working and fails closed"
+      },
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\".config extended with nix-config.linuxBuilder.hostKeyPin = tests/nixtest-migration/root/fixtures/linux-builder/missing-host-key.pub (fixed non-existent path)",
+      "fixture": "tests/nixtest-migration/root/fixtures/linux-builder/missing-host-key.pub (intentionally absent; never created)",
+      "gate": "checks.<system>.nixtest-root-linux-builder still runs the pinned Nixtest CLI over the root/linux-builder selector with the committed valid pin; the separate lazy app nixtest-eval-root-linux-builder-pin evaluates the actual personal host outside the sandbox with normal store access and never activates the host",
+      "expectedOutcome": "the companion app exits 0 and emits the missing-pin observation: evaluation status 0, warning true, and the Linux record exactly 'ssh-ng://builder@linux-builder.tuxedo-musical.ts.net aarch64-linux /run/secrets/linux-builder-client-key 4 1 - -'",
+      "expectedBehavior": "stderr contains 'nix-config: the Linux builder SSH host-key pin is missing at <path>'; the serialized builders output has exactly two records, the Darwin record is first, and the Linux record omits the host-key field so it fails closed.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "evaluatorApp": "nixtest-eval-root-linux-builder-pin",
+        "case": "a missing Linux host-key pin keeps evaluation working and fails closed"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-linux-builder-pin",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-linux-builder-pin",
+        "result": "live app run on aarch64-darwin exited 0 and emitted the observation with status 0, warning true, and the fail-closed Linux record",
+        "aarch64-linux": "the app program evaluated through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/linux-nix-remote-builder/personal-dispatch.test.js",
+        "test": "the Linux host-key pin must be a single ssh-ed25519 public key"
+      },
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\".config extended with nix-config.linuxBuilder.hostKeyPin = tests/nixtest-migration/root/fixtures/linux-builder/malformed-host-key.pub",
+      "fixture": "tests/nixtest-migration/root/fixtures/linux-builder/malformed-host-key.pub (single ssh-rsa public key; no private material)",
+      "gate": "checks.<system>.nixtest-root-linux-builder still runs the pinned Nixtest CLI over the root/linux-builder selector with the committed valid pin; the separate lazy app nixtest-eval-root-linux-builder-pin evaluates the actual personal host outside the sandbox with normal store access and never activates the host",
+      "expectedOutcome": "the companion app exits 0 and emits the malformed-pin observation with a nonzero evaluation status and the exact required diagnostic for the fixed path",
+      "expectedBehavior": "the evaluation rejects with 'nix-config: the Linux builder SSH host-key pin is not an ssh-ed25519 public key: <path>' and stderr has no unrelated Nix/store/daemon/read-only failure.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/linux-builder",
+        "check": "nixtest-root-linux-builder",
+        "evaluatorApp": "nixtest-eval-root-linux-builder-pin",
+        "case": "the Linux host-key pin must be a single ssh-ed25519 public key"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-linux-builder-pin",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-linux-builder-pin",
+        "result": "live app run on aarch64-darwin exited 0 and emitted the observation with evaluation status 1 and the exact malformed-key diagnostic naming the fixed fixture path",
+        "aarch64-linux": "the app program evaluated through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    }
+  ]
+}

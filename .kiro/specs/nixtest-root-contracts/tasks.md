@@ -29,7 +29,7 @@ Each family task adds its separate case module and coverage row, registers its f
   - _Boundary: Mac builder, Fabro Darwin, and Lima root projections_
   - _Depends: 2.1_
 
-- [ ] 2.3 Migrate personal Linux builder pin diagnostics
+- [x] 2.3 Migrate personal Linux builder pin diagnostics
   - Preserve the missing-pin successful warning and serialized output separately from malformed-key rejection.
   - Use the actual personal configuration with a fixed missing-file fixture and malformed public-key fixture.
   - **Observable completion:** the selected companion reports the baseline warning status/output and the exact malformed-key diagnostic without host activation.
