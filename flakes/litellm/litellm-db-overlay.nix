@@ -179,6 +179,29 @@ in
               PRISMA_HIDE_UPDATE_MESSAGE=1 \
               ${final.litellm-prisma-cli}/bin/prisma generate --schema "$schemaDir/schema.prisma"
 
+            # prisma-client-py renders one TypedDict per nested input and
+            # where/filter type (tens of thousands for LiteLLM's schema). On
+            # Python 3.14, `typing_extensions.TypedDict` evaluates every
+            # PEP 649 annotation eagerly to build its required/optional key
+            # sets, so importing the generated `types` module alone burns
+            # ~40s of CPU before the proxy ever binds its port. The future
+            # import makes those annotations strings; the key sets are
+            # identical and the module imports in a few seconds.
+            ${final.python3.interpreter} - "$generatedDir/types.py" <<'PYTHON'
+      import sys
+
+      path = sys.argv[1]
+      with open(path) as file:
+          lines = file.readlines()
+
+      marker = "from __future__ import annotations\n"
+      if marker not in lines:
+          lines.insert(1, marker)
+
+      with open(path, "w") as file:
+          file.writelines(lines)
+      PYTHON
+
             # Fail here rather than install an empty package if the generator
             # ever exits zero without writing the models.
             test -f "$generatedDir/client.py" || {
@@ -305,6 +328,10 @@ in
           ''
             echo "litellm-db: the proxy ships LiteLLM's schema"
             test -f "${litellmProxy}/${final.python3.sitePackages}/litellm/proxy/schema.prisma"
+
+            echo "litellm-db: the generated types module defers annotation evaluation"
+            grep -q "^from __future__ import annotations$" \
+              "${litellmProxy}/${final.python3.sitePackages}/prisma/types.py"
 
             echo "litellm-db: importing prisma.Prisma and LiteLLM's prisma_client"
             unset DATABASE_URL
