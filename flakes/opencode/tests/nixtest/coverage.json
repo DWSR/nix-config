@@ -22,7 +22,13 @@
       "systems": [
         "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-nono-module",
+        "result": "focused check built on aarch64-darwin (14/14 case suite)",
+        "x86_64-darwin": "blocked: the focused check is absent (aarch64-darwin-only platform gate and the shared nixpkgs 26.11 pin dropped x86_64-darwin); never reported as passed",
+        "aarch64-linux": "blocked: the focused check is absent by the aarch64-darwin-only platform gate; never reported as passed"
+      }
     },
     {
       "owner": "opencode",
@@ -45,7 +51,13 @@
       "systems": [
         "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-nono-module",
+        "result": "focused check built on aarch64-darwin (14/14 case suite)",
+        "x86_64-darwin": "blocked: the focused check is absent (aarch64-darwin-only platform gate and the shared nixpkgs 26.11 pin dropped x86_64-darwin); never reported as passed",
+        "aarch64-linux": "blocked: the focused check is absent by the aarch64-darwin-only platform gate; never reported as passed"
+      }
     },
     {
       "owner": "opencode",
@@ -68,7 +80,13 @@
       "systems": [
         "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-nono-module",
+        "result": "focused check built on aarch64-darwin (14/14 case suite)",
+        "x86_64-darwin": "blocked: the focused check is absent (aarch64-darwin-only platform gate and the shared nixpkgs 26.11 pin dropped x86_64-darwin); never reported as passed",
+        "aarch64-linux": "blocked: the focused check is absent by the aarch64-darwin-only platform gate; never reported as passed"
+      }
     },
     {
       "owner": "opencode",
@@ -91,7 +109,13 @@
       "systems": [
         "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-nono-module",
+        "result": "focused check built on aarch64-darwin (14/14 case suite)",
+        "x86_64-darwin": "blocked: the focused check is absent (aarch64-darwin-only platform gate and the shared nixpkgs 26.11 pin dropped x86_64-darwin); never reported as passed",
+        "aarch64-linux": "blocked: the focused check is absent by the aarch64-darwin-only platform gate; never reported as passed"
+      }
     },
     {
       "owner": "opencode",
@@ -114,7 +138,13 @@
       "systems": [
         "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-nono-module",
+        "result": "focused check built on aarch64-darwin (14/14 case suite)",
+        "x86_64-darwin": "blocked: the focused check is absent (aarch64-darwin-only platform gate and the shared nixpkgs 26.11 pin dropped x86_64-darwin); never reported as passed",
+        "aarch64-linux": "blocked: the focused check is absent by the aarch64-darwin-only platform gate; never reported as passed"
+      }
     },
     {
       "owner": "opencode",
@@ -137,7 +167,13 @@
       "systems": [
         "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-nono-module",
+        "result": "focused check built on aarch64-darwin (14/14 case suite)",
+        "x86_64-darwin": "blocked: the focused check is absent (aarch64-darwin-only platform gate and the shared nixpkgs 26.11 pin dropped x86_64-darwin); never reported as passed",
+        "aarch64-linux": "blocked: the focused check is absent by the aarch64-darwin-only platform gate; never reported as passed"
+      }
     },
     {
       "owner": "opencode",
@@ -160,7 +196,13 @@
       "systems": [
         "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-nono-module",
+        "result": "focused check built on aarch64-darwin (14/14 case suite)",
+        "x86_64-darwin": "blocked: the focused check is absent (aarch64-darwin-only platform gate and the shared nixpkgs 26.11 pin dropped x86_64-darwin); never reported as passed",
+        "aarch64-linux": "blocked: the focused check is absent by the aarch64-darwin-only platform gate; never reported as passed"
+      }
     },
     {
       "owner": "opencode",
@@ -183,7 +225,13 @@
       "systems": [
         "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-nono-module",
+        "result": "focused check built on aarch64-darwin (14/14 case suite)",
+        "x86_64-darwin": "blocked: the focused check is absent (aarch64-darwin-only platform gate and the shared nixpkgs 26.11 pin dropped x86_64-darwin); never reported as passed",
+        "aarch64-linux": "blocked: the focused check is absent by the aarch64-darwin-only platform gate; never reported as passed"
+      }
     },
     {
       "owner": "opencode",
@@ -206,7 +254,13 @@
       "systems": [
         "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-nono-module",
+        "result": "focused check built on aarch64-darwin (14/14 case suite)",
+        "x86_64-darwin": "blocked: the focused check is absent (aarch64-darwin-only platform gate and the shared nixpkgs 26.11 pin dropped x86_64-darwin); never reported as passed",
+        "aarch64-linux": "blocked: the focused check is absent by the aarch64-darwin-only platform gate; never reported as passed"
+      }
     },
     {
       "owner": "opencode",
@@ -229,7 +283,13 @@
       "systems": [
         "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-nono-module",
+        "result": "focused check built on aarch64-darwin (14/14 case suite)",
+        "x86_64-darwin": "blocked: the focused check is absent (aarch64-darwin-only platform gate and the shared nixpkgs 26.11 pin dropped x86_64-darwin); never reported as passed",
+        "aarch64-linux": "blocked: the focused check is absent by the aarch64-darwin-only platform gate; never reported as passed"
+      }
     },
     {
       "owner": "opencode",
@@ -252,7 +312,13 @@
       "systems": [
         "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-nono-module",
+        "result": "focused check built on aarch64-darwin (14/14 case suite)",
+        "x86_64-darwin": "blocked: the focused check is absent (aarch64-darwin-only platform gate and the shared nixpkgs 26.11 pin dropped x86_64-darwin); never reported as passed",
+        "aarch64-linux": "blocked: the focused check is absent by the aarch64-darwin-only platform gate; never reported as passed"
+      }
     },
     {
       "owner": "opencode",
@@ -275,7 +341,13 @@
       "systems": [
         "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-nono-module",
+        "result": "focused check built on aarch64-darwin (14/14 case suite)",
+        "x86_64-darwin": "blocked: the focused check is absent (aarch64-darwin-only platform gate and the shared nixpkgs 26.11 pin dropped x86_64-darwin); never reported as passed",
+        "aarch64-linux": "blocked: the focused check is absent by the aarch64-darwin-only platform gate; never reported as passed"
+      }
     },
     {
       "owner": "opencode",
@@ -298,7 +370,13 @@
       "systems": [
         "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-nono-module",
+        "result": "focused check built on aarch64-darwin (14/14 case suite)",
+        "x86_64-darwin": "blocked: the focused check is absent (aarch64-darwin-only platform gate and the shared nixpkgs 26.11 pin dropped x86_64-darwin); never reported as passed",
+        "aarch64-linux": "blocked: the focused check is absent by the aarch64-darwin-only platform gate; never reported as passed"
+      }
     },
     {
       "owner": "opencode",
@@ -321,7 +399,13 @@
       "systems": [
         "aarch64-darwin"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-nono-module",
+        "result": "focused check built on aarch64-darwin (14/14 case suite)",
+        "x86_64-darwin": "blocked: the focused check is absent (aarch64-darwin-only platform gate and the shared nixpkgs 26.11 pin dropped x86_64-darwin); never reported as passed",
+        "aarch64-linux": "blocked: the focused check is absent by the aarch64-darwin-only platform gate; never reported as passed"
+      }
     },
     {
       "owner": "opencode",
@@ -12677,7 +12761,7 @@
       "subject": "flakes/opencode/modules/opencode-rtk.nix, flakes/opencode/modules/opencode.nix, flakes/opencode/modules/opencode-plugins/rtk.ts",
       "fixture": "rtk-opencode-fixture renders two neutral Home Manager configs from modules/opencode.nix + modules/opencode-rtk.nix with the fixture opencode package, the pinned pkgs.rtk package, and an interface AgentMemory stub: the enabled host and a mkForce programs.opencode-rtk.defaultEnabled=false host. OPENCODE_RTK_RENDER_JSON carries enabled/defaultDisabled summaries (package name, plugin file/source, metadata JSON/text, operator guide, home.packages membership, smoke-test package, and the opencode_rtk_default wrapper snippet); OPENCODE_RTK_RENDER_METADATA carries the rendered metadata JSON. Wrappers are extracted in-test; no shared helper module is consumed.",
       "gate": "rtk-opencode-fixture is defined for every declared area system (aarch64-darwin, x86_64-darwin, aarch64-linux) with nodejs and --experimental-strip-types, and CI selects it on all three systems. The check renders the neutral Home Manager RTK fixture at evaluation time and passes the prebuilt smoke/validate binaries; HOME is a fresh tempdir.",
-      "expectedOutcome": "pass in the existing Node check; port candidate (CI lanes: aarch64-darwin, x86_64-darwin, aarch64-linux)",
+      "expectedOutcome": "pass in the existing Node check and the focused Nixtest replacement (CI lanes: aarch64-darwin, x86_64-darwin, aarch64-linux); x86_64-darwin is blocked by the shared nixpkgs 26.11 pin and is never reported as passed",
       "expectedBehavior": "The evaluated neutral Home Manager RTK fixture reports enabled=true and defaultEnabled=true; packageName rtk; usageTag {env:OPENCODE_RTK_USAGE_TAG}; a plugin file whose source ends in modules/opencode-plugins/rtk.ts; metadata text carrying feature rtk-install, packageName/packageVersion rtk/0.40.0, sourceOwner rtk-ai, sourceRepo rtk, sourceRev v0.40.0, defaultEnabled true, override/effective/usage/telemetry env names, and pluginPath; the operator guide with the restart instruction; rtk and rtk-opencode-smoke-test in home.packages; and one opencode_rtk_default wrapper snippet containing OPENCODE_RTK_USAGE_TAG and RTK_TELEMETRY_DISABLED=1. This is a module-render contract.",
       "runtimeDisposition": "port",
       "replacement": {
@@ -12690,7 +12774,12 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-rtk-module",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (3/3 case suite each)",
+        "x86_64-darwin": "blocked: the shared nixpkgs 26.11 pin dropped x86_64-darwin; no Intel builder or CI lane"
+      }
     },
     {
       "owner": "opencode",
@@ -12702,7 +12791,7 @@
       "subject": "flakes/opencode/modules/opencode-rtk.nix, flakes/opencode/modules/opencode.nix, flakes/opencode/modules/opencode-plugins/rtk.ts",
       "fixture": "rtk-opencode-fixture renders two neutral Home Manager configs from modules/opencode.nix + modules/opencode-rtk.nix with the fixture opencode package, the pinned pkgs.rtk package, and an interface AgentMemory stub: the enabled host and a mkForce programs.opencode-rtk.defaultEnabled=false host. OPENCODE_RTK_RENDER_JSON carries enabled/defaultDisabled summaries (package name, plugin file/source, metadata JSON/text, operator guide, home.packages membership, smoke-test package, and the opencode_rtk_default wrapper snippet); OPENCODE_RTK_RENDER_METADATA carries the rendered metadata JSON. Wrappers are extracted in-test; no shared helper module is consumed.",
       "gate": "rtk-opencode-fixture is defined for every declared area system (aarch64-darwin, x86_64-darwin, aarch64-linux) with nodejs and --experimental-strip-types, and CI selects it on all three systems. The check renders the neutral Home Manager RTK fixture at evaluation time and passes the prebuilt smoke/validate binaries; HOME is a fresh tempdir.",
-      "expectedOutcome": "pass in the existing Node check; port candidate (CI lanes: aarch64-darwin, x86_64-darwin, aarch64-linux)",
+      "expectedOutcome": "pass in the existing Node check and the focused Nixtest replacement (CI lanes: aarch64-darwin, x86_64-darwin, aarch64-linux); x86_64-darwin is blocked by the shared nixpkgs 26.11 pin and is never reported as passed",
       "expectedBehavior": "The evaluated neutral Home Manager fixture with programs.opencode-rtk.defaultEnabled overridden false still reports enabled=true, defaultEnabled=false, metadata.defaultEnabled=false, and keeps the rtk package, plugin file, and smoke-test package installed; its rendered opencode_rtk_default wrapper resolves an unset override to disabled/host-default and OPENCODE_RTK=1 to enabled. The render assertions are the module-render candidate; the embedded wrapper-resolver execution assertions remain launcher/runtime coverage in the retained RTK suite.",
       "runtimeDisposition": "port",
       "replacement": {
@@ -12715,7 +12804,12 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-rtk-module",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (3/3 case suite each)",
+        "x86_64-darwin": "blocked: the shared nixpkgs 26.11 pin dropped x86_64-darwin; no Intel builder or CI lane"
+      }
     },
     {
       "owner": "opencode",
@@ -12749,7 +12843,7 @@
       "subject": "flakes/opencode/modules/opencode-rtk.nix",
       "fixture": "Reads flakes/opencode/modules/opencode-rtk.nix as text from the area checkout; no render env is read, no package is built, and no Nix evaluation occurs.",
       "gate": "rtk-opencode-fixture is defined for every declared area system (aarch64-darwin, x86_64-darwin, aarch64-linux) with nodejs and --experimental-strip-types, and CI selects it on all three systems. The check renders the neutral Home Manager RTK fixture at evaluation time and passes the prebuilt smoke/validate binaries; HOME is a fresh tempdir.",
-      "expectedOutcome": "pass in the existing Node check; port candidate (CI lanes: aarch64-darwin, x86_64-darwin, aarch64-linux)",
+      "expectedOutcome": "pass in the existing Node check and the focused Nixtest replacement (CI lanes: aarch64-darwin, x86_64-darwin, aarch64-linux); x86_64-darwin is blocked by the shared nixpkgs 26.11 pin and is never reported as passed",
       "expectedBehavior": "The case reads flakes/opencode/modules/opencode-rtk.nix as text and asserts its source matches none of opencode-stable.db, session database/history, historical session data, .local/share/opencode, or sqlite patterns. This is a Nix source/assertions contract.",
       "runtimeDisposition": "port",
       "replacement": {
@@ -12762,7 +12856,12 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-rtk-module",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (3/3 case suite each)",
+        "x86_64-darwin": "blocked: the shared nixpkgs 26.11 pin dropped x86_64-darwin; no Intel builder or CI lane"
+      }
     },
     {
       "owner": "opencode",
@@ -16448,7 +16547,7 @@
       "subject": "flakes/opencode/scripts/subagent-context-budget.nix",
       "fixture": "Reads flakes/opencode/scripts/subagent-context-budget.nix as text from the area checkout; no package is built or executed.",
       "gate": "subagent-context-budget-tests is defined for every declared area system (aarch64-darwin, x86_64-darwin, aarch64-linux) with nodejs, and CI selects it on all three systems. run.js discovers every *test.js file under unit/ and integration/, skipping fixtures/ and node_modules/, and runs them with concurrency in the Node test runner; HOME is a fresh tempdir.",
-      "expectedOutcome": "pass in the existing Node check; port candidate (CI lanes: aarch64-darwin, x86_64-darwin, aarch64-linux)",
+      "expectedOutcome": "pass in the existing Node check and the focused Nixtest replacement (CI lanes: aarch64-darwin, x86_64-darwin, aarch64-linux); x86_64-darwin is blocked by the shared nixpkgs 26.11 pin and is never reported as passed",
       "expectedBehavior": "The wrapper source is a pkgs.writeShellApplication named subagent-context-budget with nodejs in runtimeInputs and an exec of subagent-context-budget.js. This is a Nix package-wrapper source contract.",
       "runtimeDisposition": "port",
       "replacement": {
@@ -16461,7 +16560,12 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-subagent-context-budget-module",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (3/3 case suite each)",
+        "x86_64-darwin": "blocked: the shared nixpkgs 26.11 pin dropped x86_64-darwin; no Intel builder or CI lane"
+      }
     },
     {
       "owner": "opencode",
@@ -16473,7 +16577,7 @@
       "subject": "flakes/opencode/scripts/subagent-context-budget-smoke-test.nix",
       "fixture": "Reads flakes/opencode/scripts/subagent-context-budget-smoke-test.nix as text from the area checkout; no package is built or executed.",
       "gate": "subagent-context-budget-tests is defined for every declared area system (aarch64-darwin, x86_64-darwin, aarch64-linux) with nodejs, and CI selects it on all three systems. run.js discovers every *test.js file under unit/ and integration/, skipping fixtures/ and node_modules/, and runs them with concurrency in the Node test runner; HOME is a fresh tempdir.",
-      "expectedOutcome": "pass in the existing Node check; port candidate (CI lanes: aarch64-darwin, x86_64-darwin, aarch64-linux)",
+      "expectedOutcome": "pass in the existing Node check and the focused Nixtest replacement (CI lanes: aarch64-darwin, x86_64-darwin, aarch64-linux); x86_64-darwin is blocked by the shared nixpkgs 26.11 pin and is never reported as passed",
       "expectedBehavior": "The wrapper source is a pkgs.writeShellApplication named subagent-context-budget-smoke-test that exposes SUBAGENT_CONTEXT_BUDGET_SMOKE_{CLI,METADATA,PLUGIN_SELF_CHECK,CATALOG} overrides, uses the [smoke-test-failure: %s] %s label format, and contains cli_missing, metadata_missing, metadata_invalid, plugin_self_check_failed, smoke_plan_failed, and smoke-plan terms. This is a Nix package-wrapper source contract.",
       "runtimeDisposition": "port",
       "replacement": {
@@ -16486,7 +16590,12 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-subagent-context-budget-module",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (3/3 case suite each)",
+        "x86_64-darwin": "blocked: the shared nixpkgs 26.11 pin dropped x86_64-darwin; no Intel builder or CI lane"
+      }
     },
     {
       "owner": "opencode",
@@ -16498,7 +16607,7 @@
       "subject": "flakes/opencode/modules/subagent-context-budget.nix",
       "fixture": "Reads flakes/opencode/modules/subagent-context-budget.nix as text from the area checkout; the module is not evaluated.",
       "gate": "subagent-context-budget-tests is defined for every declared area system (aarch64-darwin, x86_64-darwin, aarch64-linux) with nodejs, and CI selects it on all three systems. run.js discovers every *test.js file under unit/ and integration/, skipping fixtures/ and node_modules/, and runs them with concurrency in the Node test runner; HOME is a fresh tempdir.",
-      "expectedOutcome": "pass in the existing Node check; port candidate (CI lanes: aarch64-darwin, x86_64-darwin, aarch64-linux)",
+      "expectedOutcome": "pass in the existing Node check and the focused Nixtest replacement (CI lanes: aarch64-darwin, x86_64-darwin, aarch64-linux); x86_64-darwin is blocked by the shared nixpkgs 26.11 pin and is never reported as passed",
       "expectedBehavior": "The module source pkgs.callPackage-resolves ../scripts/subagent-context-budget.nix and ../scripts/subagent-context-budget-smoke-test.nix, declares readOnly package and smokeTestPackage lib.mkOption values, and installs cfg.package and cfg.smokeTestPackage in home.packages. This is a declarative Nix module contract.",
       "runtimeDisposition": "port",
       "replacement": {
@@ -16511,7 +16620,12 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "candidate"
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-subagent-context-budget-module",
+        "result": "focused check built on aarch64-darwin and aarch64-linux (3/3 case suite each)",
+        "x86_64-darwin": "blocked: the shared nixpkgs 26.11 pin dropped x86_64-darwin; no Intel builder or CI lane"
+      }
     },
     {
       "owner": "opencode",

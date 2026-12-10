@@ -20,6 +20,10 @@
       url = "github:nix-community/fenix/0b88bfd10f819d000d35d296debe283db89b623b";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Test-only Nixtest runner source (spec nixtest-area-contracts, task 2.10).
+    # Keep this standalone pin at the same immutable revision and `dir=lib`
+    # as the root pin; the composed root edge follows the root `nixtest`.
+    nixtest.url = "gitlab:TECHNOFAB/nixtest/c4ab29d7964ac1fabca4960aad12fe8c71242077?dir=lib";
   };
 
   outputs =
@@ -29,6 +33,7 @@
       packages,
       opencode,
       fenix,
+      nixtest,
       ...
     }:
     let
@@ -134,6 +139,9 @@
 
       checks = forAllSystems (
         system:
+        let
+          pkgs = pkgsFor system;
+        in
         import ./checks/default.nix {
           inherit
             system
@@ -141,7 +149,34 @@
             home-manager
             ;
           root = ./.;
-          pkgs = pkgsFor system;
+          inherit pkgs;
+        }
+        // {
+          nixtest-rtk-module = import ./checks/nixtest-rtk-module.nix {
+            inherit
+              pkgs
+              nixpkgs
+              nixtest
+              system
+              ;
+            homeManager = home-manager;
+          };
+          nixtest-subagent-context-budget-module =
+            import ./checks/nixtest-subagent-context-budget-module.nix
+              {
+                inherit pkgs nixtest;
+              };
+        }
+        // nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") {
+          nixtest-nono-module = import ./checks/nixtest-nono-module.nix {
+            inherit
+              pkgs
+              nixpkgs
+              nixtest
+              system
+              ;
+            homeManager = home-manager;
+          };
         }
       );
     };

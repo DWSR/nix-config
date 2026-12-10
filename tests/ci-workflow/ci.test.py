@@ -54,6 +54,9 @@ FABRO_VM_CHECKS = [
 ]
 FABRO_VM_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
 OPENCODE_DARWIN_CHECKS = [
+    "nixtest-nono-module",
+    "nixtest-rtk-module",
+    "nixtest-subagent-context-budget-module",
     "opencode-cost-diagnosis-tests",
     "opencode-nono-audit-tests",
     "opencode-nono-audit-validate-check",
@@ -68,6 +71,8 @@ OPENCODE_DARWIN_CHECKS = [
     "subagent-context-budget-tests",
 ]
 OPENCODE_X86_CHECKS = [
+    "nixtest-rtk-module",
+    "nixtest-subagent-context-budget-module",
     "opencode-cost-diagnosis-tests",
     "opencode-nono-audit-tests",
     "opencode-nono-audit-validate-check",
@@ -79,6 +84,8 @@ OPENCODE_X86_CHECKS = [
     "subagent-context-budget-tests",
 ]
 OPENCODE_LINUX_CHECKS = [
+    "nixtest-rtk-module",
+    "nixtest-subagent-context-budget-module",
     "opencode-cost-diagnosis-tests",
     "opencode-nono-audit-validate-check",
     "opencode-turn-timestamps-package",
@@ -1802,6 +1809,7 @@ class PlanTests(unittest.TestCase):
         self.assertIn("session-compaction-tests", row(plan, "aarch64-linux")["checks"])
         self.assertIn("opencode-turn-timestamps-package", row(plan, "aarch64-linux")["checks"])
         self.assertEqual(row(plan, "aarch64-darwin")["checks"], [
+            "nixtest-nono-module",
             "opencode-nono-audit-tests", "opencode-nono-fixture",
             "opencode-nono-validate-check",
         ])

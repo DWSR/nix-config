@@ -68,6 +68,14 @@
     "opencode": {
       "checks": {
         "aarch64-darwin": {
+          "nixtest-rtk-module": {
+            "run": false,
+            "coverage": "the aarch64-linux area row runs the focused RTK module render contract check natively"
+          },
+          "nixtest-subagent-context-budget-module": {
+            "run": false,
+            "coverage": "the aarch64-linux area row runs the focused subagent context-budget module contract check natively"
+          },
           "opencode-cost-diagnosis-tests": {
             "run": false,
             "coverage": "the aarch64-linux area row runs the portable cost-diagnosis suite natively"
