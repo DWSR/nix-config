@@ -160,6 +160,8 @@ in
     ];
     themes = [ "${piNord}/themes" ];
     settings.theme = "nord";
+    settings.defaultProvider = "opencode-go";
+    settings.defaultModel = "deepseek-v4.1-flash";
     settings.subagents.defaultThinking = "xhigh";
     settings.subagents.defaultExtensions = config.programs.pi.coding-agent.extensions;
   };
