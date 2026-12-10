@@ -17918,7 +17918,7 @@
       "registration": "flakes/opencode/checks/default.nix:opencode-turn-timestamps-package",
       "subject": "flakes/opencode/overlays/opencode.nix (opencode-pinned), upstream opencode flake input",
       "fixture": "Native runCommand invokes pkgs.opencode-pinned/bin/opencode --version under isolated HOME/XDG cache/config/data directories and asserts non-empty version output.",
-      "gate": "opencode-turn-timestamps-package is defined only when system != x86_64-darwin because upstream's packed nixpkgs dropped x86_64-darwin; CI selects it on aarch64-darwin and aarch64-linux. x86_64-darwin is evaluate-only and the check is absent.",
+      "gate": "opencode-turn-timestamps-package is defined only when system != x86_64-darwin because upstream's packed nixpkgs dropped x86_64-darwin; CI selects it on aarch64-darwin and aarch64-linux. x86_64-darwin is blocked by the shared nixpkgs 26.11 pin and the check is absent.",
       "expectedOutcome": "pass in the existing native Nix check on aarch64-darwin and aarch64-linux; x86_64-darwin is unsupported (check absent) and is never reported as passed",
       "expectedBehavior": "The patched opencode-pinned package builds and its binary reports a non-empty --version. Existing native package-build/execution proof, not a JS/TS patch-selection assertion.",
       "runtimeDisposition": "retain",

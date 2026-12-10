@@ -1,0 +1,743 @@
+{
+  "feature": "nixtest-area-contracts",
+  "task": "3.2",
+  "boundary": "Application-area contract inventory",
+  "repository": "/Users/brandonmcnama/scratch/nixtest-area-contracts",
+  "branch": "nixtest-area-contracts",
+  "allowedRowStates": [
+    "ported",
+    "retained",
+    "out-of-scope",
+    "blocked"
+  ],
+  "ledgerCorrections": [
+    {
+      "file": "flakes/agentmemory/tests/nixtest/coverage.json",
+      "rows": "7 ported rows and the retained importer row",
+      "before": "x86_64-darwin is evaluate-only / evaluates only (no CI lane)",
+      "after": "x86_64-darwin is blocked by the shared nixpkgs 26.11 pin (no CI lane) and is never reported as passed",
+      "reason": "The declared x86_64-darwin checks fail evaluation with 'Nixpkgs 26.11 has dropped support for x86_64-darwin'; the rows' own evidence fields already recorded blocked, so the gate and expectedOutcome wording was corrected to match the observed lane."
+    },
+    {
+      "file": "flakes/pi/tests/nixtest/coverage.json",
+      "rows": "3 ported rows and the out-of-scope pi-packages-fixture row",
+      "before": "x86_64-darwin is evaluate-only / evaluates only (no CI lane)",
+      "after": "x86_64-darwin is blocked by the shared nixpkgs 26.11 pin (no CI lane) and is never reported as passed",
+      "reason": "The declared x86_64-darwin check fails evaluation with 'Nixpkgs 26.11 has dropped support for x86_64-darwin'; the rows' evidence already recorded blocked, so the gate and expectedOutcome wording was corrected."
+    },
+    {
+      "file": "flakes/opencode/tests/nixtest/coverage.json",
+      "rows": "1 out-of-scope row (opencode-turn-timestamps-package)",
+      "before": "x86_64-darwin is evaluate-only and the check is absent",
+      "after": "x86_64-darwin is blocked by the shared nixpkgs 26.11 pin and the check is absent",
+      "reason": "The x86_64-darwin lane fails evaluation before any check selection; the native check stays absent and the row remains out-of-scope, never passed."
+    }
+  ],
+  "areas": {
+    "agentmemory": {
+      "coverage": "flakes/agentmemory/tests/nixtest/coverage.json",
+      "owner": "agentmemory",
+      "rows": 8,
+      "states": {
+        "ported": 7,
+        "retained": 1,
+        "out-of-scope": 0,
+        "blocked": 0
+      },
+      "runtimeDispositions": {
+        "port": 7,
+        "retain": 1
+      },
+      "focusedChecks": [
+        "nixtest-module-render",
+        "nixtest-package-contract"
+      ],
+      "evaluatorApps": [],
+      "declaredSystems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "systemResults": {
+        "aarch64-darwin": {
+          "status": "built",
+          "checks": {
+            "nixtest-module-render": "2/2",
+            "nixtest-package-contract": "5/5"
+          }
+        },
+        "x86_64-darwin": {
+          "status": "blocked",
+          "detail": "checks.x86_64-darwin evaluation fails on the shared nixpkgs 26.11 pin; never built or marked passed.",
+          "checks": {
+            "nixtest-module-render": "blocked: Nixpkgs 26.11 dropped x86_64-darwin",
+            "nixtest-package-contract": "blocked: Nixpkgs 26.11 dropped x86_64-darwin"
+          }
+        },
+        "aarch64-linux": {
+          "status": "not-declared",
+          "detail": "The area system list is aarch64-darwin and x86_64-darwin; checks.aarch64-linux.nixtest-module-render does not exist."
+        }
+      },
+      "blocked": [
+        {
+          "system": "x86_64-darwin",
+          "blocker": "error: Nixpkgs 26.11 has dropped support for x86_64-darwin.",
+          "source": "shared nixpkgs pin 24fa04fa841017cb27eb4c30b116ab36c6bc399d (26.11.20261202.24fa04f)",
+          "note": "No Intel builder. The x86_64-darwin lane is blocked, never passed."
+        }
+      ],
+      "outOfScope": [],
+      "retainedGates": [
+        {
+          "check": "agentmemory-importer-fixture",
+          "disposition": "built",
+          "outPath": "/nix/store/d1j0mq7sr9a140xm4w2h7xn3xgk7sp3k-agentmemory-importer-fixture",
+          "subject": "obsidian importer CLI help and dry-run; the one retained ledger row"
+        }
+      ],
+      "platformGate": "The module-render fixture exercises launchd, so the module contract is Darwin-only. Both checks are declared only on aarch64-darwin and x86_64-darwin; no Linux lane exists, and x86_64-darwin is blocked on the shared nixpkgs pin.",
+      "auditNotes": "All 7 ported rows map to built suite cases (module-render 2, package-contract 5) with no missing or extra manifest cases. The one retained row is the native agentmemory-importer-fixture with a recorded reason. No candidate rows.",
+      "evidenceSummary": "Both focused checks built on aarch64-darwin (2/2 and 5/5); the retained importer fixture built. x86_64-darwin evaluates only through the shared pin error and is never reported as passed.",
+      "sourceCapture": {
+        "uri": "path:.?dir=flakes/agentmemory",
+        "fullSourceCapture": true,
+        "declaredSiblings": [
+          {
+            "input": "packages",
+            "uri": "path:../packages"
+          }
+        ],
+        "reason": "The standalone flake declares a path sibling, so standalone evaluation uses the full repository source capture with dir=flakes/agentmemory; the bare path:flakes/agentmemory form cannot resolve path:../packages."
+      },
+      "identity": {
+        "standalone": {
+          "lockFile": "flakes/agentmemory/flake.lock",
+          "node": "nixtest",
+          "type": "gitlab",
+          "owner": "TECHNOFAB",
+          "repo": "nixtest",
+          "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+          "dir": "lib",
+          "narHash": "sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g="
+        },
+        "composed": {
+          "lockFile": "flake.lock",
+          "areaInput": "area-agentmemory",
+          "edge": "area-agentmemory.inputs.nixtest -> nixtest",
+          "node": "nixtest",
+          "type": "gitlab",
+          "owner": "TECHNOFAB",
+          "repo": "nixtest",
+          "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+          "dir": "lib",
+          "narHash": "sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g="
+        },
+        "match": true,
+        "outPath": {
+          "standalone": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+          "composed": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+          "equal": true
+        }
+      }
+    },
+    "pi": {
+      "coverage": "flakes/pi/tests/nixtest/coverage.json",
+      "owner": "pi",
+      "rows": 4,
+      "states": {
+        "ported": 3,
+        "retained": 0,
+        "out-of-scope": 1,
+        "blocked": 0
+      },
+      "runtimeDispositions": {
+        "port": 3,
+        "retain": 1
+      },
+      "focusedChecks": [
+        "nixtest-module-render"
+      ],
+      "evaluatorApps": [],
+      "declaredSystems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "systemResults": {
+        "aarch64-darwin": {
+          "status": "built",
+          "checks": {
+            "nixtest-module-render": "3/3"
+          }
+        },
+        "aarch64-linux": {
+          "status": "built",
+          "checks": {
+            "nixtest-module-render": "3/3"
+          }
+        },
+        "x86_64-darwin": {
+          "status": "blocked",
+          "detail": "checks.x86_64-darwin evaluation fails on the shared nixpkgs 26.11 pin; never built or marked passed.",
+          "checks": {
+            "nixtest-module-render": "blocked: Nixpkgs 26.11 dropped x86_64-darwin"
+          }
+        }
+      },
+      "blocked": [
+        {
+          "system": "x86_64-darwin",
+          "blocker": "error: Nixpkgs 26.11 has dropped support for x86_64-darwin.",
+          "source": "shared nixpkgs pin 24fa04fa841017cb27eb4c30b116ab36c6bc399d (26.11.20261202.24fa04f)",
+          "note": "No Intel builder. The x86_64-darwin lane is blocked, never passed."
+        }
+      ],
+      "outOfScope": [
+        {
+          "case": "pi-packages-fixture",
+          "registration": "flakes/pi/checks/default.nix:pi-packages-fixture",
+          "disposition": "retain",
+          "reason": "Existing native Nix check input, not a JS/TS migration target; it performs extension and package provenance and asset greps natively."
+        }
+      ],
+      "retainedGates": [
+        {
+          "check": "pi-module-fixture",
+          "disposition": "built",
+          "outPath": "/nix/store/wrqiqkcaq6vbf2cn4b0q5cyjlh9608ng-pi-module-fixture",
+          "subject": "existing native module-render runtime harness"
+        },
+        {
+          "check": "pi-packages-fixture",
+          "disposition": "built",
+          "outPath": "/nix/store/zkq36z4spqkak73m31mdwzaqppp6ssw6-pi-packages-fixture",
+          "subject": "native extension/package provenance check (the out-of-scope ledger row)"
+        }
+      ],
+      "platformGate": "The enabled module-render case branches on PI_AREA_SYSTEM: csharp-ls is expected only on aarch64-linux and the Darwin-target package set must omit it. The check is declared on all three systems; x86_64-darwin is blocked on the shared nixpkgs pin.",
+      "auditNotes": "All 3 ported rows map exactly to the 3 built manifest cases. The single out-of-scope row is the native pi-packages-fixture, labeled retain with a reason; it is not counted as ported. No candidate rows.",
+      "evidenceSummary": "nixtest-module-render built 3/3 on aarch64-darwin and aarch64-linux. Both native fixtures built on aarch64-darwin. x86_64-darwin is blocked at evaluation.",
+      "sourceCapture": {
+        "uri": "path:.?dir=flakes/pi",
+        "fullSourceCapture": true,
+        "declaredSiblings": [
+          {
+            "input": "packages",
+            "uri": "path:../packages"
+          },
+          {
+            "input": "sdd",
+            "uri": "path:../sdd"
+          }
+        ],
+        "reason": "Pi declares two path siblings, so standalone evaluation uses the full repository source capture with dir=flakes/pi; the bare path form cannot resolve path:../packages or path:../sdd."
+      },
+      "identity": {
+        "standalone": {
+          "lockFile": "flakes/pi/flake.lock",
+          "node": "nixtest",
+          "type": "gitlab",
+          "owner": "TECHNOFAB",
+          "repo": "nixtest",
+          "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+          "dir": "lib",
+          "narHash": "sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g="
+        },
+        "composed": {
+          "lockFile": "flake.lock",
+          "areaInput": "area-pi",
+          "edge": "area-pi.inputs.nixtest -> nixtest",
+          "node": "nixtest",
+          "type": "gitlab",
+          "owner": "TECHNOFAB",
+          "repo": "nixtest",
+          "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+          "dir": "lib",
+          "narHash": "sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g="
+        },
+        "match": true,
+        "outPath": {
+          "standalone": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+          "composed": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+          "equal": true
+        }
+      }
+    },
+    "mcp": {
+      "coverage": "flakes/mcp/tests/nixtest/coverage.json",
+      "owner": "mcp",
+      "rows": 91,
+      "states": {
+        "ported": 4,
+        "retained": 86,
+        "out-of-scope": 1,
+        "blocked": 0
+      },
+      "runtimeDispositions": {
+        "port": 4,
+        "retain": 87
+      },
+      "focusedChecks": [
+        "nixtest-packages",
+        "nixtest-module-render",
+        "nixtest-sops-bridge"
+      ],
+      "evaluatorApps": [],
+      "declaredSystems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "systemResults": {
+        "aarch64-darwin": {
+          "status": "built",
+          "checks": {
+            "nixtest-packages": "1/1",
+            "nixtest-module-render": "2/2",
+            "nixtest-sops-bridge": "1/1"
+          }
+        },
+        "aarch64-linux": {
+          "status": "built",
+          "checks": {
+            "nixtest-packages": "1/1",
+            "nixtest-module-render": "2/2"
+          },
+          "absent": [
+            "nixtest-sops-bridge: Darwin-only registration (checks.aarch64-linux.nixtest-sops-bridge does not exist)"
+          ]
+        },
+        "x86_64-darwin": {
+          "status": "blocked",
+          "detail": "checks.x86_64-darwin evaluation fails on the shared nixpkgs 26.11 pin; never built or marked passed.",
+          "checks": {
+            "nixtest-packages": "blocked: Nixpkgs 26.11 dropped x86_64-darwin",
+            "nixtest-module-render": "blocked: Nixpkgs 26.11 dropped x86_64-darwin",
+            "nixtest-sops-bridge": "blocked: Nixpkgs 26.11 dropped x86_64-darwin"
+          }
+        }
+      },
+      "blocked": [
+        {
+          "system": "x86_64-darwin",
+          "blocker": "error: Nixpkgs 26.11 has dropped support for x86_64-darwin.",
+          "source": "shared nixpkgs pin 24fa04fa841017cb27eb4c30b116ab36c6bc399d (26.11.20261202.24fa04f)",
+          "note": "No Intel builder. The x86_64-darwin lane is blocked, never passed."
+        }
+      ],
+      "outOfScope": [
+        {
+          "case": "github-mcp-server",
+          "registration": "flakes/mcp/checks/default.nix:github-mcp-server",
+          "disposition": "retain",
+          "reason": "Package build artifact, not a declarative module/package assertion or JS/TS Nix contract case."
+        }
+      ],
+      "retainedGates": [
+        {
+          "check": "git-mcp-fixture",
+          "disposition": "built",
+          "outPath": "/nix/store/1bv6gi9ykjp9whi1bik8hx950mvsnr39-git-mcp-fixture",
+          "rows": 82,
+          "subject": "Git MCP signer, admin, acceptance, isolation, and signing-tool process suites"
+        },
+        {
+          "check": "gh-stack-mcp-fixture",
+          "disposition": "built",
+          "outPath": "/nix/store/sr65x1q4pmiak8viw92fjv6749ahq3am-gh-stack-mcp-fixture",
+          "rows": 4,
+          "subject": "vendored gh-stack-mcp Go tests and proxy contract (aarch64-darwin only)"
+        },
+        {
+          "check": "mcp-sops-bridge-fixture",
+          "disposition": "built",
+          "outPath": "/nix/store/r9lg7nyfavvz6mgn8bvc9b24d882am7z-mcp-sops-bridge-fixture-aarch64-darwin",
+          "rows": 0,
+          "subject": "SOPS bridge activation-ordering fixture supporting the ported sops-bridge row"
+        }
+      ],
+      "platformGate": "The two module-render cases and the packages case are declared on all three systems. nixtest-sops-bridge is registered only for Darwin hosts, so Linux has no sops case. gh-stack-mcp and its fixture are aarch64-darwin only, and mcp-packages omits gh-stack on x86_64-darwin. x86_64-darwin is blocked on the shared nixpkgs pin.",
+      "auditNotes": "All 4 ported rows map exactly to the built manifest cases (packages 1, module-render 2, sops-bridge 1); no missing or extra cases. All 86 retained rows are runtime cases on the git-mcp-fixture (82) and gh-stack-mcp-fixture (4) gates, each labeled retain. The out-of-scope github-mcp-server row is a native package build. removedOwners records omlx with zero rows. No candidate rows.",
+      "evidenceSummary": "All three focused checks built on aarch64-darwin; nixtest-packages and nixtest-module-render built on aarch64-linux (sops absent by Darwin-only registration). The three retained fixtures built on aarch64-darwin. x86_64-darwin is blocked at evaluation.",
+      "sourceCapture": {
+        "uri": "path:.?dir=flakes/mcp",
+        "fullSourceCapture": true,
+        "declaredSiblings": [
+          {
+            "input": "packages",
+            "uri": "path:../packages"
+          }
+        ],
+        "reason": "MCP declares a path sibling, so standalone evaluation uses the full repository source capture with dir=flakes/mcp; the bare path form cannot resolve path:../packages."
+      },
+      "identity": {
+        "standalone": {
+          "lockFile": "flakes/mcp/flake.lock",
+          "node": "nixtest",
+          "type": "gitlab",
+          "owner": "TECHNOFAB",
+          "repo": "nixtest",
+          "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+          "dir": "lib",
+          "narHash": "sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g="
+        },
+        "composed": {
+          "lockFile": "flake.lock",
+          "areaInput": "area-mcp",
+          "edge": "area-mcp.inputs.nixtest -> nixtest",
+          "node": "nixtest",
+          "type": "gitlab",
+          "owner": "TECHNOFAB",
+          "repo": "nixtest",
+          "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+          "dir": "lib",
+          "narHash": "sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g="
+        },
+        "match": true,
+        "outPath": {
+          "standalone": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+          "composed": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+          "equal": true
+        }
+      }
+    },
+    "opencode": {
+      "coverage": "flakes/opencode/tests/nixtest/coverage.json",
+      "owner": "opencode",
+      "rows": 811,
+      "states": {
+        "ported": 20,
+        "retained": 785,
+        "out-of-scope": 6,
+        "blocked": 0
+      },
+      "runtimeDispositions": {
+        "port": 20,
+        "retain": 791
+      },
+      "focusedChecks": [
+        "nixtest-nono-module",
+        "nixtest-rtk-module",
+        "nixtest-subagent-context-budget-module"
+      ],
+      "evaluatorApps": [],
+      "declaredSystems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "systemResults": {
+        "aarch64-darwin": {
+          "status": "built",
+          "checks": {
+            "nixtest-nono-module": "14/14",
+            "nixtest-rtk-module": "3/3",
+            "nixtest-subagent-context-budget-module": "3/3"
+          }
+        },
+        "aarch64-linux": {
+          "status": "built",
+          "checks": {
+            "nixtest-rtk-module": "3/3",
+            "nixtest-subagent-context-budget-module": "3/3"
+          },
+          "absent": [
+            "nixtest-nono-module: aarch64-darwin-only registration (checks.aarch64-linux.nixtest-nono-module does not exist)"
+          ]
+        },
+        "x86_64-darwin": {
+          "status": "blocked",
+          "detail": "checks.x86_64-darwin evaluation fails on the shared nixpkgs 26.11 pin; never built or marked passed. nixtest-nono-module is aarch64-darwin-only and is not declared on the x86 lane.",
+          "checks": {
+            "nixtest-rtk-module": "blocked: Nixpkgs 26.11 dropped x86_64-darwin",
+            "nixtest-subagent-context-budget-module": "blocked: Nixpkgs 26.11 dropped x86_64-darwin"
+          }
+        }
+      },
+      "blocked": [
+        {
+          "system": "x86_64-darwin",
+          "blocker": "error: Nixpkgs 26.11 has dropped support for x86_64-darwin.",
+          "source": "shared nixpkgs pin 24fa04fa841017cb27eb4c30b116ab36c6bc399d (26.11.20261202.24fa04f)",
+          "note": "No Intel builder. The x86_64-darwin lane is blocked, never passed."
+        }
+      ],
+      "outOfScope": [
+        {
+          "case": "area exposes the opencode-nono fixture check",
+          "disposition": "retain",
+          "reason": "Legacy harness registration self-check, not an area Nix contract."
+        },
+        {
+          "case": "keychain/secret scanner flags a poisoned profile (non-vacuity)",
+          "disposition": "retain",
+          "reason": "Legacy harness self-test of the in-file scanForbidden helper, not an area Nix contract."
+        },
+        {
+          "case": "deepEqual permission guard would fail on a difference (non-vacuity)",
+          "disposition": "retain",
+          "reason": "Legacy harness self-test proving assert.deepEqual throws, not an area Nix contract."
+        },
+        {
+          "case": "Task 5.2 requirement coverage is pinned to source requirement numbers",
+          "disposition": "retain",
+          "reason": "Legacy harness self-check against an in-file requirement-number copy, not an area Nix contract."
+        },
+        {
+          "case": "opencode-turn-timestamps-package",
+          "disposition": "retain",
+          "reason": "Existing native Nix package build/execution check with no JS/TS case to migrate."
+        },
+        {
+          "case": "opencode-web-fixture",
+          "disposition": "retain",
+          "reason": "Existing native NixOS render check with no JS/TS case to migrate."
+        }
+      ],
+      "retainedGates": [
+        {
+          "check": "opencode-nono-fixture",
+          "disposition": "built",
+          "outPath": "/nix/store/yl580vaygsi03yksfnf2p2dq1dq38asj-opencode-nono-fixture",
+          "rows": 18,
+          "subject": "retained opencode-nono runtime fixtures (aarch64-darwin only)"
+        },
+        {
+          "check": "rtk-opencode-fixture",
+          "disposition": "built",
+          "outPath": "/nix/store/gc64sqw2sgfm6pw6irvi1sv0rn267prg-rtk-opencode-fixture",
+          "rows": 27,
+          "subject": "retained RTK plugin/smoke/validate runtime suite"
+        },
+        {
+          "check": "subagent-context-budget-tests",
+          "disposition": "built",
+          "outPath": "/nix/store/7mqz6fpgjkgk9psp3r5r97azx1v9cwxj-subagent-context-budget-tests",
+          "rows": 186,
+          "subject": "retained subagent context-budget runtime suite"
+        },
+        {
+          "check": "opencode-cost-diagnosis-tests",
+          "disposition": "built",
+          "outPath": "/nix/store/7hmgqk9xalj3vhdxvcn65nz2ysnwm1vx-opencode-cost-diagnosis-tests",
+          "rows": 374,
+          "subject": "retained cost-diagnosis runtime suite (the sampled cost/audit/session gate)"
+        }
+      ],
+      "platformGate": "nixtest-nono-module is registered only on aarch64-darwin because fenix's pinned toolchain cannot evaluate elsewhere. nixtest-rtk-module and nixtest-subagent-context-budget-module are declared on all three systems. x86_64-darwin is blocked on the shared nixpkgs pin, so its two declared checks are never reported as passed.",
+      "auditNotes": "All 20 ported rows map exactly to the built manifests (nono 14, rtk 3, subagent 3); no missing or extra cases. The 785 retained rows cover the cost-diagnosis (374), subagent-context-budget (186), nono-audit (114), session-compaction (51), rtk-opencode (27), opencode-nono (18), turn-timestamps (12), and validate-check (3) runtime gates, each labeled retain. The 6 out-of-scope rows are harness self-checks or native Nix checks with reasons. No candidate rows.",
+      "evidenceSummary": "All three focused checks built on aarch64-darwin; rtk and subagent built on aarch64-linux (nono absent by design). The nono, rtk, subagent, and cost-diagnosis retained gates built on aarch64-darwin. x86_64-darwin is blocked at evaluation.",
+      "sourceCapture": {
+        "uri": "path:.?dir=flakes/opencode",
+        "fullSourceCapture": true,
+        "declaredSiblings": [
+          {
+            "input": "packages",
+            "uri": "path:../packages"
+          }
+        ],
+        "reason": "OpenCode declares a path sibling, so standalone evaluation uses the full repository source capture with dir=flakes/opencode; the bare path form cannot resolve path:../packages."
+      },
+      "identity": {
+        "standalone": {
+          "lockFile": "flakes/opencode/flake.lock",
+          "node": "nixtest",
+          "type": "gitlab",
+          "owner": "TECHNOFAB",
+          "repo": "nixtest",
+          "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+          "dir": "lib",
+          "narHash": "sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g="
+        },
+        "composed": {
+          "lockFile": "flake.lock",
+          "areaInput": "area-opencode",
+          "edge": "area-opencode.inputs.nixtest -> nixtest",
+          "node": "nixtest",
+          "type": "gitlab",
+          "owner": "TECHNOFAB",
+          "repo": "nixtest",
+          "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+          "dir": "lib",
+          "narHash": "sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g="
+        },
+        "match": true,
+        "outPath": {
+          "standalone": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+          "composed": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+          "equal": true
+        }
+      }
+    }
+  },
+  "removedAreas": {
+    "omlx": {
+      "removedBy": "89cfdc99173804f297d63a3003bcfe3caed24d0d",
+      "commitSubject": "chore: remove omlx",
+      "removedPaths": [
+        "flakes/omlx/area.json",
+        "flakes/omlx/checks/default.nix",
+        "flakes/omlx/flake.lock",
+        "flakes/omlx/flake.nix",
+        "flakes/omlx/modules/omlx.nix",
+        "flakes/omlx/overlays/omlx/default.nix",
+        "flakes/omlx/overlays/omlx/uv.lock",
+        "flakes/omlx/tests/omlx-service/.npmrc",
+        "flakes/omlx/tests/omlx-service/hm-render.test.js",
+        "flakes/omlx/tests/omlx-service/package.json"
+      ],
+      "rows": 0,
+      "states": {
+        "ported": 0,
+        "retained": 0,
+        "out-of-scope": 0,
+        "blocked": 0
+      },
+      "focusedChecks": [],
+      "declaredSystems": [],
+      "coverage": null,
+      "identity": null,
+      "recordedIn": [
+        "flakes/mcp/tests/nixtest/coverage.json removedOwners.omlx",
+        ".kiro/specs/nixtest-area-contracts/reconciliation/application-areas.json removedAreas.omlx"
+      ],
+      "verification": "git-mcp:git_show 89cfdc99 shows the omlx area, service render test, overlay, module, lock, CI lane, and encrypted key removal; flakes/omlx is absent; the root flake.lock has no area-omlx node; no omlx coverage ledger or selector exists. No empty selector was invented."
+    }
+  },
+  "identityAudit": [
+    {
+      "area": "agentmemory",
+      "standaloneOutPath": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+      "composedOutPath": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+      "rootNixtestOutPath": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+      "equal": true
+    },
+    {
+      "area": "pi",
+      "standaloneOutPath": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+      "composedOutPath": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+      "rootNixtestOutPath": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+      "equal": true
+    },
+    {
+      "area": "mcp",
+      "standaloneOutPath": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+      "composedOutPath": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+      "rootNixtestOutPath": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+      "equal": true
+    },
+    {
+      "area": "opencode",
+      "standaloneOutPath": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+      "composedOutPath": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+      "rootNixtestOutPath": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+      "equal": true
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "check-build",
+      "area": "agentmemory, pi, mcp, opencode",
+      "system": "aarch64-darwin",
+      "command": "nix build --no-link --print-out-paths 'path:.?dir=flakes/agentmemory#checks.aarch64-darwin.nixtest-module-render' 'path:.?dir=flakes/agentmemory#checks.aarch64-darwin.nixtest-package-contract' 'path:.?dir=flakes/pi#checks.aarch64-darwin.nixtest-module-render' 'path:.?dir=flakes/mcp#checks.aarch64-darwin.nixtest-packages' 'path:.?dir=flakes/mcp#checks.aarch64-darwin.nixtest-module-render' 'path:.?dir=flakes/mcp#checks.aarch64-darwin.nixtest-sops-bridge' 'path:.?dir=flakes/opencode#checks.aarch64-darwin.nixtest-nono-module' 'path:.?dir=flakes/opencode#checks.aarch64-darwin.nixtest-rtk-module' 'path:.?dir=flakes/opencode#checks.aarch64-darwin.nixtest-subagent-context-budget-module'",
+      "result": "exit 0; agentmemory nixtest-module-render 2/2 and nixtest-package-contract 5/5; pi nixtest-module-render 3/3; mcp nixtest-packages 1/1, nixtest-module-render 2/2, nixtest-sops-bridge 1/1; opencode nixtest-nono-module 14/14, nixtest-rtk-module 3/3, nixtest-subagent-context-budget-module 3/3"
+    },
+    {
+      "kind": "check-build",
+      "area": "pi, mcp, opencode",
+      "system": "aarch64-linux",
+      "command": "nix build --no-link --print-out-paths 'path:.?dir=flakes/pi#checks.aarch64-linux.nixtest-module-render' 'path:.?dir=flakes/mcp#checks.aarch64-linux.nixtest-packages' 'path:.?dir=flakes/mcp#checks.aarch64-linux.nixtest-module-render' 'path:.?dir=flakes/opencode#checks.aarch64-linux.nixtest-rtk-module' 'path:.?dir=flakes/opencode#checks.aarch64-linux.nixtest-subagent-context-budget-module'",
+      "result": "exit 0; pi nixtest-module-render 3/3; mcp nixtest-packages 1/1 and nixtest-module-render 2/2; opencode nixtest-rtk-module 3/3 and nixtest-subagent-context-budget-module 3/3"
+    },
+    {
+      "kind": "blocked-lane",
+      "area": "agentmemory, pi, mcp, opencode",
+      "system": "x86_64-darwin",
+      "command": "nix eval --raw 'path:.?dir=flakes/<area>#checks.x86_64-darwin.<declared-check>.drvPath' for agentmemory nixtest-module-render and nixtest-package-contract, pi nixtest-module-render, mcp nixtest-packages, nixtest-module-render, and nixtest-sops-bridge, and opencode nixtest-rtk-module and nixtest-subagent-context-budget-module",
+      "result": "exit 1 for every declared check; error: Nixpkgs 26.11 has dropped support for x86_64-darwin. No x86 check is built or marked passed."
+    },
+    {
+      "kind": "not-declared-lane",
+      "area": "agentmemory, mcp, opencode",
+      "system": "aarch64-linux, x86_64-darwin",
+      "command": "nix eval --raw 'path:.?dir=flakes/agentmemory#checks.aarch64-linux.nixtest-module-render.drvPath'; 'path:.?dir=flakes/mcp#checks.aarch64-linux.nixtest-sops-bridge.drvPath'; 'path:.?dir=flakes/opencode#checks.aarch64-linux.nixtest-nono-module.drvPath'",
+      "result": "exit 1; flake does not provide the attribute. agentmemory has no Linux check set; mcp nixtest-sops-bridge is Darwin-only; opencode nixtest-nono-module is aarch64-darwin-only. opencode nixtest-nono-module is also absent from the x86 lane by design and is never reported as passed."
+    },
+    {
+      "kind": "retained-gate",
+      "area": "agentmemory",
+      "disposition": "built",
+      "commands": [
+        "nix build --no-link --print-out-paths 'path:.?dir=flakes/agentmemory#checks.aarch64-darwin.agentmemory-importer-fixture'"
+      ],
+      "result": "agentmemory-importer-fixture /nix/store/d1j0mq7sr9a140xm4w2h7xn3xgk7sp3k-agentmemory-importer-fixture"
+    },
+    {
+      "kind": "retained-gate",
+      "area": "pi",
+      "disposition": "built",
+      "commands": [
+        "nix build --no-link --print-out-paths 'path:.?dir=flakes/pi#checks.aarch64-darwin.pi-module-fixture' 'path:.?dir=flakes/pi#checks.aarch64-darwin.pi-packages-fixture'"
+      ],
+      "result": "pi-module-fixture /nix/store/wrqiqkcaq6vbf2cn4b0q5cyjlh9608ng-pi-module-fixture; pi-packages-fixture /nix/store/zkq36z4spqkak73m31mdwzaqppp6ssw6-pi-packages-fixture"
+    },
+    {
+      "kind": "retained-gate",
+      "area": "mcp",
+      "disposition": "built",
+      "commands": [
+        "nix build --no-link --print-out-paths 'path:.?dir=flakes/mcp#checks.aarch64-darwin.git-mcp-fixture' 'path:.?dir=flakes/mcp#checks.aarch64-darwin.gh-stack-mcp-fixture' 'path:.?dir=flakes/mcp#checks.aarch64-darwin.mcp-sops-bridge-fixture'"
+      ],
+      "result": "git-mcp-fixture /nix/store/1bv6gi9ykjp9whi1bik8hx950mvsnr39-git-mcp-fixture; gh-stack-mcp-fixture /nix/store/sr65x1q4pmiak8viw92fjv6749ahq3am-gh-stack-mcp-fixture; mcp-sops-bridge-fixture /nix/store/r9lg7nyfavvz6mgn8bvc9b24d882am7z-mcp-sops-bridge-fixture-aarch64-darwin"
+    },
+    {
+      "kind": "retained-gate",
+      "area": "opencode",
+      "disposition": "built",
+      "commands": [
+        "nix build --no-link --print-out-paths 'path:.?dir=flakes/opencode#checks.aarch64-darwin.opencode-nono-fixture' 'path:.?dir=flakes/opencode#checks.aarch64-darwin.rtk-opencode-fixture' 'path:.?dir=flakes/opencode#checks.aarch64-darwin.subagent-context-budget-tests' 'path:.?dir=flakes/opencode#checks.aarch64-darwin.opencode-cost-diagnosis-tests'"
+      ],
+      "result": "opencode-nono-fixture /nix/store/yl580vaygsi03yksfnf2p2dq1dq38asj-opencode-nono-fixture; rtk-opencode-fixture /nix/store/gc64sqw2sgfm6pw6irvi1sv0rn267prg-rtk-opencode-fixture; subagent-context-budget-tests /nix/store/7mqz6fpgjkgk9psp3r5r97azx1v9cwxj-subagent-context-budget-tests; opencode-cost-diagnosis-tests /nix/store/7hmgqk9xalj3vhdxvcn65nz2ysnwm1vx-opencode-cost-diagnosis-tests"
+    },
+    {
+      "kind": "identity-check",
+      "command": "nix eval --raw --impure --expr 'let f=builtins.getFlake (toString ./.); in f.inputs.nixtest.outPath'; 'let f=builtins.getFlake (toString ./.); in f.inputs.area-<area>.inputs.nixtest.outPath'; 'let f=builtins.getFlake \"path:<repo>?dir=flakes/<area>\"; in f.inputs.nixtest.outPath' for agentmemory, pi, mcp, and opencode",
+      "result": "Every standalone, composed, and root nixtest outPath is /nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib; each area edge is area-<area>.inputs.nixtest -> nixtest; match=true."
+    },
+    {
+      "kind": "lock-identity-compare",
+      "command": "python3 comparison of flakes/<area>/flake.lock nodes.nixtest.locked against flake.lock nodes.nixtest.locked and root nodes.area-<area>.inputs.nixtest",
+      "result": "All four areas: standalone lock node equals the root nixtest node; area edge resolves to ['nixtest']; type=gitlab, owner=TECHNOFAB, repo=nixtest, rev=c4ab29d7964ac1fabca4960aad12fe8c71242077, dir=lib, narHash=sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g=."
+    },
+    {
+      "kind": "ledger-audit",
+      "command": "python3 scan of flakes/{agentmemory,pi,mcp,opencode}/tests/nixtest/coverage.json for row states, runtime dispositions, ported evidence, state labels, systems, and candidate rows",
+      "result": "agentmemory 8 rows (7 ported, 1 retained); pi 4 (3 ported, 1 out-of-scope); mcp 91 (4 ported, 86 retained, 1 out-of-scope); opencode 811 (20 ported, 785 retained, 6 out-of-scope). No candidate or unknown states. Every ported row has replacement check/case and evidence check/result. Every retained, out-of-scope, and blocked row is labeled. Every runtime disposition matches its state (ported->port, retained/out-of-scope->retain). Every row system set is inside the area's declared systems. Three stale 'evaluate-only' statements were corrected to blocked (agentmemory and pi declare the failing x86 lane; opencode's absent native package check row)."
+    },
+    {
+      "kind": "case-manifest-map",
+      "command": "python3 compare of each built check's testsFile manifest (nix log <check-output>) against the ported rows' replacement.case values",
+      "result": "Exact equality with no missing or extra cases: agentmemory module-render 2/2, package-contract 5/5; pi module-render 3/3; mcp packages 1/1, module-render 2/2, sops-bridge 1/1; opencode nono 14/14, rtk 3/3, subagent 3/3."
+    },
+    {
+      "kind": "omlx-removal",
+      "command": "git-mcp:git_show 89cfdc99 (stat) and find for omlx paths; python3 check of flake.lock area nodes; inspection of flakes/mcp/tests/nixtest/coverage.json removedOwners",
+      "result": "Commit 89cfdc99173804f297d63a3003bcfe3caed24d0d chore: remove omlx deleted flakes/omlx (area.json, checks, flake.lock, flake.nix, module, overlay, uv.lock) and tests/omlx-service (hm-render.test.js, .npmrc, package.json). flakes/omlx is absent; the root lock has no area-omlx node; the MCP ledger removedOwners.omlx records zero cases and no selector was added."
+    },
+    {
+      "kind": "json-validation",
+      "command": "python3 -m json.tool for the application-areas artifact and the four application coverage ledgers",
+      "result": "All five JSON files parsed successfully."
+    },
+    {
+      "kind": "ci-test",
+      "command": "python3 tests/ci-workflow/ci.test.py",
+      "result": "Ran 64 tests in 14.615s; OK"
+    },
+    {
+      "kind": "layout-test",
+      "command": "python3 tests/flake-layout/flake_scope.test.py",
+      "result": "Ran 56 tests in 0.956s; OK"
+    }
+  ]
+}
