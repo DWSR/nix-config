@@ -251,6 +251,7 @@
       inputs.packages.follows = "area-packages";
       inputs.opencode.follows = "opencode";
       inputs.fenix.follows = "fenix";
+      inputs.nixtest.follows = "nixtest";
     };
 
     # Sandbox image builder for the fabro Lima VM guest

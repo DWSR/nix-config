@@ -120,7 +120,7 @@
   - _Boundary: oMLX area_
   - _Depends: 1.4_
 
-- [ ] 2.10 Migrate OpenCode module and render contracts
+- [x] 2.10 Migrate OpenCode module and render contracts
   - Port only module/profile and declarative metadata cases identified in the family inventories.
   - Keep database, CLI, launcher, plugin, patch behavior, and other application semantics in their existing test harnesses.
   - **Observable completion:** the focused OpenCode selector covers all mapped module/render rows without replacing application runtime coverage.

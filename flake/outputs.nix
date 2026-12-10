@@ -1849,6 +1849,9 @@ in
                   };
                   opencode = {
                     aarch64-darwin = [
+                      "nixtest-nono-module"
+                      "nixtest-rtk-module"
+                      "nixtest-subagent-context-budget-module"
                       "opencode-cost-diagnosis-tests"
                       "opencode-nono-audit-tests"
                       "opencode-nono-audit-validate-check"
@@ -1863,6 +1866,8 @@ in
                       "subagent-context-budget-tests"
                     ];
                     x86_64-darwin = [
+                      "nixtest-rtk-module"
+                      "nixtest-subagent-context-budget-module"
                       "opencode-cost-diagnosis-tests"
                       "opencode-nono-audit-tests"
                       "opencode-nono-audit-validate-check"
@@ -1874,6 +1879,8 @@ in
                       "subagent-context-budget-tests"
                     ];
                     aarch64-linux = [
+                      "nixtest-rtk-module"
+                      "nixtest-subagent-context-budget-module"
                       "opencode-cost-diagnosis-tests"
                       "opencode-nono-audit-validate-check"
                       "opencode-turn-timestamps-package"

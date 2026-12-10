@@ -311,6 +311,9 @@
         "nixpkgs-unstable": [
           "nixpkgs-unstable"
         ],
+        "nixtest": [
+          "nixtest"
+        ],
         "opencode": [
           "opencode"
         ],
