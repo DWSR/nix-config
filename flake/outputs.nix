@@ -103,8 +103,21 @@ in
         overlays = [ outputs.overlays.custom-packages ];
       };
       mcpPackages = inputs.area-mcp.packages.${system};
+
+      # Test-only root Nixtest case registry (spec nixtest-root-contracts,
+      # task 1). Only the companion app is published here; selecting or
+      # listing it does not evaluate another family's host modules or probe.
+      rootNixtest = import ../checks/lib/nixtest-root.nix {
+        inherit pkgs;
+        inherit (inputs) nixtest;
+        inherit (import ../tests/nixtest-migration/root/families.nix) cases companions;
+      };
     in
     {
+      nixtest-eval-root-registration = {
+        type = "app";
+        program = "${rootNixtest.apps.registration}";
+      };
       git-cache-clone = {
         type = "app";
         program = "${inputs.area-home-base.packages.${system}.git-cache-clone}/bin/git-cache-clone";
