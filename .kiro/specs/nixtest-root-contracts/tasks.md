@@ -53,7 +53,7 @@ Each family task adds its separate case module and coverage row, registers its f
   - _Boundary: Root LiteLLM catalog field cases_
   - _Depends: 1_
 
-- [ ] 2.6 Migrate LiteLLM identity, provider, duplicate, and default diagnostics
+- [x] 2.6 Migrate LiteLLM identity, provider, duplicate, and default diagnostics
   - Port the remaining catalog validation fixtures with their exact invalid values and required messages.
   - Preserve valid/independent-evaluation controls and reject unrelated evaluator failures.
   - **Observable completion:** every remaining catalog validation row has a named case and expected status/message.

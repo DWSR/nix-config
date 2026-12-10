@@ -51,6 +51,37 @@ BASELINE = pathlib.Path(
     or REPO / "tests" / "litellm-routing" / "catalog.test.js"
 )
 
+NEW_NEGATIVES = {
+    "an empty group names the logical model": (
+        "empty-group.nix",
+        "litellm-catalog: logical model 'foo' has no deployments",
+    ),
+    "an unknown provider names the deployment and the provider": (
+        "unknown-provider.nix",
+        "litellm-catalog: logical model 'foo' deployment 'foo@nope' names "
+        "unknown provider 'nope'",
+    ),
+    "a logical id containing a slash names the id and the token": (
+        "logical-id-slash.nix",
+        "litellm-catalog: logical model 'foo/bar' must not contain provider "
+        "or path token '/'",
+    ),
+    "a logical id containing a provider token names the id and the token": (
+        "logical-id-provider-token.nix",
+        "litellm-catalog: logical model 'chatgptfoo' must not contain "
+        "provider or path token 'chatgpt'",
+    ),
+    "a duplicate deployment id names the logical model and the duplicate": (
+        "duplicate-deployment-id.nix",
+        "litellm-catalog: logical model 'baz' has duplicate deployment id "
+        "'baz@p'",
+    ),
+    "an invalid default model names the model": (
+        "invalid-default-model.nix",
+        "litellm-catalog: default model 'nope' is not a logical model",
+    ),
+}
+
 
 def control_stdout():
     return json.dumps(
@@ -97,6 +128,18 @@ class FixtureWiringTests(unittest.TestCase):
         for case in CATALOG.CASES:
             with self.subTest(case=case["case"]):
                 self.assertIn("test('%s'" % case["case"].replace("'", "\\'"), baseline)
+
+
+class NewNegativeDiagnosticTests(unittest.TestCase):
+    def test_all_thirteen_negative_fixtures_are_declared(self):
+        self.assertEqual(len(CATALOG.CASES), 13)
+
+    def test_each_new_baseline_case_has_its_exact_fixture_and_diagnostic(self):
+        cases = {case["case"]: case for case in CATALOG.CASES}
+        for name, (fixture, diagnostic) in NEW_NEGATIVES.items():
+            with self.subTest(case=name):
+                self.assertEqual(cases.get(name, {}).get("fixture"), fixture)
+                self.assertEqual(cases.get(name, {}).get("diagnostic"), diagnostic)
 
 
 class ControlTests(unittest.TestCase):
@@ -182,6 +225,43 @@ class CollectionTests(unittest.TestCase):
         responses[1] = (1, "", "error: cannot connect to daemon\n")
         with self.assertRaisesRegex(CATALOG.CatalogFailure, "unrelated"):
             self.collect(responses)
+
+    def new_negative_indexes(self):
+        names = set(NEW_NEGATIVES)
+        return [
+            index
+            for index, case in enumerate(CATALOG.CASES)
+            if case["case"] in names
+        ]
+
+    def test_each_new_negative_requires_its_exact_diagnostic(self):
+        for index in self.new_negative_indexes():
+            case = CATALOG.CASES[index]
+            with self.subTest(case=case["case"]):
+                responses = self.responses()
+                responses[index + 1] = (1, "", "error: some other diagnostic\n")
+                with self.assertRaisesRegex(CATALOG.CatalogFailure, "required diagnostic"):
+                    self.collect(responses)
+
+    def test_each_new_negative_rejects_unexpected_success(self):
+        for index in self.new_negative_indexes():
+            case = CATALOG.CASES[index]
+            with self.subTest(case=case["case"]):
+                responses = self.responses()
+                responses[index + 1] = (0, control_stdout(), "")
+                with self.assertRaisesRegex(
+                    CATALOG.CatalogFailure, "unexpectedly succeeded"
+                ):
+                    self.collect(responses)
+
+    def test_each_new_negative_rejects_unrelated_failure(self):
+        for index in self.new_negative_indexes():
+            case = CATALOG.CASES[index]
+            with self.subTest(case=case["case"]):
+                responses = self.responses()
+                responses[index + 1] = (1, "", "error: cannot connect to daemon\n")
+                with self.assertRaisesRegex(CATALOG.CatalogFailure, "unrelated"):
+                    self.collect(responses)
 
     def test_control_failure_stops_before_negatives(self):
         responses = [(1, "", "error: evaluation failed")] + self.responses()[1:]
@@ -375,10 +455,15 @@ class LiveTests(unittest.TestCase):
         observations = CATALOG.collect_observations(
             str(REPO), nix, nixpkgs, 300.0
         )
+        self.assertEqual(len(CATALOG.CASES), 13)
         self.assertEqual(
             [observation["case"] for observation in observations],
             [case["case"] for case in CATALOG.CASES],
         )
+        for observation, case in zip(observations, CATALOG.CASES):
+            with self.subTest(case=case["case"]):
+                self.assertEqual(observation["actual"]["status"], 1)
+                self.assertEqual(observation["actual"]["diagnostic"], case["diagnostic"])
 
 
 if __name__ == "__main__":

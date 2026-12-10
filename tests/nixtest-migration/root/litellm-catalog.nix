@@ -1,5 +1,5 @@
-# Root-owned LiteLLM catalog Nixtest cases (spec nixtest-root-contracts, task
-# 2.5; Requirements 1.1-1.4, 2.1, 2.2, 3.1-3.3, 4.1-4.4, 5.1, 5.2).
+# Root-owned LiteLLM catalog Nixtest cases (spec nixtest-root-contracts, tasks
+# 2.5-2.6; Requirements 1.1-1.4, 2.1, 2.2, 3.1-3.3, 4.1-4.4, 5.1, 5.2).
 #
 # The module receives the actual production catalog path and the locked
 # nixpkgs `lib`, then imports `flakes/litellm/catalog.nix` itself. The small
@@ -116,6 +116,57 @@ in
         nonDefaultWeights = catalogLib.filter (weight: weight != 1) weights;
         hasDefaultWeight = builtins.elem 1 weights;
       }
+    )
+    (unit "the OpenAI subscription precedes the OpenCode Go fallback"
+      {
+        chatgptOrder = 1;
+        opencodeGoOrder = 2;
+        subscriptionPrecedesFallback = true;
+        invalidOrders = [ ];
+      }
+      (
+        let
+          inherit (catalogModule) catalog;
+          orders = map (entry: entry.litellm_params.order) catalog.modelList;
+          orderById = builtins.listToAttrs (
+            map (entry: {
+              name = entry.model_info.id;
+              value = entry.litellm_params.order;
+            }) catalog.modelList
+          );
+        in
+        {
+          chatgptOrder = orderById."gpt-6-luna@chatgpt";
+          opencodeGoOrder = orderById."gpt-6-luna@opencode-go";
+          subscriptionPrecedesFallback = orderById."gpt-6-luna@chatgpt" < orderById."gpt-6-luna@opencode-go";
+          invalidOrders = catalogLib.filter (order: !(builtins.isInt order) || order < 1) orders;
+        }
+      )
+    )
+    (unit "the real catalog forwards client headers for exactly the OpenCode-backed ids"
+      {
+        forwardClientHeaders = [
+          "beam-free"
+          "big-pickle"
+          "deepseek-v4.1-flash"
+          "glm-5.3-flash"
+          "gpt-6-luna"
+          "longcat-2.0"
+          "omen-alpha"
+        ];
+        forwardedIdsAreLogicalIds = true;
+      }
+      (
+        let
+          inherit (catalogModule) catalog;
+        in
+        {
+          inherit (catalog) forwardClientHeaders;
+          forwardedIdsAreLogicalIds = builtins.all (
+            logicalId: builtins.elem logicalId catalog.logicalIds
+          ) catalog.forwardClientHeaders;
+        }
+      )
     )
     (unit "repeated evaluation returns identical catalog projections"
       {
