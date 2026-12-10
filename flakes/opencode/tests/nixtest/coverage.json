@@ -1,5 +1,6 @@
 {
   "owner": "opencode",
+  "platformNote": "Retained/out-of-scope expectedOutcome strings describe the legacy runtime or patch-source expectation. The area Nixtest checks are blocked on x86_64-darwin by the shared nixpkgs 26.11 drop (see reconciliation/application-areas.json); no blocked lane is reported as a pass.",
   "rows": [
     {
       "owner": "opencode",
