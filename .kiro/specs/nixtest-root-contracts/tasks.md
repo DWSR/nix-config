@@ -45,7 +45,7 @@ Each family task adds its separate case module and coverage row, registers its f
   - _Boundary: Personal Tailscale root projection_
   - _Depends: 2.1_
 
-- [ ] 2.5 Migrate LiteLLM catalog field and required-value diagnostics
+- [x] 2.5 Migrate LiteLLM catalog field and required-value diagnostics
   - Map catalog field-mismatch and missing-field fixtures to the production evaluator's status and diagnostic.
   - Preserve an independent valid catalog projection as a control.
   - **Observable completion:** focused catalog cases fail on each mapped invalid field and pass the valid control.

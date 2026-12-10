@@ -1,0 +1,361 @@
+{
+  "owner": "root",
+  "task": "2.5",
+  "boundary": "Root LiteLLM catalog field cases",
+  "selector": "root/litellm-catalog",
+  "check": "nixtest-root-litellm-catalog",
+  "evaluatorApps": [
+    "nixtest-eval-root-litellm-catalog"
+  ],
+  "systems": [
+    "aarch64-darwin",
+    "x86_64-darwin",
+    "aarch64-linux"
+  ],
+  "rows": [
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/litellm-routing/catalog.test.js",
+        "test": "disagreeing mode fails naming both deployments and the field"
+      },
+      "subject": "flakes/litellm/catalog.nix mkCatalog with the fixed small providers p, q, chatgpt and the baseline deployment shape; 'bar@p' and 'bar@q' disagree on 'mode'",
+      "fixture": "tests/nixtest-migration/root/fixtures/litellm-catalog/disagreeing-mode.nix",
+      "gate": "the focused check nixtest-root-litellm-catalog runs the positive controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-litellm-catalog evaluates each fixed negative fixture against the actual production catalog evaluator outside the sandbox with normal store access and never activates a host",
+      "expectedOutcome": "the companion app exits 0 and emits a root/litellm-catalog observation with nonzero evaluator status and the exact required diagnostic",
+      "expectedBehavior": "the evaluator rejects with \"litellm-catalog: logical model 'bar' deployments 'bar@p' and 'bar@q' disagree on 'mode'\"; stderr has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same evaluator boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/litellm-catalog",
+        "check": "nixtest-root-litellm-catalog",
+        "evaluatorApp": "nixtest-eval-root-litellm-catalog",
+        "case": "disagreeing mode fails naming both deployments and the field"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-litellm-catalog",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-litellm-catalog",
+        "result": "live app run on aarch64-darwin exited 0 and emitted the observation with status 1 and the exact mode diagnostic naming bar@p and bar@q",
+        "aarch64-linux": "the app program evaluated through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/litellm-routing/catalog.test.js",
+        "test": "disagreeing requestDefaults fails naming both deployments and the field"
+      },
+      "subject": "flakes/litellm/catalog.nix mkCatalog with the fixed small providers p, q, chatgpt and the baseline deployment shape; 'bar@p' and 'bar@q' disagree on 'requestDefaults'",
+      "fixture": "tests/nixtest-migration/root/fixtures/litellm-catalog/disagreeing-request-defaults.nix",
+      "gate": "the focused check nixtest-root-litellm-catalog runs the positive controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-litellm-catalog evaluates each fixed negative fixture against the actual production catalog evaluator outside the sandbox with normal store access and never activates a host",
+      "expectedOutcome": "the companion app exits 0 and emits a root/litellm-catalog observation with nonzero evaluator status and the exact required diagnostic",
+      "expectedBehavior": "the evaluator rejects with \"litellm-catalog: logical model 'bar' deployments 'bar@p' and 'bar@q' disagree on 'requestDefaults'\"; stderr has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same evaluator boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/litellm-catalog",
+        "check": "nixtest-root-litellm-catalog",
+        "evaluatorApp": "nixtest-eval-root-litellm-catalog",
+        "case": "disagreeing requestDefaults fails naming both deployments and the field"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-litellm-catalog",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-litellm-catalog",
+        "result": "live app run on aarch64-darwin exited 0 and emitted the observation with status 1 and the exact requestDefaults diagnostic naming bar@p and bar@q",
+        "aarch64-linux": "the app program evaluated through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/litellm-routing/catalog.test.js",
+        "test": "disagreeing limits.contextTokens fails naming both deployments and the field"
+      },
+      "subject": "flakes/litellm/catalog.nix mkCatalog with the fixed small providers p, q, chatgpt and the baseline deployment shape; 'bar@p' and 'bar@q' disagree on 'limits.contextTokens'",
+      "fixture": "tests/nixtest-migration/root/fixtures/litellm-catalog/disagreeing-limits-context-tokens.nix",
+      "gate": "the focused check nixtest-root-litellm-catalog runs the positive controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-litellm-catalog evaluates each fixed negative fixture against the actual production catalog evaluator outside the sandbox with normal store access and never activates a host",
+      "expectedOutcome": "the companion app exits 0 and emits a root/litellm-catalog observation with nonzero evaluator status and the exact required diagnostic",
+      "expectedBehavior": "the evaluator rejects with \"litellm-catalog: logical model 'bar' deployments 'bar@p' and 'bar@q' disagree on 'limits.contextTokens'\"; stderr has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same evaluator boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/litellm-catalog",
+        "check": "nixtest-root-litellm-catalog",
+        "evaluatorApp": "nixtest-eval-root-litellm-catalog",
+        "case": "disagreeing limits.contextTokens fails naming both deployments and the field"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-litellm-catalog",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-litellm-catalog",
+        "result": "live app run on aarch64-darwin exited 0 and emitted the observation with status 1 and the exact limits.contextTokens diagnostic naming bar@p and bar@q",
+        "aarch64-linux": "the app program evaluated through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/litellm-routing/catalog.test.js",
+        "test": "disagreeing limits.maxOutputTokens fails naming both deployments and the field"
+      },
+      "subject": "flakes/litellm/catalog.nix mkCatalog with the fixed small providers p, q, chatgpt and the baseline deployment shape; 'bar@p' and 'bar@q' disagree on 'limits.maxOutputTokens'",
+      "fixture": "tests/nixtest-migration/root/fixtures/litellm-catalog/disagreeing-limits-max-output-tokens.nix",
+      "gate": "the focused check nixtest-root-litellm-catalog runs the positive controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-litellm-catalog evaluates each fixed negative fixture against the actual production catalog evaluator outside the sandbox with normal store access and never activates a host",
+      "expectedOutcome": "the companion app exits 0 and emits a root/litellm-catalog observation with nonzero evaluator status and the exact required diagnostic",
+      "expectedBehavior": "the evaluator rejects with \"litellm-catalog: logical model 'bar' deployments 'bar@p' and 'bar@q' disagree on 'limits.maxOutputTokens'\"; stderr has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same evaluator boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/litellm-catalog",
+        "check": "nixtest-root-litellm-catalog",
+        "evaluatorApp": "nixtest-eval-root-litellm-catalog",
+        "case": "disagreeing limits.maxOutputTokens fails naming both deployments and the field"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-litellm-catalog",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-litellm-catalog",
+        "result": "live app run on aarch64-darwin exited 0 and emitted the observation with status 1 and the exact limits.maxOutputTokens diagnostic naming bar@p and bar@q",
+        "aarch64-linux": "the app program evaluated through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/litellm-routing/catalog.test.js",
+        "test": "a deployment missing limits.contextTokens names the deployment and the field"
+      },
+      "subject": "flakes/litellm/catalog.nix mkCatalog with the fixed small providers p, q, chatgpt and the baseline deployment shape; 'foo@p' omits 'limits.contextTokens'",
+      "fixture": "tests/nixtest-migration/root/fixtures/litellm-catalog/missing-limits-context-tokens.nix",
+      "gate": "the focused check nixtest-root-litellm-catalog runs the positive controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-litellm-catalog evaluates each fixed negative fixture against the actual production catalog evaluator outside the sandbox with normal store access and never activates a host",
+      "expectedOutcome": "the companion app exits 0 and emits a root/litellm-catalog observation with nonzero evaluator status and the exact required diagnostic",
+      "expectedBehavior": "the evaluator rejects with \"litellm-catalog: logical model 'foo' deployment 'foo@p' is missing field 'limits.contextTokens'\"; stderr has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same evaluator boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/litellm-catalog",
+        "check": "nixtest-root-litellm-catalog",
+        "evaluatorApp": "nixtest-eval-root-litellm-catalog",
+        "case": "a deployment missing limits.contextTokens names the deployment and the field"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-litellm-catalog",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-litellm-catalog",
+        "result": "live app run on aarch64-darwin exited 0 and emitted the observation with status 1 and the exact missing-field diagnostic naming foo@p and limits.contextTokens",
+        "aarch64-linux": "the app program evaluated through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/litellm-routing/catalog.test.js",
+        "test": "a deployment missing mode names the deployment and the field"
+      },
+      "subject": "flakes/litellm/catalog.nix mkCatalog with the fixed small providers p, q, chatgpt and the baseline deployment shape; 'foo@p' omits 'mode'",
+      "fixture": "tests/nixtest-migration/root/fixtures/litellm-catalog/missing-mode.nix",
+      "gate": "the focused check nixtest-root-litellm-catalog runs the positive controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-litellm-catalog evaluates each fixed negative fixture against the actual production catalog evaluator outside the sandbox with normal store access and never activates a host",
+      "expectedOutcome": "the companion app exits 0 and emits a root/litellm-catalog observation with nonzero evaluator status and the exact required diagnostic",
+      "expectedBehavior": "the evaluator rejects with \"litellm-catalog: logical model 'foo' deployment 'foo@p' is missing field 'mode'\"; stderr has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same evaluator boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/litellm-catalog",
+        "check": "nixtest-root-litellm-catalog",
+        "evaluatorApp": "nixtest-eval-root-litellm-catalog",
+        "case": "a deployment missing mode names the deployment and the field"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-litellm-catalog",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-litellm-catalog",
+        "result": "live app run on aarch64-darwin exited 0 and emitted the observation with status 1 and the exact missing-field diagnostic naming foo@p and mode",
+        "aarch64-linux": "the app program evaluated through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/litellm-routing/catalog.test.js",
+        "test": "a non-positive order names the deployment"
+      },
+      "subject": "flakes/litellm/catalog.nix mkCatalog with the fixed small providers p, q, chatgpt and the baseline deployment shape; 'solo@p' sets order 0",
+      "fixture": "tests/nixtest-migration/root/fixtures/litellm-catalog/non-positive-order.nix",
+      "gate": "the focused check nixtest-root-litellm-catalog runs the positive controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-litellm-catalog evaluates each fixed negative fixture against the actual production catalog evaluator outside the sandbox with normal store access and never activates a host",
+      "expectedOutcome": "the companion app exits 0 and emits a root/litellm-catalog observation with nonzero evaluator status and the exact required diagnostic",
+      "expectedBehavior": "the evaluator rejects with \"litellm-catalog: logical model 'solo' deployment 'solo@p' must set an integer order of at least 1\"; stderr has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same evaluator boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/litellm-catalog",
+        "check": "nixtest-root-litellm-catalog",
+        "evaluatorApp": "nixtest-eval-root-litellm-catalog",
+        "case": "a non-positive order names the deployment"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-litellm-catalog",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-litellm-catalog",
+        "result": "live app run on aarch64-darwin exited 0 and emitted the observation with status 1 and the exact non-positive order diagnostic naming solo@p",
+        "aarch64-linux": "the app program evaluated through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/litellm-routing/catalog.test.js",
+        "test": "a deployment without weight or order emits weight 1 and order 1"
+      },
+      "subject": "flakes/litellm/catalog.nix mkCatalog with the fixed small providers p, q, chatgpt; the solo deployment omits weight and order",
+      "fixture": "none (case-local fixture table in tests/nixtest-migration/root/litellm-catalog.nix; the independent companion control uses tests/nixtest-migration/root/fixtures/litellm-catalog/control.nix)",
+      "gate": "checks.<system>.nixtest-root-litellm-catalog runs the pinned Nixtest CLI over the root/litellm-catalog selector with the actual production catalog evaluator and the locked nixpkgs lib",
+      "expectedOutcome": "pass when the production mkCatalog projects model_info.id 'solo@p' with litellm_params.weight 1 and litellm_params.order 1",
+      "expectedBehavior": "the normalized solo deployment exposes the default weight 1 and default order 1 without an explicit fixture override",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/litellm-catalog",
+        "check": "nixtest-root-litellm-catalog",
+        "case": "a deployment without weight or order emits weight 1 and order 1"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-litellm-catalog",
+        "result": "focused check built on aarch64-darwin; 4/4 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/litellm-routing/catalog.test.js",
+        "test": "an explicit order becomes the deployment order"
+      },
+      "subject": "flakes/litellm/catalog.nix mkCatalog with the fixed small providers p, q, chatgpt; the solo deployment sets order 3",
+      "fixture": "none (case-local fixture table in tests/nixtest-migration/root/litellm-catalog.nix)",
+      "gate": "checks.<system>.nixtest-root-litellm-catalog runs the pinned Nixtest CLI over the root/litellm-catalog selector with the actual production catalog evaluator and the locked nixpkgs lib",
+      "expectedOutcome": "pass when the production mkCatalog projects litellm_params.order 3",
+      "expectedBehavior": "the explicit deployment order 3 is preserved in the model list projection",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/litellm-catalog",
+        "check": "nixtest-root-litellm-catalog",
+        "case": "an explicit order becomes the deployment order"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-litellm-catalog",
+        "result": "focused check built on aarch64-darwin; 4/4 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/litellm-routing/catalog.test.js",
+        "test": "the real catalog weights every deployment and keeps deployment ids unique"
+      },
+      "subject": "flakes/litellm/catalog.nix real catalog projection imported from the production source with the locked nixpkgs lib",
+      "fixture": "none (actual production catalog; no separate fixture)",
+      "gate": "checks.<system>.nixtest-root-litellm-catalog evaluates the actual flake catalog module rather than a copied expression",
+      "expectedOutcome": "pass when the real catalog keeps 12 deployments across 11 logical ids with max group size 2, unique deployment ids, integer weights, and every weight equal to the default 1",
+      "expectedBehavior": "modelList exposes exactly 12 unique deployment ids, all weights are the integer default 1, logicalIds has 11 entries, and maxGroupSize is 2",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/litellm-catalog",
+        "check": "nixtest-root-litellm-catalog",
+        "case": "the real catalog weights every deployment and keeps deployment ids unique"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-litellm-catalog",
+        "result": "focused check built on aarch64-darwin; 4/4 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/litellm-routing/catalog.test.js",
+        "test": "repeated evaluation returns identical catalog projections"
+      },
+      "subject": "two independent imports of the actual flakes/litellm/catalog.nix evaluator with the locked nixpkgs lib",
+      "fixture": "none (actual production catalog; no separate fixture)",
+      "gate": "checks.<system>.nixtest-root-litellm-catalog evaluates the production catalog module twice and compares the serialized projections",
+      "expectedOutcome": "pass when both evaluations serialize the full catalog and the model list identically",
+      "expectedBehavior": "builtins.toJSON of the catalog and of catalog.modelList is identical across repeated evaluation of the production module",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/litellm-catalog",
+        "check": "nixtest-root-litellm-catalog",
+        "case": "repeated evaluation returns identical catalog projections"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-litellm-catalog",
+        "result": "focused check built on aarch64-darwin; 4/4 suite cases passed",
+        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    }
+  ]
+}
