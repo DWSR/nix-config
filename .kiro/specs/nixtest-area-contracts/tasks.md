@@ -138,7 +138,7 @@
 
 - [ ] 3. Reconcile area outputs
 
-- [ ] 3.1 Verify module-area selectors and inventories
+- [x] 3.1 Verify module-area selectors and inventories
   - Reconcile builders, Fabro, Fabro VM, Home Base, and macOS Desktop results against their baseline rows and platform gates.
   - Confirm the foundation Home Base pilot row is referenced once and record exact source identities for the downstream composed-lock audit.
   - **Observable completion:** every module-area row is `ported` with focused evidence or remains `blocked`/`retained`; no unbuilt system is marked passed.

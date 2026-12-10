@@ -1,0 +1,686 @@
+{
+  "feature": "nixtest-area-contracts",
+  "task": "3.1",
+  "boundary": "Module-area contract inventory",
+  "repository": "/Users/brandonmcnama/scratch/nixtest-area-contracts",
+  "branch": "nixtest-area-contracts",
+  "allowedRowStates": [
+    "ported",
+    "retained",
+    "out-of-scope",
+    "blocked"
+  ],
+  "areas": {
+    "builders": {
+      "coverage": "flakes/builders/tests/nixtest/coverage.json",
+      "owner": "builders",
+      "rows": 25,
+      "states": {
+        "ported": 25,
+        "retained": 0,
+        "out-of-scope": 0,
+        "blocked": 0
+      },
+      "focusedChecks": [
+        "nixtest-builder-roles",
+        "nixtest-lima-vm"
+      ],
+      "evaluatorApps": [],
+      "declaredSystems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "systemResults": {
+        "aarch64-darwin": {
+          "status": "built",
+          "checks": {
+            "nixtest-builder-roles": "5/5",
+            "nixtest-lima-vm": "19/19"
+          }
+        },
+        "aarch64-linux": {
+          "status": "built",
+          "checks": {
+            "nixtest-builder-roles": "5/5",
+            "nixtest-lima-vm": "5/5"
+          }
+        },
+        "x86_64-darwin": {
+          "status": "not-declared",
+          "detail": "The area system list is aarch64-darwin and aarch64-linux; checks.x86_64-darwin.nixtest-lima-vm does not exist."
+        }
+      },
+      "blocked": [],
+      "platformGate": "builder-roles has 5 cases on both systems. lima-vm has 4 shared cases, 15 aarch64-darwin-only cases, and 1 aarch64-linux-only platform gate; no Darwin-only case appears in the Linux manifest.",
+      "auditNotes": "All 25 rows are ported with evidence. No retained, out-of-scope, or blocked rows. The lima-vm case sets differ by system exactly as the row declarations say.",
+      "evidenceSummary": "Both checks built on aarch64-darwin and aarch64-linux. Darwin lima-vm ran 19/19 and Linux lima-vm ran the 5 shared/platform-gate cases.",
+      "identity": {
+        "standalone": {
+          "lockFile": "flakes/builders/flake.lock",
+          "node": "nixtest",
+          "type": "gitlab",
+          "owner": "TECHNOFAB",
+          "repo": "nixtest",
+          "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+          "dir": "lib",
+          "narHash": "sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g="
+        },
+        "composed": {
+          "lockFile": "flake.lock",
+          "areaInput": "area-builders",
+          "edge": "area-builders.inputs.nixtest -> nixtest",
+          "node": "nixtest",
+          "type": "gitlab",
+          "owner": "TECHNOFAB",
+          "repo": "nixtest",
+          "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+          "dir": "lib",
+          "narHash": "sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g="
+        },
+        "match": true,
+        "outPath": {
+          "standalone": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+          "composed": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+          "equal": true
+        }
+      }
+    },
+    "fabro": {
+      "coverage": "flakes/fabro/tests/nixtest/coverage.json",
+      "owner": "fabro",
+      "rows": 24,
+      "states": {
+        "ported": 15,
+        "retained": 9,
+        "out-of-scope": 0,
+        "blocked": 0
+      },
+      "focusedChecks": [
+        "nixtest-fabro-service"
+      ],
+      "evaluatorApps": [
+        "nixtest-eval-fabro-service"
+      ],
+      "declaredSystems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "systemResults": {
+        "aarch64-darwin": {
+          "status": "built",
+          "checks": {
+            "nixtest-fabro-service": "14/14"
+          },
+          "apps": {
+            "nixtest-eval-fabro-service": "exit 0; 1 observation; status 1 with the named keychain diagnostic"
+          }
+        },
+        "aarch64-linux": {
+          "status": "built",
+          "checks": {
+            "nixtest-fabro-service": "14/14"
+          },
+          "apps": {
+            "nixtest-eval-fabro-service": "not run in this reconciliation; app run once on aarch64-darwin"
+          }
+        },
+        "x86_64-darwin": {
+          "status": "blocked",
+          "detail": "checks.x86_64-darwin.nixtest-fabro-service evaluation fails on the shared nixpkgs 26.11 pin; never built or marked passed."
+        }
+      },
+      "blocked": [
+        {
+          "system": "x86_64-darwin",
+          "blocker": "error: Nixpkgs 26.11 has dropped support for x86_64-darwin.",
+          "source": "shared nixpkgs pin 24fa04fa841017cb27eb4c30b116ab36c6bc399d (26.11.20261202.24fa04f)",
+          "note": "No Intel builder. The x86_64-darwin check is blocked, not passed."
+        }
+      ],
+      "platformGate": "The 15 ported rows declare all three systems. Row 12 (undeclared keychain secret) is an app-only observation slot; the other 14 rows are check cases. The 9 retained rows cover the fabro-tailscale-reconcile process suite in its existing check.",
+      "auditNotes": "The check manifest has 14 cases and the evaluator app emits exactly 1 observation with the case name recorded by row 12, so the complete check-plus-app run covers all 15 ported rows. The retained reconciler suite remains reachable.",
+      "evidenceSummary": "nixtest-fabro-service built 14/14 on both ARM lanes. nixtest-eval-fabro-service emitted 1 observation with status 1 and the named cross-assertion diagnostic.",
+      "identity": {
+        "standalone": {
+          "lockFile": "flakes/fabro/flake.lock",
+          "node": "nixtest",
+          "type": "gitlab",
+          "owner": "TECHNOFAB",
+          "repo": "nixtest",
+          "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+          "dir": "lib",
+          "narHash": "sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g="
+        },
+        "composed": {
+          "lockFile": "flake.lock",
+          "areaInput": "area-fabro",
+          "edge": "area-fabro.inputs.nixtest -> nixtest",
+          "node": "nixtest",
+          "type": "gitlab",
+          "owner": "TECHNOFAB",
+          "repo": "nixtest",
+          "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+          "dir": "lib",
+          "narHash": "sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g="
+        },
+        "match": true,
+        "outPath": {
+          "standalone": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+          "composed": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+          "equal": true
+        }
+      }
+    },
+    "fabro-vm": {
+      "coverage": "flakes/fabro-vm/tests/nixtest/coverage.json",
+      "owner": "fabro-vm",
+      "rows": 75,
+      "states": {
+        "ported": 58,
+        "retained": 17,
+        "out-of-scope": 0,
+        "blocked": 0
+      },
+      "focusedChecks": [
+        "nixtest-sandbox-pin",
+        "nixtest-sandbox-loader",
+        "nixtest-sandbox-rules"
+      ],
+      "evaluatorApps": [
+        "nixtest-eval-sandbox-pin"
+      ],
+      "declaredSystems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "systemResults": {
+        "aarch64-darwin": {
+          "status": "built",
+          "checks": {
+            "nixtest-sandbox-pin": "14/14",
+            "nixtest-sandbox-loader": "26/26",
+            "nixtest-sandbox-rules": "15/15"
+          },
+          "apps": {
+            "nixtest-eval-sandbox-pin": "exit 0; 3 observations; each status 1 with the named pinned-wrapper message"
+          }
+        },
+        "aarch64-linux": {
+          "status": "built",
+          "checks": {
+            "nixtest-sandbox-pin": "14/14",
+            "nixtest-sandbox-loader": "26/26",
+            "nixtest-sandbox-rules": "15/15"
+          },
+          "apps": {
+            "nixtest-eval-sandbox-pin": "not run in this reconciliation; app run once on aarch64-darwin"
+          }
+        },
+        "x86_64-darwin": {
+          "status": "not-declared",
+          "detail": "The area system list is aarch64-darwin and aarch64-linux; checks.x86_64-darwin.nixtest-sandbox-pin does not exist."
+        }
+      },
+      "blocked": [],
+      "platformGate": "All 75 rows are declared on aarch64-darwin and aarch64-linux. The area declares no x86_64-darwin lane.",
+      "auditNotes": "Ported rows split as 26 sandbox-loader check cases, 14 sandbox-pin check cases plus 3 sandbox-pin app observations, and 15 sandbox-rules check cases (58 total). The 3 app observations match rows 48-50 exactly. The 17 retained rows cover verifier/reproducibility/wiring/smoke process cases and the real-guest root prewarm/selector cases.",
+      "evidenceSummary": "All three checks built with identical case counts on aarch64-darwin and aarch64-linux (14, 26, 15). nixtest-eval-sandbox-pin emitted 3 observations, each status 1 with the named wrapper rejection.",
+      "identity": {
+        "standalone": {
+          "lockFile": "flakes/fabro-vm/flake.lock",
+          "node": "nixtest",
+          "type": "gitlab",
+          "owner": "TECHNOFAB",
+          "repo": "nixtest",
+          "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+          "dir": "lib",
+          "narHash": "sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g="
+        },
+        "composed": {
+          "lockFile": "flake.lock",
+          "areaInput": "area-fabro-vm",
+          "edge": "area-fabro-vm.inputs.nixtest -> nixtest",
+          "node": "nixtest",
+          "type": "gitlab",
+          "owner": "TECHNOFAB",
+          "repo": "nixtest",
+          "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+          "dir": "lib",
+          "narHash": "sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g="
+        },
+        "match": true,
+        "outPath": {
+          "standalone": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+          "composed": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+          "equal": true
+        }
+      }
+    },
+    "home-base": {
+      "coverage": "flakes/home-base/tests/nixtest/coverage.json",
+      "owner": "home-base",
+      "rows": 35,
+      "states": {
+        "ported": 17,
+        "retained": 18,
+        "out-of-scope": 0,
+        "blocked": 0
+      },
+      "focusedChecks": [
+        "nixtest-tailscale-serve",
+        "nixtest-git-clone-isolation"
+      ],
+      "evaluatorApps": [
+        "nixtest-eval-tailscale-serve"
+      ],
+      "declaredSystems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "systemResults": {
+        "aarch64-darwin": {
+          "status": "built",
+          "checks": {
+            "nixtest-tailscale-serve": "15/15",
+            "nixtest-git-clone-isolation": "2/2"
+          },
+          "apps": {
+            "nixtest-eval-tailscale-serve": "exit 0; 12 observations; each status 1 with the intended option/assertion diagnostic"
+          }
+        },
+        "aarch64-linux": {
+          "status": "built",
+          "checks": {
+            "nixtest-tailscale-serve": "15/15",
+            "nixtest-git-clone-isolation": "2/2"
+          },
+          "apps": {
+            "nixtest-eval-tailscale-serve": "not run in this reconciliation; app run once on aarch64-darwin"
+          }
+        },
+        "x86_64-darwin": {
+          "status": "blocked",
+          "detail": "checks.x86_64-darwin.nixtest-tailscale-serve and nixtest-git-clone-isolation fail evaluation on the shared nixpkgs 26.11 pin; never built or marked passed."
+        }
+      },
+      "blocked": [
+        {
+          "system": "x86_64-darwin",
+          "blocker": "error: Nixpkgs 26.11 has dropped support for x86_64-darwin.",
+          "source": "shared nixpkgs pin 24fa04fa841017cb27eb4c30b116ab36c6bc399d (26.11.20261202.24fa04f)",
+          "note": "No Intel builder. The x86_64-darwin checks are blocked, not passed."
+        }
+      ],
+      "platformGate": "The 3 foundation pilot rows declare only aarch64-darwin and aarch64-linux. The remaining 14 ported rows declare all three systems, with x86_64-darwin blocked. The 18 retained rows cover the Git clone/LFS runtime suite in the existing git-clone-isolation check.",
+      "auditNotes": "The 12 evaluator-app observations match rows 2 and 4-14 exactly. The check also runs a derived render-exclusion case that supports the normalized pilot row. The three pilot rows occur only in this ledger and are not re-migrated by task 2.4 or another module-area ledger.",
+      "evidenceSummary": "Both checks built on aarch64-darwin and aarch64-linux (15/15 and 2/2). nixtest-eval-tailscale-serve emitted 12 observations, each status 1 with the intended diagnostic.",
+      "identity": {
+        "standalone": {
+          "lockFile": "flakes/home-base/flake.lock",
+          "node": "nixtest",
+          "type": "gitlab",
+          "owner": "TECHNOFAB",
+          "repo": "nixtest",
+          "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+          "dir": "lib",
+          "narHash": "sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g="
+        },
+        "composed": {
+          "lockFile": "flake.lock",
+          "areaInput": "area-home-base",
+          "edge": "area-home-base.inputs.nixtest -> nixtest",
+          "node": "nixtest",
+          "type": "gitlab",
+          "owner": "TECHNOFAB",
+          "repo": "nixtest",
+          "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+          "dir": "lib",
+          "narHash": "sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g="
+        },
+        "match": true,
+        "outPath": {
+          "standalone": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+          "composed": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+          "equal": true
+        }
+      }
+    },
+    "macos-desktop": {
+      "coverage": "flakes/macos-desktop/tests/nixtest/coverage.json",
+      "owner": "macos-desktop",
+      "rows": 20,
+      "states": {
+        "ported": 9,
+        "retained": 6,
+        "out-of-scope": 5,
+        "blocked": 0
+      },
+      "focusedChecks": [
+        "nixtest-hammerspoon-keybindings"
+      ],
+      "evaluatorApps": [
+        "nixtest-eval-hammerspoon-keybindings"
+      ],
+      "declaredSystems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "systemResults": {
+        "aarch64-darwin": {
+          "status": "built",
+          "checks": {
+            "nixtest-hammerspoon-keybindings": "9/9"
+          },
+          "apps": {
+            "nixtest-eval-hammerspoon-keybindings": "exit 0; 6 observations; each status 1 with the named renderer offence"
+          }
+        },
+        "aarch64-linux": {
+          "status": "built",
+          "checks": {
+            "nixtest-hammerspoon-keybindings": "9/9"
+          },
+          "apps": {
+            "nixtest-eval-hammerspoon-keybindings": "not run in this reconciliation; app run once on aarch64-darwin"
+          }
+        },
+        "x86_64-darwin": {
+          "status": "blocked",
+          "detail": "checks.x86_64-darwin.nixtest-hammerspoon-keybindings evaluation fails on the shared nixpkgs 26.11 pin; never built or marked passed."
+        }
+      },
+      "blocked": [
+        {
+          "system": "x86_64-darwin",
+          "blocker": "error: Nixpkgs 26.11 has dropped support for x86_64-darwin.",
+          "source": "shared nixpkgs pin 24fa04fa841017cb27eb4c30b116ab36c6bc399d (26.11.20261202.24fa04f)",
+          "note": "No Intel builder. The x86_64-darwin check is blocked, not passed."
+        }
+      ],
+      "platformGate": "The 9 ported rows and 2 retained luac rows declare all three systems, with x86_64-darwin blocked. The 5 out-of-scope native Nix tests include the portable deskflow renderer plus four aarch64-darwin-gated files; the 4 retained Lua suites are aarch64-darwin-only.",
+      "auditNotes": "The 6 evaluator-app observations match rows 3-8 exactly. The luac -p gate remains in the existing hammerspoon-keybindings check and hammerspoon-deskflow-watchdog-tests remains the retained Lua suite.",
+      "evidenceSummary": "nixtest-hammerspoon-keybindings built 9/9 on aarch64-darwin and aarch64-linux. nixtest-eval-hammerspoon-keybindings emitted 6 observations, each status 1 with the named offence. The retained hammerspoon-keybindings (luac) check and watchdog Lua suite were built on aarch64-darwin.",
+      "identity": {
+        "standalone": {
+          "lockFile": "flakes/macos-desktop/flake.lock",
+          "node": "nixtest",
+          "type": "gitlab",
+          "owner": "TECHNOFAB",
+          "repo": "nixtest",
+          "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+          "dir": "lib",
+          "narHash": "sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g="
+        },
+        "composed": {
+          "lockFile": "flake.lock",
+          "areaInput": "area-macos-desktop",
+          "edge": "area-macos-desktop.inputs.nixtest -> nixtest",
+          "node": "nixtest",
+          "type": "gitlab",
+          "owner": "TECHNOFAB",
+          "repo": "nixtest",
+          "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+          "dir": "lib",
+          "narHash": "sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g="
+        },
+        "match": true,
+        "outPath": {
+          "standalone": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+          "composed": "/nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib",
+          "equal": true
+        }
+      }
+    }
+  },
+  "pilot": {
+    "sourceSpec": "nixtest-foundation",
+    "ledger": "flakes/home-base/tests/nixtest/coverage.json",
+    "rows": [
+      {
+        "index": 0,
+        "baselineFile": "flakes/home-base/tests/tailscale-serve/hm-render.test.js",
+        "baselineTest": "standalone Tailscale Serve module normalizes supported local proxy entries",
+        "state": "ported",
+        "mapping": "home-base/tailscale-serve (nixtest-tailscale-serve)"
+      },
+      {
+        "index": 1,
+        "baselineFile": "flakes/home-base/tests/tailscale-serve/hm-render.test.js",
+        "baselineTest": "standalone Tailscale Serve module exposes dormant option namespace",
+        "state": "ported",
+        "mapping": "home-base/tailscale-serve (nixtest-tailscale-serve)"
+      },
+      {
+        "index": 2,
+        "baselineFile": "flakes/home-base/tests/tailscale-serve/hm-render.test.js",
+        "baselineTest": "standalone Tailscale Serve module rejects unsupported exposure declarations",
+        "variant": "listener port below range",
+        "state": "ported",
+        "mapping": "home-base/tailscale-serve (nixtest-tailscale-serve + nixtest-eval-tailscale-serve)"
+      }
+    ],
+    "duplicateMappings": [],
+    "referenceCount": 1,
+    "note": "The three foundation pilot rows are recorded once in the Home Base ledger and are not re-migrated by task 2.4 or by another module-area ledger. A scan of all flakes/*/tests/nixtest/coverage.json files found these baseline labels only in the Home Base ledger."
+  },
+  "evidence": [
+    {
+      "kind": "check-build",
+      "area": "builders",
+      "system": "aarch64-darwin",
+      "command": "nix build --no-link --print-out-paths 'path:.?dir=flakes/builders#checks.aarch64-darwin.nixtest-builder-roles' 'path:.?dir=flakes/builders#checks.aarch64-darwin.nixtest-lima-vm'",
+      "result": "exit 0; nixtest-builder-roles 5/5; nixtest-lima-vm 19/19"
+    },
+    {
+      "kind": "check-build",
+      "area": "builders",
+      "system": "aarch64-linux",
+      "command": "nix build --no-link --print-out-paths 'path:.?dir=flakes/builders#checks.aarch64-linux.nixtest-builder-roles' 'path:.?dir=flakes/builders#checks.aarch64-linux.nixtest-lima-vm'",
+      "result": "exit 0; nixtest-builder-roles 5/5; nixtest-lima-vm 5/5"
+    },
+    {
+      "kind": "check-build",
+      "area": "fabro",
+      "system": "aarch64-darwin",
+      "command": "nix build --no-link --print-out-paths 'path:.?dir=flakes/fabro#checks.aarch64-darwin.nixtest-fabro-service'",
+      "result": "exit 0; nixtest-fabro-service 14/14"
+    },
+    {
+      "kind": "check-build",
+      "area": "fabro",
+      "system": "aarch64-linux",
+      "command": "nix build --no-link --print-out-paths 'path:.?dir=flakes/fabro#checks.aarch64-linux.nixtest-fabro-service'",
+      "result": "exit 0; nixtest-fabro-service 14/14"
+    },
+    {
+      "kind": "check-build",
+      "area": "fabro-vm",
+      "system": "aarch64-darwin",
+      "command": "nix build --no-link --print-out-paths 'path:.?dir=flakes/fabro-vm#checks.aarch64-darwin.nixtest-sandbox-pin' 'path:.?dir=flakes/fabro-vm#checks.aarch64-darwin.nixtest-sandbox-loader' 'path:.?dir=flakes/fabro-vm#checks.aarch64-darwin.nixtest-sandbox-rules'",
+      "result": "exit 0; nixtest-sandbox-pin 14/14; nixtest-sandbox-loader 26/26; nixtest-sandbox-rules 15/15"
+    },
+    {
+      "kind": "check-build",
+      "area": "fabro-vm",
+      "system": "aarch64-linux",
+      "command": "nix build --no-link --print-out-paths 'path:.?dir=flakes/fabro-vm#checks.aarch64-linux.nixtest-sandbox-pin' 'path:.?dir=flakes/fabro-vm#checks.aarch64-linux.nixtest-sandbox-loader' 'path:.?dir=flakes/fabro-vm#checks.aarch64-linux.nixtest-sandbox-rules'",
+      "result": "exit 0; nixtest-sandbox-pin 14/14; nixtest-sandbox-loader 26/26; nixtest-sandbox-rules 15/15"
+    },
+    {
+      "kind": "check-build",
+      "area": "home-base",
+      "system": "aarch64-darwin",
+      "command": "nix build --no-link --print-out-paths 'path:.?dir=flakes/home-base#checks.aarch64-darwin.nixtest-tailscale-serve' 'path:.?dir=flakes/home-base#checks.aarch64-darwin.nixtest-git-clone-isolation'",
+      "result": "exit 0; nixtest-tailscale-serve 15/15; nixtest-git-clone-isolation 2/2"
+    },
+    {
+      "kind": "check-build",
+      "area": "home-base",
+      "system": "aarch64-linux",
+      "command": "nix build --no-link --print-out-paths 'path:.?dir=flakes/home-base#checks.aarch64-linux.nixtest-tailscale-serve' 'path:.?dir=flakes/home-base#checks.aarch64-linux.nixtest-git-clone-isolation'",
+      "result": "exit 0; nixtest-tailscale-serve 15/15; nixtest-git-clone-isolation 2/2"
+    },
+    {
+      "kind": "check-build",
+      "area": "macos-desktop",
+      "system": "aarch64-darwin",
+      "command": "nix build --no-link --print-out-paths 'path:.?dir=flakes/macos-desktop#checks.aarch64-darwin.nixtest-hammerspoon-keybindings'",
+      "result": "exit 0; nixtest-hammerspoon-keybindings 9/9"
+    },
+    {
+      "kind": "check-build",
+      "area": "macos-desktop",
+      "system": "aarch64-linux",
+      "command": "nix build --no-link --print-out-paths 'path:.?dir=flakes/macos-desktop#checks.aarch64-linux.nixtest-hammerspoon-keybindings'",
+      "result": "exit 0; nixtest-hammerspoon-keybindings 9/9"
+    },
+    {
+      "kind": "app-run",
+      "area": "fabro",
+      "system": "aarch64-darwin",
+      "command": "nix run 'path:.?dir=flakes/fabro#nixtest-eval-fabro-service' -- --output /tmp/nixtest-eval-fabro-service-reconcile.json",
+      "result": "exit 0; observations=1; case 'undeclared keychain secret references fail the eval loudly'; status 1 with the named keychain cross-assertion diagnostic"
+    },
+    {
+      "kind": "app-run",
+      "area": "fabro-vm",
+      "system": "aarch64-darwin",
+      "command": "nix run 'path:.?dir=flakes/fabro-vm#nixtest-eval-sandbox-pin' -- --output /tmp/nixtest-eval-sandbox-pin-reconcile.json",
+      "result": "exit 0; observations=3; cases match the unpinned-node, missing-root-edge, and dangling-root-edge wrapper rejects; each status 1 with the named message"
+    },
+    {
+      "kind": "app-run",
+      "area": "home-base",
+      "system": "aarch64-darwin",
+      "command": "nix run 'path:.?dir=flakes/home-base#nixtest-eval-tailscale-serve' -- --output /tmp/nixtest-eval-tailscale-serve-reconcile.json",
+      "result": "exit 0; observations=12; cases match rows 2 and 4-14; each status 1 with the intended option or assertion diagnostic"
+    },
+    {
+      "kind": "app-run",
+      "area": "macos-desktop",
+      "system": "aarch64-darwin",
+      "command": "nix run 'path:.?dir=flakes/macos-desktop#nixtest-eval-hammerspoon-keybindings' -- --output /tmp/nixtest-eval-hammerspoon-keybindings-reconcile.json",
+      "result": "exit 0; observations=6; cases match the duplicate, zeroAction, twoAction, emptyKey, badMod, and badKey rejects; each status 1 with the named offence"
+    },
+    {
+      "kind": "blocked-lane",
+      "area": "fabro",
+      "system": "x86_64-darwin",
+      "command": "nix eval --raw 'path:.?dir=flakes/fabro#checks.x86_64-darwin.nixtest-fabro-service.drvPath'",
+      "result": "exit 1; error: Nixpkgs 26.11 has dropped support for x86_64-darwin."
+    },
+    {
+      "kind": "blocked-lane",
+      "area": "home-base",
+      "system": "x86_64-darwin",
+      "command": "nix eval --raw 'path:.?dir=flakes/home-base#checks.x86_64-darwin.nixtest-tailscale-serve.drvPath' and 'path:.?dir=flakes/home-base#checks.x86_64-darwin.nixtest-git-clone-isolation.drvPath'",
+      "result": "exit 1; error: Nixpkgs 26.11 has dropped support for x86_64-darwin."
+    },
+    {
+      "kind": "blocked-lane",
+      "area": "macos-desktop",
+      "system": "x86_64-darwin",
+      "command": "nix eval --raw 'path:.?dir=flakes/macos-desktop#checks.x86_64-darwin.nixtest-hammerspoon-keybindings.drvPath'",
+      "result": "exit 1; error: Nixpkgs 26.11 has dropped support for x86_64-darwin."
+    },
+    {
+      "kind": "not-declared-lane",
+      "area": "builders",
+      "system": "x86_64-darwin",
+      "command": "nix eval --raw 'path:.?dir=flakes/builders#checks.x86_64-darwin.nixtest-lima-vm.drvPath'",
+      "result": "exit 1; flake does not provide checks.x86_64-darwin.nixtest-lima-vm (area system list excludes x86_64-darwin)"
+    },
+    {
+      "kind": "not-declared-lane",
+      "area": "fabro-vm",
+      "system": "x86_64-darwin",
+      "command": "nix eval --raw 'path:.?dir=flakes/fabro-vm#checks.x86_64-darwin.nixtest-sandbox-pin.drvPath'",
+      "result": "exit 1; flake does not provide checks.x86_64-darwin.nixtest-sandbox-pin (area system list excludes x86_64-darwin)"
+    },
+    {
+      "kind": "retained-gate",
+      "area": "builders",
+      "disposition": "evaluate-only",
+      "commands": [
+        "nix eval --raw 'path:.?dir=flakes/builders#checks.aarch64-darwin.builder-roles-fixture.drvPath'",
+        "nix eval --raw 'path:.?dir=flakes/builders#checks.aarch64-darwin.lima-vm-fixture.drvPath'"
+      ],
+      "result": "builder-roles-fixture /nix/store/d7xgg4kmrmb5hcjncr1vv8y21km398ay-builder-roles-fixture-aarch64-darwin.drv; lima-vm-fixture /nix/store/81zaiskwysb752f97pknpqby726wip3d-lima-vm-fixture-aarch64-darwin.drv"
+    },
+    {
+      "kind": "retained-gate",
+      "area": "fabro",
+      "disposition": "evaluate-only",
+      "commands": [
+        "nix eval --raw 'path:.?dir=flakes/fabro#checks.aarch64-darwin.fabro-service.drvPath'",
+        "nix eval --raw 'path:.?dir=flakes/fabro#checks.aarch64-darwin.fabro-tailscale-reconcile.drvPath'"
+      ],
+      "result": "fabro-service /nix/store/wgf89a0rqkx9r27p4x15zjj9084kksjb-fabro-service.drv; fabro-tailscale-reconcile /nix/store/m4xc315mcnw3jfdx6ay1fj1mg297dh0y-fabro-tailscale-reconcile.drv"
+    },
+    {
+      "kind": "retained-gate",
+      "area": "fabro-vm",
+      "disposition": "evaluate-only",
+      "commands": [
+        "nix eval --raw 'path:.?dir=flakes/fabro-vm#checks.aarch64-darwin.sandbox-loader-fixture.drvPath'",
+        "nix eval --raw 'path:.?dir=flakes/fabro-vm#checks.aarch64-darwin.sandbox-pin-fixture.drvPath'",
+        "nix eval --raw 'path:.?dir=flakes/fabro-vm#checks.aarch64-darwin.sandbox-rules-fixture.drvPath'"
+      ],
+      "result": "sandbox-loader-fixture /nix/store/ngapl54b5zw0ynq8k0bgqs8fmxhqwkvl-sandbox-loader-fixture.drv; sandbox-pin-fixture /nix/store/l0dymnz4bfrj28zn4pm8fvkq13f8992s-sandbox-pin-fixture.drv; sandbox-rules-fixture /nix/store/j2xsknrybl943mwr7frln6147lpy0yjh-sandbox-rules-fixture.drv"
+    },
+    {
+      "kind": "retained-gate",
+      "area": "home-base",
+      "disposition": "evaluate-only",
+      "commands": [
+        "nix eval --raw 'path:.?dir=flakes/home-base#checks.aarch64-darwin.git-clone-isolation.drvPath'",
+        "nix eval --raw 'path:.?dir=flakes/home-base#checks.aarch64-darwin.git-cache-clone-package.drvPath'"
+      ],
+      "result": "git-clone-isolation /nix/store/iyb605y6lm4myi88gpr09k0a40q25vhf-git-cache-clone.drv; git-cache-clone-package /nix/store/dfx51wwca10nzcb6qdnpwm922amfdwgs-git-cache-clone-package.drv"
+    },
+    {
+      "kind": "retained-gate",
+      "area": "macos-desktop",
+      "disposition": "built",
+      "commands": [
+        "nix eval --raw 'path:.?dir=flakes/macos-desktop#checks.aarch64-darwin.hammerspoon-keybindings.drvPath'",
+        "nix eval --raw 'path:.?dir=flakes/macos-desktop#checks.aarch64-darwin.hammerspoon-deskflow-watchdog-tests.drvPath'",
+        "nix build --no-link --print-out-paths 'path:.?dir=flakes/macos-desktop#checks.aarch64-darwin.hammerspoon-keybindings' 'path:.?dir=flakes/macos-desktop#checks.aarch64-darwin.hammerspoon-deskflow-watchdog-tests'"
+      ],
+      "result": "hammerspoon-keybindings /nix/store/bdhkdicpb3wgj7an59widaihjqwc5x5i-hammerspoon-keybindings (built; includes the luac -p gate); hammerspoon-deskflow-watchdog-tests /nix/store/kxfp6a3alfarx5kh2p6z91sw3gwsyim9-hammerspoon-deskflow-watchdog-tests (built; Lua suite)"
+    },
+    {
+      "kind": "identity-check",
+      "command": "nix eval --raw --impure --expr 'let f=builtins.getFlake (toString ./.); in f.inputs.nixtest.outPath' and 'let f=builtins.getFlake (toString ./.); in f.inputs.area-<area>.inputs.nixtest.outPath' and 'let f=builtins.getFlake (toString ./flakes/<area>); in f.inputs.nixtest.outPath' for builders, fabro, fabro-vm, home-base, and macos-desktop",
+      "result": "Every standalone and composed output path is /nix/store/yr8hsxgicm2kk1wzsanaymz9ijyv9ydc-source/lib; the root area edge is area-<area>.inputs.nixtest -> nixtest and each area lock node equals the root nixtest node (same type, owner, repo, rev, dir=lib, narHash); match=true"
+    },
+    {
+      "kind": "lock-identity-compare",
+      "command": "python3 comparison of flakes/<area>/flake.lock nodes.nixtest.locked against flake.lock nodes.nixtest.locked and root nodes.area-<area>.inputs.nixtest",
+      "result": "All five areas: standalone lock node equals the root nixtest node; area edge resolves to ['nixtest']; dir=lib; narHash=sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g=; rev=c4ab29d7964ac1fabca4960aad12fe8c71242077"
+    },
+    {
+      "kind": "ledger-audit",
+      "command": "python3 scan of flakes/{builders,fabro,fabro-vm,home-base,macos-desktop}/tests/nixtest/coverage.json for row states, ported evidence, check/app case names, and pilot duplicates",
+      "result": "No candidate/unknown states. No ported row without evidence after the Home Base pilot evidence correction. The Home Base pilot baseline labels occur in one ledger only. App-observation cases match the fabro row 12 and fabro-vm rows 48-50 and the Home Base/macOS app rows."
+    },
+    {
+      "kind": "json-validation",
+      "command": "python3 -m json.tool .kiro/specs/nixtest-area-contracts/reconciliation/module-areas.json and python3 -m json.tool for the builders, fabro, fabro-vm, home-base, and macos-desktop coverage ledgers",
+      "result": "All six JSON files parsed successfully."
+    },
+    {
+      "kind": "ci-test",
+      "command": "python3 tests/ci-workflow/ci.test.py",
+      "result": "Ran 64 tests in 15.715s; OK"
+    },
+    {
+      "kind": "layout-test",
+      "command": "python3 tests/flake-layout/flake_scope.test.py",
+      "result": "Ran 56 tests in 0.885s; OK"
+    }
+  ]
+}

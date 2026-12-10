@@ -1,4 +1,5 @@
 {
+  "owner": "home-base",
   "rows": [
     {
       "owner": "home-base",
@@ -10,7 +11,12 @@
       "expectedBehavior": "The database, metrics, rawTcp, and web entries normalize to their declared listeners and local targets, and _renderedCommands emits the sorted serve --bg --yes argv using the configured CLI path without funnel, reset, tailscaled, file:, dir:, or text: arguments.",
       "replacement": {
         "selector": "home-base/tailscale-serve",
+        "check": "nixtest-tailscale-serve",
         "case": "standalone Tailscale Serve module normalizes supported local proxy entries"
+      },
+      "evidence": {
+        "check": "nixtest-tailscale-serve",
+        "result": "foundation pilot row (nixtest-foundation task 1.3); focused check built on aarch64-darwin and aarch64-linux (15/15 case suite)"
       },
       "systems": [
         "aarch64-darwin",
@@ -28,7 +34,12 @@
       "expectedBehavior": "Disabled, disabled-with-declared-entry, and enabled-empty configurations keep the dormant defaults, render no commands, and register no Tailscale activation entries.",
       "replacement": {
         "selector": "home-base/tailscale-serve",
+        "check": "nixtest-tailscale-serve",
         "case": "standalone Tailscale Serve module exposes dormant option namespace"
+      },
+      "evidence": {
+        "check": "nixtest-tailscale-serve",
+        "result": "foundation pilot row (nixtest-foundation task 1.3); focused check built on aarch64-darwin and aarch64-linux (15/15 case suite)"
       },
       "systems": [
         "aarch64-darwin",
@@ -47,10 +58,13 @@
       "expectedBehavior": "Evaluating the fixed listener port below range fixture with home.tailscaleServe.entries.badPort.listen.port = 0 exits nonzero with the option path home.tailscaleServe.entries.badPort.listen.port and the TCP port from 1 through 65535 type diagnostic, while the valid control fixture renders the web https 443 command. Process start, timeout, signal, unexpected success, activation diagnostics, and unrelated Nix/store/daemon failures are rejected.",
       "replacement": {
         "selector": "home-base/tailscale-serve",
+        "check": "nixtest-tailscale-serve",
         "case": "standalone Tailscale Serve module rejects unsupported exposure declarations (listener port below range)",
         "evaluatorApp": "nixtest-eval-tailscale-serve"
       },
       "evidence": {
+        "check": "nixtest-tailscale-serve",
+        "checkResult": "focused check built on aarch64-darwin and aarch64-linux (15/15 case suite)",
         "app": "nixtest-eval-tailscale-serve",
         "result": "status 1 with required option diagnostic; valid control passed",
         "routing": "Home Base area lane step 'Run the Home Base evaluator app' (nixtest-foundation task 3)"
