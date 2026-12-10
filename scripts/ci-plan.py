@@ -26,6 +26,7 @@ ZERO_SHA = "0" * 40
 LANES = ("root", "excluded", "lima-config", "fly-shell")
 ROOT_SYSTEMS = ("aarch64-darwin", "aarch64-linux")
 DEFAULT_ROOT_SYSTEM = "aarch64-darwin"
+LOCKFILE_OUTPUTS = {"npm": "npmDeps", "go": "goModules"}
 
 
 def root_system(entry):
@@ -44,6 +45,191 @@ def matches(path, pattern):
         prefix = pattern[:-3]
         return path == prefix or path.startswith(prefix + "/")
     return False
+
+
+def validate_lockfile_inventory(inventory):
+    failures = []
+    if not isinstance(inventory, dict):
+        return ["lockfile hash inventory is not an object"]
+    if inventory.get("schemaVersion") != SCHEMA_VERSION:
+        failures.append("lockfile hash inventory schemaVersion must be %d"
+                        % SCHEMA_VERSION)
+    entries = inventory.get("entries")
+    if not isinstance(entries, list) or not entries:
+        failures.append("lockfile hash inventory entries must be a nonempty list")
+        return failures
+    seen_ids, seen_paths = set(), set()
+    for entry in entries:
+        if not isinstance(entry, dict):
+            failures.append("lockfile hash inventory entry is not an object")
+            continue
+        package_id = entry.get("id")
+        if not isinstance(package_id, str) or not re.fullmatch(
+                r"[a-z0-9][a-z0-9-]*", package_id):
+            failures.append("lockfile hash entry has invalid id %r" % (package_id,))
+            continue
+        if package_id in seen_ids:
+            failures.append("lockfile hash entry id '%s' is duplicated" % package_id)
+        seen_ids.add(package_id)
+        kind = entry.get("kind")
+        output = entry.get("output")
+        if kind not in LOCKFILE_OUTPUTS:
+            failures.append("lockfile hash entry '%s' has invalid kind %r"
+                            % (package_id, kind))
+        elif output != LOCKFILE_OUTPUTS[kind]:
+            failures.append("lockfile hash entry '%s' must use output %r for %s"
+                            % (package_id, LOCKFILE_OUTPUTS[kind], kind))
+        for key in ("package", "flake", "hashFile", "hashField"):
+            value = entry.get(key)
+            if not isinstance(value, str) or not value:
+                failures.append("lockfile hash entry '%s' has no %s"
+                                % (package_id, key))
+        for key in ("flake", "hashFile"):
+            value = entry.get(key)
+            if isinstance(value, str) and (
+                    not value.startswith("flakes/")
+                    or ".." in pathlib.PurePosixPath(value).parts):
+                failures.append("lockfile hash entry '%s' has invalid %s %r"
+                                % (package_id, key, value))
+        hash_field = entry.get("hashField")
+        if isinstance(hash_field, str) and not re.fullmatch(
+                r"[A-Za-z_][A-Za-z0-9_]*", hash_field):
+            failures.append("lockfile hash entry '%s' has invalid hashField %r"
+                            % (package_id, hash_field))
+        paths = entry.get("paths")
+        if not isinstance(paths, list) or not paths or any(
+                not isinstance(path, str) or not path for path in paths):
+            failures.append("lockfile hash entry '%s' must list watched paths"
+                            % package_id)
+            continue
+        for path in paths:
+            if path in seen_paths:
+                failures.append("watched path '%s' is registered more than once" % path)
+            seen_paths.add(path)
+    return failures
+
+
+def select_lockfile_packages(entries, paths, verify_all=False):
+    selected = {}
+    for entry in entries:
+        if verify_all:
+            selected[entry["id"]] = []
+            continue
+        matched = sorted({path for path in paths
+                          if any(matches(path, pattern) for pattern in entry["paths"])})
+        if matched:
+            selected[entry["id"]] = matched
+    return selected
+
+
+def lockfile_plan(event, paths, paths_error, entries):
+    if event not in ("pull_request", "push"):
+        return {}, None
+    if paths_error:
+        return select_lockfile_packages(entries, [], verify_all=True), paths_error
+    return select_lockfile_packages(entries, paths or []), None
+
+
+def nix_string(value):
+    return json.dumps(value)
+
+
+def nix_dependency_expression(entry, root, run_id, system):
+    flake = "path:%s?dir=%s" % (root, entry["flake"])
+    suffix = "-lockfile-hash-%s" % run_id
+    return (
+        "let\n"
+        "  flake = builtins.getFlake %s;\n"
+        "  packages = builtins.getAttr %s flake.packages;\n"
+        "  package = builtins.getAttr %s packages;\n"
+        "  dependency = builtins.getAttr %s package;\n"
+        "in dependency.overrideAttrs (old: { name = old.name + %s; })\n"
+    ) % (
+        nix_string(flake),
+        nix_string(system),
+        nix_string(entry["package"]),
+        nix_string(entry["output"]),
+        nix_string(suffix),
+    )
+
+
+def verify_lockfile_hashes(args):
+    root = pathlib.Path(args.root).resolve()
+    inventory_path = pathlib.Path(args.inventory)
+    if not inventory_path.is_absolute():
+        inventory_path = root / inventory_path
+    try:
+        inventory = load_json(inventory_path)
+    except (OSError, ValueError) as error:
+        print("ci-plan verify-lockfile-hashes: inventory is unreadable: %s" % error,
+              file=sys.stderr)
+        return 1
+    failures = validate_lockfile_inventory(inventory)
+    entries = {entry["id"]: entry for entry in inventory.get("entries", [])
+               if isinstance(entry, dict) and isinstance(entry.get("id"), str)}
+    try:
+        packages = json.loads(args.packages)
+    except (TypeError, ValueError):
+        failures.append("--packages is not valid JSON")
+        packages = []
+    if not isinstance(packages, list) or any(
+            not isinstance(package, str) or not package for package in packages):
+        failures.append("--packages must be a JSON list of package IDs")
+        packages = []
+    elif len(set(packages)) != len(packages):
+        failures.append("--packages contains duplicate package IDs")
+    try:
+        triggers = json.loads(args.triggers)
+    except (TypeError, ValueError):
+        failures.append("--triggers is not valid JSON")
+        triggers = {}
+    if not isinstance(triggers, dict) or any(
+            not isinstance(package, str) or not isinstance(paths, list)
+            or any(not isinstance(path, str) or not path for path in paths)
+            for package, paths in triggers.items()):
+        failures.append("--triggers must be a JSON object of package IDs to paths")
+        triggers = {}
+    elif set(triggers) != set(packages):
+        failures.append("--triggers must name exactly the selected package IDs")
+    unknown = sorted(set(packages) - set(entries))
+    if unknown:
+        failures.append("unknown package IDs: %s" % ", ".join(unknown))
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", args.run_id):
+        failures.append("--run-id is not a safe name component: %r" % args.run_id)
+    if failures:
+        for failure in failures:
+            print("ci-plan verify-lockfile-hashes: %s" % failure, file=sys.stderr)
+        return 1
+    if not packages:
+        print("ci-plan verify-lockfile-hashes: no packages selected")
+        return 0
+    for package_id in packages:
+        entry = entries[package_id]
+        matched = triggers.get(package_id) or []
+        trigger = ", ".join(matched) if matched else (
+            "every mapped package (the pull request diff was unavailable)")
+        print("::group::%s" % package_id, flush=True)
+        print("triggering path: %s" % trigger)
+        print("owning Nix file: %s (%s)" % (entry["hashFile"], entry["hashField"]))
+        print("dependency output: %s#%s" % (entry["flake"], entry["output"]), flush=True)
+        command = [
+            args.nix, "build", "--no-link", "-L", "--no-update-lock-file",
+            "--impure", "--expr",
+            nix_dependency_expression(entry, root, args.run_id, args.system),
+        ]
+        result = subprocess.run(command, cwd=root)
+        if result.returncode != 0:
+            failures.append(
+                "%s: %s in %s did not match the rebuilt %s for %s"
+                % (package_id, entry["hashField"], entry["hashFile"],
+                   entry["output"], trigger))
+        print("::endgroup::")
+    if failures:
+        for failure in failures:
+            print("::error::ci-plan verify-lockfile-hashes: %s" % failure)
+        return 1
+    print("ci-plan verify-lockfile-hashes: verified %d package(s)" % len(packages))
+    return 0
 
 
 def area_ids(repo):
@@ -330,8 +516,8 @@ def kiro_only(paths):
 
 def event_mode(repo, event, action, paths, paths_error, stack_position, stack_size,
                stack_present, inventory):
-    if event in ("schedule", "pull_request_target"):
-        return "off", "%s does not plan Nix work" % event
+    if event == "schedule":
+        return "off", "schedule does not plan Nix work"
     if event == "push":
         if paths_error:
             return "full", paths_error
@@ -384,6 +570,12 @@ def plan_payload(mode, reason, paths):
 def dispatch(args):
     inventory = load_json(args.root_checks)
     failures = validate_inventory(inventory, args.system)
+    try:
+        lockfile_inventory = load_json(args.lockfile_hashes)
+    except (OSError, ValueError) as error:
+        failures.append("lockfile hash inventory is unreadable: %s" % error)
+        lockfile_inventory = {"entries": []}
+    failures.extend(validate_lockfile_inventory(lockfile_inventory))
     if failures:
         for failure in failures:
             print("ci-plan dispatch: %s" % failure, file=sys.stderr)
@@ -399,6 +591,10 @@ def dispatch(args):
     mode, reason = event_mode(args.repo, event, action, paths or [], paths_error,
                               args.stack_position, args.stack_size,
                               args.stack_present, inventory)
+    # Select hash-backed packages from the full changed-path list before the
+    # plan payload can replace an oversized list with a full-suite marker.
+    lockfile_selection, _ = lockfile_plan(
+        event, paths or [], paths_error, lockfile_inventory["entries"])
     payload = plan_payload(mode, reason, paths or [])
     mode, reason = payload["mode"], payload["reason"]
 
@@ -412,14 +608,12 @@ def dispatch(args):
     codeql = non_nix
     prek = pr_default or event == "push"
     gitleaks = non_nix
-    auto_merge = event == "pull_request_target" and args.pr_author == "dependabot[bot]"
     codeql = codeql or event == "schedule"
 
     values = {
         "commit-count": str(commit_count).lower(),
         "size": str(size).lower(),
         "codeql": str(codeql).lower(),
-        "auto-merge": str(auto_merge).lower(),
         "prek": str(prek).lower(),
         "gitleaks": str(gitleaks).lower(),
         "flake-check": str(nix).lower(),
@@ -427,6 +621,10 @@ def dispatch(args):
         "area": str(nix).lower(),
         "nix-mode": mode,
         "nix-reason": reason.replace("\\", "\\\\").replace("\r", "\\r").replace("\n", "\\n"),
+        "lockfile-hashes": json.dumps(sorted(lockfile_selection),
+                                      separators=(",", ":")),
+        "lockfile-hashes-triggers": json.dumps(lockfile_selection, sort_keys=True,
+                                               separators=(",", ":")),
         "plan": json.dumps(payload, sort_keys=True, separators=(",", ":")),
     }
     if args.github_output:
@@ -750,6 +948,8 @@ def main(argv=None):
     dispatch_parser = commands.add_parser("dispatch", help="collect changed paths and select a mode")
     dispatch_parser.add_argument("--repo", default=".")
     dispatch_parser.add_argument("--root-checks", default=".github/ci-root-checks.json")
+    dispatch_parser.add_argument("--lockfile-hashes",
+                                 default=".github/ci-lockfile-hashes.json")
     dispatch_parser.add_argument("--event", default=os.environ.get("EVENT_NAME", ""))
     dispatch_parser.add_argument("--action", default=os.environ.get("ACTION", ""))
     dispatch_parser.add_argument("--labels", default=os.environ.get("LABELS", ""))
@@ -778,11 +978,26 @@ def main(argv=None):
     inventory_parser.add_argument("--live", required=True)
     inventory_parser.add_argument("--system", default="aarch64-darwin")
 
+    verify_parser = commands.add_parser(
+        "verify-lockfile-hashes",
+        help="rebuild dependency outputs so Nix checks the declared hashes")
+    verify_parser.add_argument("--root", default=".")
+    verify_parser.add_argument("--inventory", default=".github/ci-lockfile-hashes.json")
+    verify_parser.add_argument("--packages", required=True,
+                               help="JSON list of package IDs from dispatch")
+    verify_parser.add_argument("--triggers", default="{}",
+                               help="JSON object mapping IDs to changed paths")
+    verify_parser.add_argument("--run-id", default="local")
+    verify_parser.add_argument("--system", default="aarch64-darwin")
+    verify_parser.add_argument("--nix", default="nix")
+
     args = parser.parse_args(argv)
     if args.command == "dispatch":
         return dispatch(args)
     if args.command == "plan":
         return plan(args)
+    if args.command == "verify-lockfile-hashes":
+        return verify_lockfile_hashes(args)
     return check_inventory(args)
 
 

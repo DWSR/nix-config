@@ -89,6 +89,7 @@
             github-mcp-server
             grep-app-mcp
             mcpproxy-go
+            mcpproxy-purge-tool-calls
             ;
         }
         // nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") {

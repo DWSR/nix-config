@@ -3,7 +3,6 @@ name: ci
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
-  pull_request_target:
   push:
     branches: [main]
   schedule:
@@ -28,7 +27,6 @@ jobs:
       commit-count: ${{ steps.plan.outputs.commit-count }}
       size: ${{ steps.plan.outputs.size }}
       codeql: ${{ steps.plan.outputs.codeql }}
-      auto-merge: ${{ steps.plan.outputs.auto-merge }}
       prek: ${{ steps.plan.outputs.prek }}
       gitleaks: ${{ steps.plan.outputs.gitleaks }}
       flake-check: ${{ steps.plan.outputs.flake-check }}
@@ -36,6 +34,8 @@ jobs:
       area: ${{ steps.plan.outputs.area }}
       nix-mode: ${{ steps.plan.outputs.nix-mode }}
       nix-reason: ${{ steps.plan.outputs.nix-reason }}
+      lockfile-hashes: ${{ steps.plan.outputs.lockfile-hashes }}
+      lockfile-hashes-triggers: ${{ steps.plan.outputs.lockfile-hashes-triggers }}
       plan: ${{ steps.plan.outputs.plan }}
     steps:
       - name: Check out repository
@@ -155,32 +155,6 @@ jobs:
         uses: github/codeql-action/analyze@v4.39.5
         with:
           category: /language:${{ matrix.language }}
-
-  auto-merge:
-    name: Enable auto-merge
-    needs: dispatch
-    if: needs.dispatch.outputs.auto-merge == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-
-    permissions:
-      contents: write
-      pull-requests: write
-
-    steps:
-      - name: Fetch Dependabot metadata
-        id: metadata
-        uses: dependabot/fetch-metadata@v3.1.0
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          skip-verification: true
-
-      - name: Enable auto-merge for non-major updates
-        if: steps.metadata.outputs.update-type != 'version-update:semver-major'
-        env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh pr merge --auto --rebase "$PR_URL"
 
   prek:
     name: prek run --all-files
@@ -955,6 +929,41 @@ jobs:
             python3 tests/fly-app/deploy-credentials.test.py
           '
 
+  # The tested merge commit is built on a native Apple Silicon runner so the
+  # Darwin-only gh-stack-mcp package is supported. Each fixed-output dependency
+  # derivation gets a fresh per-run name, which changes its store path and
+  # forces Nix to run the fetcher instead of reusing a stale output.
+  lockfile-hashes:
+    name: Verify lockfile hashes
+    needs: dispatch
+    if: needs.dispatch.outputs.lockfile-hashes != '[]'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out the tested merge commit
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31.11.5
+
+      - name: Verify dependency hashes
+        env:
+          PACKAGE_IDS: ${{ needs.dispatch.outputs.lockfile-hashes }}
+          TRIGGERS: ${{ needs.dispatch.outputs.lockfile-hashes-triggers }}
+        run: |
+          set -euo pipefail
+          python3 scripts/ci-plan.py verify-lockfile-hashes \
+            --root . \
+            --packages "$PACKAGE_IDS" \
+            --triggers "$TRIGGERS" \
+            --run-id "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
   # Single required status. A planned job that failed, was cancelled, or was
   # skipped fails here, so an unavailable shard cannot leave a green run.
   result:
@@ -974,6 +983,7 @@ jobs:
       - scope-matrix
       - area-checks
       - fly-shell
+      - lockfile-hashes
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1062,6 +1072,52 @@ jobs:
           elif mode != "off":
               failures.append("dispatch nix-mode is invalid: %r" % mode)
 
+          lockfile_ids = []
+          lockfile_planned = False
+          lockfile_output = outputs.get("lockfile-hashes")
+          trigger_output = outputs.get("lockfile-hashes-triggers")
+          if lockfile_output is None:
+              failures.append("dispatch output 'lockfile-hashes' is missing")
+          else:
+              try:
+                  parsed_lockfile = json.loads(lockfile_output)
+              except (TypeError, ValueError):
+                  failures.append(
+                      "dispatch output 'lockfile-hashes' is not valid JSON")
+              else:
+                  if (not isinstance(parsed_lockfile, list)
+                          or any(not isinstance(item, str) or not item
+                                 for item in parsed_lockfile)):
+                      failures.append(
+                          "dispatch output 'lockfile-hashes' is not a list of package IDs")
+                  elif len(set(parsed_lockfile)) != len(parsed_lockfile):
+                      failures.append(
+                          "dispatch output 'lockfile-hashes' contains duplicate package IDs")
+                  else:
+                      lockfile_ids = parsed_lockfile
+                      lockfile_planned = bool(lockfile_ids)
+          if trigger_output is None:
+              failures.append(
+                  "dispatch output 'lockfile-hashes-triggers' is missing")
+          else:
+              try:
+                  triggers = json.loads(trigger_output)
+              except (TypeError, ValueError):
+                  failures.append(
+                      "dispatch output 'lockfile-hashes-triggers' is not valid JSON")
+              else:
+                  if (not isinstance(triggers, dict)
+                          or any(not isinstance(key, str)
+                                 or not isinstance(paths, list)
+                                 or any(not isinstance(path, str) or not path
+                                        for path in paths)
+                                 for key, paths in triggers.items())):
+                      failures.append(
+                          "dispatch output 'lockfile-hashes-triggers' is not a package-to-paths object")
+                  elif set(triggers) != set(lockfile_ids):
+                      failures.append(
+                          "dispatch output 'lockfile-hashes-triggers' does not match the package plan")
+
           required = {
               "commit-count": flag(outputs.get("commit-count")),
               "size": flag(outputs.get("size")),
@@ -1074,6 +1130,7 @@ jobs:
               "lima-config": lima_planned,
               "area-checks": area_planned,
               "fly-shell": fly_planned,
+              "lockfile-hashes": lockfile_planned,
           }
           for job, planned in required.items():
               entry = needs.get(job)

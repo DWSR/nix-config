@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "id": "gh-stack-mcp",
+      "kind": "go",
+      "package": "gh-stack-mcp",
+      "output": "goModules",
+      "flake": "flakes/mcp",
+      "hashFile": "flakes/mcp/pkgs/mcp-servers.nix",
+      "hashField": "vendorHash",
+      "paths": [
+        "flakes/mcp/pkgs/gh-stack-mcp/go.mod",
+        "flakes/mcp/pkgs/gh-stack-mcp/go.sum"
+      ]
+    },
+    {
+      "id": "mcpproxy-purge-tool-calls",
+      "kind": "go",
+      "package": "mcpproxy-purge-tool-calls",
+      "output": "goModules",
+      "flake": "flakes/mcp",
+      "hashFile": "flakes/mcp/pkgs/mcp-servers.nix",
+      "hashField": "vendorHash",
+      "paths": [
+        "flakes/mcp/scripts/mcpproxy-purge-tool-calls/go.mod",
+        "flakes/mcp/scripts/mcpproxy-purge-tool-calls/go.sum"
+      ]
+    },
+    {
+      "id": "pi-lens",
+      "kind": "npm",
+      "package": "pi-lens",
+      "output": "npmDeps",
+      "flake": "flakes/pi",
+      "hashFile": "flakes/pi/pkgs/pi-lens.nix",
+      "hashField": "npmDepsHash",
+      "paths": [
+        "flakes/pi/pkgs/pi-lens/package-lock.json"
+      ]
+    },
+    {
+      "id": "pi-mcpproxy-go",
+      "kind": "npm",
+      "package": "pi-mcpproxy-go",
+      "output": "npmDeps",
+      "flake": "flakes/pi",
+      "hashFile": "flakes/pi/pkgs/pi-mcpproxy-go.nix",
+      "hashField": "npmDepsHash",
+      "paths": [
+        "flakes/pi/extensions/pi-mcpproxy-go/package-lock.json"
+      ]
+    },
+    {
+      "id": "rpiv-ask-user-question",
+      "kind": "npm",
+      "package": "rpiv-ask-user-question",
+      "output": "npmDeps",
+      "flake": "flakes/pi",
+      "hashFile": "flakes/pi/pkgs/rpiv-ask-user-question.nix",
+      "hashField": "npmDepsHash",
+      "paths": [
+        "flakes/pi/pkgs/rpiv-ask-user-question/package-lock.json"
+      ]
+    },
+    {
+      "id": "rpiv-todo",
+      "kind": "npm",
+      "package": "rpiv-todo",
+      "output": "npmDeps",
+      "flake": "flakes/pi",
+      "hashFile": "flakes/pi/pkgs/rpiv-todo.nix",
+      "hashField": "npmDepsHash",
+      "paths": [
+        "flakes/pi/pkgs/rpiv-todo/package-lock.json"
+      ]
+    }
+  ]
+}

@@ -115,7 +115,7 @@ been filtered out.
 | Stack entry at position 3 or later, before the tip | off |
 | Tip of a stack with at least four entries | full |
 | Push to `main` | full, or off when the nonempty push diff is only `.kiro/` |
-| Weekly schedule / `pull_request_target` | off |
+| Weekly schedule | off |
 
 Labeled and unlabeled PR reruns keep the same coverage as other PR runs. The
 `Override: PR Size Check` label changes only the size gate. Stack position and
@@ -153,10 +153,58 @@ have root selectors for only one target. `Required result` rejects a failed,
 skipped, cancelled, missing, or incomplete planned job; a skipped job is
 accepted only when the plan explicitly omitted it.
 
+The Dependabot auto-merge job lives in `.github/workflows/auto-merge.yml`. It
+never checks out pull request code, so it cannot publish a competing
+`Required result` for the same head.
+
 The inventory's `linuxIgnored` map names Linux outputs that are covered
 elsewhere or outside the current build gate, such as the `fly-app-*` checks
 built by `fly-shell` and `litellm-db-init` and `postgres-scratch`. Those names
 are validated as live on Linux but are not scheduled by the Linux root job.
+
+### Dependency hash verification
+
+Some packages fetch a dependency closure through one fixed-output derivation
+with a single declared aggregate hash: `npmDepsHash` for `buildNpmPackage` and
+`vendorHash` for `buildGoModule`. A lockfile edit that leaves that hash stale
+can still evaluate because Nix reuses an existing store path. Pull requests
+#837 (npm lock update without a new `npmDepsHash`) and #751 (Go dependency
+update without a new `vendorHash`) both merged that way and needed repairs.
+
+`.github/ci-lockfile-hashes.json` is the reviewed mapping. Each entry names the
+watched lockfile paths, the owning package, the area flake, the dependency
+output (`npmDeps` or `goModules`), and the Nix file and field that hold the
+hash. `scripts/ci-plan.py dispatch` selects entries from the complete changed
+path list before the plan payload is bounded and publishes
+`lockfile-hashes` and `lockfile-hashes-triggers` independently of `nix-mode`,
+labels, or the pull request author. An uncomputable diff selects every mapped
+package; an empty selection skips the job.
+
+The `lockfile-hashes` job runs on `macos-latest` for native `aarch64-darwin`,
+checks out the tested merge commit with read-only permissions, and rebuilds
+only the dependency output. The build expression overrides the fixed-output
+derivation's `name` with a per-run suffix so Nix cannot reuse an existing store
+path; the builder, inputs, and declared hash are unchanged. A mismatch fails
+the job, and `Required result` reports the triggering path, the owning Nix file
+and field, and Nix's expected and obtained hash.
+
+To refresh a hash after an intentional lockfile change:
+
+1. Run the verifier for the affected package and keep the failing output:
+   `python3 scripts/ci-plan.py verify-lockfile-hashes --packages '["pi-lens"]'
+   --triggers '{"pi-lens":["flakes/pi/pkgs/pi-lens/package-lock.json"]}'
+   --run-id manual`.
+2. Copy the `got: sha256-...` value from Nix's fixed-output mismatch into the
+   mapped `hashFile` and `hashField`.
+3. Repeat the verifier until it succeeds. A `go.sum` edit that leaves the
+   vendor closure unchanged keeps the same hash and passes without an update.
+
+Not every lockfile has a separate aggregate hash. Root and area `flake.lock`
+files already carry input `narHash` values and remain covered by the existing
+flake pin checks. Packages built with `importNpmLock` and the registry-only
+`cargoLock.lockFile` consumers in this repository have no separate aggregate
+hash to refresh. A new hash-backed lockfile must be registered in
+`.github/ci-lockfile-hashes.json` in the same pull request that introduces it.
 
 The root inventory is the source of truth for both scoped and full plans.
 `flake-check` builds its Darwin selector list on macOS, and
