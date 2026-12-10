@@ -53,13 +53,20 @@ let
       catalog.logicalIds == [
         "beam-free"
         "big-pickle"
+        "deepseek-v4-pro"
         "deepseek-v4.1-flash"
+        "glm-5.3"
         "glm-5.3-flash"
+        "glm-5.4"
         "gpt-6-astra"
         "gpt-6-luna"
         "gpt-6-luna-decisions"
         "gpt-6-luna-none"
         "gpt-6.1-sol"
+        "gpt-6.2-astra"
+        "gpt-6.2-sol"
+        "kimi-k3"
+        "kimi-k3.1-pro"
         "longcat-2.0"
         "omen-alpha"
       ];
@@ -67,16 +74,21 @@ let
     clientLogicalIds =
       catalog.clientLogicalIds == builtins.filter (id: id != "gpt-6-luna-decisions") catalog.logicalIds;
 
-    modelListSize = builtins.length catalog.modelList == 12;
+    modelListSize = builtins.length catalog.modelList == 19;
     maxGroupSize = catalog.maxGroupSize == 2;
 
     forwardClientHeaders =
       catalog.forwardClientHeaders == [
         "beam-free"
         "big-pickle"
+        "deepseek-v4-pro"
         "deepseek-v4.1-flash"
+        "glm-5.3"
         "glm-5.3-flash"
+        "glm-5.4"
         "gpt-6-luna"
+        "kimi-k3"
+        "kimi-k3.1-pro"
         "longcat-2.0"
         "omen-alpha"
       ];
