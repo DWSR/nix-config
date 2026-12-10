@@ -286,6 +286,21 @@ in
         inherit (inputs) nixtest;
       };
 
+      rootMacBuilderIntegration = import ../checks/integration/root-mac-builder.nix {
+        inherit pkgs;
+        inherit (inputs) nixtest;
+      };
+
+      rootFabroDarwinIntegration = import ../checks/integration/root-fabro-darwin.nix {
+        inherit pkgs;
+        inherit (inputs) nixtest;
+      };
+
+      rootLimaIntegration = import ../checks/integration/root-lima.nix {
+        inherit pkgs;
+        inherit (inputs) nixtest;
+      };
+
       limaIntegration = import ../checks/integration/lima.nix {
         inherit pkgs;
       };
@@ -1198,6 +1213,66 @@ in
               ];
             }).config;
           src = ../.;
+        };
+
+      # Focused root Nixtest Mac-builder contract (spec
+      # nixtest-root-contracts, task 2.2). It reads the actual mac-builder
+      # host and the actual personal Home Manager projection; the cache
+      # negative fixtures extend the same host instead of a synthetic one.
+      nixtest-root-mac-builder =
+        let
+          builderHost = self.darwinConfigurations.mac-builder;
+          personalHost = self.darwinConfigurations."Brandons-MacBook-Pro";
+        in
+        rootMacBuilderIntegration {
+          builder = builderHost.config;
+          withBuilderFixture =
+            module:
+            (builderHost.extendModules {
+              modules = [ module ];
+            }).config;
+          personal = personalHost.config.home-manager.users.brandonmcnama;
+          src = ../.;
+        };
+
+      # Focused root Nixtest Fabro Darwin contract (spec
+      # nixtest-root-contracts, task 2.2). The guest and builder subjects are
+      # the actual host configurations; the disabled-dispatch fixture extends
+      # the real guest.
+      nixtest-root-fabro-darwin =
+        let
+          guestHost = self.nixosConfigurations.fabro-vm;
+          builderHost = self.darwinConfigurations.mac-builder;
+        in
+        rootFabroDarwinIntegration {
+          guest = guestHost.config;
+          withGuestFixture =
+            module:
+            (guestHost.extendModules {
+              modules = [ module ];
+            }).config;
+          builder = builderHost.config;
+          tailscaleDefaultPackage = builderHost.pkgs.tailscale;
+          macBuilderDeploy = self.apps.aarch64-darwin.mac-builder-deploy.program;
+          macBuilderReadiness = self.apps.aarch64-darwin.mac-builder-readiness.program;
+          src = ../.;
+        };
+
+      # Focused root Nixtest Lima contract (spec nixtest-root-contracts, task
+      # 2.2). The personal subject is the actual Home Manager configuration;
+      # the disabled/enabled Mac-guest fixtures use the locked home-manager
+      # and nixpkgs inputs plus the real lima-mac-guest module.
+      nixtest-root-lima =
+        let
+          personalHost = self.darwinConfigurations."Brandons-MacBook-Pro";
+        in
+        rootLimaIntegration {
+          personal = personalHost.config.home-manager.users.brandonmcnama;
+          homeManager = inputs.home-manager;
+          nixpkgs = inputs.nixpkgs;
+          unstableOverlay = outputs.overlays.unstable-packages;
+          macGuestModule = ../flakes/builders/modules/lima-mac-guest.nix;
+          guestSystem = "aarch64-darwin";
         };
 
       fabro-darwin-builds =

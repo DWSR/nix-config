@@ -714,9 +714,9 @@ class InventoryCrossCheckTests(unittest.TestCase):
             else:
                 self.assertTrue(entry["reason"], name)
                 self.assertTrue(pattern.match(name), name)
-        self.assertEqual(len(root), 67)
+        self.assertEqual(len(root), 70)
         self.assertEqual(sum(1 for system in root.values()
-                             if system == "aarch64-darwin"), 59)
+                             if system == "aarch64-darwin"), 62)
         self.assertEqual(sum(1 for system in root.values()
                              if system == "aarch64-linux"), 8)
         self.assertIn("dependency-cooldown", root)
@@ -729,6 +729,13 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertIn("nixvim-config", root)
         self.assertIn("nixtest-root-linux-builder", root)
         self.assertEqual(root["nixtest-root-linux-builder"], "aarch64-darwin")
+        for name in (
+            "nixtest-root-mac-builder",
+            "nixtest-root-fabro-darwin",
+            "nixtest-root-lima",
+        ):
+            with self.subTest(check=name):
+                self.assertEqual(root[name], "aarch64-darwin")
         self.assertIn("sops-single-file-per-config", root)
         self.assertIn("sops-store-closure", root)
         self.assertNotIn("lima-vm-config-validate", root)
@@ -1989,7 +1996,7 @@ class PlanTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(plan["rowCount"], 20, path)
             self.assertEqual(plan["rootMode"], "full", path)
-            self.assertEqual(len(plan["rootSelectors"]), 59, path)
+            self.assertEqual(len(plan["rootSelectors"]), 62, path)
             self.assertEqual(len(plan["rootSelectorsLinux"]), 8, path)
             self.assertTrue(plan["limaConfig"])
             self.assertTrue(plan["flyShell"])

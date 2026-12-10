@@ -21,7 +21,7 @@ Each family task adds its separate case module and coverage row, registers its f
   - _Boundary: Root Linux builder case and output_
   - _Depends: 1_
 
-- [ ] 2.2 Migrate Mac builder, Fabro Darwin, and Lima root projections
+- [x] 2.2 Migrate Mac builder, Fabro Darwin, and Lima root projections
   - Map and port actual root host projections and generated artifacts for these distinct hosts.
   - Preserve each baseline subject and its system-specific applicability; keep runtime build/service checks separate.
   - **Observable completion:** each focused selector checks its own root subject and retains the original platform classification.
