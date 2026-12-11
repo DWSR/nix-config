@@ -401,6 +401,13 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Rex terminal multiplexer: the vendor's flake packs the published release
+    # binary and exports `homeManagerModules.default` (imported by the personal
+    # host's Home Manager profile). The channel URL serves the newest stable
+    # release, `flake.lock` records that release's immutable tarball URL, and
+    # `nix flake update rex` moves to the next one. The download is public.
+    rex.url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
+
     # The nix-darwin module also manages feature policy and performs model
     # cleanup during activation. Keep the CLI package available system-wide;
     # configure Apple Intelligence policy manually with `pared wizard`.
