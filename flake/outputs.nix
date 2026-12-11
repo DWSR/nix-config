@@ -379,6 +379,11 @@ in
         inherit (inputs) nixtest;
       };
 
+      rootAstGrepIntegration = import ../checks/integration/root-ast-grep.nix {
+        inherit pkgs;
+        inherit (inputs) nixtest;
+      };
+
       limaIntegration = import ../checks/integration/lima.nix {
         inherit pkgs;
       };
@@ -2323,6 +2328,24 @@ in
             in
             rootGrepAppIntegration {
               personal = personalHost.config.home-manager.users.brandonmcnama;
+            };
+        };
+        # Focused root Nixtest ast-grep package contract (spec
+        # nixtest-root-contracts, task 2.15). The subjects are the actual
+        # personal Home Manager configuration, the actual root package
+        # selection, and the actual composition source for the legacy
+        # ast-grep-mcp check. Built executable output and the `--help` smoke
+        # path stay in the legacy ast-grep-mcp runtime suite. The selector is
+        # published wherever the legacy ast-grep-mcp check is available.
+        ast-grep-root-nixtest = {
+          nixtest-root-ast-grep =
+            let
+              personalHost = self.darwinConfigurations."Brandons-MacBook-Pro";
+            in
+            rootAstGrepIntegration {
+              personal = personalHost.config.home-manager.users.brandonmcnama;
+              astGrepPackage = pkgs.ast-grep-mcp;
+              src = ../.;
             };
         };
         # Git isolation moved to the home-base area (spec
