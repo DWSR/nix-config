@@ -404,6 +404,25 @@
       },
       "parent": []
     },
+    "area-rex": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "rex": [
+          "rex"
+        ]
+      },
+      "locked": {
+        "path": "./flakes/rex",
+        "type": "path"
+      },
+      "original": {
+        "path": "./flakes/rex",
+        "type": "path"
+      },
+      "parent": []
+    },
     "area-sdd": {
       "inputs": {
         "nixpkgs": [
@@ -1585,6 +1604,7 @@
         "area-opencode": "area-opencode",
         "area-packages": "area-packages",
         "area-pi": "area-pi",
+        "area-rex": "area-rex",
         "area-sdd": "area-sdd",
         "area-sqlite-backup": "area-sqlite-backup",
         "darwin": "darwin",

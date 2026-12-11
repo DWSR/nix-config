@@ -1709,6 +1709,15 @@ in
                       "sqlite-backup-cli"
                     ];
                   };
+                  rex = {
+                    aarch64-darwin = [
+                      "rex-app"
+                      "rex-skill"
+                    ];
+                    aarch64-linux = [
+                      "rex-skill"
+                    ];
+                  };
                   mcp = {
                     aarch64-darwin = [
                       "github-mcp-server"
@@ -1916,6 +1925,7 @@ in
                   ];
                   sdd = [ "packages" ];
                   sqlite-backup = [ "packages" ];
+                  rex = [ ];
                 }
               );
             in

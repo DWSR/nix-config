@@ -37,6 +37,7 @@ FINAL_AREAS = (
     "opencode",
     "packages",
     "pi",
+    "rex",
     "sdd",
     "sqlite-backup",
 )
@@ -496,6 +497,10 @@ class FlakeScopeTests(unittest.TestCase):
                     "aarch64-linux": packages,
                     "x86_64-darwin": packages,
                 },
+                "rex": {
+                    "aarch64-darwin": ["rex-app", "rex-skill"],
+                    "aarch64-linux": ["rex-skill"],
+                },
             },
             "dag": {
                 "agentmemory": ["packages"],
@@ -512,6 +517,7 @@ class FlakeScopeTests(unittest.TestCase):
                 "opencode": ["packages"],
                 "packages": [],
                 "pi": ["packages", "sdd"],
+                "rex": [],
                 "sdd": ["packages"],
                 "sqlite-backup": ["packages"],
             },

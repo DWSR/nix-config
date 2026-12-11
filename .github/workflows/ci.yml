@@ -713,10 +713,19 @@ jobs:
               "litellm-home-manager-fixture",
               "litellm-package-provenance"
             ]
+          },
+          "rex": {
+            "aarch64-darwin": [
+              "rex-app",
+              "rex-skill"
+            ],
+            "aarch64-linux": [
+              "rex-skill"
+            ]
           }
         }
       AREA_DAG: |
-        {"agentmemory": ["packages"], "audiomxd-governor": [], "builders": ["packages"], "fabro": ["packages"], "fabro-vm": ["packages"], "fly": [], "home-base": ["packages"], "litellm": ["packages"], "macos-desktop": [], "mcp": ["packages"], "nixvim": ["packages"], "opencode": ["packages"], "packages": [], "pi": ["packages", "sdd"], "sdd": ["packages"], "sqlite-backup": ["packages"]}
+        {"agentmemory": ["packages"], "audiomxd-governor": [], "builders": ["packages"], "fabro": ["packages"], "fabro-vm": ["packages"], "fly": [], "home-base": ["packages"], "litellm": ["packages"], "macos-desktop": [], "mcp": ["packages"], "nixvim": ["packages"], "opencode": ["packages"], "packages": [], "pi": ["packages", "sdd"], "rex": [], "sdd": ["packages"], "sqlite-backup": ["packages"]}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
