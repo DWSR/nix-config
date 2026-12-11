@@ -1,0 +1,900 @@
+{
+  "owner": "root",
+  "task": "2.8",
+  "boundary": "Root Git MCP signing host cases",
+  "selector": "root/git-mcp-signing",
+  "check": "nixtest-root-git-mcp-signing",
+  "evaluatorApps": [
+    "nixtest-eval-root-git-mcp-signing"
+  ],
+  "systems": [
+    "aarch64-darwin",
+    "x86_64-darwin"
+  ],
+  "excludedSystems": {
+    "aarch64-linux": "the legacy git-mcp root selector is absent on Linux; the focused signing check is published only on the Darwin systems where that selector exists"
+  },
+  "rows": [
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "personal host renders its signing enrollment"
+      },
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\".config.home-manager.users.brandonmcnama (actual personal Home Manager configuration)",
+      "fixture": "none (actual personal host; locked personal enrollment values from tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json)",
+      "gate": "checks.<system>.nixtest-root-git-mcp-signing runs the pinned Nixtest CLI over the root/git-mcp-signing selector and reads the actual rendered mcpproxy config, signing stub, active marker, adjacent Git/SSH config; no host is activated and no secret value is read",
+      "expectedOutcome": "pass when the personal host renders git-mcp exactly once with the hardened stateless/in-memory posture and the declared personal signing enrollment",
+      "expectedBehavior": "git-mcp is present once with stdio transport, the git-mcp-server binary, stateless/in-memory env, no SSH_AUTH_SOCK, signing enabled, the hash-keyed resident stub path, the declared active marker, the four signing env values, no signing env on other servers, and the unchanged 1Password-adjacent Git/SSH configuration.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "case": "personal host renders its signing enrollment"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-signing",
+        "result": "focused check built on aarch64-darwin; 5/5 suite cases passed",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the legacy git-mcp root selector is absent on Linux, so the focused signing check is not published there"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "real-host signing installs production tools so admin is runnable before enrollment"
+      },
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\".config.home-manager.users.brandonmcnama.home.mcp.gitMcpSigning and home.packages (actual personal host)",
+      "fixture": "none (actual personal host; production signer/admin option defaults)",
+      "gate": "checks.<system>.nixtest-root-git-mcp-signing asserts Nix package values only; it does not execute the admin CLI, build the host, or activate anything",
+      "expectedOutcome": "pass when signing is enabled and the production signer, fixed Apple provider path, admin package, signer/admin packages, and standalone acceptance client are declared",
+      "expectedBehavior": "signerPackage is git-mcp-secure-enclave-signer with providerPath /usr/lib/ssh-keychain.dylib; adminPackage is git-mcp-secure-enclave-admin; home.packages contains the signer, admin, and acceptance client before enrollment.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "case": "real-host signing installs production tools so admin is runnable before enrollment"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-signing",
+        "result": "focused check built on aarch64-darwin; 5/5 suite cases passed",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the legacy git-mcp root selector is absent on Linux, so the focused signing check is not published there"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "an isolated enabled declaration overlays exact signing configuration only onto git-mcp"
+      },
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with tests/nixtest-migration/root/fixtures/git-mcp-signing/declaration.nix case isolated-enabled",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json (fixed fixture enrollment and isolated-enabled declaration)",
+      "gate": "checks.<system>.nixtest-root-git-mcp-signing extends the real host with the fixed declaration and compares the declared output; no host is activated and no secret value is read",
+      "expectedOutcome": "pass when the enabled declaration renders the fixed active marker, exactly the git-mcp-specific signing environment, no SSH_AUTH_SOCK, unchanged other server environments, and unchanged adjacent Git/SSH configuration",
+      "expectedBehavior": "the active marker equals {stateDir, identityLabel, ctkPublicKeyHash, sshPublicKey, sshFingerprint, githubSigningKeyRegistered}; git-mcp keeps one registration and its env is exactly the hardened env plus the four GIT_CONFIG entries, SSH_SK_PROVIDER, KEYCHAIN_CERTIFICATES, and the four GIT_MCP_SIGNING values; other servers and adjacent Git/SSH config equal the actual personal host.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "case": "an isolated enabled declaration overlays exact signing configuration only onto git-mcp"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-signing",
+        "result": "focused check built on aarch64-darwin; 5/5 suite cases passed",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the legacy git-mcp root selector is absent on Linux, so the focused signing check is not published there"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "an isolated enabled declaration accepts normal optional SSH-SK public-key comments"
+      },
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with the isolated-enabled declaration and the fixed SSH-SK public key with and without an optional comment",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json (fixed enrollment key split into key type and Base64 blob)",
+      "gate": "checks.<system>.nixtest-root-git-mcp-signing evaluates both comment variants through the real option validation and marker rendering",
+      "expectedOutcome": "pass when both the comment-less and commented SSH-SK public key are accepted and preserved verbatim in the active marker",
+      "expectedBehavior": "the active marker sshPublicKey equals '<type> <base64>' and '<type> <base64> fixture comment' respectively.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "case": "an isolated enabled declaration accepts normal optional SSH-SK public-key comments"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-signing",
+        "result": "focused check built on aarch64-darwin; 5/5 suite cases passed",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the legacy git-mcp root selector is absent on Linux, so the focused signing check is not published there"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "enabled signing accepts a 16 KiB non-NUL SSH-SK application"
+      },
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with the isolated-enabled declaration and the committed 16 KiB SSH-SK application public key",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/ssh-sk-16k.pub (fixed public key derived deterministically from the locked enrollment blob; no private material)",
+      "gate": "checks.<system>.nixtest-root-git-mcp-signing evaluates the fixed large-application key through the real option validation and marker rendering",
+      "expectedOutcome": "pass when the 16 KiB non-NUL SSH-SK application is accepted, the 22055-byte key line stays under the 64 KiB bound, and the active marker preserves it",
+      "expectedBehavior": "the active marker sshPublicKey equals the committed 16 KiB application key; the key line length is 22055 bytes and at most 64 KiB.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "case": "enabled signing accepts a 16 KiB non-NUL SSH-SK application"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-signing",
+        "result": "focused check built on aarch64-darwin; 5/5 suite cases passed",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the legacy git-mcp root selector is absent on Linux, so the focused signing check is not published there"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation"
+      },
+      "baselineSubcase": "missing identity label",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with tests/nixtest-migration/root/fixtures/git-mcp-signing/declaration.nix case missing-identity-label (parent MCP enabled)",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json (fixture case 'missing-identity-label'; fixed locked enrollment values)",
+      "gate": "the focused check nixtest-root-git-mcp-signing runs the host controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-git-mcp-signing extends the actual personal host with each fixed declaration outside the sandbox with normal store access and never activates a host or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/git-mcp-signing observation with nonzero evaluator status and the required option diagnostic(s) identityLabel",
+      "expectedBehavior": "the extended personal host fails evaluation with option diagnostic(s) identityLabel; it has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same host-toplevel boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "case": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: missing identity label"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "result": "live app run on aarch64-darwin exited 0 and emitted 23 observations; this row observed evaluator status 1 with required diagnostic identityLabel",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the app program evaluates through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane and the focused check is absent on Linux"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation"
+      },
+      "baselineSubcase": "unregistered GitHub signing key",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with tests/nixtest-migration/root/fixtures/git-mcp-signing/declaration.nix case unregistered-github-signing-key (parent MCP enabled)",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json (fixture case 'unregistered-github-signing-key'; fixed locked enrollment values)",
+      "gate": "the focused check nixtest-root-git-mcp-signing runs the host controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-git-mcp-signing extends the actual personal host with each fixed declaration outside the sandbox with normal store access and never activates a host or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/git-mcp-signing observation with nonzero evaluator status and the required option diagnostic(s) githubSigningKeyRegistered",
+      "expectedBehavior": "the extended personal host fails evaluation with option diagnostic(s) githubSigningKeyRegistered; it has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same host-toplevel boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "case": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: unregistered GitHub signing key"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "result": "live app run on aarch64-darwin exited 0 and emitted 23 observations; this row observed evaluator status 1 with required diagnostic githubSigningKeyRegistered",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the app program evaluates through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane and the focused check is absent on Linux"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation"
+      },
+      "baselineSubcase": "relative state directory",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with tests/nixtest-migration/root/fixtures/git-mcp-signing/declaration.nix case relative-state-directory (parent MCP enabled)",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json (fixture case 'relative-state-directory'; fixed locked enrollment values)",
+      "gate": "the focused check nixtest-root-git-mcp-signing runs the host controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-git-mcp-signing extends the actual personal host with each fixed declaration outside the sandbox with normal store access and never activates a host or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/git-mcp-signing observation with nonzero evaluator status and the required option diagnostic(s) stateDir",
+      "expectedBehavior": "the extended personal host fails evaluation with option diagnostic(s) stateDir; it has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same host-toplevel boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "case": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: relative state directory"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "result": "live app run on aarch64-darwin exited 0 and emitted 23 observations; this row observed evaluator status 1 with required diagnostic stateDir",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the app program evaluates through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane and the focused check is absent on Linux"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation"
+      },
+      "baselineSubcase": "empty identity label",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with tests/nixtest-migration/root/fixtures/git-mcp-signing/declaration.nix case empty-identity-label (parent MCP enabled)",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json (fixture case 'empty-identity-label'; fixed locked enrollment values)",
+      "gate": "the focused check nixtest-root-git-mcp-signing runs the host controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-git-mcp-signing extends the actual personal host with each fixed declaration outside the sandbox with normal store access and never activates a host or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/git-mcp-signing observation with nonzero evaluator status and the required option diagnostic(s) identityLabel",
+      "expectedBehavior": "the extended personal host fails evaluation with option diagnostic(s) identityLabel; it has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same host-toplevel boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "case": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: empty identity label"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "result": "live app run on aarch64-darwin exited 0 and emitted 23 observations; this row observed evaluator status 1 with required diagnostic identityLabel",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the app program evaluates through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane and the focused check is absent on Linux"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation"
+      },
+      "baselineSubcase": "uppercase CTK hash",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with tests/nixtest-migration/root/fixtures/git-mcp-signing/declaration.nix case uppercase-ctk-hash (parent MCP enabled)",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json (fixture case 'uppercase-ctk-hash'; fixed locked enrollment values)",
+      "gate": "the focused check nixtest-root-git-mcp-signing runs the host controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-git-mcp-signing extends the actual personal host with each fixed declaration outside the sandbox with normal store access and never activates a host or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/git-mcp-signing observation with nonzero evaluator status and the required option diagnostic(s) ctkPublicKeyHash",
+      "expectedBehavior": "the extended personal host fails evaluation with option diagnostic(s) ctkPublicKeyHash; it has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same host-toplevel boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "case": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: uppercase CTK hash"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "result": "live app run on aarch64-darwin exited 0 and emitted 23 observations; this row observed evaluator status 1 with required diagnostic ctkPublicKeyHash",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the app program evaluates through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane and the focused check is absent on Linux"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation"
+      },
+      "baselineSubcase": "wrong SSH public key type",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with tests/nixtest-migration/root/fixtures/git-mcp-signing/declaration.nix case wrong-ssh-public-key-type (parent MCP enabled)",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json (fixture case 'wrong-ssh-public-key-type'; fixed locked enrollment values)",
+      "gate": "the focused check nixtest-root-git-mcp-signing runs the host controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-git-mcp-signing extends the actual personal host with each fixed declaration outside the sandbox with normal store access and never activates a host or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/git-mcp-signing observation with nonzero evaluator status and the required option diagnostic(s) sshPublicKey",
+      "expectedBehavior": "the extended personal host fails evaluation with option diagnostic(s) sshPublicKey; it has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same host-toplevel boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "case": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: wrong SSH public key type"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "result": "live app run on aarch64-darwin exited 0 and emitted 23 observations; this row observed evaluator status 1 with required diagnostic sshPublicKey",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the app program evaluates through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane and the focused check is absent on Linux"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation"
+      },
+      "baselineSubcase": "wrong SSH fingerprint prefix",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with tests/nixtest-migration/root/fixtures/git-mcp-signing/declaration.nix case wrong-ssh-fingerprint-prefix (parent MCP enabled)",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json (fixture case 'wrong-ssh-fingerprint-prefix'; fixed locked enrollment values)",
+      "gate": "the focused check nixtest-root-git-mcp-signing runs the host controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-git-mcp-signing extends the actual personal host with each fixed declaration outside the sandbox with normal store access and never activates a host or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/git-mcp-signing observation with nonzero evaluator status and the required option diagnostic(s) sshFingerprint",
+      "expectedBehavior": "the extended personal host fails evaluation with option diagnostic(s) sshFingerprint; it has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same host-toplevel boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "case": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: wrong SSH fingerprint prefix"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "result": "live app run on aarch64-darwin exited 0 and emitted 23 observations; this row observed evaluator status 1 with required diagnostic sshFingerprint",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the app program evaluates through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane and the focused check is absent on Linux"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "enabled signing rejects incomplete declarations even when parent MCP is disabled"
+      },
+      "baselineSubcase": "missing identity label",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with tests/nixtest-migration/root/fixtures/git-mcp-signing/declaration.nix case missing-identity-label-with-mcp-disabled (parent MCP disabled)",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json (fixture case 'missing-identity-label-with-mcp-disabled'; fixed locked enrollment values)",
+      "gate": "the focused check nixtest-root-git-mcp-signing runs the host controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-git-mcp-signing extends the actual personal host with each fixed declaration outside the sandbox with normal store access and never activates a host or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/git-mcp-signing observation with nonzero evaluator status and the required option diagnostic(s) identityLabel",
+      "expectedBehavior": "the extended personal host fails evaluation with option diagnostic(s) identityLabel; it has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same host-toplevel boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "case": "enabled signing rejects incomplete declarations even when parent MCP is disabled: missing identity label"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "result": "live app run on aarch64-darwin exited 0 and emitted 23 observations; this row observed evaluator status 1 with required diagnostic identityLabel",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the app program evaluates through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane and the focused check is absent on Linux"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "enabled signing validates state and package options even when parent MCP is disabled"
+      },
+      "baselineSubcase": "relative state directory",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with tests/nixtest-migration/root/fixtures/git-mcp-signing/declaration.nix case relative-state-directory-with-mcp-disabled (parent MCP disabled)",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json (fixture case 'relative-state-directory-with-mcp-disabled'; fixed locked enrollment values)",
+      "gate": "the focused check nixtest-root-git-mcp-signing runs the host controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-git-mcp-signing extends the actual personal host with each fixed declaration outside the sandbox with normal store access and never activates a host or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/git-mcp-signing observation with nonzero evaluator status and the required option diagnostic(s) stateDir",
+      "expectedBehavior": "the extended personal host fails evaluation with option diagnostic(s) stateDir; it has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same host-toplevel boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "case": "enabled signing validates state and package options even when parent MCP is disabled: relative state directory"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "result": "live app run on aarch64-darwin exited 0 and emitted 23 observations; this row observed evaluator status 1 with required diagnostic stateDir",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the app program evaluates through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane and the focused check is absent on Linux"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "enabled signing validates state and package options even when parent MCP is disabled"
+      },
+      "baselineSubcase": "invalid signer package",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with tests/nixtest-migration/root/fixtures/git-mcp-signing/declaration.nix case invalid-signer-package-with-mcp-disabled (parent MCP disabled)",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json (fixture case 'invalid-signer-package-with-mcp-disabled'; fixed locked enrollment values)",
+      "gate": "the focused check nixtest-root-git-mcp-signing runs the host controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-git-mcp-signing extends the actual personal host with each fixed declaration outside the sandbox with normal store access and never activates a host or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/git-mcp-signing observation with nonzero evaluator status and the required option diagnostic(s) signerPackage",
+      "expectedBehavior": "the extended personal host fails evaluation with option diagnostic(s) signerPackage; it has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same host-toplevel boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "case": "enabled signing validates state and package options even when parent MCP is disabled: invalid signer package"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "result": "live app run on aarch64-darwin exited 0 and emitted 23 observations; this row observed evaluator status 1 with required diagnostic signerPackage",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the app program evaluates through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane and the focused check is absent on Linux"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "enabled signing validates state and package options even when parent MCP is disabled"
+      },
+      "baselineSubcase": "invalid admin package",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with tests/nixtest-migration/root/fixtures/git-mcp-signing/declaration.nix case invalid-admin-package-with-mcp-disabled (parent MCP disabled)",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json (fixture case 'invalid-admin-package-with-mcp-disabled'; fixed locked enrollment values)",
+      "gate": "the focused check nixtest-root-git-mcp-signing runs the host controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-git-mcp-signing extends the actual personal host with each fixed declaration outside the sandbox with normal store access and never activates a host or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/git-mcp-signing observation with nonzero evaluator status and the required option diagnostic(s) adminPackage",
+      "expectedBehavior": "the extended personal host fails evaluation with option diagnostic(s) adminPackage; it has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same host-toplevel boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "case": "enabled signing validates state and package options even when parent MCP is disabled: invalid admin package"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "result": "live app run on aarch64-darwin exited 0 and emitted 23 observations; this row observed evaluator status 1 with required diagnostic adminPackage",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the app program evaluates through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane and the focused check is absent on Linux"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "enabled signing rejects malformed OpenSSH metadata before marker rendering"
+      },
+      "baselineSubcase": "truncated SSH public key blob",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with tests/nixtest-migration/root/fixtures/git-mcp-signing/declaration.nix case truncated-ssh-public-key-blob (parent MCP enabled)",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json (fixture case 'truncated-ssh-public-key-blob'; fixed locked enrollment values)",
+      "gate": "the focused check nixtest-root-git-mcp-signing runs the host controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-git-mcp-signing extends the actual personal host with each fixed declaration outside the sandbox with normal store access and never activates a host or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/git-mcp-signing observation with nonzero evaluator status and the required option diagnostic(s) sshPublicKey",
+      "expectedBehavior": "the extended personal host fails evaluation with option diagnostic(s) sshPublicKey; it has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same host-toplevel boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "case": "enabled signing rejects malformed OpenSSH metadata before marker rendering: truncated SSH public key blob"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "result": "live app run on aarch64-darwin exited 0 and emitted 23 observations; this row observed evaluator status 1 with required diagnostic sshPublicKey",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the app program evaluates through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane and the focused check is absent on Linux"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "enabled signing rejects malformed OpenSSH metadata before marker rendering"
+      },
+      "baselineSubcase": "invalid SSH public key Base64",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with tests/nixtest-migration/root/fixtures/git-mcp-signing/declaration.nix case invalid-ssh-public-key-base64 (parent MCP enabled)",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json (fixture case 'invalid-ssh-public-key-base64'; fixed locked enrollment values)",
+      "gate": "the focused check nixtest-root-git-mcp-signing runs the host controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-git-mcp-signing extends the actual personal host with each fixed declaration outside the sandbox with normal store access and never activates a host or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/git-mcp-signing observation with nonzero evaluator status and the required option diagnostic(s) sshPublicKey",
+      "expectedBehavior": "the extended personal host fails evaluation with option diagnostic(s) sshPublicKey; it has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same host-toplevel boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "case": "enabled signing rejects malformed OpenSSH metadata before marker rendering: invalid SSH public key Base64"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "result": "live app run on aarch64-darwin exited 0 and emitted 23 observations; this row observed evaluator status 1 with required diagnostic sshPublicKey",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the app program evaluates through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane and the focused check is absent on Linux"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "enabled signing rejects malformed OpenSSH metadata before marker rendering"
+      },
+      "baselineSubcase": "non-canonical SSH public key Base64 padding",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with tests/nixtest-migration/root/fixtures/git-mcp-signing/declaration.nix case non-canonical-ssh-public-key-base64-padding (parent MCP enabled)",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json (fixture case 'non-canonical-ssh-public-key-base64-padding'; fixed locked enrollment values)",
+      "gate": "the focused check nixtest-root-git-mcp-signing runs the host controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-git-mcp-signing extends the actual personal host with each fixed declaration outside the sandbox with normal store access and never activates a host or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/git-mcp-signing observation with nonzero evaluator status and the required option diagnostic(s) sshPublicKey",
+      "expectedBehavior": "the extended personal host fails evaluation with option diagnostic(s) sshPublicKey; it has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same host-toplevel boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "case": "enabled signing rejects malformed OpenSSH metadata before marker rendering: non-canonical SSH public key Base64 padding"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "result": "live app run on aarch64-darwin exited 0 and emitted 23 observations; this row observed evaluator status 1 with required diagnostic sshPublicKey",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the app program evaluates through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane and the focused check is absent on Linux"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "enabled signing rejects malformed OpenSSH metadata before marker rendering"
+      },
+      "baselineSubcase": "SSH public key trailing whitespace",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with tests/nixtest-migration/root/fixtures/git-mcp-signing/declaration.nix case ssh-public-key-trailing-whitespace (parent MCP enabled)",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json (fixture case 'ssh-public-key-trailing-whitespace'; fixed locked enrollment values)",
+      "gate": "the focused check nixtest-root-git-mcp-signing runs the host controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-git-mcp-signing extends the actual personal host with each fixed declaration outside the sandbox with normal store access and never activates a host or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/git-mcp-signing observation with nonzero evaluator status and the required option diagnostic(s) sshPublicKey",
+      "expectedBehavior": "the extended personal host fails evaluation with option diagnostic(s) sshPublicKey; it has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same host-toplevel boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "case": "enabled signing rejects malformed OpenSSH metadata before marker rendering: SSH public key trailing whitespace"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "result": "live app run on aarch64-darwin exited 0 and emitted 23 observations; this row observed evaluator status 1 with required diagnostic sshPublicKey",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the app program evaluates through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane and the focused check is absent on Linux"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "enabled signing rejects malformed OpenSSH metadata before marker rendering"
+      },
+      "baselineSubcase": "SSH public key trailing newline",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with tests/nixtest-migration/root/fixtures/git-mcp-signing/declaration.nix case ssh-public-key-trailing-newline (parent MCP enabled)",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json (fixture case 'ssh-public-key-trailing-newline'; fixed locked enrollment values)",
+      "gate": "the focused check nixtest-root-git-mcp-signing runs the host controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-git-mcp-signing extends the actual personal host with each fixed declaration outside the sandbox with normal store access and never activates a host or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/git-mcp-signing observation with nonzero evaluator status and the required option diagnostic(s) sshPublicKey",
+      "expectedBehavior": "the extended personal host fails evaluation with option diagnostic(s) sshPublicKey; it has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same host-toplevel boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "case": "enabled signing rejects malformed OpenSSH metadata before marker rendering: SSH public key trailing newline"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "result": "live app run on aarch64-darwin exited 0 and emitted 23 observations; this row observed evaluator status 1 with required diagnostic sshPublicKey",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the app program evaluates through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane and the focused check is absent on Linux"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "enabled signing rejects malformed OpenSSH metadata before marker rendering"
+      },
+      "baselineSubcase": "invalid SHA256 fingerprint encoding",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with tests/nixtest-migration/root/fixtures/git-mcp-signing/declaration.nix case invalid-sha256-fingerprint-encoding (parent MCP enabled)",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json (fixture case 'invalid-sha256-fingerprint-encoding'; fixed locked enrollment values)",
+      "gate": "the focused check nixtest-root-git-mcp-signing runs the host controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-git-mcp-signing extends the actual personal host with each fixed declaration outside the sandbox with normal store access and never activates a host or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/git-mcp-signing observation with nonzero evaluator status and the required option diagnostic(s) sshFingerprint",
+      "expectedBehavior": "the extended personal host fails evaluation with option diagnostic(s) sshFingerprint; it has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same host-toplevel boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "case": "enabled signing rejects malformed OpenSSH metadata before marker rendering: invalid SHA256 fingerprint encoding"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "result": "live app run on aarch64-darwin exited 0 and emitted 23 observations; this row observed evaluator status 1 with required diagnostic sshFingerprint",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the app program evaluates through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane and the focused check is absent on Linux"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "enabled signing rejects an SSH-SK blob truncated by eight Base64 characters before marker rendering"
+      },
+      "baselineSubcase": "blob truncated by eight Base64 characters",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with tests/nixtest-migration/root/fixtures/git-mcp-signing/declaration.nix case blob-truncated-by-eight-base64-characters (parent MCP enabled)",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json (fixture case 'blob-truncated-by-eight-base64-characters'; fixed locked enrollment values, deterministic SSH-SK wire construction)",
+      "gate": "the focused check nixtest-root-git-mcp-signing runs the host controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-git-mcp-signing extends the actual personal host with each fixed declaration outside the sandbox with normal store access and never activates a host or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/git-mcp-signing observation with nonzero evaluator status and the required option diagnostic(s) sshPublicKey",
+      "expectedBehavior": "the extended personal host fails evaluation with option diagnostic(s) sshPublicKey; it has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same host-toplevel boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "case": "enabled signing rejects an SSH-SK blob truncated by eight Base64 characters before marker rendering: blob truncated by eight Base64 characters"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "result": "live app run on aarch64-darwin exited 0 and emitted 23 observations; this row observed evaluator status 1 with required diagnostic sshPublicKey",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the app program evaluates through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane and the focused check is absent on Linux"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "enabled signing rejects an SSH-SK blob with trailing wire data before marker rendering"
+      },
+      "baselineSubcase": "blob with trailing wire data",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with tests/nixtest-migration/root/fixtures/git-mcp-signing/declaration.nix case blob-with-trailing-wire-data (parent MCP enabled)",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json (fixture case 'blob-with-trailing-wire-data'; fixed locked enrollment values, deterministic SSH-SK wire construction)",
+      "gate": "the focused check nixtest-root-git-mcp-signing runs the host controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-git-mcp-signing extends the actual personal host with each fixed declaration outside the sandbox with normal store access and never activates a host or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/git-mcp-signing observation with nonzero evaluator status and the required option diagnostic(s) sshPublicKey",
+      "expectedBehavior": "the extended personal host fails evaluation with option diagnostic(s) sshPublicKey; it has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same host-toplevel boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "case": "enabled signing rejects an SSH-SK blob with trailing wire data before marker rendering: blob with trailing wire data"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "result": "live app run on aarch64-darwin exited 0 and emitted 23 observations; this row observed evaluator status 1 with required diagnostic sshPublicKey",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the app program evaluates through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane and the focused check is absent on Linux"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "enabled signing rejects a Base64-valid SSH-SK blob with an invalid P-256 point before marker rendering"
+      },
+      "baselineSubcase": "blob with an invalid P-256 point",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with tests/nixtest-migration/root/fixtures/git-mcp-signing/declaration.nix case blob-with-invalid-p256-point (parent MCP enabled)",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json (fixture case 'blob-with-invalid-p256-point'; fixed locked enrollment values, deterministic SSH-SK wire construction)",
+      "gate": "the focused check nixtest-root-git-mcp-signing runs the host controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-git-mcp-signing extends the actual personal host with each fixed declaration outside the sandbox with normal store access and never activates a host or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/git-mcp-signing observation with nonzero evaluator status and the required option diagnostic(s) sshPublicKey",
+      "expectedBehavior": "the extended personal host fails evaluation with option diagnostic(s) sshPublicKey; it has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same host-toplevel boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "case": "enabled signing rejects a Base64-valid SSH-SK blob with an invalid P-256 point before marker rendering: blob with an invalid P-256 point"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "result": "live app run on aarch64-darwin exited 0 and emitted 23 observations; this row observed evaluator status 1 with required diagnostic sshPublicKey",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the app program evaluates through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane and the focused check is absent on Linux"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "enabled signing rejects an SSH-SK application containing a NUL byte"
+      },
+      "baselineSubcase": "application containing a NUL byte",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with tests/nixtest-migration/root/fixtures/git-mcp-signing/declaration.nix case application-containing-nul-byte (parent MCP enabled)",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json (fixture case 'application-containing-nul-byte'; fixed locked enrollment values, deterministic SSH-SK wire construction)",
+      "gate": "the focused check nixtest-root-git-mcp-signing runs the host controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-git-mcp-signing extends the actual personal host with each fixed declaration outside the sandbox with normal store access and never activates a host or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/git-mcp-signing observation with nonzero evaluator status and the required option diagnostic(s) sshPublicKey",
+      "expectedBehavior": "the extended personal host fails evaluation with option diagnostic(s) sshPublicKey; it has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same host-toplevel boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "case": "enabled signing rejects an SSH-SK application containing a NUL byte: application containing a NUL byte"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "result": "live app run on aarch64-darwin exited 0 and emitted 23 observations; this row observed evaluator status 1 with required diagnostic sshPublicKey",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the app program evaluates through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane and the focused check is absent on Linux"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "enabled signing rejects SSH-SK key lines over 64 KiB without a stack overflow"
+      },
+      "baselineSubcase": "key line over 64 KiB without a stack overflow",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with tests/nixtest-migration/root/fixtures/git-mcp-signing/declaration.nix case key-line-over-64-kib (parent MCP enabled)",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json (fixture case 'key-line-over-64-kib'; fixed locked enrollment values, deterministic SSH-SK wire construction)",
+      "gate": "the focused check nixtest-root-git-mcp-signing runs the host controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-git-mcp-signing extends the actual personal host with each fixed declaration outside the sandbox with normal store access and never activates a host or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/git-mcp-signing observation with nonzero evaluator status and the required option diagnostic(s) sshPublicKey",
+      "expectedBehavior": "the extended personal host fails evaluation with option diagnostic(s) sshPublicKey; stderr does not contain forbidden message(s) stack overflow; it has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same host-toplevel boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "case": "enabled signing rejects SSH-SK key lines over 64 KiB without a stack overflow: key line over 64 KiB without a stack overflow"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "result": "live app run on aarch64-darwin exited 0 and emitted 23 observations; this row observed evaluator status 1 with required diagnostic sshPublicKey",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the app program evaluates through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane and the focused check is absent on Linux"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "enabled signing rejects unpadded partial SSH-SK Base64"
+      },
+      "baselineSubcase": "unpadded partial Base64",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with tests/nixtest-migration/root/fixtures/git-mcp-signing/declaration.nix case unpadded-partial-base64 (parent MCP enabled)",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-signing/cases.json (fixture case 'unpadded-partial-base64'; fixed locked enrollment values, deterministic SSH-SK wire construction)",
+      "gate": "the focused check nixtest-root-git-mcp-signing runs the host controls through the root Nixtest case module; the separate lazy app nixtest-eval-root-git-mcp-signing extends the actual personal host with each fixed declaration outside the sandbox with normal store access and never activates a host or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/git-mcp-signing observation with nonzero evaluator status and the required option diagnostic(s) sshPublicKey",
+      "expectedBehavior": "the extended personal host fails evaluation with option diagnostic(s) sshPublicKey; it has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same host-toplevel boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-signing",
+        "check": "nixtest-root-git-mcp-signing",
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "case": "enabled signing rejects unpadded partial SSH-SK Base64: unpadded partial Base64"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
+        "result": "live app run on aarch64-darwin exited 0 and emitted 23 observations; this row observed evaluator status 1 with required diagnostic sshPublicKey",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
+        "aarch64-linux": "the app program evaluates through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane and the focused check is absent on Linux"
+      }
+    }
+  ]
+}

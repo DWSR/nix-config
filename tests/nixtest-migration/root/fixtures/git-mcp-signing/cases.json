@@ -1,0 +1,413 @@
+{
+  "schemaVersion": 1,
+  "baseline": "tests/git-mcp/hm-render.test.js",
+  "largeValidKeyFixture": "ssh-sk-16k.pub",
+  "personalEnrollment": {
+    "stateDir": "/Users/brandonmcnama/.local/state/git-mcp-secure-enclave-signing",
+    "identityLabel": "git-mcp-Brandons-MacBook-Pro",
+    "ctkPublicKeyHash": "1369125950525141027de79370edc83f4f38cd9a",
+    "sshPublicKey": "sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBLn2sYSgv7JkEHM8P9AiF/ol5L9TQRqyTT9VNoARiUNHFpuuxUmmXjkPHRM1bC/OaCUKFbK29Ew1I9G0ra7QyssAAAAEc3NoOg==",
+    "sshFingerprint": "SHA256:O5RAWRtioDIJp8b8X4276kiZNrqz2qTdszTfkk1cc8I",
+    "githubSigningKeyRegistered": true
+  },
+  "fixtureEnrollment": {
+    "enable": true,
+    "stateDir": "/var/tmp/git-mcp-signing-fixture-state",
+    "identityLabel": "git-mcp-signing-fixture",
+    "ctkPublicKeyHash": "abcdefabcdefabcdefabcdefabcdefabcdefabcd",
+    "sshPublicKey": "sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBGsX0fLhLEJH+Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT+NC4v4af5uO5+tKfA+eFivOM1drMV7Oy7ZAaDe/UfUAAAAEc3NoOg== fixture",
+    "sshFingerprint": "SHA256:Sq6FPgsPWZc3RXSXKFq4uzEhPEwaHZCAoX46/7Q5024",
+    "githubSigningKeyRegistered": true
+  },
+  "expectedHostGit": {
+    "authorName": "Brandon McNama",
+    "authorEmail": "brandonmcnama@outlook.com",
+    "signingKey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJtopEfMT4upVKkHhfZfGQojwVTtzxoTsxFLdMvAgDsl"
+  },
+  "expectedGlobalGitSigning": {
+    "format": "ssh",
+    "signByDefault": true,
+    "signer": "/Applications/1Password.app/Contents/MacOS/op-ssh-sign"
+  },
+  "expectedSsh": {
+    "extraConfig": "IdentityAgent \"~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock\"",
+    "settings": {
+      "header": "Host *",
+      "ForwardAgent": false,
+      "AddKeysToAgent": "no",
+      "ControlMaster": "auto",
+      "ControlPath": "~/.ssh/master-%r@%n:%p",
+      "ControlPersist": "no",
+      "HashKnownHosts": false,
+      "UserKnownHostsFile": "~/.ssh/known_hosts",
+      "ServerAliveInterval": 0,
+      "ServerAliveCountMax": 3,
+      "Compression": true
+    }
+  },
+  "cases": [
+    {
+      "fixture": "isolated-enabled",
+      "case": "an isolated enabled declaration overlays exact signing configuration only onto git-mcp",
+      "mcpEnabled": true,
+      "overrides": {},
+      "rawPackages": {},
+      "valid": true
+    },
+    {
+      "fixture": "missing-identity-label",
+      "case": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: missing identity label",
+      "baselineCase": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation",
+      "subcase": "missing identity label",
+      "mcpEnabled": true,
+      "overrides": {
+        "identityLabel": null
+      },
+      "rawPackages": {},
+      "required": [
+        "identityLabel"
+      ],
+      "forbidden": []
+    },
+    {
+      "fixture": "unregistered-github-signing-key",
+      "case": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: unregistered GitHub signing key",
+      "baselineCase": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation",
+      "subcase": "unregistered GitHub signing key",
+      "mcpEnabled": true,
+      "overrides": {
+        "githubSigningKeyRegistered": false
+      },
+      "rawPackages": {},
+      "required": [
+        "githubSigningKeyRegistered"
+      ],
+      "forbidden": []
+    },
+    {
+      "fixture": "relative-state-directory",
+      "case": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: relative state directory",
+      "baselineCase": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation",
+      "subcase": "relative state directory",
+      "mcpEnabled": true,
+      "overrides": {
+        "stateDir": "relative/state"
+      },
+      "rawPackages": {},
+      "required": [
+        "stateDir"
+      ],
+      "forbidden": []
+    },
+    {
+      "fixture": "empty-identity-label",
+      "case": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: empty identity label",
+      "baselineCase": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation",
+      "subcase": "empty identity label",
+      "mcpEnabled": true,
+      "overrides": {
+        "identityLabel": ""
+      },
+      "rawPackages": {},
+      "required": [
+        "identityLabel"
+      ],
+      "forbidden": []
+    },
+    {
+      "fixture": "uppercase-ctk-hash",
+      "case": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: uppercase CTK hash",
+      "baselineCase": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation",
+      "subcase": "uppercase CTK hash",
+      "mcpEnabled": true,
+      "overrides": {
+        "ctkPublicKeyHash": "ABCDEFABCDEFABCDEFABCDEFABCDEFABCDEFABCD"
+      },
+      "rawPackages": {},
+      "required": [
+        "ctkPublicKeyHash"
+      ],
+      "forbidden": []
+    },
+    {
+      "fixture": "wrong-ssh-public-key-type",
+      "case": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: wrong SSH public key type",
+      "baselineCase": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation",
+      "subcase": "wrong SSH public key type",
+      "mcpEnabled": true,
+      "overrides": {
+        "sshPublicKey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFixture"
+      },
+      "rawPackages": {},
+      "required": [
+        "sshPublicKey"
+      ],
+      "forbidden": []
+    },
+    {
+      "fixture": "wrong-ssh-fingerprint-prefix",
+      "case": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: wrong SSH fingerprint prefix",
+      "baselineCase": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation",
+      "subcase": "wrong SSH fingerprint prefix",
+      "mcpEnabled": true,
+      "overrides": {
+        "sshFingerprint": "MD5:fixture"
+      },
+      "rawPackages": {},
+      "required": [
+        "sshFingerprint"
+      ],
+      "forbidden": []
+    },
+    {
+      "fixture": "missing-identity-label-with-mcp-disabled",
+      "case": "enabled signing rejects incomplete declarations even when parent MCP is disabled: missing identity label",
+      "baselineCase": "enabled signing rejects incomplete declarations even when parent MCP is disabled",
+      "subcase": "missing identity label",
+      "mcpEnabled": false,
+      "overrides": {
+        "identityLabel": null
+      },
+      "rawPackages": {},
+      "required": [
+        "identityLabel"
+      ],
+      "forbidden": []
+    },
+    {
+      "fixture": "relative-state-directory-with-mcp-disabled",
+      "case": "enabled signing validates state and package options even when parent MCP is disabled: relative state directory",
+      "baselineCase": "enabled signing validates state and package options even when parent MCP is disabled",
+      "subcase": "relative state directory",
+      "mcpEnabled": false,
+      "overrides": {
+        "stateDir": "relative/state"
+      },
+      "rawPackages": {},
+      "required": [
+        "stateDir"
+      ],
+      "forbidden": []
+    },
+    {
+      "fixture": "invalid-signer-package-with-mcp-disabled",
+      "case": "enabled signing validates state and package options even when parent MCP is disabled: invalid signer package",
+      "baselineCase": "enabled signing validates state and package options even when parent MCP is disabled",
+      "subcase": "invalid signer package",
+      "mcpEnabled": false,
+      "overrides": {},
+      "rawPackages": {
+        "signerPackage": "not-a-package"
+      },
+      "required": [
+        "signerPackage"
+      ],
+      "forbidden": []
+    },
+    {
+      "fixture": "invalid-admin-package-with-mcp-disabled",
+      "case": "enabled signing validates state and package options even when parent MCP is disabled: invalid admin package",
+      "baselineCase": "enabled signing validates state and package options even when parent MCP is disabled",
+      "subcase": "invalid admin package",
+      "mcpEnabled": false,
+      "overrides": {},
+      "rawPackages": {
+        "adminPackage": "not-a-package"
+      },
+      "required": [
+        "adminPackage"
+      ],
+      "forbidden": []
+    },
+    {
+      "fixture": "truncated-ssh-public-key-blob",
+      "case": "enabled signing rejects malformed OpenSSH metadata before marker rendering: truncated SSH public key blob",
+      "baselineCase": "enabled signing rejects malformed OpenSSH metadata before marker rendering",
+      "subcase": "truncated SSH public key blob",
+      "mcpEnabled": true,
+      "overrides": {
+        "sshPublicKey": "sk-ecdsa-sha2-nistp256@openssh.com AAAA"
+      },
+      "rawPackages": {},
+      "required": [
+        "sshPublicKey"
+      ],
+      "forbidden": []
+    },
+    {
+      "fixture": "invalid-ssh-public-key-base64",
+      "case": "enabled signing rejects malformed OpenSSH metadata before marker rendering: invalid SSH public key Base64",
+      "baselineCase": "enabled signing rejects malformed OpenSSH metadata before marker rendering",
+      "subcase": "invalid SSH public key Base64",
+      "mcpEnabled": true,
+      "overrides": {
+        "sshPublicKey": "sk-ecdsa-sha2-nistp256@openssh.com AAAA*"
+      },
+      "rawPackages": {},
+      "required": [
+        "sshPublicKey"
+      ],
+      "forbidden": []
+    },
+    {
+      "fixture": "non-canonical-ssh-public-key-base64-padding",
+      "case": "enabled signing rejects malformed OpenSSH metadata before marker rendering: non-canonical SSH public key Base64 padding",
+      "baselineCase": "enabled signing rejects malformed OpenSSH metadata before marker rendering",
+      "subcase": "non-canonical SSH public key Base64 padding",
+      "mcpEnabled": true,
+      "overrides": {
+        "sshPublicKey": "sk-ecdsa-sha2-nistp256@openssh.com AAAA="
+      },
+      "rawPackages": {},
+      "required": [
+        "sshPublicKey"
+      ],
+      "forbidden": []
+    },
+    {
+      "fixture": "ssh-public-key-trailing-whitespace",
+      "case": "enabled signing rejects malformed OpenSSH metadata before marker rendering: SSH public key trailing whitespace",
+      "baselineCase": "enabled signing rejects malformed OpenSSH metadata before marker rendering",
+      "subcase": "SSH public key trailing whitespace",
+      "mcpEnabled": true,
+      "overrides": {
+        "sshPublicKey": "sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBGsX0fLhLEJH+Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT+NC4v4af5uO5+tKfA+eFivOM1drMV7Oy7ZAaDe/UfUAAAAEc3NoOg== fixture "
+      },
+      "rawPackages": {},
+      "required": [
+        "sshPublicKey"
+      ],
+      "forbidden": []
+    },
+    {
+      "fixture": "ssh-public-key-trailing-newline",
+      "case": "enabled signing rejects malformed OpenSSH metadata before marker rendering: SSH public key trailing newline",
+      "baselineCase": "enabled signing rejects malformed OpenSSH metadata before marker rendering",
+      "subcase": "SSH public key trailing newline",
+      "mcpEnabled": true,
+      "overrides": {
+        "sshPublicKey": "sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBGsX0fLhLEJH+Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT+NC4v4af5uO5+tKfA+eFivOM1drMV7Oy7ZAaDe/UfUAAAAEc3NoOg== fixture\n"
+      },
+      "rawPackages": {},
+      "required": [
+        "sshPublicKey"
+      ],
+      "forbidden": []
+    },
+    {
+      "fixture": "invalid-sha256-fingerprint-encoding",
+      "case": "enabled signing rejects malformed OpenSSH metadata before marker rendering: invalid SHA256 fingerprint encoding",
+      "baselineCase": "enabled signing rejects malformed OpenSSH metadata before marker rendering",
+      "subcase": "invalid SHA256 fingerprint encoding",
+      "mcpEnabled": true,
+      "overrides": {
+        "sshFingerprint": "SHA256:===="
+      },
+      "rawPackages": {},
+      "required": [
+        "sshFingerprint"
+      ],
+      "forbidden": []
+    },
+    {
+      "fixture": "blob-truncated-by-eight-base64-characters",
+      "case": "enabled signing rejects an SSH-SK blob truncated by eight Base64 characters before marker rendering: blob truncated by eight Base64 characters",
+      "baselineCase": "enabled signing rejects an SSH-SK blob truncated by eight Base64 characters before marker rendering",
+      "subcase": "blob truncated by eight Base64 characters",
+      "mcpEnabled": true,
+      "overrides": {},
+      "rawPackages": {},
+      "sshPublicKeySpec": {
+        "kind": "truncate-base64",
+        "characters": 8
+      },
+      "required": [
+        "sshPublicKey"
+      ],
+      "forbidden": []
+    },
+    {
+      "fixture": "blob-with-trailing-wire-data",
+      "case": "enabled signing rejects an SSH-SK blob with trailing wire data before marker rendering: blob with trailing wire data",
+      "baselineCase": "enabled signing rejects an SSH-SK blob with trailing wire data before marker rendering",
+      "subcase": "blob with trailing wire data",
+      "mcpEnabled": true,
+      "overrides": {},
+      "rawPackages": {},
+      "sshPublicKeySpec": {
+        "kind": "trailing-wire"
+      },
+      "required": [
+        "sshPublicKey"
+      ],
+      "forbidden": []
+    },
+    {
+      "fixture": "blob-with-invalid-p256-point",
+      "case": "enabled signing rejects a Base64-valid SSH-SK blob with an invalid P-256 point before marker rendering: blob with an invalid P-256 point",
+      "baselineCase": "enabled signing rejects a Base64-valid SSH-SK blob with an invalid P-256 point before marker rendering",
+      "subcase": "blob with an invalid P-256 point",
+      "mcpEnabled": true,
+      "overrides": {},
+      "rawPackages": {},
+      "sshPublicKeySpec": {
+        "kind": "invalid-point"
+      },
+      "required": [
+        "sshPublicKey"
+      ],
+      "forbidden": []
+    },
+    {
+      "fixture": "application-containing-nul-byte",
+      "case": "enabled signing rejects an SSH-SK application containing a NUL byte: application containing a NUL byte",
+      "baselineCase": "enabled signing rejects an SSH-SK application containing a NUL byte",
+      "subcase": "application containing a NUL byte",
+      "mcpEnabled": true,
+      "overrides": {},
+      "rawPackages": {},
+      "sshPublicKeySpec": {
+        "kind": "nul-application"
+      },
+      "required": [
+        "sshPublicKey"
+      ],
+      "forbidden": []
+    },
+    {
+      "fixture": "key-line-over-64-kib",
+      "case": "enabled signing rejects SSH-SK key lines over 64 KiB without a stack overflow: key line over 64 KiB without a stack overflow",
+      "baselineCase": "enabled signing rejects SSH-SK key lines over 64 KiB without a stack overflow",
+      "subcase": "key line over 64 KiB without a stack overflow",
+      "mcpEnabled": true,
+      "overrides": {},
+      "rawPackages": {},
+      "sshPublicKeySpec": {
+        "kind": "large-application",
+        "bytes": 49152
+      },
+      "required": [
+        "sshPublicKey"
+      ],
+      "forbidden": [
+        "stack overflow"
+      ]
+    },
+    {
+      "fixture": "unpadded-partial-base64",
+      "case": "enabled signing rejects unpadded partial SSH-SK Base64: unpadded partial Base64",
+      "baselineCase": "enabled signing rejects unpadded partial SSH-SK Base64",
+      "subcase": "unpadded partial Base64",
+      "mcpEnabled": true,
+      "overrides": {},
+      "rawPackages": {},
+      "sshPublicKeySpec": {
+        "kind": "unpadded-partial"
+      },
+      "required": [
+        "sshPublicKey"
+      ],
+      "forbidden": []
+    }
+  ]
+}
