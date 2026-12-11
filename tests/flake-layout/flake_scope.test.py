@@ -22,6 +22,14 @@ REPO = HERE.parents[1]
 SCRIPT = REPO / "scripts" / "flake-scope.py"
 FIXTURES = HERE / "fixtures" / "scope"
 DISTINCT_PINS = ("nixpkgs-image", "rsync34", "nix-stock")
+NIXTEST_PIN = {
+    "type": "gitlab",
+    "owner": "TECHNOFAB",
+    "repo": "nixtest",
+    "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
+    "dir": "lib",
+    "narHash": "sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g=",
+}
 FINAL_AREAS = (
     "agentmemory",
     "audiomxd-governor",
@@ -45,6 +53,7 @@ FINAL_AREAS = (
 
 def load_module():
     spec = importlib.util.spec_from_file_location("flake_scope", SCRIPT)
+    assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -102,6 +111,34 @@ class FlakeScopeTests(unittest.TestCase):
             self.assertIn(needle, text)
         self.assertEqual(report["status"], "fail")
 
+    def add_nixtest_pin(self):
+        """Give the fixture repo a composed root `nixtest` pin on `packages`."""
+        original = {key: value for key, value in NIXTEST_PIN.items() if key != "narHash"}
+        root = self.root_lock()
+        root["nodes"]["nixtest"] = {"locked": dict(NIXTEST_PIN), "original": dict(original)}
+        root["nodes"][root["root"]]["inputs"]["nixtest"] = "nixtest"
+        root["nodes"]["area-packages"]["inputs"]["nixtest"] = ["nixtest"]
+        self.save_root_lock(root)
+        area = self.area_lock("packages")
+        area["nodes"]["nixtest"] = {"locked": dict(NIXTEST_PIN), "original": dict(original)}
+        area["nodes"][area["root"]]["inputs"]["nixtest"] = "nixtest"
+        self.save_area_lock("packages", area)
+
+    def write_fly_fixture(self, identity, capture="../../.."):
+        fixture = self.repo / "tests" / "fly-app" / "fixture"
+        fixture.mkdir(parents=True, exist_ok=True)
+        save(fixture / "flake.lock", {
+            "nodes": {
+                "root": {"inputs": {"repo": "repo"}},
+                "repo": {"locked": {"type": "path", "path": capture},
+                         "original": {"type": "path", "path": capture}, "parent": []},
+                "nixtest": {"locked": dict(identity),
+                            "original": {key: value for key, value in identity.items()
+                                          if key != "narHash"}},
+            },
+            "root": "root",
+        })
+
     def test_fixture_repo_passes_and_registers_both_areas(self):
         report = self.validate()
         self.assertEqual(report["status"], "pass", self.failures(report))
@@ -117,7 +154,7 @@ class FlakeScopeTests(unittest.TestCase):
             self.assertNotEqual(SCOPE.resolve_input(area, "root", name)["identity"],
                                 SCOPE.resolve_input(root, "root", name)["identity"], name)
             self.assertFalse([error for error in SCOPE.shared_pin_errors("packages", area, root)
-                              if "'%s'" % name in error], name)
+                              if f"'{name}'" in error], name)
         self.assertNotEqual(SCOPE.resolve_input(area, "upstream", "nixpkgs")["identity"],
                             SCOPE.resolve_input(root, "root", "nixpkgs")["identity"])
         report = self.validate()
@@ -146,24 +183,10 @@ class FlakeScopeTests(unittest.TestCase):
 
     def test_shared_pin_dir_drift_fails_with_owner_and_pin(self):
         root, area = self.root_lock(), self.area_lock("packages")
+        original = {key: value for key, value in NIXTEST_PIN.items() if key != "narHash"}
         for lock in (root, area):
-            lock["nodes"]["nixtest"] = {
-                "locked": {
-                    "type": "gitlab",
-                    "owner": "TECHNOFAB",
-                    "repo": "nixtest",
-                    "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
-                    "dir": "lib",
-                    "narHash": "sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g=",
-                },
-                "original": {
-                    "type": "gitlab",
-                    "owner": "TECHNOFAB",
-                    "repo": "nixtest",
-                    "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
-                    "dir": "lib",
-                },
-            }
+            lock["nodes"]["nixtest"] = {"locked": dict(NIXTEST_PIN),
+                                         "original": dict(original)}
             lock["nodes"][lock["root"]]["inputs"]["nixtest"] = "nixtest"
         self.assertEqual(SCOPE.shared_pin_errors("packages", area, root), [])
         area["nodes"]["nixtest"]["locked"]["dir"] = "lsp"
@@ -181,17 +204,11 @@ class FlakeScopeTests(unittest.TestCase):
 
     def test_composed_shared_pin_dir_drift_fails_with_owner_and_pin(self):
         root = self.root_lock()
-        pin = {
-            "type": "gitlab",
-            "owner": "TECHNOFAB",
-            "repo": "nixtest",
-            "rev": "c4ab29d7964ac1fabca4960aad12fe8c71242077",
-            "dir": "lib",
-            "narHash": "sha256-eDCb7LSqUC7Dg6wur1AWetVeTen9RWC0v/Cz4dTY44g=",
-        }
         for node in ("nixtest", "nixtest_2"):
-            root["nodes"][node] = {"locked": dict(pin), "original": dict(pin)}
-            root["nodes"][node]["original"].pop("narHash")
+            root["nodes"][node] = {"locked": dict(NIXTEST_PIN),
+                                   "original": {key: value
+                                                for key, value in NIXTEST_PIN.items()
+                                                if key != "narHash"}}
         root["nodes"]["root"]["inputs"]["nixtest"] = "nixtest"
         root["nodes"]["area-packages"]["inputs"]["nixtest"] = "nixtest_2"
         self.assertEqual(
@@ -202,6 +219,45 @@ class FlakeScopeTests(unittest.TestCase):
             any("packages" in error and "'nixtest'" in error and "drift" in error
                 for error in errors), errors)
         self.assertIn("dir=lsp", "\n".join(errors))
+
+    def test_nixtest_pin_drift_fails_by_owner_and_pin(self):
+        self.add_nixtest_pin()
+        self.write_fly_fixture(NIXTEST_PIN)
+        report = self.validate()
+        self.assertEqual(report["status"], "pass", self.failures(report))
+        by_area = {entry["id"]: entry for entry in report["areas"]}
+        self.assertEqual(by_area["packages"]["nixtest"], NIXTEST_PIN)
+        self.assertIsNone(by_area["home-base"]["nixtest"])
+        self.assertEqual(report["flyFixture"]["identity"], NIXTEST_PIN)
+        self.assertEqual(report["flyFixture"]["capture"], "../../..")
+        self.assertTrue(report["flyFixture"]["path"].endswith(
+            "tests/fly-app/fixture/flake.lock"))
+        area = self.area_lock("packages")
+        area["nodes"]["nixtest"]["locked"]["rev"] = "standalone-drift-rev"
+        self.save_area_lock("packages", area)
+        self.assert_failure_names(self.validate(), "packages", "'nixtest'", "drift")
+
+    def test_missing_nixtest_follows_edge_fails_by_name(self):
+        self.add_nixtest_pin()
+        self.write_fly_fixture(NIXTEST_PIN)
+        report = self.validate()
+        self.assertEqual(report["status"], "pass", self.failures(report))
+        root = self.root_lock()
+        del root["nodes"]["area-packages"]["inputs"]["nixtest"]
+        self.save_root_lock(root)
+        self.assert_failure_names(self.validate(), "packages", "follow", "nixtest")
+
+    def test_fly_fixture_identity_drift_fails_by_name(self):
+        self.add_nixtest_pin()
+        drifted = dict(NIXTEST_PIN, rev="fixture-drift-rev")
+        self.write_fly_fixture(drifted)
+        self.assert_failure_names(self.validate(), "tests/fly-app/fixture/flake.lock", "drift")
+
+    def test_fly_fixture_must_capture_the_full_source_tree(self):
+        self.add_nixtest_pin()
+        self.write_fly_fixture(NIXTEST_PIN, capture="../..")
+        self.assert_failure_names(self.validate(), "tests/fly-app/fixture/flake.lock",
+                                  "full source")
 
     def test_missing_pin_fails_by_name(self):
         lock = self.area_lock("packages")
@@ -838,7 +894,7 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
                 self.assertEqual(sorted(manifest["systems"]), sorted(self.checks[area]))
                 self.assertTrue(manifest["systems"])
                 for system in manifest["systems"]:
-                    self.assertTrue(self.checks[area][system], "%s %s" % (area, system))
+                    self.assertTrue(self.checks[area][system], f"{area} {system}")
         report = SCOPE.validate_repo(REPO, checks=self.checks, dag=self.dag)
         self.assertEqual(report["status"], "pass", "\n".join(report["failures"]))
         self.assertEqual(
@@ -1048,21 +1104,41 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
                     if standalone.get("identity") and root_pin.get("identity"):
                         self.assertEqual(standalone["identity"], root_pin["identity"], name)
 
-    def test_nixtest_pin_matches_standalone_and_composed_source_identity(self):
+    def test_nixtest_pin_matches_standalone_composed_and_fly_capture_identity(self):
         root = self.root_lock
-        home_base_lock = load(REPO / "flakes" / "home-base" / "flake.lock")
         root_pin = SCOPE.resolve_input(root, root.get("root", "root"), "nixtest")
-        standalone = SCOPE.resolve_input(
-            home_base_lock, home_base_lock.get("root", "root"), "nixtest")
-        composed = SCOPE.resolve_input(root, "area-home-base", "nixtest")
         self.assertNotIn("error", root_pin)
-        self.assertNotIn("error", standalone)
-        self.assertNotIn("error", composed)
-        self.assertEqual(root_pin["identity"], standalone["identity"])
-        self.assertEqual(root_pin["identity"], composed["identity"])
         self.assertEqual(root_pin["identity"].get("dir"), "lib")
         self.assertTrue(root_pin["identity"].get("narHash"))
-        self.assertEqual(root["nodes"]["area-home-base"]["inputs"]["nixtest"], ["nixtest"])
+        areas = [
+            area for area in self.areas
+            if "nixtest" in SCOPE.direct_inputs(load(REPO / "flakes" / area / "flake.lock"))
+        ]
+        self.assertEqual(areas, [
+            "agentmemory", "builders", "fabro", "fabro-vm", "home-base",
+            "macos-desktop", "mcp", "opencode", "pi",
+        ])
+        for area in areas:
+            area_lock = load(REPO / "flakes" / area / "flake.lock")
+            with self.subTest(area=area):
+                standalone = SCOPE.resolve_input(
+                    area_lock, area_lock.get("root", "root"), "nixtest")
+                composed = SCOPE.resolve_input(root, "area-" + area, "nixtest")
+                self.assertNotIn("error", standalone)
+                self.assertNotIn("error", composed)
+                self.assertEqual(standalone["identity"], root_pin["identity"])
+                self.assertEqual(composed["identity"], root_pin["identity"])
+                self.assertEqual(root["nodes"]["area-" + area]["inputs"]["nixtest"],
+                                 ["nixtest"])
+        report = SCOPE.validate_repo(REPO, checks=self.checks, dag=self.dag)
+        self.assertEqual(report["status"], "pass", "\n".join(report["failures"]))
+        by_area = {entry["id"]: entry for entry in report["areas"]}
+        for area in areas:
+            self.assertEqual(by_area[area]["nixtest"], root_pin["identity"], area)
+        for area in ("fly", "packages", "sdd"):
+            self.assertIsNone(by_area[area]["nixtest"], area)
+        self.assertEqual(report["flyFixture"]["identity"], root_pin["identity"])
+        self.assertEqual(report["flyFixture"]["capture"], "../../..")
 
     def test_root_entrypoint_stays_within_the_line_cap_without_inline_suites(self):
         root = (REPO / "flake.nix").read_text()
@@ -1093,7 +1169,7 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
             systems_cell, checks_cell, command_cell = cells[1], cells[2], cells[3]
             with self.subTest(area=area):
                 for system in self.manifests[area]["systems"]:
-                    self.assertIn("`%s`" % system, systems_cell)
+                    self.assertIn(f"`{system}`", systems_cell)
                     if system == "x86_64-darwin":
                         self.assertIn("evaluate-only", systems_cell)
                         self.assertIn("Intel builder", systems_cell)
@@ -1102,7 +1178,7 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
                     {name for names in self.checks[area].values() for name in names},
                 )
                 self.assertIn(
-                    "nix build --no-link 'path:.?dir=flakes/%s#checks.<system>.<check>'" % area,
+                    f"nix build --no-link 'path:.?dir=flakes/{area}#checks.<system>.<check>'",
                     command_cell,
                 )
 
