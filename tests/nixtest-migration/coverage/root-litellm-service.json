@@ -1,0 +1,413 @@
+{
+  "owner": "root",
+  "task": "2.7",
+  "boundary": "Root LiteLLM service output",
+  "selector": "root/litellm-service",
+  "check": "nixtest-root-litellm-service",
+  "evaluatorApps": [
+    "nixtest-eval-root-litellm-service"
+  ],
+  "systems": [
+    "aarch64-darwin",
+    "x86_64-darwin",
+    "aarch64-linux"
+  ],
+  "rows": [
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/litellm-service/hm-render.test.js",
+        "test": "helper evaluates repository expressions without host side effects"
+      },
+      "subject": "repository root flake `self` and darwinConfigurations.Brandons-MacBook-Pro (actual root outputs)",
+      "fixture": "none (actual root flake projection passed to the case module)",
+      "gate": "checks.<system>.nixtest-root-litellm-service runs the pinned Nixtest CLI over the root/litellm-service selector; the check is published on every system where the legacy litellm-service selector exists (aarch64-darwin, x86_64-darwin, aarch64-linux) without host activation or secret values",
+      "expectedOutcome": "pass when the actual root flake exposes darwinConfigurations and the Brandons-MacBook-Pro personal host",
+      "expectedBehavior": "The actual root output reports hasDarwinConfigurations true and hasPersonalHost true; no host is activated, built, or read for credentials.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/litellm-service",
+        "check": "nixtest-root-litellm-service",
+        "case": "helper evaluates repository expressions without host side effects"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-litellm-service",
+        "result": "focused check built on aarch64-darwin; 10/10 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/litellm-service/hm-render.test.js",
+        "test": "default configuration registers the launchd agent on litellm defaults"
+      },
+      "subject": "flakes/litellm/home-manager.nix through the wrapper-supplied mkHome fixture with minimal model settings; launchd agent dev.dwsr.litellm",
+      "fixture": "none (case-local Home Manager fixture in tests/nixtest-migration/root/litellm-service.nix built by the wrapper-supplied mkHome from the locked home-manager/nixpkgs inputs, the fixed-packages overlay, and the stand-in home.mcp.keychainSecrets option)",
+      "gate": "checks.<system>.nixtest-root-litellm-service evaluates the real Home Manager module through the locked fixture; no service starts and no secret value is read",
+      "expectedOutcome": "pass when the launchd agent keeps the baseline label, wrapper program, RunAtLoad/KeepAlive flags, service environment, six-component PATH, log paths, and no master key in the plist environment",
+      "expectedBehavior": "The agent is enabled with Label dev.dwsr.litellm; ProgramArguments is exactly the managed wrapper; EnvironmentVariables carries the LiteLLM state/ui/tiktoken paths plus DO_NOT_TRACK and the home-manager PATH prefix with no LITELLM_MASTER_KEY; stdout/stderr point at ~/Library/Logs/litellm.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/litellm-service",
+        "check": "nixtest-root-litellm-service",
+        "case": "default configuration registers the launchd agent on litellm defaults"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-litellm-service",
+        "result": "focused check built on aarch64-darwin; 10/10 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/litellm-service/hm-render.test.js",
+        "test": "wrapper resolves the master key and invokes litellm with the managed config"
+      },
+      "subject": "rendered litellm-launchd-wrapper text from the real Home Manager module with the default master key reference",
+      "fixture": "none (case-local Home Manager fixture in tests/nixtest-migration/root/litellm-service.nix built by the wrapper-supplied mkHome)",
+      "gate": "checks.<system>.nixtest-root-litellm-service reads the declared wrapper output and asserts the keychain lookup, export, empty-read guard, fatal exit, and exec line; the master key value never enters the wrapper",
+      "expectedOutcome": "pass when the wrapper resolves LITELLM_MASTER_KEY from the mcpproxy Keychain entry, exports it, aborts on an empty read, and execs litellm against the managed config with the default host and port",
+      "expectedBehavior": "The wrapper names mcpproxy account litellm-master-key, exports LITELLM_MASTER_KEY, guards [ -z \"${LITELLM_MASTER_KEY:-}\" ] with exit 1, and ends in exec <litellm>/bin/litellm --config /Users/litellm-test/.config/litellm/config.yaml --host 127.0.0.1 --port 4000; no provider key reference or secret placeholder appears.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/litellm-service",
+        "check": "nixtest-root-litellm-service",
+        "case": "wrapper resolves the master key and invokes litellm with the managed config"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-litellm-service",
+        "result": "focused check built on aarch64-darwin; 10/10 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/litellm-service/hm-render.test.js",
+        "test": "wrapper exports providerKeys from the keychain with warn-not-fail semantics"
+      },
+      "subject": "rendered litellm-launchd-wrapper text with home.mcp.keychainSecrets declaring the master key and opencode-api-key and providerKeys.OPENCODE_API_KEY = opencode-api-key",
+      "fixture": "none (case-local Home Manager fixture in tests/nixtest-migration/root/litellm-service.nix built by the wrapper-supplied mkHome with keychainSecrets opencode-api-key declared)",
+      "gate": "checks.<system>.nixtest-root-litellm-service reads the declared wrapper output and asserts one provider warning and one fatal master-key exit; no secret value is read",
+      "expectedOutcome": "pass when the provider key lookup uses the mcpproxy Keychain, exports OPENCODE_API_KEY, and emits exactly one WARNING with warn-not-fail semantics while the master key remains the only fatal exit",
+      "expectedBehavior": "The wrapper reads OPENCODE_API_KEY via /usr/bin/security find-generic-password -s mcpproxy -a opencode-api-key, exports it, prints WARNING: opencode-api-key unavailable when missing, contains exactly one WARNING: and one exit 1, and carries no secret placeholder.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/litellm-service",
+        "check": "nixtest-root-litellm-service",
+        "case": "wrapper exports providerKeys from the keychain with warn-not-fail semantics"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-litellm-service",
+        "result": "focused check built on aarch64-darwin; 10/10 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/litellm-service/hm-render.test.js",
+        "test": "masterKeyReference = null runs the proxy without auth plumbing"
+      },
+      "subject": "flakes/litellm/home-manager.nix through the wrapper-supplied mkHome fixture with masterKeyReference = null",
+      "fixture": "none (case-local Home Manager fixture in tests/nixtest-migration/root/litellm-service.nix built by the wrapper-supplied mkHome)",
+      "gate": "checks.<system>.nixtest-root-litellm-service reads the declared wrapper output and asserts the master-key plumbing is absent",
+      "expectedOutcome": "pass when the optional-auth wrapper contains no LITELLM_MASTER_KEY reference",
+      "expectedBehavior": "With masterKeyReference = null the wrapper has no LITELLM_MASTER_KEY string, so the proxy runs without master-key auth plumbing.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/litellm-service",
+        "check": "nixtest-root-litellm-service",
+        "case": "masterKeyReference = null runs the proxy without auth plumbing"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-litellm-service",
+        "result": "focused check built on aarch64-darwin; 10/10 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/litellm-service/hm-render.test.js",
+        "test": "custom host, port, and extraArgs reach the wrapper exec line"
+      },
+      "subject": "flakes/litellm/home-manager.nix through the wrapper-supplied mkHome fixture with host 127.0.0.1, port 4777, and extraArgs [ --detailed_debug ]",
+      "fixture": "none (case-local Home Manager fixture in tests/nixtest-migration/root/litellm-service.nix built by the wrapper-supplied mkHome)",
+      "gate": "checks.<system>.nixtest-root-litellm-service reads the declared wrapper output and asserts the custom host, port, and extra argument reach the exec line",
+      "expectedOutcome": "pass when the wrapper exec line carries --host 127.0.0.1 --port 4777 --detailed_debug",
+      "expectedBehavior": "The custom host, port, and extra argument are appended verbatim to the litellm exec line after the managed config argument.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/litellm-service",
+        "check": "nixtest-root-litellm-service",
+        "case": "custom host, port, and extraArgs reach the wrapper exec line"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-litellm-service",
+        "result": "focused check built on aarch64-darwin; 10/10 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/litellm-service/hm-render.test.js",
+        "test": "settings render as YAML at the managed config path"
+      },
+      "subject": "rendered litellm-config.yaml and xdg.configFile.\"litellm/config.yaml\" from the real Home Manager module with a two-model settings table",
+      "fixture": "none (case-local Home Manager fixture in tests/nixtest-migration/root/litellm-service.nix built by the wrapper-supplied mkHome)",
+      "gate": "checks.<system>.nixtest-root-litellm-service reads the declared settings output and asserts the YAML shape and env references; no secret value enters the store config",
+      "expectedOutcome": "pass when the managed config file exists, matches _settingsFile, renders model_list with both baseline deployments, keeps api_key as os.environ/OPENCODE_API_KEY, and contains no sk- literal",
+      "expectedBehavior": "The YAML exposes model_name chatgpt/gpt-5.4 with mode responses and opencode-go/glm-5.3-flash with api_key os.environ/OPENCODE_API_KEY; xdg.configFile litellm/config.yaml points at the rendered settings file.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/litellm-service",
+        "check": "nixtest-root-litellm-service",
+        "case": "settings render as YAML at the managed config path"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-litellm-service",
+        "result": "focused check built on aarch64-darwin; 10/10 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/litellm-service/hm-render.test.js",
+        "test": "activation creates state dirs, seeds tiktoken, and installs the config"
+      },
+      "subject": "home.activation.litellmState from the real Home Manager module with minimal model settings",
+      "fixture": "none (case-local Home Manager fixture in tests/nixtest-migration/root/litellm-service.nix built by the wrapper-supplied mkHome)",
+      "gate": "checks.<system>.nixtest-root-litellm-service reads the declared activation data and asserts the state-directory creation, tiktoken seeding by sha1 cache key, and managed-config install",
+      "expectedOutcome": "pass when the activation entry orders after writeBoundary and creates the log/ui/tiktoken directories, seeds tiktoken with a 40-hex cache key, and installs config.yaml mode 0600",
+      "expectedBehavior": "The activation text starts with run mkdir -p for the LiteLLM log and state directories, contains install -Dm0644 -T seeds under tiktoken-cache/<40 hex chars>, and installs the generated litellm-config.yaml to ~/.config/litellm/config.yaml with mode 0600.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/litellm-service",
+        "check": "nixtest-root-litellm-service",
+        "case": "activation creates state dirs, seeds tiktoken, and installs the config"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-litellm-service",
+        "result": "focused check built on aarch64-darwin; 10/10 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/litellm-service/hm-render.test.js",
+        "test": "enabled with empty settings fails the eval loudly"
+      },
+      "subject": "flakes/litellm/home-manager.nix enabled with no settings, evaluated through the locked Home Manager fixture",
+      "fixture": "tests/nixtest-migration/root/fixtures/litellm-service/empty-settings.nix",
+      "gate": "the focused check nixtest-root-litellm-service runs the render cases through the root Nixtest case module; the separate lazy app nixtest-eval-root-litellm-service evaluates each fixed negative fixture against the real module outside the sandbox with normal store access and never starts a service or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/litellm-service observation with nonzero evaluator status and the exact required diagnostic",
+      "expectedBehavior": "the evaluator rejects with \"programs.litellm.settings must be non-empty\"; stderr has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same evaluator boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/litellm-service",
+        "check": "nixtest-root-litellm-service",
+        "evaluatorApp": "nixtest-eval-root-litellm-service",
+        "case": "enabled with empty settings fails the eval loudly"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-litellm-service",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-litellm-service",
+        "result": "live app run on aarch64-darwin exited 0 and emitted one of three observations with status 1 and the exact empty-settings diagnostic",
+        "aarch64-linux": "the app program evaluated through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/litellm-service/hm-render.test.js",
+        "test": "masterKeyReference must name a declared keychain secret when home.mcp is in scope"
+      },
+      "subject": "flakes/litellm/home-manager.nix with the default masterKeyReference and home.mcp.keychainSecrets declaring only other-secret, evaluated through the locked Home Manager fixture",
+      "fixture": "tests/nixtest-migration/root/fixtures/litellm-service/undeclared-master-key-reference.nix",
+      "gate": "the focused check nixtest-root-litellm-service runs the render cases through the root Nixtest case module; the separate lazy app nixtest-eval-root-litellm-service evaluates each fixed negative fixture against the real module outside the sandbox with normal store access and never starts a service or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/litellm-service observation with nonzero evaluator status and the exact required diagnostic",
+      "expectedBehavior": "the evaluator rejects with \"programs.litellm.masterKeyReference must name a home.mcp.keychainSecrets entry\"; stderr has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same evaluator boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/litellm-service",
+        "check": "nixtest-root-litellm-service",
+        "evaluatorApp": "nixtest-eval-root-litellm-service",
+        "case": "masterKeyReference must name a declared keychain secret when home.mcp is in scope"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-litellm-service",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-litellm-service",
+        "result": "live app run on aarch64-darwin exited 0 and emitted one of three observations with status 1 and the exact undeclared-master-key diagnostic",
+        "aarch64-linux": "the app program evaluated through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/litellm-service/hm-render.test.js",
+        "test": "undeclared provider key references fail the eval loudly"
+      },
+      "subject": "flakes/litellm/home-manager.nix with providerKeys.OPENCODE_API_KEY = opencode-api-key and no matching keychain secret, evaluated through the locked Home Manager fixture",
+      "fixture": "tests/nixtest-migration/root/fixtures/litellm-service/undeclared-provider-key-reference.nix",
+      "gate": "the focused check nixtest-root-litellm-service runs the render cases through the root Nixtest case module; the separate lazy app nixtest-eval-root-litellm-service evaluates each fixed negative fixture against the real module outside the sandbox with normal store access and never starts a service or reads a secret",
+      "expectedOutcome": "the companion app exits 0 and emits a root/litellm-service observation with nonzero evaluator status and the exact required diagnostic",
+      "expectedBehavior": "the evaluator rejects with \"programs.litellm.providerKeys.OPENCODE_API_KEY must name a home.mcp.keychainSecrets entry\"; stderr has no unrelated Nix/store/daemon/read-only failure and the valid control succeeded first at the same evaluator boundary",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/litellm-service",
+        "check": "nixtest-root-litellm-service",
+        "evaluatorApp": "nixtest-eval-root-litellm-service",
+        "case": "undeclared provider key references fail the eval loudly"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evaluatorApp": "nixtest-eval-root-litellm-service",
+      "evidence": {
+        "evaluatorApp": "nixtest-eval-root-litellm-service",
+        "result": "live app run on aarch64-darwin exited 0 and emitted one of three observations with status 1 and the exact undeclared-provider-key diagnostic",
+        "aarch64-linux": "the app program evaluated through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane (pre-existing blocker)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/litellm-service/hm-render.test.js",
+        "test": "disabled configuration registers no launchd agent"
+      },
+      "subject": "flakes/litellm/home-manager.nix through the wrapper-supplied mkHome fixture with the module disabled",
+      "fixture": "none (case-local Home Manager fixture in tests/nixtest-migration/root/litellm-service.nix built by the wrapper-supplied mkHome)",
+      "gate": "checks.<system>.nixtest-root-litellm-service evaluates the real Home Manager module with the enable default and asserts nothing is declared",
+      "expectedOutcome": "pass when the disabled configuration registers no launchd agent and exposes no activation, config file, wrapper, or settings output",
+      "expectedBehavior": "The disabled configuration reports no launchd.agents.litellm entry, no home.activation.litellmState, no xdg.configFile litellm/config.yaml, and null _wrapper/_settingsFile.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/litellm-service",
+        "check": "nixtest-root-litellm-service",
+        "case": "disabled configuration registers no launchd agent"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-litellm-service",
+        "result": "focused check built on aarch64-darwin; 10/10 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/litellm-service/hm-render.test.js",
+        "test": "fabro-vm serves the catalog ids with dynamic session forwarding"
+      },
+      "subject": "nixosConfigurations.fabro-vm.config.services.litellm.settings (actual guest service projection)",
+      "fixture": "none (actual fabro-vm guest service configuration)",
+      "gate": "checks.<system>.nixtest-root-litellm-service evaluates the actual fabro-vm config passed from the root flake; no service starts and no secret value is read",
+      "expectedOutcome": "pass when the guest model list serves the baseline catalog deployments, keeps every deployment's reasoning-effort defaults and modes, and forwards client headers for exactly the OpenCode-backed groups",
+      "expectedBehavior": "The guest exposes the 12 baseline model names and unique <logical>@<provider> deployment ids; gpt-6-luna-decisions stays evaluation-mode with os.environ/OPENAI_API_KEY and no reasoning_effort; the Go/Zen deployments keep their api_base and os.environ/OPENCODE_API_KEY references; the forwarding list is exactly the seven OpenCode-backed logical ids; retired ids stay absent and allowed_openai_params/reasoning_effort remain in the settings.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/litellm-service",
+        "check": "nixtest-root-litellm-service",
+        "case": "fabro-vm serves the catalog ids with dynamic session forwarding"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-litellm-service",
+        "result": "focused check built on aarch64-darwin; 10/10 suite cases passed",
+        "aarch64-linux": "check published on the baseline platform classification; not built in this environment",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    }
+  ]
+}

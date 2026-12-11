@@ -61,7 +61,7 @@ Each family task adds its separate case module and coverage row, registers its f
   - _Boundary: Root LiteLLM catalog identity cases_
   - _Depends: 2.5_
 
-- [ ] 2.7 Migrate LiteLLM service render contracts
+- [x] 2.7 Migrate LiteLLM service render contracts
   - Assert generated service configuration and wrapper output that the baseline reads.
   - Preserve credential-exclusion controls; leave service startup and process behavior in the runtime suite.
   - **Observable completion:** the focused check compares the actual declared output and the existing service runtime command still runs.

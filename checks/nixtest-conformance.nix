@@ -116,6 +116,9 @@ pkgs.runCommand "nixtest-conformance"
     NIXTEST_ROOT_LITELLM_CATALOG_APP = "${./lib}/nixtest-root-litellm-catalog.py";
     NIXTEST_ROOT_LITELLM_CATALOG_FIXTURES = "${../tests/nixtest-migration/root}/fixtures/litellm-catalog";
     NIXTEST_ROOT_LITELLM_CATALOG_BASELINE = "${../tests/litellm-routing}/catalog.test.js";
+    NIXTEST_ROOT_LITELLM_SERVICE_APP = "${./lib}/nixtest-root-litellm-service.py";
+    NIXTEST_ROOT_LITELLM_SERVICE_FIXTURES = "${../tests/nixtest-migration/root}/fixtures/litellm-service";
+    NIXTEST_ROOT_LITELLM_SERVICE_BASELINE = "${../tests/litellm-service}/hm-render.test.js";
     NIXTEST_ROOT_POISONED_HOST = "${../tests/nixtest-migration/root}/fixtures/poisoned-host.nix";
     NIXTEST_ROOT_REGISTRATION_MANIFEST = "${registrationManifest}";
     NIXTEST_ROOT_REGISTRATION_APP = "${root.apps.registration}";
@@ -141,5 +144,6 @@ pkgs.runCommand "nixtest-conformance"
     python3 ${../tests/nixtest-migration/root}/readme-app.test.py
     python3 ${../tests/nixtest-migration/root}/pin-app.test.py
     python3 ${../tests/nixtest-migration/root}/litellm-catalog-app.test.py
+    python3 ${../tests/nixtest-migration/root}/litellm-service-app.test.py
     touch $out
   ''
