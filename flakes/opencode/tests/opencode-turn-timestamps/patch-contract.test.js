@@ -98,7 +98,7 @@ const formatterCallPattern = /(?:formatCreatedTime|turnTimestamp|createdTimestam
 function sharedFormatterName(source) {
   for (const name of ['formatCreatedTime', 'turnTimestamp', 'createdTimestamp']) {
     const declarationPattern = new RegExp(
-      `(?:function\\s+${name}\\s*\\(|(?:const|let)\\s+${name}\\s*=)[\\s\\S]{0,700}Locale\\.todayTimeOrDateTime\\s*\\(`,
+      `(?:function\\s+${name}\\s*\\(|(?:const|let)\\s+${name}\\s*=)[\\s\\S]{0,700}Locale\\.(?:todayTimeOrDateTime|time|datetime)\\s*\\(`,
     );
     if (declarationPattern.test(source)) return name;
   }
@@ -380,12 +380,12 @@ test('TimestampVerificationSuite requires message text preservation', () => {
 
 test('TurnTimestampFormatter uses the existing local-time formatter consistently', () => {
   const patchedSource = sourceAfterPatch(readPatch());
-  const formatterUses = countMatches(patchedSource, /Locale\.todayTimeOrDateTime\s*\(/g);
+  const formatterUses = countMatches(patchedSource, /Locale\.(?:todayTimeOrDateTime|time|datetime)\s*\(/g);
   const formatterName = sharedFormatterName(patchedSource);
 
   assert.ok(
     formatterUses >= 1,
-    contractFailure('formatter_missing', 'expected Locale.todayTimeOrDateTime usage'),
+    contractFailure('formatter_missing', 'expected Locale local-time usage'),
   );
   assert.ok(
     formatterName,
@@ -393,8 +393,8 @@ test('TurnTimestampFormatter uses the existing local-time formatter consistently
   );
   assert.equal(
     formatterUses,
-    1,
-    contractFailure('formatter_inconsistent', `expected only one direct Locale.todayTimeOrDateTime call inside the shared formatter; saw ${formatterUses}`),
+    2,
+    contractFailure('formatter_inconsistent', `expected the shared formatter to use Locale.time and Locale.datetime; saw ${formatterUses} direct calls`),
   );
   assert.ok(
     roleScopedRenderingSites(patchedSource, 'user', formatterName).some(({ line }) => new RegExp(`${formatterName}\\s*\\(`).test(line)),
@@ -411,8 +411,13 @@ test('TurnTimestampFormatter keeps cross-day-capable formatting and missing-meta
 
   assert.match(
     patchedSource,
-    /Locale\.todayTimeOrDateTime\s*\([^)]*(?:time\.created|\.created|created)/s,
-    contractFailure('formatter_not_cross_day', 'expected creation time to flow through Locale.todayTimeOrDateTime'),
+    /Locale\.(?:todayTimeOrDateTime|time|datetime)\s*\([^)]*(?:time\.created|\.created|created)/s,
+    contractFailure('formatter_not_cross_day', 'expected creation time to flow through the Locale formatter'),
+  );
+  assert.match(
+    patchedSource,
+    /Locale\.datetime\s*\(|toLocaleDateString|toDateString/,
+    contractFailure('formatter_not_cross_day', 'expected a non-today turn to include its local calendar day'),
   );
   assert.match(
     patchedSource,
