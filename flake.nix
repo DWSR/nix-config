@@ -192,6 +192,17 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Rex area: the terminal multiplexer's packaged CLI, its macOS app
+    # bundle, the generated agent skill stub, and the wrapped Home Manager
+    # module live in `flakes/rex/`. Root composes the area with the vendor
+    # pin below; the personal host imports the area module instead of the
+    # vendor flake.
+    area-rex = {
+      url = "path:./flakes/rex";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.rex.follows = "rex";
+    };
+
     # LiteLLM area (spec flake-repository-layout, task 32): the catalog,
     # NixOS gateway and database modules, Home Manager agent, affinity
     # bridge, Prisma overlay, and schema/views live in `flakes/litellm/`.
@@ -401,11 +412,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Rex terminal multiplexer: the vendor's flake packs the published release
-    # binary and exports `homeManagerModules.default` (imported by the personal
-    # host's Home Manager profile). The channel URL serves the newest stable
-    # release, `flake.lock` records that release's immutable tarball URL, and
-    # `nix flake update rex` moves to the next one. The download is public.
+    # Rex terminal multiplexer: the vendor flake packs the published release
+    # binary and exports the Home Manager module `flakes/rex/` wraps. The
+    # channel URL serves the newest stable release, `flake.lock` records that
+    # release's immutable tarball URL, and `nix flake update rex` moves the
+    # whole area (input + area lock) to the next one. The download is public.
     rex.url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
 
     # The nix-darwin module also manages feature policy and performs model

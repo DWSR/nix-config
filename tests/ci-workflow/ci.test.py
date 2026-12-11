@@ -214,6 +214,11 @@ SDD_CHECKS = ["kiro-spec-cli", "sdd-packages"]
 SDD_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 PI_CHECKS = ["nixtest-module-render", "pi-module-fixture", "pi-packages-fixture"]
 PI_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
+REX_CHECKS = {
+    "aarch64-darwin": ["rex-app", "rex-skill"],
+    "aarch64-linux": ["rex-skill"],
+}
+REX_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
 LITELLM_DARWIN_CHECKS = [
     "litellm-affinity-bridge-fixture",
     "litellm-catalog-fixture",
@@ -530,6 +535,7 @@ class MatrixEntrypointTests(unittest.TestCase):
                         "sdd": {system: SDD_CHECKS for system in SDD_SYSTEMS},
                         "pi": {system: PI_CHECKS for system in PI_SYSTEMS},
                         "litellm": LITELLM_CHECKS,
+                        "rex": REX_CHECKS,
                     }
                 )
             )
@@ -548,6 +554,7 @@ class MatrixEntrypointTests(unittest.TestCase):
                 "mcp": ["packages"],
                 "packages": [],
                 "pi": ["packages", "sdd"],
+                "rex": [],
                 "sdd": ["packages"],
                 "sqlite-backup": ["packages"],
             }))
@@ -573,6 +580,7 @@ class MatrixEntrypointTests(unittest.TestCase):
              ("opencode", "aarch64-darwin"), ("opencode", "aarch64-linux"),
              ("packages", "aarch64-darwin"), ("packages", "aarch64-linux"),
              ("pi", "aarch64-darwin"), ("pi", "aarch64-linux"),
+             ("rex", "aarch64-darwin"), ("rex", "aarch64-linux"),
              ("sdd", "aarch64-darwin"), ("sdd", "aarch64-linux"),
              ("sqlite-backup", "aarch64-darwin"), ("sqlite-backup", "aarch64-linux")},
         )
@@ -868,6 +876,7 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(checks["sdd"], {system: SDD_CHECKS for system in SDD_SYSTEMS})
         self.assertEqual(checks["pi"], {system: PI_CHECKS for system in PI_SYSTEMS})
         self.assertEqual(checks["litellm"], LITELLM_CHECKS)
+        self.assertEqual(checks["rex"], REX_CHECKS)
         self.assertEqual(dag, {
             "agentmemory": ["packages"],
             "audiomxd-governor": [],
@@ -883,6 +892,7 @@ class InventoryCrossCheckTests(unittest.TestCase):
             "opencode": ["packages"],
             "packages": [],
             "pi": ["packages", "sdd"],
+            "rex": [],
             "sdd": ["packages"],
             "sqlite-backup": ["packages"],
         })
@@ -1730,7 +1740,7 @@ class PlanTests(unittest.TestCase):
         rows = {(row["area"], row["system"]) for row in full["matrix"]["include"]}
         self.assertNotIn(("sdd", "aarch64-darwin"), rows)
         self.assertNotIn(("fabro", "aarch64-darwin"), rows)
-        self.assertEqual(full["rowCount"], 21)
+        self.assertEqual(full["rowCount"], 23)
 
     def test_fabro_omits_the_darwin_area_row(self):
         result, plan = self.plan(["flakes/fabro/checks/default.nix"])
@@ -1988,7 +1998,7 @@ class PlanTests(unittest.TestCase):
         for path in ("flake.lock", "flake.nix", "flake/outputs.nix"):
             result, plan = self.plan([path])
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(plan["rowCount"], 21, path)
+            self.assertEqual(plan["rowCount"], 23, path)
             self.assertEqual(plan["rootMode"], "full", path)
             self.assertEqual(len(plan["rootSelectors"]), 58, path)
             self.assertEqual(len(plan["rootSelectorsLinux"]), 8, path)
@@ -1998,7 +2008,7 @@ class PlanTests(unittest.TestCase):
     def test_unknown_path_and_broken_matrix_are_explicit(self):
         result, plan = self.plan(["unclassified/blob.bin"])
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(plan["rowCount"], 21)
+        self.assertEqual(plan["rowCount"], 23)
         self.assertEqual(plan["fallback"], "unclassified path")
 
         broken = json.loads(json.dumps(self.report))

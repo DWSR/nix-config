@@ -22,7 +22,7 @@ in
     ./git.nix
     ./litellm.nix
     ./opencode.nix
-    inputs.rex.homeManagerModules.default
+    inputs.area-rex.homeManagerModules.default
     ./sqlite-backup.nix
   ];
 
@@ -277,11 +277,14 @@ in
     };
   };
 
-  # Rex installs the `rex` CLI, the xterm-rex terminfo entry, and the ssh
-  # guard (programs.ssh is enabled by the home-base ssh module). The Rex app
-  # runs the server on macOS, so services.rex, which is a systemd user
-  # service, stays off.
-  programs.rex.enable = true;
+  # Rex installs the `rex` CLI, the xterm-rex terminfo entry, the ssh guard
+  # (programs.ssh is enabled by the home-base ssh module), the agent skill stub
+  # at ~/.agents/skills/rex, and the macOS app bundle. `services.rex` stays off
+  # because it is a systemd user service; the app runs the server on macOS.
+  programs.rex = {
+    enable = true;
+    app.enable = true;
+  };
 
   programs.ssh = {
     settings = {
