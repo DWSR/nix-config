@@ -349,6 +349,11 @@ in
         inherit (inputs) nixtest;
       };
 
+      rootGitMcpSourceIntegration = import ../checks/integration/root-git-mcp-source.nix {
+        inherit pkgs;
+        inherit (inputs) nixtest;
+      };
+
       limaIntegration = import ../checks/integration/lima.nix {
         inherit pkgs;
       };
@@ -2244,6 +2249,12 @@ in
               ];
             }).config.home-manager.users.brandonmcnama;
         };
+
+      # Focused root Nixtest Git MCP source contract (spec
+      # nixtest-root-contracts, task 2.10). The scanner reads the actual
+      # composition source and the fixed fixture controls, so the selector
+      # stays on the systems where the legacy `git-mcp` root check exists.
+      nixtest-root-git-mcp-source = rootGitMcpSourceIntegration;
 
       # The root-only SQLite backup verifier integration: the backup area
       # exports the script/package, while this module reads the evaluated

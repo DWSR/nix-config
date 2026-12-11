@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "suite": "root/git-mcp-source",
+  "actualCase": "git-mcp check uses Nix Go to run both Go modules before isolated Node suites",
+  "parseCase": "git-mcp check extraction parses valid fixture controls as Nix source",
+  "nativeBuildInputs": [
+    "pkgs.nix",
+    "pkgs.nodejs",
+    "pkgs.go",
+    "pkgs.stdenv.cc",
+    "pkgs.apple-sdk",
+    "pkgs.git",
+    "pkgs.openssh",
+    "pkgs.mcpproxy-go",
+    "pkgs.coreutils"
+  ],
+  "commands": [
+    "export HOME=$(mktemp -d)",
+    "export NIX_CONFIG=\"experimental-features = nix-command flakes\"",
+    "export GIT_MCP_CHECK_RUNTIME=1",
+    "cp -R ${../.} source",
+    "chmod -R u+w source",
+    "cd source",
+    "go -C flakes/mcp/scripts/git-mcp-secure-enclave-signer test ./...",
+    "go -C flakes/mcp/tests/git-mcp/fixtures test ./...",
+    "node --test flakes/mcp/tests/git-mcp/fixtures/signing-tools.test.js",
+    "node --test flakes/mcp/tests/git-mcp/signer-adapter.test.js",
+    "node --test tests/git-mcp/hm-render.test.js",
+    "node --test flakes/mcp/tests/git-mcp/admin-contract.test.js",
+    "node --test flakes/mcp/tests/git-mcp/upstream-isolation.test.js",
+    "node --test flakes/mcp/tests/git-mcp/acceptance-client.test.js",
+    "touch $out"
+  ],
+  "parseFixtures": [
+    "parenthesized-terminal.nix.txt",
+    "continued-noop.nix.txt",
+    "direct-native-inputs.nix.txt",
+    "decoy-block-comment.nix.txt",
+    "decoy-double-string-interpolation.nix.txt",
+    "decoy-indented-string-interpolation.nix.txt",
+    "decoy-dotted-nested.nix.txt",
+    "decoy-local-let.nix.txt"
+  ],
+  "cases": [
+    {
+      "name": "git-mcp check extraction accepts a parenthesized terminal result attrset",
+      "fixture": "parenthesized-terminal.nix.txt",
+      "mode": "sequence"
+    },
+    {
+      "name": "git-mcp check extraction requires commands in its executable shell body",
+      "fixture": "commands-in-executable-body.nix.txt",
+      "mode": "reject",
+      "diagnostic": "git-mcp check has an exact executable command sequence"
+    },
+    {
+      "name": "git-mcp check extraction rejects commands in heredoc data",
+      "fixture": "heredoc-data.nix.txt",
+      "mode": "reject",
+      "diagnostic": "git-mcp check has an exact executable command sequence"
+    },
+    {
+      "name": "git-mcp check extraction rejects commands after a space-indented heredoc delimiter",
+      "fixture": "space-indented-heredoc.nix.txt",
+      "mode": "reject",
+      "diagnostic": "git-mcp check has an exact executable command sequence"
+    },
+    {
+      "name": "git-mcp check extraction preserves <<- tab-only heredoc terminators",
+      "fixture": "heredoc-strip-tabs.nix.txt",
+      "mode": "extract",
+      "shellLines": [
+        "",
+        ": <<-END",
+        "echo after",
+        ""
+      ]
+    },
+    {
+      "name": "git-mcp check extraction preserves exact heredoc tab terminators",
+      "fixture": "heredoc-exact-tabs.nix.txt",
+      "mode": "extract",
+      "shellLines": [
+        "",
+        ": <<END"
+      ]
+    },
+    {
+      "name": "git-mcp check extraction rejects continued no-op commands",
+      "fixture": "continued-noop.nix.txt",
+      "mode": "reject",
+      "diagnostic": "git-mcp check has an exact executable command sequence"
+    },
+    {
+      "name": "git-mcp check extraction rejects carriage-return suffixed commands",
+      "fixture": "carriage-return.nix.txt",
+      "mode": "reject",
+      "diagnostic": "git-mcp check has an exact executable command sequence"
+    },
+    {
+      "name": "git-mcp check extraction requires direct native build inputs",
+      "fixture": "direct-native-inputs.nix.txt",
+      "mode": "reject",
+      "diagnostic": "git-mcp check has required direct nativeBuildInputs entries"
+    },
+    {
+      "name": "git-mcp check extraction ignores a complete block-comment decoy",
+      "fixture": "decoy-block-comment.nix.txt",
+      "mode": "sequence"
+    },
+    {
+      "name": "git-mcp check extraction ignores a complete double-string interpolation decoy",
+      "fixture": "decoy-double-string-interpolation.nix.txt",
+      "mode": "sequence"
+    },
+    {
+      "name": "git-mcp check extraction ignores a complete indented-string interpolation decoy",
+      "fixture": "decoy-indented-string-interpolation.nix.txt",
+      "mode": "sequence"
+    },
+    {
+      "name": "git-mcp check extraction ignores a valid dotted nested decoy",
+      "fixture": "decoy-dotted-nested.nix.txt",
+      "mode": "sequence"
+    },
+    {
+      "name": "git-mcp check extraction ignores a valid local-let decoy",
+      "fixture": "decoy-local-let.nix.txt",
+      "mode": "sequence"
+    },
+    {
+      "name": "git-mcp check extraction rejects duplicate direct candidates as ambiguous",
+      "fixture": "duplicate-direct.nix.txt",
+      "mode": "reject",
+      "diagnostic": "checks result has an ambiguous git-mcp check"
+    },
+    {
+      "name": "git-mcp check extraction rejects a missing local terminator",
+      "fixture": "missing-local-terminator.nix.txt",
+      "mode": "reject",
+      "diagnostic": "git-mcp check has its runCommand terminator"
+    },
+    {
+      "name": "git-mcp check extraction accepts blank lines after the binding",
+      "fixture": "blank-lines.nix.txt",
+      "mode": "sequence"
+    },
+    {
+      "name": "git-mcp check extraction ignores unrelated following comments",
+      "fixture": "following-comments.nix.txt",
+      "mode": "sequence"
+    }
+  ]
+}

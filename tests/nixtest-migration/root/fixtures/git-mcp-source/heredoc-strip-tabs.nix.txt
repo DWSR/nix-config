@@ -1,0 +1,39 @@
+# Fixture: tab-stripped heredoc terminator
+let
+  forAllSystems = f: { };
+  pkgs = { runCommand = name: attrs: shell: { }; };
+  nixpkgs = { outPath = ""; };
+  not-an-interpolation = null;
+in
+{
+  checks = forAllSystems (
+    system:
+    {
+      git-mcp =
+        pkgs.runCommand "git-mcp"
+          {
+            nativeBuildInputs = [
+              pkgs.nix
+              pkgs.nodejs
+              pkgs.go
+              pkgs.stdenv.cc
+              pkgs.apple-sdk
+              pkgs.git
+              pkgs.openssh
+              pkgs.mcpproxy-go
+              pkgs.coreutils
+            ];
+            NIXPKGS_PATH = nixpkgs.outPath;
+            GIT_MCP_CHECK_RUNTIME = "1";
+            GIT_MCP_FIXTURE_ENV_FILE =
+              (import ../flakes/mcp/tests/git-mcp/fixture-env.nix { inherit pkgs; }).environment;
+          }
+          ''
+            : <<-END
+            	ignored
+            	END
+            echo after
+          '';
+    }
+  );
+}

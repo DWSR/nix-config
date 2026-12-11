@@ -84,7 +84,7 @@ Each family task adds its separate case module and coverage row, registers its f
   - _Boundary: Root Git MCP signing wire cases_
   - _Depends: 2.8_
 
-- [ ] 2.10 Migrate Git MCP Nix source and command contracts
+- [x] 2.10 Migrate Git MCP Nix source and command contracts
   - Preserve the real source scanner's string/comment/let/heredoc controls and Nix parse controls as separate named observations.
   - Keep Go-before-Node and signer execution ordering in the runtime suite.
   - **Observable completion:** the focused source-contract check detects baseline decoys and the existing runtime command order remains unchanged.
