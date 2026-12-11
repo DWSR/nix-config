@@ -402,8 +402,12 @@
       url = "github:anomalyco/opencode/v1.19.0";
     };
 
+    # Official Pi coding-agent flake (`packages.<system>.pi`), pinned to the
+    # release tag the repo ships. The area's `modules/coding-agent.nix` owns
+    # the Home Manager wrapper, so no third-party Nix packaging is needed.
+    # Bumps: change the tag here, then `nix flake update pi`.
     pi = {
-      url = "github:lukasl-dev/pi.nix";
+      url = "github:earendil-works/pi/v1.9.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
