@@ -1,7 +1,7 @@
 {
   "owner": "root",
-  "task": "2.8",
-  "boundary": "Root Git MCP signing host cases",
+  "task": "2.8, 2.9",
+  "boundary": "Root Git MCP signing host and wire-format cases",
   "selector": "root/git-mcp-signing",
   "check": "nixtest-root-git-mcp-signing",
   "evaluatorApps": [

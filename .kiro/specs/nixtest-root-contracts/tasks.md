@@ -77,7 +77,7 @@ Each family task adds its separate case module and coverage row, registers its f
   - _Boundary: Root Git MCP signing host cases_
   - _Depends: 1_
 
-- [ ] 2.9 Migrate Git MCP wire-format validation cases
+- [x] 2.9 Migrate Git MCP wire-format validation cases
   - Port malformed signature, key, size, encoding, and parser-negative cases with the baseline's accepted control and forbidden stack-overflow result.
   - **Observable completion:** every mapped wire-format case compares the actual root diagnostic and expected status.
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 2.4, 3.1, 3.2, 3.3, 4.1, 4.2, 4.3, 4.4, 5.1, 5.2, 5.4_
