@@ -19,8 +19,12 @@ local ``parent`` edges. Identities compare type, repository or URL, rev when
 present, subdirectory ``dir``, and narHash -- never generated node labels.
 Missing pins, ambiguous
 local edges, dependencies on root, reversed DAG edges, unregistered production
-areas, unsupported systems, and uncovered manifests fail with an actionable
-name. Intentional distinct pins are not normalized.
+areas, unsupported systems, uncovered manifests, and a ``nixtest`` pin that
+drifts from the root fail with an actionable name. An area that declares
+``nixtest`` must follow the root pin in composition, and the Fly consumer
+fixture must capture that same identity from the full source tree
+(``tests/fly-app/fixture/flake.lock``). Intentional distinct pins are not
+normalized.
 
 The ``matrix`` command derives GitHub Actions ``include`` rows for the
 registered areas. It uses the same validation as ``validate`` plus the
@@ -61,6 +65,12 @@ MATRIX_LANE = "area"
 # first three can appear as direct area inputs, the rest stay nested.
 DISTINCT_PINS = frozenset(("nixpkgs-image", "rsync34", "nix-stock"))
 IDENTITY_KEYS = ("type", "owner", "repo", "url", "rev", "dir", "narHash")
+# The test-only Nixtest source every migrated area declares. Each area pin must
+# match the root pin and follow it in composition; the Fly consumer fixture
+# captures the whole tree, so it must record the same identity.
+NIXTEST_PIN = "nixtest"
+FLY_FIXTURE_DIR = "tests/fly-app/fixture"
+FLY_FIXTURE_CAPTURE = "../../.."
 
 
 def read_json(path):
@@ -522,6 +532,67 @@ def composed_shared_pin_errors(area_id, root_lock, node_name):
     return errors
 
 
+def nixtest_identity(lock):
+    """Return the ``nixtest`` identity a lock records, or ``None`` when absent."""
+    if NIXTEST_PIN not in direct_inputs(lock):
+        return None
+    return resolve_input(lock, lock.get("root", "root"), NIXTEST_PIN).get("identity")
+
+
+def nixtest_pin_errors(area_id, area_lock, root_lock, node_name):
+    """Require an area's ``nixtest`` input to follow the root pin in composition.
+
+    ``shared_pin_errors``/``composed_shared_pin_errors`` already fail on an
+    identity drift; this adds the follows edge the generic rule treats as optional.
+    """
+    if nixtest_identity(area_lock) is None:
+        return []
+    if nixtest_identity(root_lock) is None:
+        return [(f"area '{area_id}': declares '{NIXTEST_PIN}' but root flake.lock has no "
+                 f"'{NIXTEST_PIN}' pin")]
+    node = root_lock.get("nodes", {}).get(node_name)
+    inputs = node.get("inputs") if isinstance(node, dict) else None
+    edge = inputs.get(NIXTEST_PIN) if isinstance(inputs, dict) else None
+    if edge != [NIXTEST_PIN]:
+        return [(f"area '{area_id}': root composition input '{NIXTEST_PIN}' must "
+                 f"follow root '{NIXTEST_PIN}' (found {edge!r})")]
+    return []
+
+
+def fly_fixture_pin(root, root_lock):
+    """Return ``(record, errors)`` for the Fly consumer's locked full capture."""
+    root_pin = nixtest_identity(root_lock)
+    if root_pin is None:
+        return None, []
+    fixture = pathlib.Path(root) / FLY_FIXTURE_DIR / "flake.lock"
+    record = {"path": str(fixture), "capture": None, "identity": None}
+    if not fixture.is_file():
+        return record, [(f"Fly consumer fixture {fixture} is missing; the consumer must "
+                         "capture the full source tree")]
+    try:
+        fixture_lock = read_json(fixture)
+    except (OSError, ValueError) as error:
+        return record, [f"Fly consumer fixture {fixture} is unreadable: {error}"]
+    if not isinstance(fixture_lock, dict) or not isinstance(fixture_lock.get("nodes"), dict):
+        return record, [f"Fly consumer fixture {fixture} is not a lock graph"]
+    errors = []
+    capture = resolve_input(fixture_lock, fixture_lock.get("root", "root"), "repo")
+    if capture.get("error"):
+        errors.append(f"Fly consumer fixture {fixture}: {capture['error']}")
+    else:
+        record["capture"] = normalize_path(capture.get("path"))
+        if record["capture"] != FLY_FIXTURE_CAPTURE:
+            errors.append(f"Fly consumer fixture {fixture} must capture the full source "
+                          f"tree ({FLY_FIXTURE_CAPTURE}), found {record['capture']!r}")
+    record["identity"] = pin_identity(fixture_lock["nodes"].get(NIXTEST_PIN))
+    if record["identity"] != root_pin:
+        errors.append(
+            f"Fly consumer fixture {fixture} {NIXTEST_PIN} pin drift: capture "
+            f"({describe_identity(record['identity'])}) does not match root "
+            f"({describe_identity(root_pin)})")
+    return record, errors
+
+
 def area_lock_edges(area_id, lock, area_ids):
     deps, errors, known = set(), [], set(area_ids)
     root = lock.get("root", "root")
@@ -834,10 +905,10 @@ def filter_matrix_report(report, areas):
     return filtered
 
 
-def finish_report(root, systems, areas, failures, checked):
+def finish_report(root, systems, areas, failures, checked, fly_fixture=None):
     return {"schemaVersion": SCHEMA_VERSION, "status": "pass" if not failures else "fail",
             "root": str(root), "systems": list(systems), "areas": areas,
-            "checked": checked, "failures": failures}
+            "flyFixture": fly_fixture, "checked": checked, "failures": failures}
 
 
 def validate_repo(root, checks=None, dag=None, systems=ROOT_SYSTEMS, dependabot=None,
@@ -862,7 +933,7 @@ def validate_repo(root, checks=None, dag=None, systems=ROOT_SYSTEMS, dependabot=
         area_dir = root / "flakes" / area_id
         area_report = {"id": area_id, "registered": area_id in registered,
                        "manifest": area_id in manifests, "lock": False,
-                       "systems": [], "dependencies": []}
+                       "systems": [], "dependencies": [], "nixtest": None}
         manifest = None
         if area_id in manifests:
             manifest_count += 1
@@ -901,6 +972,10 @@ def validate_repo(root, checks=None, dag=None, systems=ROOT_SYSTEMS, dependabot=
             else:
                 failures.extend(graph_errors(area_lock, "area '%s' flake.lock" % area_id))
                 failures.extend(shared_pin_errors(area_id, area_lock, root_lock))
+                area_report["nixtest"] = nixtest_identity(area_lock)
+                if area_id in registered:
+                    failures.extend(nixtest_pin_errors(
+                        area_id, area_lock, root_lock, registered[area_id]["node"]))
                 deps, edge_errors = area_lock_edges(area_id, area_lock, area_ids)
                 failures.extend(edge_errors)
                 edges.setdefault(area_id, set()).update(deps)
@@ -910,6 +985,8 @@ def validate_repo(root, checks=None, dag=None, systems=ROOT_SYSTEMS, dependabot=
         failures.extend(edge_errors)
         edges.setdefault(area_id, set()).update(deps)
         failures.extend(composed_shared_pin_errors(area_id, root_lock, info["node"]))
+    fly_fixture, fly_fixture_errors = fly_fixture_pin(root, root_lock)
+    failures.extend(fly_fixture_errors)
     if edges and dag is None:
         failures.append("area dependency declarations are missing; pass --dag once "
                         "areas exist (task 11 supplies the CI matrix inventory)")
@@ -943,7 +1020,7 @@ def validate_repo(root, checks=None, dag=None, systems=ROOT_SYSTEMS, dependabot=
         failures.extend(policy_errors)
     checked = {"areas": len(area_ids), "registered": len(registered),
                "manifests": manifest_count, "locks": lock_count}
-    return finish_report(root, systems, areas, failures, checked)
+    return finish_report(root, systems, areas, failures, checked, fly_fixture)
 
 
 def render(report):
@@ -953,9 +1030,15 @@ def render(report):
              % (report["checked"]["areas"], report["checked"]["registered"],
                 report["checked"]["manifests"], report["checked"]["locks"])]
     for area in report["areas"]:
-        lines.append("  area %s: systems=%s dependencies=%s"
-                     % (area["id"], ",".join(area["systems"]) or "-",
-                        ",".join(area["dependencies"]) or "-"))
+        line = (f"  area {area['id']}: systems={','.join(area['systems']) or '-'} "
+                f"dependencies={','.join(area['dependencies']) or '-'}")
+        if area.get("nixtest"):
+            line += f" nixtest={describe_identity(area['nixtest'])}"
+        lines.append(line)
+    fixture = report.get("flyFixture")
+    if fixture:
+        lines.append(f"  fly fixture {fixture['path']}: capture={fixture['capture']} "
+                     f"nixtest={describe_identity(fixture.get('identity'))}")
     lines.extend("  FAIL %s" % failure for failure in report["failures"])
     return "\n".join(lines)
 
