@@ -27,10 +27,34 @@ LANES = ("root", "excluded", "lima-config", "fly-shell")
 ROOT_SYSTEMS = ("aarch64-darwin", "aarch64-linux")
 DEFAULT_ROOT_SYSTEM = "aarch64-darwin"
 LOCKFILE_OUTPUTS = {"npm": "npmDeps", "go": "goModules"}
+# Root selector companions are diagnostic evaluator apps, not checks. Their
+# names follow ``nixtest-eval-<check>`` per the cutover design.
+COMPANION_PREFIX = "nixtest-eval-"
 
 
 def root_system(entry):
     return entry.get("system", DEFAULT_ROOT_SYSTEM)
+
+
+def selector_companions(entry):
+    if not isinstance(entry, dict):
+        return []
+    companions = entry.get("companions")
+    return companions if isinstance(companions, list) else []
+
+
+def root_companions(inventory, names):
+    """Return the declared companions of ``names``, ordered and deduplicated."""
+    selectors = inventory["selectors"]
+    companions = []
+    for name in sorted(names):
+        entry = selectors.get(name)
+        if not isinstance(entry, dict) or entry.get("lane") != "root":
+            continue
+        for companion in selector_companions(entry):
+            if companion not in companions:
+                companions.append(companion)
+    return companions
 
 
 def load_json(path):
@@ -268,6 +292,7 @@ def validate_inventory(inventory, system="aarch64-darwin"):
     if not isinstance(selectors, dict) or not selectors:
         failures.append("root check inventory selectors must be a nonempty object")
         return failures
+    companion_owners = {}
     for name, entry in sorted(selectors.items()):
         if not isinstance(name, str) or not name:
             failures.append("root check inventory has an empty selector name")
@@ -289,6 +314,9 @@ def validate_inventory(inventory, system="aarch64-darwin"):
         if lane in ("excluded", "lima-config", "fly-shell"):
             if not isinstance(entry.get("reason"), str) or not entry["reason"]:
                 failures.append("selector '%s' has no reason" % name)
+        if "companions" in entry:
+            failures.extend(validate_companions(name, lane, entry["companions"],
+                                               companion_owners))
     ignored = inventory.get("linuxIgnored")
     if not isinstance(ignored, dict):
         failures.append("root check inventory linuxIgnored must be an object")
@@ -310,6 +338,35 @@ def validate_inventory(inventory, system="aarch64-darwin"):
             triggers = entry.get("triggers")
             if not isinstance(triggers, list) or not triggers:
                 failures.append("lane '%s' has no triggers" % lane)
+    return failures
+
+
+def validate_companions(name, lane, companions, owners):
+    """Validate one selector's declared companion apps against the catalog."""
+    failures = []
+    if lane != "root":
+        failures.append(
+            f"selector '{name}' declares companions on the {lane!r} lane, not 'root'")
+        return failures
+    if not isinstance(companions, list) or not companions:
+        failures.append(f"selector '{name}' companions must be a nonempty list")
+        return failures
+    seen = set()
+    for companion in companions:
+        if not isinstance(companion, str) or not companion:
+            failures.append(f"selector '{name}' has an empty or non-string companion")
+            continue
+        if not companion.startswith(COMPANION_PREFIX):
+            failures.append(f"selector '{name}' companion '{companion}' must start "
+                            f"with '{COMPANION_PREFIX}'")
+        if companion in seen:
+            failures.append(f"selector '{name}' repeats companion '{companion}'")
+        seen.add(companion)
+        owner = owners.get(companion)
+        if owner is not None:
+            failures.append(f"companion '{companion}' is declared by both "
+                            f"'{owner}' and '{name}'")
+        owners[companion] = name
     return failures
 
 
@@ -728,6 +785,8 @@ def full_plan(report, inventory, mode, reason, paths):
         "rootMode": "full",
         "rootSelectors": root,
         "rootSelectorsLinux": root_linux,
+        "rootCompanions": root_companions(inventory, root),
+        "rootCompanionsLinux": root_companions(inventory, root_linux),
         "rootDarwin": bool(root),
         "rootLinux": bool(root_linux),
         "limaConfig": True,
@@ -770,6 +829,8 @@ def scoped_plan(report, inventory, dag, paths, reason):
         "rootMode": "scoped" if (root or root_linux) else "none",
         "rootSelectors": root,
         "rootSelectorsLinux": root_linux,
+        "rootCompanions": root_companions(inventory, root),
+        "rootCompanionsLinux": root_companions(inventory, root_linux),
         "rootDarwin": bool(root),
         "rootLinux": bool(root_linux),
         "limaConfig": "lima-config" in lanes,
@@ -805,6 +866,7 @@ def plan(args):
             "paths": [], "areas": {"direct": [], "dependents": [], "selected": []},
             "matrix": {"include": []}, "areaChecks": False, "rootMode": "none",
             "rootSelectors": [], "rootSelectorsLinux": [],
+            "rootCompanions": [], "rootCompanionsLinux": [],
             "rootDarwin": False, "rootLinux": False,
             "limaConfig": False, "flyShell": False,
             "rowCount": 0, "omissions": [], "fallback": None,
@@ -834,6 +896,11 @@ def plan(args):
                          json.dumps(result["rootSelectors"], separators=(",", ":")))
             write_output(handle, "root-selectors-linux",
                          json.dumps(result["rootSelectorsLinux"], separators=(",", ":")))
+            write_output(handle, "darwin-companions",
+                         json.dumps(result["rootCompanions"], separators=(",", ":")))
+            write_output(handle, "linux-companions",
+                         json.dumps(result["rootCompanionsLinux"],
+                                    separators=(",", ":")))
             write_output(handle, "root-darwin", str(result["rootDarwin"]).lower())
             write_output(handle, "root-linux", str(result["rootLinux"]).lower())
             write_output(handle, "lima-config", str(result["limaConfig"]).lower())
@@ -875,9 +942,15 @@ def summary_lines(payload, result, inventory):
         len(result.get("rootSelectorsLinux", []))))
     if result["rootSelectors"]:
         lines.append("- Darwin root selectors: %s" % ", ".join(result["rootSelectors"]))
+    if result.get("rootCompanions"):
+        companions = ", ".join(result["rootCompanions"])
+        lines.append(f"- Darwin root companions: {companions}")
     if result.get("rootSelectorsLinux"):
         lines.append("- Linux root selectors: %s"
                      % ", ".join(result["rootSelectorsLinux"]))
+    if result.get("rootCompanionsLinux"):
+        companions = ", ".join(result["rootCompanionsLinux"])
+        lines.append(f"- Linux root companions: {companions}")
     lines.append("- Dedicated lanes: %s" % (", ".join(
         lane for lane, enabled in (("lima-config", result["limaConfig"]),
                                    ("fly-shell", result["flyShell"])) if enabled) or "none"))
@@ -922,6 +995,22 @@ def check_inventory(args):
     for name in sorted(target - live_set):
         failures.append("inventory selector '%s' is not live on %s"
                         % (name, args.system))
+    live_apps = None
+    if args.live_apps:
+        live_apps = load_json(args.live_apps)
+        if not isinstance(live_apps, list) or any(
+                not isinstance(name, str) for name in live_apps):
+            failures.append("live app inventory is not a list of names")
+            live_apps = None
+        else:
+            live_apps = set(live_apps)
+    if live_apps is not None:
+        for name in sorted(target & live_set):
+            for companion in selector_companions(selectors[name]):
+                if companion not in live_apps:
+                    failures.append(
+                        f"companion '{companion}' for selector '{name}' is not "
+                        f"live as an app on {args.system}")
     try:
         build_filter = re.compile(inventory.get("buildFilter", "$^"))
     except (re.error, TypeError):
@@ -976,6 +1065,8 @@ def main(argv=None):
         "check-inventory", help="compare live selector names with the inventory")
     inventory_parser.add_argument("--inventory", default=".github/ci-root-checks.json")
     inventory_parser.add_argument("--live", required=True)
+    inventory_parser.add_argument("--live-apps",
+                                   help="JSON list of live app names for companion validation")
     inventory_parser.add_argument("--system", default="aarch64-darwin")
 
     verify_parser = commands.add_parser(
