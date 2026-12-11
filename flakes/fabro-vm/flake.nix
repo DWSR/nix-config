@@ -77,7 +77,6 @@
         fabro-api-bridge = ./api-bridge.nix;
         postgres = ./postgres.nix;
         iii = ./iii.nix;
-        iii-console = ./iii-console.nix;
         iii-software-factory = ./iii-software-factory.nix;
       };
 

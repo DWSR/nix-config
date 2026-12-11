@@ -66,6 +66,17 @@
 # The hub's default provider is `openai`, so callers reach it through
 # `judge::evaluate` without a per-session picker.
 #
+# The pinned `ade` worker is the iii console: the web UI for the same engine,
+# serving loopback 127.0.0.1:3113. It used to run as its own `console` Compose
+# project (iii-console.nix); it now runs here, so the whole factory including
+# its UI is one project with one unit and one state directory. ADE's local
+# seed is a generated config file (`data_dir` absolute so the workspace layout
+# does not fall back to the read-only Compose `III_COMPOSE_DIR`); the
+# `--http-host`/`--http-port` flags keep the bind on loopback even if the
+# stored configuration entry carries another value. The tailnet still reaches
+# the console only through the `svc:iii-console` Tailscale Serve handler
+# (configurations/fabro-vm/tailscale.nix).
+#
 # The project is generated as `software-factory/worker-compose.yaml` and
 # started with `--engine` pointing at the loopback engine from `iii.service`,
 # so Compose connects to the existing engine instead of owning a second one.
@@ -91,9 +102,10 @@
 # `/var/lib/iii-software-factory/session-manager`, the queue's builtin file
 # store at `/var/lib/iii-software-factory/queue`, the harness project file at
 # `/var/lib/iii-software-factory/harness-projects.json`, the ide worker's
-# turn history at `/var/lib/iii-software-factory/shell/turns`, and
-# the kanban worker's `board.json` at
-# `/var/lib/iii-software-factory/kanban`. Every default `data/*` path is
+# turn history at `/var/lib/iii-software-factory/shell/turns`, the kanban
+# worker's `board.json` at `/var/lib/iii-software-factory/kanban`, and the ADE
+# console's workspace at `/var/lib/iii-software-factory/data/ade`. Every
+# default `data/*` path is
 # relative to `III_COMPOSE_DIR`, which is re-copied on every start; the
 # absolute paths keep the state across restarts.
 {
@@ -106,6 +118,18 @@ let
   cfg = config.fabro.iiiSoftwareFactory;
   stateDir = "iii-software-factory";
   configFormat = pkgs.formats.yaml { };
+
+  # ADE's local seed: the first registration of the `software-factory-ade`
+  # configuration entry copies these values. `data_dir` is absolute so the
+  # workspace layout does not fall back to the read-only Compose
+  # `III_COMPOSE_DIR`. The entry id is namespace-derived, so it is a fresh
+  # registration: the retired `console` project's `console-ade` entry keeps
+  # pointing at the now-unused /var/lib/iii-console.
+  adeConfigFile = configFormat.generate "ade-config.yaml" {
+    http_host = "127.0.0.1";
+    http_port = 3113;
+    data_dir = "/var/lib/${stateDir}/data/ade";
+  };
 
   # One empty directory per path:// worker: Compose requires the directory to
   # exist and runs the worker from it; `scripts.run` is the pinned executable.
@@ -125,6 +149,7 @@ let
     "ide"
     "judge"
     "judge-openai"
+    "ade"
   ];
 
   composeConfig = {
@@ -402,6 +427,30 @@ let
         scripts.run = lib.getExe cfg.judgeOpenaiPackage;
         config_override.model = "gpt-6-luna-decisions";
       };
+
+      # The ade worker is the iii console. It reads its settings from the
+      # generated seed file rather than a `config_override`: ADE seeds the
+      # `software-factory-ade` configuration entry from it on first
+      # registration. The explicit host/port flags keep the HTTP bind on
+      # loopback even if the stored entry carries another value.
+      ade = {
+        worker = "path://./ade";
+        required = true;
+        restart = "always";
+        startup_timeout = "60s";
+        scripts.run = lib.escapeShellArgs [
+          (lib.getExe cfg.adePackage)
+          "--config"
+          (toString adeConfigFile)
+          "--url"
+          cfg.engineUrl
+          "--http-host"
+          "127.0.0.1"
+          "--http-port"
+          "3113"
+        ];
+        environment.III_CONSOLE_ONBOARDING_AUTO_OPEN = "false";
+      };
     };
   };
 
@@ -562,6 +611,16 @@ in
       description = ''
         Source-built `judge-openai` provider whose fixed Decisions endpoint is
         compiled as LiteLLM's `/v1/decisions` URL (flakes/fabro-vm/overlays/iii.nix).
+      '';
+    };
+
+    adePackage = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.iii-workers.ade;
+      description = ''
+        Pinned `ade` worker package executed by the generated
+        `software-factory` Compose project: the iii console served on
+        loopback 127.0.0.1:3113.
       '';
     };
 

@@ -1,9 +1,8 @@
-# Console and software-factory project assertions for the actual Fabro guest:
-# the `iii` console Compose project (pinned ade worker on loopback 3113) and
-# the software-factory Compose project (llm-router, provider-openai, state,
+# Software-factory project assertions for the actual Fabro guest: the
+# software-factory Compose project (llm-router, provider-openai, state,
 # session-manager, queue, context-manager, harness, worktree, workflow, cron,
-# github, ide, kanban, and the judge pair routed through the loopback LiteLLM
-# proxy),
+# github, ide, kanban, the judge pair routed through the loopback LiteLLM
+# proxy, and the ade console worker on loopback 3113),
 # with the evaluated project values they compare against. The function takes
 # the evaluated `nixosConfigurations.fabro-vm.config` and its package set;
 # `default.nix` composes this family after the Tailscale network family and
@@ -16,21 +15,6 @@
 }:
 let
   inherit (pkgs) lib;
-  consoleExecStart = guest.systemd.services.iii-console.serviceConfig.ExecStart or "";
-  consoleCompose = guest.fabro.iiiConsole.composeConfig or { };
-  consoleContainer = consoleCompose.containers.ade or { };
-  consoleRun = consoleContainer.scripts.run or "";
-  expectedConsoleExecStart = lib.escapeShellArgs [
-    (lib.getExe guest.fabro.iii.package)
-    "compose"
-    "--engine"
-    guest.fabro.iiiConsole.engineUrl
-    "--namespace"
-    "console"
-    "--up"
-    "-f"
-    "/var/lib/iii-console/console/worker-compose.yaml"
-  ];
   factoryExecStart = guest.systemd.services.iii-software-factory.serviceConfig.ExecStart or "";
   factoryCompose = guest.fabro.iiiSoftwareFactory.composeConfig or { };
   factoryContainers = factoryCompose.containers or { };
@@ -49,6 +33,7 @@ let
   factoryKanban = factoryContainers.kanban or { };
   factoryJudge = factoryContainers.judge or { };
   factoryJudgeOpenai = factoryContainers.judge-openai or { };
+  factoryAde = factoryContainers.ade or { };
   factoryRouterOverride = factoryRouter.config_override or { };
   factoryRouterProviders = factoryRouterOverride.providers or { };
   factoryRouterOpenai = factoryRouterProviders.openai or { };
@@ -57,6 +42,7 @@ let
   factoryKanbanOverride = factoryKanban.config_override or { };
   factoryJudgeOverride = factoryJudge.config_override or { };
   factoryJudgeOpenaiOverride = factoryJudgeOpenai.config_override or { };
+  factoryAdeRun = factoryAde.scripts.run or "";
   factoryStateAdapter = factoryState.config_override.adapter or { };
   factorySessionManagerAdapter = factorySessionManager.config_override.adapter or { };
   factoryQueueAdapter = factoryQueue.config_override.adapter or { };
@@ -76,66 +62,6 @@ let
 in
 [
   (
-    # The console project unit (configurations/fabro-vm/
-    # iii-console.nix): one Compose project named `console` with the
-    # pinned ade worker, connected to the existing loopback engine
-    # and bound to loopback with state under /var/lib/iii-console.
-    assert lib.assertMsg (
-      guest.systemd.services ? iii-console
-    ) "fabro-vm: systemd.services.iii-console must be defined (the ADE console project).";
-    assert lib.assertMsg
-      (
-        builtins.elem "iii.service" (guest.systemd.services.iii-console.requires or [ ])
-        && builtins.elem "iii.service" (guest.systemd.services.iii-console.after or [ ])
-        && builtins.elem "iii.service" (guest.systemd.services.iii-console.partOf or [ ])
-      )
-      "fabro-vm: iii-console.service must require, start after, and restart with iii.service (the engine it connects to).";
-    assert lib.assertMsg (guest.systemd.services.iii-console.serviceConfig.DynamicUser or false
-    ) "fabro-vm: the iii-console service must run as a DynamicUser.";
-    assert lib.assertMsg (
-      guest.systemd.services.iii-console.serviceConfig.StateDirectory or [ ] == [ "iii-console" ]
-    ) "fabro-vm: the iii-console service must own /var/lib/iii-console via StateDirectory.";
-    assert lib.assertMsg (consoleExecStart == expectedConsoleExecStart)
-      "fabro-vm: iii-console ExecStart must run `iii compose --engine <loopback> --namespace console --up -f /var/lib/iii-console/console/worker-compose.yaml` against the existing engine, got '${consoleExecStart}'.";
-    assert lib.assertMsg
-      (lib.hasInfix
-        (builtins.unsafeDiscardStringContext "${guest.fabro.iiiConsole.projectDirectory}/console")
-        (builtins.unsafeDiscardStringContext (guest.systemd.services.iii-console.preStart or ""))
-      )
-      "fabro-vm: iii-console must copy the generated project out of the read-only store before Compose writes its lock file.";
-    assert lib.assertMsg ((guest.fabro.iiiConsole.host or "") == "127.0.0.1")
-      "fabro-vm: fabro.iiiConsole.host must be the loopback address 127.0.0.1, got '${
-        toString (guest.fabro.iiiConsole.host or null)
-      }'.";
-    assert lib.assertMsg ((guest.fabro.iiiConsole.port or null) == 3113)
-      "fabro-vm: fabro.iiiConsole.port must be 3113, got '${
-        toString (guest.fabro.iiiConsole.port or null)
-      }'.";
-    assert lib.assertMsg ((consoleCompose.namespace or "") == "console")
-      "fabro-vm: the iii console Compose project must be named/namespace `console`, got '${
-        toString (consoleCompose.namespace or null)
-      }'.";
-    assert lib.assertMsg (
-      (consoleContainer.worker or "") == "path://."
-      && (consoleContainer.required or false)
-      && (consoleContainer.restart or "") == "always"
-    ) "fabro-vm: the console project must declare the ade path worker as required with restart=always.";
-    assert lib.assertMsg
-      (
-        lib.hasInfix "--http-host 127.0.0.1" consoleRun
-        && lib.hasInfix "--http-port 3113" consoleRun
-        && lib.hasInfix "--url ${guest.fabro.iiiConsole.engineUrl}" consoleRun
-      )
-      "fabro-vm: the ade worker must bind loopback 127.0.0.1:3113 and connect to ${guest.fabro.iiiConsole.engineUrl}, got '${consoleRun}'.";
-    assert lib.assertMsg (toString guest.fabro.iiiConsole.package == toString guestPkgs.iii-workers.ade)
-      "fabro-vm: fabro.iiiConsole.package must be the pinned pkgs.iii-workers.ade package, got '${toString guest.fabro.iiiConsole.package}'.";
-    assert lib.assertMsg (lib.hasInfix "III_COMPOSE_STATE_DIR=/var/lib/iii-console" (
-      lib.concatStringsSep " " (guest.systemd.services.iii-console.serviceConfig.Environment or [ ])
-    )) "fabro-vm: iii-console must keep Compose state under /var/lib/iii-console.";
-    assert lib.assertMsg (builtins.any
-      (package: lib.hasPrefix "bash" (package.pname or package.name or ""))
-      (guest.systemd.services.iii-console.path or [ ])
-    ) "fabro-vm: iii-console must put bash on PATH so Compose can run scripts.run through sh -c.";
     # The software-factory Compose project (configurations/fabro-vm/
     # iii-software-factory.nix): llm-router + provider-openai +
     # state + session-manager + queue + context-manager + harness + worktree
@@ -221,6 +147,21 @@ in
     ) "fabro-vm: the software-factory project must declare judge as the path worker path://./judge.";
     assert lib.assertMsg ((factoryJudgeOpenai.worker or "") == "path://./judge-openai")
       "fabro-vm: the software-factory project must declare judge-openai as the path worker path://./judge-openai.";
+    # The ade worker is the iii console; it runs in this project instead of
+    # the retired dedicated `console` Compose project, still bound to
+    # loopback 3113 for the svc:iii-console Tailscale Serve handler.
+    assert lib.assertMsg (
+      (factoryAde.worker or "") == "path://./ade"
+    ) "fabro-vm: the software-factory project must declare ade as the path worker path://./ade.";
+    assert lib.assertMsg
+      (
+        lib.hasInfix "--http-host 127.0.0.1" factoryAdeRun
+        && lib.hasInfix "--http-port 3113" factoryAdeRun
+        && lib.hasInfix "--url ${guest.fabro.iiiSoftwareFactory.engineUrl}" factoryAdeRun
+      )
+      "fabro-vm: the ade worker must bind loopback 127.0.0.1:3113 and connect to ${guest.fabro.iiiSoftwareFactory.engineUrl}, got '${factoryAdeRun}'.";
+    assert lib.assertMsg ((factoryAde.environment.III_CONSOLE_ONBOARDING_AUTO_OPEN or "") == "false")
+      "fabro-vm: the ade worker must keep the console onboarding page from auto-opening in the headless guest.";
     assert lib.assertMsg (
       (factoryRouter.required or false)
       && (factoryProvider.required or false)
@@ -237,6 +178,7 @@ in
       && (factoryKanban.required or false)
       && (factoryJudge.required or false)
       && (factoryJudgeOpenai.required or false)
+      && (factoryAde.required or false)
       && (factoryRouter.restart or "") == "always"
       && (factoryProvider.restart or "") == "always"
       && (factoryState.restart or "") == "always"
@@ -252,6 +194,7 @@ in
       && (factoryKanban.restart or "") == "always"
       && (factoryJudge.restart or "") == "always"
       && (factoryJudgeOpenai.restart or "") == "always"
+      && (factoryAde.restart or "") == "always"
     ) "fabro-vm: the software-factory workers must be required with restart=always.";
     assert lib.assertMsg ((factoryRouter.config_name or "") == "llm-router")
       "fabro-vm: the llm-router container must own the `llm-router` configuration entry (config_name), got '${
@@ -402,8 +345,9 @@ in
         && toString guest.fabro.iiiSoftwareFactory.judgePackage == toString guestPkgs.iii-workers.judge
         &&
           toString guest.fabro.iiiSoftwareFactory.judgeOpenaiPackage == toString guestPkgs.judgeOpenAiLitellm
+        && toString guest.fabro.iiiSoftwareFactory.adePackage == toString guestPkgs.iii-workers.ade
       )
-      "fabro-vm: fabro.iiiSoftwareFactory must use the pinned pkgs.iii-workers.{llm-router,provider-openai,state,session-manager,queue,context-manager,harness,worktree,workflow,cron,github,ide,kanban,judge} packages, pkgs.gh, and the source-built pkgs.judgeOpenAiLitellm.";
+      "fabro-vm: fabro.iiiSoftwareFactory must use the pinned pkgs.iii-workers.{llm-router,provider-openai,state,session-manager,queue,context-manager,harness,worktree,workflow,cron,github,ide,kanban,judge,ade} packages, pkgs.gh, and the source-built pkgs.judgeOpenAiLitellm.";
     assert lib.assertMsg
       (lib.hasInfix ("GH_TOKEN" + "=") guest.sops.templates."iii-software-factory-env".content)
       "fabro-vm: the iii-software-factory-env template must export GH_TOKEN for the github worker's child gh processes.";

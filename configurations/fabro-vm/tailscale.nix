@@ -107,7 +107,8 @@ in
       # (127.0.0.1:32276, API + web UI), litellm.nix (127.0.0.1:4000),
       # opencode.nix (127.0.0.1:4096),
       # flakes/fabro-vm/iii.nix (the loopback-only engine), and
-      # flakes/fabro-vm/iii-console.nix (the loopback-only ADE console). The `svc:iii`
+      # flakes/fabro-vm/iii-software-factory.nix (the loopback-only ADE
+      # console). The `svc:iii`
       # entry follows the three original handlers and `svc:iii-console` is
       # last; while either Service is absent or not granted to tag:fabro the
       # invocation fails, journals its error, and the console stays
