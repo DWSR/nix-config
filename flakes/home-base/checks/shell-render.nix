@@ -125,7 +125,6 @@ let
       "${home-manager}/modules/programs/neovim"
       "${home-manager}/modules/programs/nix-index.nix"
       "${home-manager}/modules/programs/nix-your-shell.nix"
-      "${home-manager}/modules/programs/opencode.nix"
       "${home-manager}/modules/programs/pandoc.nix"
       "${home-manager}/modules/programs/patdiff.nix"
       "${home-manager}/modules/programs/pay-respects.nix"

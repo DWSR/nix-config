@@ -18,7 +18,9 @@ let
 
   extensions = map discard pi.extensions;
   skills = map discard pi.skills;
-  flySkillSource = discard (toString personal.xdg.configFile."opencode/skills/fly".source);
+  flySkillMatches = builtins.filter (
+    skill: builtins.match ".*/plugins/fly/skills/fly" skill != null
+  ) skills;
   instructions = discard (builtins.readFile pi.rules);
   lowerInstructions = toLower instructions;
 
@@ -57,7 +59,7 @@ in
 {
   suites."root/pi".tests = [
     {
-      name = "OpenCode and Pi rendered startup contracts keep the shortened preflight and AgentMemory gate";
+      name = "Pi rendered startup contracts keep the shortened preflight and AgentMemory gate";
       type = "unit";
       expected = {
         enable = true;
@@ -85,9 +87,7 @@ in
           && search "retrieve_tools" instructions
           && search "mcpproxy" lowerInstructions;
         retiredVaultWorkflow = retiredWorkflow;
-        flySkill =
-          builtins.elem flySkillSource skills
-          && builtins.match ".*/plugins/fly/skills/fly" flySkillSource != null;
+        flySkill = builtins.length flySkillMatches == 1;
       };
     }
     {

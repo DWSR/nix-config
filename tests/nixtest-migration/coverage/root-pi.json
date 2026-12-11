@@ -9,8 +9,8 @@
     "aarch64-darwin"
   ],
   "excludedSystems": {
-    "x86_64-darwin": "the legacy agentmemory-opencode-matrix selector that carries the shared OpenCode/Pi startup contract is absent on x86_64-darwin, and the shared nixpkgs 26.11 pin has dropped x86_64-darwin; the focused check is not published there",
-    "aarch64-linux": "the legacy agentmemory-opencode-matrix selector is absent on Linux, so the focused Pi host-wiring check is not published there"
+    "x86_64-darwin": "no Pi root check is published on x86_64-darwin, and the shared nixpkgs 26.11 pin has dropped x86_64-darwin; the focused check is not published there",
+    "aarch64-linux": "no AgentMemory root check is published on Linux, so the focused Pi host-wiring check is not published there"
   },
   "retainedRuntime": [
     "tests/agentmemory-opencode/pi-compatibility.test.mjs (bundled AgentMemory Pi integration, package layout, route, and security-helper runtime behavior; intentionally excluded from the feature runner by validation-suite.test.js and left untouched)",

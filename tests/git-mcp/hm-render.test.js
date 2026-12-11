@@ -1242,7 +1242,7 @@ test('git-mcp check extraction accepts blank lines after the binding', () => {
   assert.notEqual(fixture, flake, 'fixture adds blank lines after the git-mcp binding');
   const check = assertGitMcpCheckWiring(fixture);
   assert.match(check, /node --test flakes\/mcp\/tests\/git-mcp\/upstream-isolation\.test\.js/);
-  assert.doesNotMatch(check, /opencode-pinned/);
+  assert.doesNotMatch(check, /lima-vm-config-validate/);
 });
 
 test('personal host renders its signing enrollment', () => {
@@ -1496,7 +1496,7 @@ test('enabled signing rejects unpadded partial SSH-SK Base64', () => {
 
 test('git-mcp check extraction ignores unrelated following comments', () => {
   const flake = fs.readFileSync(compositionPath, 'utf8');
-  const followingComment = '\n\n      # The host report resolves `pkgs.opencode-pinned` for the current';
+  const followingComment = '\n\n      # The personal host\'s rendered Lima YAML is the actual subject; the';
   const rewordedComment = '\n\n      # An unrelated check follows this git-mcp contract';
   const fixture = flake.replace(followingComment, rewordedComment);
 
@@ -1504,7 +1504,7 @@ test('git-mcp check extraction ignores unrelated following comments', () => {
   assert.match(fixture, /git-mcp =\n\s+pkgs\.runCommand "git-mcp"/);
   const check = assertGitMcpCheckWiring(fixture);
   assert.match(check, /node --test flakes\/mcp\/tests\/git-mcp\/upstream-isolation\.test\.js/);
-  assert.doesNotMatch(check, /opencode-pinned/);
+  assert.doesNotMatch(check, /lima-vm-config-validate/);
 });
 
 test('git-mcp check uses Nix Go to run both Go modules before isolated Node suites', () => {

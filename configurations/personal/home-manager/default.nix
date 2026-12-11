@@ -21,7 +21,6 @@ in
     ./fabro-cli.nix
     ./git.nix
     ./litellm.nix
-    ./opencode.nix
     inputs.area-rex.homeManagerModules.default
     ./sqlite-backup.nix
   ];

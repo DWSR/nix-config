@@ -22,8 +22,7 @@
         "nixtest-root-litellm-service",
         "nixtest-root-mac-builder",
         "nixtest-root-personal-tailscale",
-        "nixtest-root-pi",
-        "nixtest-root-rtk"
+        "nixtest-root-pi"
       ],
       "evaluatorApps": [
         "nixtest-eval-root-git-mcp-signing",
@@ -47,8 +46,7 @@
         "nixtest-root-litellm-catalog",
         "nixtest-root-litellm-service",
         "nixtest-root-mac-builder",
-        "nixtest-root-personal-tailscale",
-        "nixtest-root-rtk"
+        "nixtest-root-personal-tailscale"
       ],
       "evaluatorApps": [
         "nixtest-eval-root-git-mcp-signing",
@@ -96,8 +94,7 @@
       "litellm-routing",
       "litellm-service",
       "mac-nix-remote-builder",
-      "personal-tailscale-service",
-      "rtk-opencode-tests"
+      "personal-tailscale-service"
     ],
     "aarch64-linux": [
       "ast-grep-mcp",
@@ -110,8 +107,7 @@
       "litellm-routing",
       "litellm-service",
       "mac-nix-remote-builder",
-      "personal-tailscale-service",
-      "rtk-opencode-tests"
+      "personal-tailscale-service"
     ]
   },
   "evidence": {

@@ -13,7 +13,6 @@ let
   flySkill = "${flySkills}/plugins/fly/skills/fly";
 in
 {
-  # Share the pinned operations skill and its references between both clients.
-  xdg.configFile."opencode/skills/fly".source = flySkill;
+  # Share the pinned operations skill with the Pi client.
   programs.pi.coding-agent.skills = lib.mkAfter [ flySkill ];
 }

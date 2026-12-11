@@ -7,10 +7,9 @@ let
   inherit (pkgs) lib;
 
   fixturePackage = pkgs.runCommand "agentmemory-fixture" { } ''
-    mkdir -p "$out/bin" "$out/lib/node_modules/@agentmemory/agentmemory/plugin/opencode"
+    mkdir -p "$out/bin"
     printf '#!/bin/sh\nexit 0\n' > "$out/bin/agentmemory"
     chmod +x "$out/bin/agentmemory"
-    printf 'export const AgentmemoryCapturePlugin = {};\n' > "$out/lib/node_modules/@agentmemory/agentmemory/plugin/opencode/agentmemory-capture.ts"
   '';
 
   mkFixture =
@@ -45,7 +44,6 @@ let
     let
       cfg = config.programs.agentmemory;
       settingsPath = "${cfg.runtimeDir}/.env";
-      pluginPath = "opencode/plugins/agentmemory-capture.ts";
       agent = config.launchd.agents.agentmemory or null;
       reaper = config.launchd.agents.agentmemory-session-reaper or null;
     in
@@ -62,9 +60,6 @@ let
         workingDirectory = toString a.config.WorkingDirectory;
         environment = a.config.EnvironmentVariables;
       }) agent;
-      pluginSource = lib.mapNullable (file: toString file.source) (
-        config.xdg.configFile.${pluginPath} or null
-      );
       reaperLabel = lib.mapNullable (r: r.config.Label) reaper;
       reaperProgramArguments = lib.mapNullable (r: map toString r.config.ProgramArguments) reaper;
     };
@@ -75,7 +70,7 @@ let
   agentmemoryPackages =
     packages:
     builtins.filter (
-      name: builtins.match "(agentmemory|restart-agentmemory|opencode-cache-validate).*" name != null
+      name: builtins.match "(agentmemory|restart-agentmemory).*" name != null
     ) packages;
 
   expectedSettings = {
@@ -131,9 +126,6 @@ let
     runAtLoad = enabled.launchd.runAtLoad;
     keepAlive = enabled.launchd.keepAlive;
     workingDirectory = enabled.launchd.workingDirectory;
-    pluginSourceMatches =
-      builtins.match ".*/lib/node_modules/@agentmemory/agentmemory/plugin/opencode/agentmemory-capture\\.ts" enabled.pluginSource
-      != null;
     inherit (enabled) reaperLabel;
     reaperProgramArgumentMatches = lib.hasSuffix "/bin/agentmemory-reap-sessions" (
       lib.last enabled.reaperProgramArguments
@@ -147,7 +139,6 @@ let
       "agentmemory-import-obsidian"
       "agentmemory-reap-sessions"
       "agentmemory-status"
-      "opencode-cache-validate"
       "restart-agentmemory"
     ];
     settingsPath = "/tmp/agentmemory-fixture/runtime/.env";
@@ -158,7 +149,6 @@ let
     runAtLoad = true;
     keepAlive = true;
     workingDirectory = "/tmp/agentmemory-fixture/runtime";
-    pluginSourceMatches = true;
     reaperLabel = "dev.dwsr.agentmemory.session-reaper";
     reaperProgramArgumentMatches = true;
   };
@@ -168,7 +158,6 @@ let
     packages = agentmemoryPackages disabled.packages;
     inherit (disabled) settings;
     inherit (disabled) launchd;
-    inherit (disabled) pluginSource;
     inherit (disabled) reaperLabel;
   };
 
@@ -177,7 +166,6 @@ let
     packages = [ ];
     settings = null;
     launchd = null;
-    pluginSource = null;
     reaperLabel = null;
   };
 in

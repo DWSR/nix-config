@@ -11,7 +11,7 @@ function rendered() {
 }
 
 function agentmemoryPackages(packages) {
-  return packages.filter((name) => /^(agentmemory|restart-agentmemory|opencode-cache-validate)/.test(name));
+  return packages.filter((name) => /^(agentmemory|restart-agentmemory)/.test(name));
 }
 
 test('enabled rendering installs the runtime inventory and launchd service', () => {
@@ -37,7 +37,6 @@ test('enabled rendering installs the runtime inventory and launchd service', () 
     'agentmemory-import-obsidian',
     'agentmemory-reap-sessions',
     'agentmemory-status',
-    'opencode-cache-validate',
     'restart-agentmemory',
   ]);
   assert.equal(enabled.settingsPath, '/tmp/agentmemory-fixture/runtime/.env');
@@ -49,10 +48,6 @@ test('enabled rendering installs the runtime inventory and launchd service', () 
   assert.equal(enabled.launchd.runAtLoad, true);
   assert.equal(enabled.launchd.keepAlive, true);
   assert.equal(enabled.launchd.workingDirectory, '/tmp/agentmemory-fixture/runtime');
-  assert.match(
-    enabled.pluginSource,
-    /\/lib\/node_modules\/@agentmemory\/agentmemory\/plugin\/opencode\/agentmemory-capture\.ts$/,
-  );
   assert.equal(enabled.reaperLabel, 'dev.dwsr.agentmemory.session-reaper');
   assert.match(enabled.reaperProgramArguments.at(-1), /\/bin\/agentmemory-reap-sessions$/);
 });
@@ -64,6 +59,5 @@ test('disabled rendering contributes no runtime files, packages, or service', ()
   assert.deepEqual(agentmemoryPackages(disabled.packages), []);
   assert.equal(disabled.settings, null);
   assert.equal(disabled.launchd, null);
-  assert.equal(disabled.pluginSource, null);
   assert.equal(disabled.reaperLabel, null);
 });

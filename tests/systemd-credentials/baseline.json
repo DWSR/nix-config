@@ -76,15 +76,6 @@
     {
       "host": "fabro-vm",
       "manager": "system",
-      "unit": "opencode.service",
-      "field": "Service.EnvironmentFile",
-      "path": "/run/secrets/rendered/opencode-env",
-      "count": 1,
-      "note": "Application reads a shared SOPS-rendered env file; follow-up 1 moves it to per-unit credentials."
-    },
-    {
-      "host": "fabro-vm",
-      "manager": "system",
       "unit": "tailscale-reconcile.service",
       "field": "Service.ExecStart",
       "path": "/run/secrets/tailscale-oauth-secret",

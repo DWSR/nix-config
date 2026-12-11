@@ -9,7 +9,6 @@ FABRO_NIX = ROOT / "flakes" / "fabro-vm" / "fabro.nix"
 FABRO_OPTIONS_NIX = ROOT / "flakes" / "fabro-vm" / "fabro-server-options.nix"
 GUEST_NIX = ROOT / "configurations" / "fabro-vm" / "default.nix"
 CATALOG_NIX = ROOT / "flakes" / "litellm" / "catalog.nix"
-OPENCODE_NIX = ROOT / "configurations" / "fabro-vm" / "opencode.nix"
 ONESHOT_GRAPH = WORKFLOW_DIR / "oneshot" / "workflow.fabro"
 ONESHOT_REVIEW = WORKFLOW_DIR / "oneshot" / "prompts" / "review.md"
 
@@ -61,16 +60,10 @@ class ModelFallbackTests(unittest.TestCase):
 
     def test_guest_catalog_consumers_use_the_area_projection(self):
         fabro = FABRO_NIX.read_text()
-        opencode = OPENCODE_NIX.read_text()
 
         self.assertTrue(CATALOG_NIX.is_file(), "the area catalog is missing")
-        for name, source, projection in (
-            ("fabro", fabro, "litellmFabroCatalog"),
-            ("opencode", opencode, "litellmOpenCodeCatalog"),
-        ):
-            with self.subTest(consumer=name):
-                self.assertNotIn("catalog.nix", source)
-                self.assertIn(projection, source)
+        self.assertNotIn("catalog.nix", fabro)
+        self.assertIn("litellmFabroCatalog", fabro)
 
     def test_workflow_fallback_models_are_catalog_logical_ids(self):
         catalog = CATALOG_NIX.read_text()

@@ -46,7 +46,6 @@ nix flake check --no-build 'path:.'
 | `macos-desktop` | `aarch64-darwin` (host-free renderers route to Linux; the bundle, annotations, semantics, and host wiring stay on change triggers); `x86_64-darwin` evaluate-only (no Intel builder; the new `nixtest-hammerspoon-keybindings` check fails evaluation because the shared nixpkgs pin dropped x86_64-darwin); `aarch64-linux` | `deskflow-render`, `hammerspoon-annotations`, `hammerspoon-brightness-ac-semantic`, `hammerspoon-caffeinate-semantic`, `hammerspoon-config-semantic`, `hammerspoon-config-semantic-rejects-bogus`, `hammerspoon-deskflow-watchdog-render`, `hammerspoon-deskflow-watchdog-semantic`, `hammerspoon-deskflow-watchdog-tests`, `hammerspoon-keybindings`, `hammerspoon-package`, `hammerspoon-timezone-menubar-semantic`, `hammerspoon-timezone-menubar-tests`, `nixtest-hammerspoon-keybindings` (the aarch64-darwin set is full; x86_64-darwin and aarch64-linux run subsets) | `nix build --no-link 'path:.?dir=flakes/macos-desktop#checks.<system>.<check>'` |
 | `mcp` | `aarch64-darwin` (portable renderers route to Linux; the Darwin signer, gh-stack, SOPS bridge, and change-triggered GitHub server stay on Darwin); `x86_64-darwin` evaluate-only (no Intel builder; the nixtest checks fail evaluation because the shared nixpkgs pin dropped x86_64-darwin); `aarch64-linux` | `github-mcp-server`, `mcp-packages`, `git-mcp-fixture`, `gh-stack-mcp-fixture`, `grep-app-mcp-fixture`, `ast-grep-mcp-fixture`, `mcp-sops-bridge-fixture`, `nixtest-packages`, `nixtest-module-render`, `nixtest-sops-bridge` (the gh-stack and SOPS-bridge fixtures and `nixtest-sops-bridge` are Darwin-only; Linux runs the portable subset including `nixtest-packages` and `nixtest-module-render`) | `nix build --no-link 'path:.?dir=flakes/mcp#checks.<system>.<check>'` |
 | `nixvim` | `aarch64-darwin` (standalone row omitted by the area execution policy; root Nixvim selectors still test the deployed Mac configuration); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `nixvim-config-fixture`, `nixvim-integration-fixture`, `nixvim-smoke-fixture`, `nixvim-textobjects-keymaps-fixture` | `nix build --no-link 'path:.?dir=flakes/nixvim#checks.<system>.<check>'` |
-| `opencode` | `aarch64-darwin` (portable selectors route to Linux; the native nono suites, the aarch64-darwin-only `nixtest-nono-module` render contract, and change-triggered package smoke stay on Darwin); `x86_64-darwin` evaluate-only (no Intel builder; the shared nixpkgs 26.11 pin dropped x86_64-darwin); `aarch64-linux` | `nixtest-nono-module` (aarch64-darwin only), `nixtest-rtk-module`, `nixtest-subagent-context-budget-module`, `opencode-cost-diagnosis-tests`, `opencode-nono-audit-tests`, `opencode-nono-audit-validate-check`, `opencode-nono-fixture`, `opencode-nono-validate-check`, `opencode-turn-timestamps-package`, `opencode-turn-timestamps-tests`, `opencode-web-fixture`, `rtk-opencode-fixture`, `rtk-opencode-validate-check`, `session-compaction-tests`, `subagent-context-budget-tests` (the nono fixture/validate checks and `nixtest-nono-module` are aarch64-darwin-only, the RTK and context-budget module contracts run natively on the aarch64-darwin and aarch64-linux rows while the shared 26.11 nixpkgs pin blocks x86_64-darwin evaluation, and the turn-timestamp package runs where the upstream artifact evaluates) | `nix build --no-link 'path:.?dir=flakes/opencode#checks.<system>.<check>'` |
 | `packages` | `aarch64-darwin` (standalone row omitted by the area execution policy; the Linux metadata check evaluates the Darwin package set); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `overlay-metadata` | `nix build --no-link 'path:.?dir=flakes/packages#checks.<system>.<check>'` |
 | `pi` | `aarch64-darwin` (standalone row omitted by the area execution policy; the Linux fixture evaluates the Darwin package set, and Darwin routing for `nixtest-module-render` is deferred to `nixtest-ci-cutover`); `x86_64-darwin` evaluate-only (no Intel builder; the nixtest check fails evaluation because the shared nixpkgs pin 26.11 dropped x86_64-darwin); `aarch64-linux` | `nixtest-module-render`, `pi-module-fixture`, `pi-packages-fixture` | `nix build --no-link 'path:.?dir=flakes/pi#checks.<system>.<check>'` |
 | `rex` | `aarch64-darwin` (full set; upstream publishes no `x86_64-darwin` release, so the area declares no Intel row); `aarch64-linux` (`rex-skill` only, the app bundle is macOS-only) | `rex-app`, `rex-skill` | `nix build --no-link 'path:.?dir=flakes/rex#checks.<system>.<check>'` |
@@ -356,8 +355,8 @@ edit therefore runs no desktop Darwin row.
 - `x86_64-darwin` is evaluate-only: there is no Intel builder and no
   x86_64-darwin CI lane, so those checks are never built or reported as passed.
   The `agentmemory`, `fabro`, `home-base`, `litellm`, `macos-desktop`, `mcp`,
-  `nixvim`, `opencode`, `packages`, `pi`, `sdd`, and `sqlite-backup`
-  manifests keep their x86_64-darwin system declarations, while `builders`,
+  `nixvim`, `packages`, `pi`, `sdd`, and `sqlite-backup` manifests keep their
+  x86_64-darwin system declarations, while `builders`,
   `fabro-vm`, and `fly` declare no x86 lane.
 - On x86_64-darwin, `nix flake check --all-systems --no-build` is not a stable
   green lane: this verification pass failed evaluation for `nixvim` and
@@ -417,9 +416,6 @@ edit therefore runs no desktop Darwin row.
   while the Linux checks keep the module render, Keychain text, and package
   provenance. Darwin routing for the migrated `nixtest-module-render` check is
   deferred to `nixtest-ci-cutover`.
-- `agentmemory-opencode-matrix` is not a pass: the sandboxed check hits the
-  nested evaluator/daemon limitation, and AgentMemory 0.9.29 with `iii-sdk`
-  0.26.0 fails at `registerTrigger` (package drvPath identical at HEAD).
 - `fly-app-deploy` is blocked in the sandboxed flake check by the
   `recursive-nix-sandbox` limitation; the native ARM Linux shell lane runs its
   runtime suites (27/27). The engine matrix keeps `native-arm-linux-runner` as a
@@ -462,14 +458,6 @@ on the Darwin host. Realising a derivation-backed image from a Darwin-only
 runner still needs the configured ARM Linux builder (or another
 `aarch64-linux` target); the guest artifacts keep the same Linux build
 requirement and the native builds remain the named blockers above.
-
-### AgentMemory matrix status
-
-`.#checks.aarch64-darwin.agentmemory-opencode-matrix` is not a pass: the
-sandboxed check hits the nested evaluator/daemon limitation, and AgentMemory
-0.9.29 with `iii-sdk` 0.26.0 fails at `registerTrigger` (package drvPath
-identical at HEAD). A working daemon alone would not make the matrix pass;
-repairing the runtime is outside this task.
 
 ## Engine rollout
 

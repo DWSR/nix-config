@@ -34,7 +34,6 @@ FINAL_AREAS = (
     "macos-desktop",
     "mcp",
     "nixvim",
-    "opencode",
     "packages",
     "pi",
     "rex",
@@ -376,43 +375,6 @@ class FlakeScopeTests(unittest.TestCase):
             "sandbox-pin-fixture",
             "sandbox-rules-fixture",
         ]
-        opencode_darwin = [
-            "opencode-cost-diagnosis-tests",
-            "opencode-nono-audit-tests",
-            "opencode-nono-audit-validate-check",
-            "opencode-nono-fixture",
-            "opencode-nono-validate-check",
-            "opencode-turn-timestamps-package",
-            "opencode-turn-timestamps-tests",
-            "opencode-web-fixture",
-            "rtk-opencode-fixture",
-            "rtk-opencode-validate-check",
-            "session-compaction-tests",
-            "subagent-context-budget-tests",
-        ]
-        opencode_x86 = [
-            "opencode-cost-diagnosis-tests",
-            "opencode-nono-audit-tests",
-            "opencode-nono-audit-validate-check",
-            "opencode-turn-timestamps-tests",
-            "opencode-web-fixture",
-            "rtk-opencode-fixture",
-            "rtk-opencode-validate-check",
-            "session-compaction-tests",
-            "subagent-context-budget-tests",
-        ]
-        opencode_linux = [
-            "opencode-cost-diagnosis-tests",
-            "opencode-nono-audit-tests",
-            "opencode-nono-audit-validate-check",
-            "opencode-turn-timestamps-package",
-            "opencode-turn-timestamps-tests",
-            "opencode-web-fixture",
-            "rtk-opencode-fixture",
-            "rtk-opencode-validate-check",
-            "session-compaction-tests",
-            "subagent-context-budget-tests",
-        ]
         litellm_darwin = [
             "litellm-affinity-bridge-fixture",
             "litellm-catalog-fixture",
@@ -445,11 +407,6 @@ class FlakeScopeTests(unittest.TestCase):
                 "fabro-vm": {
                     "aarch64-darwin": fabro_vm_checks,
                     "aarch64-linux": fabro_vm_checks,
-                },
-                "opencode": {
-                    "aarch64-darwin": opencode_darwin,
-                    "aarch64-linux": opencode_linux,
-                    "x86_64-darwin": opencode_x86,
                 },
                 "fly": {"aarch64-linux": ["fly-app-image", "fly-app-module"]},
                 "home-base": {
@@ -514,7 +471,6 @@ class FlakeScopeTests(unittest.TestCase):
                 "macos-desktop": [],
                 "nixvim": ["packages"],
                 "mcp": ["packages"],
-                "opencode": ["packages"],
                 "packages": [],
                 "pi": ["packages", "sdd"],
                 "rex": [],
@@ -950,27 +906,6 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
         self.assertNotIn(("pi", "aarch64-darwin"), rows)
         self.assertIn(("pi", "aarch64-linux"), rows)
 
-    def test_area_policy_routes_portable_opencode_checks(self):
-        policy = load(REPO / ".github" / "ci-area-policy.json")
-        darwin = policy["areas"]["opencode"]["checks"]["aarch64-darwin"]
-        for name in (
-            "opencode-cost-diagnosis-tests",
-            "opencode-nono-audit-validate-check",
-            "opencode-turn-timestamps-tests",
-            "opencode-web-fixture",
-            "rtk-opencode-fixture",
-            "rtk-opencode-validate-check",
-            "session-compaction-tests",
-            "subagent-context-budget-tests",
-        ):
-            with self.subTest(check=name):
-                self.assertFalse(darwin[name]["run"])
-                self.assertTrue(darwin[name]["coverage"])
-        self.assertFalse(darwin["opencode-turn-timestamps-package"]["run"])
-        self.assertTrue(darwin["opencode-turn-timestamps-package"]["triggers"])
-        report = SCOPE.validate_repo(REPO, checks=self.checks, dag=self.dag, policy=policy)
-        self.assertEqual(report["status"], "pass", "\n".join(report["failures"]))
-
     def test_area_policy_routes_portable_mcp_checks(self):
         policy = load(REPO / ".github" / "ci-area-policy.json")
         darwin = policy["areas"]["mcp"]["checks"]["aarch64-darwin"]
@@ -1113,7 +1048,6 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
             "evaluate-only",
             "ubuntu-24.04-arm",
             "linux-builder",
-            "agentmemory-opencode-matrix",
             "fly-app-deploy",
             "recursive-nix",
             "native-arm-linux-runner",

@@ -188,42 +188,6 @@ in
         type = "app";
         program = "${mcpPackages.git-mcp-secure-enclave-acceptance}/bin/git-mcp-secure-enclave-acceptance";
       };
-      # Phase B operator validator for the rtk-install spec (task 6.1).
-      # The script discovers the rendered RTK metadata + plugin under
-      # XDG_CONFIG_HOME, runs the smoke verifier, and drives a before/
-      # after opencode-cost-report comparison for the Bash-tool
-      # attribution measurement. See
-      # flakes/opencode/scripts/rtk-opencode-validate.nix for the
-      # subcommand contract. The area owns the package and its
-      # diagnostics overlay (`pkgs.rtk` +
-      # `pkgs.opencode-cost-diagnosis-deps`); the root app keeps its
-      # published name.
-      rtk-opencode-validate = {
-        type = "app";
-        program = "${
-          inputs.area-opencode.packages.${system}.rtk-opencode-validate
-        }/bin/rtk-opencode-validate";
-      };
-      # Read-only OpenCode tool-usage audit CLI (opencode-nono-audit
-      # spec). The area owns the wrapper and the diagnostics dependency
-      # tree; the root selector keeps its published name.
-      opencode-nono-audit = {
-        type = "app";
-        program = "${inputs.area-opencode.packages.${system}.opencode-nono-audit}/bin/opencode-nono-audit";
-      };
-      # Profile-validation + launch-contract verifier (opencode-nono
-      # spec, Task 5.1). The area owns the package; the root selector
-      # keeps its published name.
-      opencode-nono-validate = {
-        type = "app";
-        program =
-          if system == "aarch64-darwin" then
-            "${inputs.area-opencode.packages.${system}.opencode-nono-validate}/bin/opencode-nono-validate"
-          else
-            "${
-              pkgs.callPackage inputs.area-opencode.lib.mkOpencodeNonoValidate { }
-            }/bin/opencode-nono-validate";
-      };
       mac-builder-deploy = {
         type = "app";
         program = "${inputs.area-builders.packages.${system}.mac-builder-deploy}/bin/mac-builder-deploy";
@@ -268,7 +232,7 @@ in
     let
       # Import nixpkgs WITH the overlay chain used by host configs so
       # package-level checks can evaluate custom packages that depend on
-      # `pkgs.unstable` (for example `pkgs.opencode-pinned`) without a
+      # `pkgs.unstable` (for example `pkgs.unstable.foo`) without a
       # switched host.
       pkgs = import nixpkgs {
         inherit system;
@@ -364,11 +328,6 @@ in
         inherit (inputs) nixtest;
       };
 
-      rootRtkIntegration = import ../checks/integration/root-rtk.nix {
-        inherit pkgs;
-        inherit (inputs) nixtest;
-      };
-
       rootGhStackIntegration = import ../checks/integration/root-gh-stack.nix {
         inherit pkgs;
         inherit (inputs) nixtest;
@@ -405,273 +364,8 @@ in
         inherit pkgs;
       };
 
-      opencodeTurnTimestampHosts = [
-        "Brandons-MacBook-Pro"
-      ];
-
-      opencodeTurnTimestampHostReport =
-        let
-          expectedPackagePath = builtins.unsafeDiscardStringContext "${pkgs.opencode-pinned}";
-        in
-        pkgs.lib.concatMapStringsSep "\n" (
-          hostName:
-          let
-            hmConfig = self.darwinConfigurations.${hostName}.config.home-manager.users.brandonmcnama;
-            actualPackagePath = builtins.unsafeDiscardStringContext "${hmConfig.home.opencode.package}";
-            # Under the opencode-nono launcher topology,
-            # `programs.opencode.package` is the `opencode` launcher
-            # (a writeShellApplication), not a symlinkJoin — it has no
-            # `.paths`, and execs `${basePackage}/bin/opencode` by store
-            # path. So the pinned-opencode guarantee is verified via
-            # `home.opencode.basePackage` (the bare binary the launcher
-            # execs AND the disabled wrapper wraps), a topology-
-            # independent invariant that holds for both the launcher and
-            # the legacy symlinkJoin.
-            basePackagePath = builtins.unsafeDiscardStringContext "${hmConfig.home.opencode.basePackage}";
-            wiredPackageName = hmConfig.programs.opencode.package.name or "";
-          in
-          assert pkgs.lib.assertMsg (actualPackagePath == expectedPackagePath)
-            "opencode-turn-timestamps host package mismatch for ${hostName}: expected home.opencode.package to resolve to ${expectedPackagePath}, got ${actualPackagePath}";
-          assert pkgs.lib.assertMsg (basePackagePath == expectedPackagePath)
-            "opencode-turn-timestamps host base-package mismatch for ${hostName}: expected home.opencode.basePackage to resolve to ${expectedPackagePath}, got ${basePackagePath}";
-          "${hostName}: home.opencode.package=${actualPackagePath}; home.opencode.basePackage=${basePackagePath}; programs.opencode.package.name=${wiredPackageName}"
-        ) opencodeTurnTimestampHosts;
-
-      # Disabled-path equivalence gate (opencode-nono-sandbox spec, task
-      # 1.2 / requirement 1.3; design "Preflight Launcher Seam →
-      # Implementation Notes" and "Testing Strategy → Unit Tests"
-      # disabled-path equivalence bullet). The gate proves the seam
-      # DEFAULT (opencode-nono module DISABLED) is exactly today's
-      # `opencode-wrapped` wrapper. Since v1 now ships the module
-      # ENABLED (home-manager/common/default.nix), the live host config's
-      # `programs.opencode.package` is the launcher, not the wrapper — so
-      # the gate evaluates a module-DISABLED VARIANT via `extendModules`
-      # (`enable = mkForce false`) and asserts the structural invariant on
-      # that variant instead of the live config. Assert the STRUCTURAL
-      # invariant rather than a version-specific store hash (which would
-      # break on an opencode bump): the disabled-variant package is a
-      # `symlinkJoin` named `opencode-wrapped` whose single wrapped path
-      # is the unwrapped `home.opencode.basePackage`, and `basePackage`
-      # resolves to `pkgs.opencode-pinned`. Perturbing the wrapper
-      # (rename, extra path, divergent base) fails the per-host assertMsg.
-      opencodeNonoDisabledEquivReport =
-        let
-          expectedBasePath = builtins.unsafeDiscardStringContext "${pkgs.opencode-pinned}";
-        in
-        pkgs.lib.concatMapStringsSep "\n" (
-          hostName:
-          let
-            hmConfig =
-              (self.darwinConfigurations.${hostName}.extendModules {
-                modules = [
-                  {
-                    home-manager.users.brandonmcnama.programs.opencode-nono.enable = pkgs.lib.mkForce false;
-                  }
-                ];
-              }).config.home-manager.users.brandonmcnama;
-            finalPackage = hmConfig.programs.opencode.package;
-            finalName = finalPackage.name or "";
-            basePath = builtins.unsafeDiscardStringContext "${hmConfig.home.opencode.basePackage}";
-            wrappedPaths = map (pkg: builtins.unsafeDiscardStringContext "${pkg}") (finalPackage.paths or [ ]);
-          in
-          assert pkgs.lib.assertMsg (finalName == "opencode-wrapped")
-            "opencode-nono disabled-equiv name mismatch for ${hostName}: expected programs.opencode.package.name == \"opencode-wrapped\" (the canonical disabled wrapper), got \"${finalName}\"";
-          assert pkgs.lib.assertMsg (wrappedPaths == [ basePath ])
-            "opencode-nono disabled-equiv wrapped-paths mismatch for ${hostName}: expected programs.opencode.package.paths == [ home.opencode.basePackage (${basePath}) ], got [ ${pkgs.lib.concatStringsSep ", " wrappedPaths} ]";
-          assert pkgs.lib.assertMsg (basePath == expectedBasePath)
-            "opencode-nono disabled-equiv base mismatch for ${hostName}: expected home.opencode.basePackage to resolve to pkgs.opencode-pinned (${expectedBasePath}), got ${basePath}";
-          "${hostName}: programs.opencode.package=opencode-wrapped; paths=[ ${basePath} ]; basePackage==opencode-pinned"
-        ) opencodeTurnTimestampHosts;
-
-      # Enabled-disabled launch-path equivalence gate (opencode-nono-sandbox
-      # spec, task 7.4; requirements 1.3, 5.1, 5.3; design "Testing Strategy
-      # → Enabled-disabled launch path"). Distinct from the 1.2 disabled-
-      # equiv gate above, which tests the module-DISABLED variant. THIS gate
-      # tests the LIVE ENABLED config (v1: module enabled, defaultState =
-      # disabled), where `programs.opencode.package` is the `opencode`
-      # LAUNCHER (a writeShellApplication, not a symlinkJoin). It asserts the
-      # launcher's embedded script preserves the v1 launch contract:
-      #   - runs the host preflight host-side (R5.1) — the launcher embeds
-      #     `home.opencode.preflightScript` (joined wrapperCommands); the
-      #     OPENCODE_EXPERIMENTAL_LSP_TOOL + mcpproxy markers are common to
-      #     both hosts and only originate from that embedded preflight.
-      #   - suffixes `lspPath` onto PATH with SUFFIX ordering
-      #     `export PATH="$PATH:<lspPath>"` (R5.3) — the PREFIX form
-      #     `export PATH="<lspPath>:$PATH"` MUST be absent so project-local
-      #     bins keep winning.
-      #   - references the bare pinned `${basePackage}/bin/opencode`
-      #     (the disabled-branch exec target; R1.3).
-      # A Nix-level assertMsg per host enforces the ENABLED topology (the
-      # package is named "opencode", not "opencode-wrapped"); the wrong
-      # topology fails at eval before the build runs.
-      opencodeNonoLaunchEquivHosts = map (
-        hostName:
-        let
-          hmConfig = self.darwinConfigurations.${hostName}.config.home-manager.users.brandonmcnama;
-          launcher = hmConfig.programs.opencode.package;
-          launcherName = launcher.name or "";
-        in
-        assert pkgs.lib.assertMsg (launcherName == "opencode")
-          "opencode-nono launch-equiv topology mismatch for ${hostName}: expected the ENABLED launcher programs.opencode.package.name == \"opencode\", got \"${launcherName}\". The v1 config must ship the opencode-nono module enabled with defaultState=disabled.";
-        {
-          inherit hostName launcher;
-          inherit (hmConfig.home.opencode) lspPath;
-          basePackage = builtins.unsafeDiscardStringContext "${hmConfig.home.opencode.basePackage}";
-        }
-      ) opencodeTurnTimestampHosts;
-
-      # The root opencode-nono-tests check renders the actual personal
-      # host configuration and hands the projection to the area suite.
-      # The area check renders the same contract from a neutral fixture.
-      opencodeNonoFixtures = inputs.area-opencode.lib.mkOpencodeNonoFixtures { inherit pkgs; };
-
-      opencodeNonoRender =
-        let
-          hostName = "Brandons-MacBook-Pro";
-          hm = self.darwinConfigurations.${hostName}.config.home-manager.users.brandonmcnama;
-          nono = hm.programs.opencode-nono;
-          profileText = name: hm.xdg.configFile."nono/profiles/${name}.json".text;
-          render = {
-            profileTexts = {
-              "opencode-managed" = profileText nono.managedProfile;
-              "opencode-audit" = profileText nono.auditProfile;
-              "opencode-review" = profileText nono.reviewProfile;
-            };
-            metadataText = hm.xdg.configFile."opencode/opencode-nono/metadata.json".text;
-            guideText = hm.xdg.configFile."opencode/opencode-nono/README.md".text;
-            nonoPackageName = nono.package.name;
-            launcherPackageName = hm.programs.opencode.package.name;
-            nonoInHomePackages = builtins.elem nono.package hm.home.packages;
-            assertions = map (a: { inherit (a) assertion message; }) hm.assertions;
-            permission = hm.programs.opencode.settings.permission or null;
-            mcp = hm.programs.opencode.settings.mcp or null;
-          };
-          overriddenHm =
-            (self.darwinConfigurations.${hostName}.extendModules {
-              modules = [
-                {
-                  home-manager.users.brandonmcnama.programs.opencode-nono.package = pkgs.hello;
-                }
-              ];
-            }).config.home-manager.users.brandonmcnama;
-          disabledHm =
-            (self.darwinConfigurations.${hostName}.extendModules {
-              modules = [
-                {
-                  home-manager.users.brandonmcnama.programs.opencode-nono.enable = pkgs.lib.mkForce false;
-                }
-              ];
-            }).config.home-manager.users.brandonmcnama;
-          peerHm =
-            (self.darwinConfigurations.${hostName}.extendModules {
-              modules = [
-                {
-                  home-manager.users.brandonmcnama.programs.opencode.enable = pkgs.lib.mkForce false;
-                }
-              ];
-            }).config.home-manager.users.brandonmcnama;
-        in
-        {
-          render = pkgs.writeText "opencode-nono-render.json" (
-            builtins.toJSON {
-              hosts.personal = render;
-              overridden = {
-                metadataText = overriddenHm.xdg.configFile."opencode/opencode-nono/metadata.json".text;
-                packageName = overriddenHm.programs.opencode-nono.package.name;
-                packageVersion = overriddenHm.programs.opencode-nono.package.version;
-              };
-              disabledSettings = {
-                permission = disabledHm.programs.opencode.settings.permission or null;
-                mcp = disabledHm.programs.opencode.settings.mcp or null;
-              };
-              peerAssertions = map (a: { inherit (a) assertion message; }) peerHm.assertions;
-            }
-          );
-          profilesDir = pkgs.runCommand "opencode-nono-profiles" { } ''
-            mkdir -p "$out"
-            ln -s ${
-              pkgs.writeText "opencode-managed.json" render.profileTexts."opencode-managed"
-            } "$out/opencode-managed.json"
-            ln -s ${
-              pkgs.writeText "opencode-audit.json" render.profileTexts."opencode-audit"
-            } "$out/opencode-audit.json"
-            ln -s ${
-              pkgs.writeText "opencode-review.json" render.profileTexts."opencode-review"
-            } "$out/opencode-review.json"
-          '';
-        };
-
-      # Real personal-host RTK render projection for `rtk-opencode-tests`.
-      # Building the projection at evaluation time keeps the check free of
-      # a nested evaluator in the build sandbox; the Node test still
-      # asserts the actual host metadata, plugin, wrapper and package gates.
-      rtkHostRender =
-        let
-          hostName = "Brandons-MacBook-Pro";
-          summarize =
-            hm:
-            let
-              rtk = hm.programs.opencode-rtk;
-              files = hm.xdg.configFile;
-              metadataFile = files.${rtk.metadataPath};
-              rtkWrappers = builtins.filter (
-                snippet: builtins.match ".*opencode_rtk_default.*" snippet != null
-              ) hm.home.opencode.wrapperCommands;
-            in
-            {
-              enabled = rtk.enable;
-              inherit (rtk) defaultEnabled usageTag;
-              packageName = rtk.package.pname or rtk.package.name;
-              pluginFilePresent = builtins.hasAttr "opencode/plugins/rtk.ts" files;
-              pluginSource = toString files."opencode/plugins/rtk.ts".source;
-              metadataTextPresent = metadataFile ? text;
-              metadata = builtins.fromJSON metadataFile.text;
-              operatorGuidePresent = builtins.hasAttr "opencode/rtk/README.md" files;
-              operatorGuideText = files."opencode/rtk/README.md".text;
-              packageInHomePackages = builtins.elem rtk.package hm.home.packages;
-              smokeTestPackageName = rtk.smokeTestPackage.name;
-              smokeTestPackageInHomePackages = builtins.elem rtk.smokeTestPackage hm.home.packages;
-              rtkWrapperCount = builtins.length rtkWrappers;
-              rtkWrapper = builtins.head rtkWrappers;
-            };
-          personalHm = self.darwinConfigurations.${hostName}.config.home-manager.users.brandonmcnama;
-          disabledHm =
-            (self.darwinConfigurations.${hostName}.extendModules {
-              modules = [
-                {
-                  home-manager.users.brandonmcnama.programs.opencode-rtk.defaultEnabled = pkgs.lib.mkForce false;
-                }
-              ];
-            }).config.home-manager.users.brandonmcnama;
-          peerHm =
-            (self.darwinConfigurations.${hostName}.extendModules {
-              modules = [
-                {
-                  home-manager.users.brandonmcnama.programs.opencode.enable = pkgs.lib.mkForce false;
-                  home-manager.users.brandonmcnama.programs.opencode-rtk.enable = pkgs.lib.mkForce true;
-                }
-              ];
-            }).config.home-manager.users.brandonmcnama;
-        in
-        pkgs.writeText "rtk-opencode-host-render.json" (
-          builtins.toJSON {
-            personal = summarize personalHm;
-            personalDefaultDisabled = summarize disabledHm;
-            peerAssertions = map (a: { inherit (a) assertion message; }) (
-              builtins.filter (
-                assertion:
-                !assertion.assertion
-                &&
-                  builtins.match ".*programs.opencode-rtk.enable requires programs.opencode.enable.*" assertion.message
-                  != null
-              ) peerHm.assertions
-            );
-          }
-        );
-
       # Nixvim checks (only available on aarch64-darwin where darwin configs
-      # exist). The two OpenCode launcher checks are defined here with the
-      # same tests and gate but are split out of the Nixvim origin below.
+      # exist).
       nixvimTests =
         if system == "aarch64-darwin" then
           let
@@ -680,72 +374,6 @@ in
             testDir = ../flakes/nixvim/tests;
           in
           {
-            # Byte-identical disabled-path equivalence gate (both hosts).
-            # Forces the per-host assertions above; the build only
-            # succeeds when every host's disabled wrapper matches the
-            # canonical `opencode-wrapped` structure.
-            opencode-nono-disabled-equiv =
-              pkgs.runCommand "opencode-nono-disabled-equiv"
-                {
-                  hostReport = opencodeNonoDisabledEquivReport;
-                }
-                ''
-                  printf '%s\n' "$hostReport" > $out
-                '';
-
-            # Enabled launch-path equivalence gate (task 7.4). Inspects each
-            # host's live ENABLED launcher script and asserts the v1 launch
-            # contract: preflight preserved (R5.1), LSP PATH suffix ordering
-            # (R5.3), and the bare-opencode disabled-branch exec target
-            # (R1.3). See `opencodeNonoLaunchEquivHosts` above for the
-            # per-host eval-time topology assertion.
-            opencode-nono-launch-equiv = pkgs.runCommand "opencode-nono-launch-equiv" { } (
-              pkgs.lib.concatMapStringsSep "\n" (host: ''
-                launcher_bin="${host.launcher}/bin/opencode"
-                echo "checking ${host.hostName}: $launcher_bin"
-
-                # R5.3: LSP PATH fragment is SUFFIXED (project-local bins win).
-                if ! grep -qF 'export PATH="$PATH:${host.lspPath}"' "$launcher_bin"; then
-                  echo "FAIL ${host.hostName}: launcher missing LSP PATH suffix 'export PATH=\"\$PATH:${host.lspPath}\"' (R5.3)." >&2
-                  exit 1
-                fi
-                # R5.3: the PREFIX form must be ABSENT — prepending would
-                # let pinned LSP bins shadow project-local ones.
-                if grep -qF 'export PATH="${host.lspPath}:$PATH"' "$launcher_bin"; then
-                  echo "FAIL ${host.hostName}: launcher uses PREFIX PATH ordering 'export PATH=\"${host.lspPath}:\$PATH\"'; expected suffix (R5.3)." >&2
-                  exit 1
-                fi
-
-                # R1.3: the disabled branch execs the bare pinned opencode.
-                if ! grep -qF '${host.basePackage}/bin/opencode' "$launcher_bin"; then
-                  echo "FAIL ${host.hostName}: launcher does not reference the bare disabled-branch exec target '${host.basePackage}/bin/opencode' (R1.3)." >&2
-                  exit 1
-                fi
-
-                # R5.1: host preflight is preserved (run host-side). These
-                # two markers come only from the embedded preflightScript
-                # (joined wrapperCommands) and are present on both hosts.
-                if ! grep -qF 'OPENCODE_EXPERIMENTAL_LSP_TOOL' "$launcher_bin"; then
-                  echo "FAIL ${host.hostName}: launcher missing preflight marker OPENCODE_EXPERIMENTAL_LSP_TOOL (R5.1)." >&2
-                  exit 1
-                fi
-                if ! grep -qF 'mcpproxy' "$launcher_bin"; then
-                  echo "FAIL ${host.hostName}: launcher missing preflight marker 'mcpproxy' (R5.1)." >&2
-                  exit 1
-                fi
-
-                # git-root cwd: the embedded preflight cds to the current
-                # repo top-level so the project root (and nono's --allow-cwd
-                # grant) spans the whole repo regardless of launch subdir.
-                if ! grep -qF 'rev-parse --show-toplevel' "$launcher_bin"; then
-                  echo "FAIL ${host.hostName}: launcher missing the git-root cwd 'git rev-parse --show-toplevel'." >&2
-                  exit 1
-                fi
-
-                printf '%s: launch path preserves preflight + LSP PATH suffix ordering + bare disabled exec\n' "${host.hostName}" >> "$out"
-              '') opencodeNonoLaunchEquivHosts
-            );
-
             # Tier 1: Smoke test — does nvim start without errors?
             nixvim-smoke = hmConfig.programs.nixvim.build.test;
 
@@ -961,65 +589,7 @@ in
         };
       };
 
-      agentMemoryHostMatrix = import ../tests/agentmemory-opencode/host-matrix.nix {
-        inherit pkgs self;
-      };
-
-      agentMemoryPersonalSecretValidation =
-        import ../tests/agentmemory-opencode/personal-secret-validation.nix
-          {
-            inherit pkgs self;
-          };
-
-      agentMemorySecretActivator = inputs.area-mcp.packages.${system}.mcp-secrets-activate;
-
-      agentMemoryMissingSecretActivation =
-        import ../tests/agentmemory-opencode/missing-secret-activation.nix
-          {
-            activator = agentMemorySecretActivator;
-            inherit pkgs;
-          };
-
-      agentMemoryObsidianImporter = pkgs.callPackage inputs.area-agentmemory.lib.mkObsidianImporter {
-        bearerReference = "fixture-bearer";
-        restEndpoint = "http://127.0.0.1:3111";
-      };
-
       agentMemoryChecks = pkgs.lib.optionalAttrs (system == "aarch64-darwin") {
-        agentmemory-opencode-matrix =
-          pkgs.runCommand "agentmemory-opencode-matrix"
-            {
-              nativeBuildInputs = [
-                pkgs.git
-                pkgs.iii-engine
-                pkgs.nix
-                pkgs.nodejs
-                pkgs.nodejs_22
-                pkgs.lsof
-                pkgs.ps
-                # The AgentMemory CLI discovers the pinned iii binary via `which`.
-                pkgs.which
-              ];
-              inherit agentMemoryHostMatrix;
-              AGENTMEMORY_MISSING_SECRET_ACTIVATION_PROOF = agentMemoryMissingSecretActivation;
-              AGENTMEMORY_PERSONAL_SECRET_VALIDATION = agentMemoryPersonalSecretValidation;
-              AGENTMEMORY_OBSIDIAN_NODE_BIN = "${pkgs.nodejs_22}/bin/node";
-              AGENTMEMORY_OBSIDIAN_NODE_PATH = "${pkgs.obsidian-importer-deps}/lib/node_modules";
-              AGENTMEMORY_OBSIDIAN_IMPORTER_BIN = "${agentMemoryObsidianImporter}/bin/agentmemory-import-obsidian";
-              AGENTMEMORY_PACKAGE_PATH = agentMemoryPackage;
-              MCPPROXY_PACKAGE_PATH = pkgs.mcpproxy-go;
-            }
-            ''
-              export HOME=$(mktemp -d)
-              export NIX_CONFIG="experimental-features = nix-command flakes"
-              export AGENTMEMORY_MATRIX_HOSTS="$agentMemoryHostMatrix"
-              cp -R ${../.} source
-              chmod -R u+w source
-              cd source
-              node tests/agentmemory-opencode/index.js
-              touch $out
-            '';
-
         # Focused root Nixtest AgentMemory matrix and package-selection
         # contract (spec nixtest-root-contracts, task 2.11). The subjects are
         # the actual personal Home Manager configuration and the same host
@@ -1446,12 +1016,11 @@ in
 
       # The iii/AgentMemory isolation cross-check lives in the root
       # integration helper; root keeps the selector and supplies the
-      # overlay chain, nixpkgs input, and host-matrix check set.
+      # overlay chain and nixpkgs input.
       iii-agentmemory-isolation =
         import ../checks/integration/iii-agentmemory-isolation.nix {
           inherit pkgs nixpkgs;
           inherit (outputs) overlays;
-          matrixChecks = self.checks.aarch64-darwin;
         };
 
       # Eval assertions for the fabro NixOS guest (pure eval over
@@ -1659,49 +1228,6 @@ in
             touch $out
           '';
 
-      # Focused root Nixtest RTK host-wiring contract (spec
-      # nixtest-root-contracts, task 2.13). The subjects are the actual
-      # personal Home Manager configuration and the same host extended with
-      # `programs.opencode-rtk.defaultEnabled = false`. The legacy
-      # `rtk-opencode-tests` runtime suite keeps the peer assertion negative
-      # and wrapper-resolver execution; the area `rtk-opencode-fixture`
-      # keeps plugin startup and rewrite behavior.
-      nixtest-root-rtk =
-        let
-          personalHost = self.darwinConfigurations."Brandons-MacBook-Pro";
-        in
-        rootRtkIntegration {
-          personal = personalHost.config.home-manager.users.brandonmcnama;
-          defaultDisabled =
-            (personalHost.extendModules {
-              modules = [
-                {
-                  home-manager.users.brandonmcnama.programs.opencode-rtk.defaultEnabled =
-                    pkgs.lib.mkForce false;
-                }
-              ];
-            }).config.home-manager.users.brandonmcnama;
-          src = ../.;
-        };
-
-      # RTK's local smoke/validate/plugin checks live in the opencode
-      # area as `rtk-opencode-fixture`. Root keeps the real personal-host
-      # render assertions and the host package gates here.
-      rtk-opencode-tests =
-        pkgs.runCommand "rtk-opencode-tests"
-          {
-            nativeBuildInputs = [ pkgs.nodejs ];
-            RTK_OPENCODE_HOST_RENDER = rtkHostRender;
-          }
-          ''
-            export HOME=$(mktemp -d)
-            cp -R ${../.} source
-            chmod -R u+w source
-            cd source
-            node --test tests/rtk-opencode/hm-render.test.js
-            touch $out
-          '';
-
       grep-app-mcp =
         pkgs.runCommand "grep-app-mcp"
           {
@@ -1737,18 +1263,6 @@ in
             node --test tests/ast-grep-mcp/
             touch $out
           '';
-
-      # Phase B operator validator builds + `--help` is non-empty
-      # (rtk-install spec task 6.1). The script's full end-to-end
-      # path requires a switched host (real metadata.json, real
-      # plugin file, real opencode-stable.db); the area check proves
-      # the derivation evaluates, the shellcheck pass embedded in
-      # writeShellApplication accepts the body, and `--help`
-      # short-circuits before any discovery. The root published name
-      # aliases the area derivation in the opencode origin.
-      #
-      # The opencode-nono-audit CLI wrapper's `--help`/`--version`
-      # gate moved with the audit suite.
 
       # Pre-migration compatibility baseline (spec
       # flake-repository-layout, task 1; Requirements 3.1, 3.2, 3.5, 4.1,
@@ -2176,51 +1690,6 @@ in
                       "sandbox-rules-fixture"
                     ];
                   };
-                  opencode = {
-                    aarch64-darwin = [
-                      "nixtest-nono-module"
-                      "nixtest-rtk-module"
-                      "nixtest-subagent-context-budget-module"
-                      "opencode-cost-diagnosis-tests"
-                      "opencode-nono-audit-tests"
-                      "opencode-nono-audit-validate-check"
-                      "opencode-nono-fixture"
-                      "opencode-nono-validate-check"
-                      "opencode-turn-timestamps-package"
-                      "opencode-turn-timestamps-tests"
-                      "opencode-web-fixture"
-                      "rtk-opencode-fixture"
-                      "rtk-opencode-validate-check"
-                      "session-compaction-tests"
-                      "subagent-context-budget-tests"
-                    ];
-                    x86_64-darwin = [
-                      "nixtest-rtk-module"
-                      "nixtest-subagent-context-budget-module"
-                      "opencode-cost-diagnosis-tests"
-                      "opencode-nono-audit-tests"
-                      "opencode-nono-audit-validate-check"
-                      "opencode-turn-timestamps-tests"
-                      "opencode-web-fixture"
-                      "rtk-opencode-fixture"
-                      "rtk-opencode-validate-check"
-                      "session-compaction-tests"
-                      "subagent-context-budget-tests"
-                    ];
-                    aarch64-linux = [
-                      "nixtest-rtk-module"
-                      "nixtest-subagent-context-budget-module"
-                      "opencode-cost-diagnosis-tests"
-                      "opencode-nono-audit-validate-check"
-                      "opencode-turn-timestamps-package"
-                      "opencode-turn-timestamps-tests"
-                      "opencode-web-fixture"
-                      "rtk-opencode-fixture"
-                      "rtk-opencode-validate-check"
-                      "session-compaction-tests"
-                      "subagent-context-budget-tests"
-                    ];
-                  };
                 }
               );
               dag = pkgs.writeText "flake-layout-dag.json" (
@@ -2231,7 +1700,6 @@ in
                   audiomxd-governor = [ ];
                   fabro = [ "packages" ];
                   fabro-vm = [ "packages" ];
-                  opencode = [ "packages" ];
                   home-base = [ "packages" ];
                   litellm = [ "packages" ];
                   macos-desktop = [ ];
@@ -2262,18 +1730,7 @@ in
                 python3 scripts/flake-scope.py validate --root . --checks ${checks} --dag ${dag} --policy .github/ci-area-policy.json --output "$out"
               '';
         };
-        # OpenCode launcher checks moved out of the Nixvim origin without
-        # changing their definitions, names, tests, or aarch64-darwin gate.
-        nixvim = builtins.removeAttrs nixvimTests [
-          "opencode-nono-disabled-equiv"
-          "opencode-nono-launch-equiv"
-        ];
-        launchers = builtins.removeAttrs nixvimTests [
-          "nixvim-config"
-          "nixvim-integration"
-          "nixvim-smoke"
-          "nixvim-textobjects-keymaps"
-        ];
+        nixvim = nixvimTests;
         hammerspoon = hammerspoonChecks;
         deskflow = deskflowChecks;
         # The host-free keybinding renderer/syntax suite moved to the
@@ -2468,47 +1925,6 @@ in
             node --test flakes/mcp/tests/git-mcp/admin-contract.test.js
             node --test flakes/mcp/tests/git-mcp/upstream-isolation.test.js
             node --test flakes/mcp/tests/git-mcp/acceptance-client.test.js
-            touch $out
-          '';
-
-      # The host report resolves `pkgs.opencode-pinned` for the current
-      # system and compares it against the Darwin host config, so the
-      # store paths only line up on aarch64-darwin.
-      opencode-turn-timestamps-hosts =
-        pkgs.runCommand "opencode-turn-timestamps-hosts"
-          {
-            hostReport = opencodeTurnTimestampHostReport;
-          }
-          ''
-            printf '%s\n' "$hostReport" > $out
-          '';
-
-      # The opencode-nono render assertions evaluate
-      # `darwinConfigurations."Brandons-MacBook-Pro"` (launchd, /Users
-      # paths, and a Darwin nodejs derivation), so this check only builds
-      # where that host does. Running it on aarch64-linux failed with
-      # "platform mismatch / Required system: 'aarch64-darwin'".
-      opencode-nono-tests =
-        pkgs.runCommand "opencode-nono-tests"
-          {
-            nativeBuildInputs = [
-              pkgs.nix
-              pkgs.nodejs
-            ];
-            OPENCODE_NONO_RENDER = opencodeNonoRender.render;
-            OPENCODE_NONO_PROFILES_DIR = opencodeNonoRender.profilesDir;
-            OPENCODE_NONO_LAUNCHERS = opencodeNonoFixtures.launchersJson;
-            OPENCODE_NONO_VALIDATE_BIN = opencodeNonoFixtures.validateBin;
-            OPENCODE_NONO_REAL_LAUNCHER = opencodeNonoFixtures.realLauncherBin;
-            OPENCODE_NONO_EXPECT_FALSE_PEER = "1";
-          }
-          ''
-            export HOME=$(mktemp -d)
-            export NIX_CONFIG="experimental-features = nix-command flakes"
-            cp -R ${../.} source
-            chmod -R u+w source
-            cd source
-            node --test flakes/opencode/tests/opencode-nono/
             touch $out
           '';
 
@@ -2759,67 +2175,6 @@ in
               names = [ "iii-packages" ];
               source = inputs.area-fabro-vm.checks.${system};
             };
-        # OpenCode patch/validate, diagnostics, compaction, and budget
-        # checks moved to the opencode area (spec flake-repository-layout,
-        # tasks 34-36; Requirements 2.2, 3.1, 3.3, 4.1, 4.3). The
-        # published root names select the area derivations in the root
-        # pin context.
-        opencode = compat.reExport {
-          origin = "opencode";
-          names = [
-            "opencode-nono-audit-tests"
-            "opencode-nono-audit-validate-check"
-            "opencode-turn-timestamps-tests"
-            "rtk-opencode-validate-check"
-            "subagent-context-budget-tests"
-          ]
-          ++ pkgs.lib.optional (system != "x86_64-darwin") "opencode-turn-timestamps-package"
-          ++ pkgs.lib.optional (system == "aarch64-darwin") "opencode-nono-validate-check";
-          source = inputs.area-opencode.checks.${system};
-        };
-        # The OpenCode proofs absent from the area on some systems stay
-        # published for compatibility as evaluate-only selectors: the
-        # x86_64-darwin package proof fails upstream platform support, and
-        # the non-Darwin nono validate proof has no area counterpart.
-        # aarch64-linux's package proof comes from the `opencode` origin
-        # above and is in the CI inventory.
-        opencode-evaluate-only = builtins.listToAttrs (
-          pkgs.lib.optionals (system == "x86_64-darwin") [
-            {
-              name = "opencode-turn-timestamps-package";
-              value = pkgs.runCommand "opencode-turn-timestamps-package" { } ''
-                export HOME=$(mktemp -d)
-                export XDG_CACHE_HOME="$HOME/.cache"
-                export XDG_CONFIG_HOME="$HOME/.config"
-                export XDG_DATA_HOME="$HOME/.local/share"
-                ${pkgs.opencode-pinned}/bin/opencode --version > version.txt
-                test -s version.txt
-                touch $out
-              '';
-            }
-          ]
-          ++ pkgs.lib.optionals (system != "aarch64-darwin") [
-            {
-              name = "opencode-nono-validate-check";
-              value =
-                let
-                  validate = pkgs.callPackage inputs.area-opencode.lib.mkOpencodeNonoValidate { };
-                in
-                pkgs.runCommand "opencode-nono-validate-check" { } ''
-                  export HOME=$(mktemp -d)
-                  export XDG_CONFIG_HOME="$HOME/.config"
-                  export XDG_CACHE_HOME="$HOME/.cache"
-                  export XDG_DATA_HOME="$HOME/.local/share"
-                  export XDG_STATE_HOME="$HOME/.local/state"
-
-                  ${validate}/bin/opencode-nono-validate --help 2> help.txt
-                  test -s help.txt
-                  ${validate}/bin/opencode-nono-validate --version 2> /dev/null
-                  touch $out
-                '';
-            }
-          ]
-        );
         linux = pkgs.lib.optionalAttrs (system == "aarch64-linux") {
         /*nixfmt:disable*/
       # Fly app checks (spec nix-module-for-fly-io-app, task 5.4;
@@ -3016,12 +2371,9 @@ in
       # `&host_fabro` recipient; private key at
       # /var/lib/sops-nix/key.txt in the guest).
       inputs.sops-nix.nixosModules.default
-      # Reusable OpenCode web-console service; root binds identity,
-      # credentials, catalog, and assets in configurations/fabro-vm/opencode.nix.
-      inputs.area-opencode.nixosModules.opencode-web
       {
-        # The guest needs the repo's custom packages (opencode-pinned,
-        # cc-sdd-skills, gh-stack's vendored deps) and the
+        # The guest needs the repo's custom packages (cc-sdd-skills,
+        # gh-stack's vendored deps) and the
         # nixpkgs-unstable re-exports on top of the fabro overlay; all
         # three are lazy, so nothing new is fetched unless referenced.
         # Mirrors the darwin host's overlay set. The nix-snapshotter
@@ -3048,8 +2400,6 @@ in
       # iii engine/console/software-factory). Root keeps the deployed
       # identity, sops, firewall, and host bindings.
       areaFabroVm = inputs.area-fabro-vm;
-      # OpenCode area assets and reusable guest module.
-      areaOpencode = inputs.area-opencode;
       # LiteLLM area modules (gateway and database workload) plus the
       # catalog projections the guest Fabro and OpenCode modules consume.
       areaLitellm = inputs.area-litellm;

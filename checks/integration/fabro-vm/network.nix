@@ -42,17 +42,16 @@ in
       (guest.systemd.services.tailscale-serve.serviceConfig.Type or "") == "oneshot"
       && builtins.elem "multi-user.target" guest.systemd.services.tailscale-serve.wantedBy
     )
-    "fabro-vm: tailscale-serve must stay a boot-enabled oneshot so the five handlers re-apply and converge on every boot (requirement 6.3)."
+    "fabro-vm: tailscale-serve must stay a boot-enabled oneshot so the four handlers re-apply and converge on every boot (requirement 6.3)."
   )
-  (lib.assertMsg (builtins.length serveExecStart == 5)
-    "fabro-vm: tailscale-serve ExecStart must carry five serve entries (svc:fabro, svc:litellm, svc:opencode, svc:iii, then svc:iii-console), got ${toString (builtins.length serveExecStart)} (requirements 6.1, 6.4, 7.13)."
+  (lib.assertMsg (builtins.length serveExecStart == 4)
+    "fabro-vm: tailscale-serve ExecStart must carry four serve entries (svc:fabro, svc:litellm, svc:iii, then svc:iii-console), got ${toString (builtins.length serveExecStart)} (requirements 6.1, 6.4, 7.13)."
   )
   (lib.assertMsg (lib.hasInfix "--service=svc:fabro --https=443 http://127.0.0.1:32276" serveText) "fabro-vm: tailscale-serve must keep the svc:fabro handler verbatim (--service=svc:fabro --https=443 http://127.0.0.1:32276; requirement 6.4).")
   (lib.assertMsg (lib.hasInfix "--service=svc:litellm --https=443 http://127.0.0.1:4000" serveText) "fabro-vm: tailscale-serve must keep the svc:litellm handler verbatim (--service=svc:litellm --https=443 http://127.0.0.1:4000; requirement 6.4).")
-  (lib.assertMsg (lib.hasInfix "--service=svc:opencode --https=443 http://127.0.0.1:4096" serveText) "fabro-vm: tailscale-serve must keep the svc:opencode handler verbatim (--service=svc:opencode --https=443 http://127.0.0.1:4096; requirement 6.4).")
   (lib.assertMsg (lib.hasInfix "--service=svc:iii --https=443 http://127.0.0.1:49134" serveText) "fabro-vm: tailscale-serve must advertise the svc:iii handler at --https=443 http://127.0.0.1:49134 (requirements 6.1, 6.2, 6.8, 7.12).")
   (lib.assertMsg (lib.hasInfix "--service=svc:iii-console --https=443 http://127.0.0.1:3113" serveText) "fabro-vm: tailscale-serve must advertise the svc:iii-console handler at --https=443 http://127.0.0.1:3113.")
-  (lib.assertMsg (lib.hasInfix "--service=svc:iii-console" (lib.last serveExecStart)) "fabro-vm: the svc:iii-console serve entry must be the last tailscale-serve ExecStart entry, after svc:fabro, svc:litellm, svc:opencode, and svc:iii.")
+  (lib.assertMsg (lib.hasInfix "--service=svc:iii-console" (lib.last serveExecStart)) "fabro-vm: the svc:iii-console serve entry must be the last tailscale-serve ExecStart entry, after svc:fabro, svc:litellm, and svc:iii.")
   (lib.assertMsg (serveEnginePortCount == 1)
     "fabro-vm: tailscale-serve ExecStart must reference port 49134 exactly once (the svc:iii handler), got ${toString serveEnginePortCount} (requirements 6.1, 6.8, 7.12)."
   )

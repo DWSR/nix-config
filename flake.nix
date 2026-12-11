@@ -252,25 +252,6 @@
       inputs.nixtest.follows = "nixtest";
     };
 
-    # OpenCode area (spec flake-repository-layout, tasks 34-36): the
-    # pinned binary and patches, the OpenCode/nono/RTK/diagnostics/compaction
-    # and subagent-budget Home Manager modules, the launcher/validation/audit
-    # tools, their local suites and the reusable guest web module live in
-    # `flakes/opencode/`.
-    # Root delegates the overlays and modules, aliases the published
-    # app/check names, and keeps the real personal-host and guest wiring
-    # assertions. External pins follow the root.
-    area-opencode = {
-      url = "path:./flakes/opencode";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
-      inputs.home-manager.follows = "home-manager";
-      inputs.packages.follows = "area-packages";
-      inputs.opencode.follows = "opencode";
-      inputs.fenix.follows = "fenix";
-      inputs.nixtest.follows = "nixtest";
-    };
-
     # Sandbox image builder for the fabro Lima VM guest
     # (configurations/fabro-vm): the pinned pdtpartners/nix-snapshotter,
     # consumed through its `overlays.default` so the guest's
@@ -391,15 +372,6 @@
     rsync34 = {
       url = "github:NixOS/nixpkgs/nixos-26.11";
       flake = false;
-    };
-
-    # OpenCode pinned to the anomalyco fork, consumed via that repo's own Nix
-    # packaging (its flake's `packages.<system>.opencode`).
-    # flakes/opencode/overlays/opencode.nix layers the turn-timestamp patch,
-    # prompt-compression postPatch, and a build-only Bun override on top.
-    # Bumps: change the tag here, then `nix flake update opencode`.
-    opencode = {
-      url = "github:anomalyco/opencode/v1.19.0";
     };
 
     pi = {

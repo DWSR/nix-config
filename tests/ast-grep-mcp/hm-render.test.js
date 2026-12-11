@@ -94,7 +94,6 @@ function hostRenderExpr() {
           rendered = builtins.fromJSON (builtins.unsafeDiscardStringContext config.xdg.configFile."mcpproxy/mcp_config.json".text);
           servers = builtins.listToAttrs (map (server: { name = server.name; value = server; }) rendered.mcpServers);
           serverNames = builtins.attrNames servers;
-          opencodeMcp = config.programs.opencode.settings.mcp or { };
           astGrepSource = config.home.mcp.extraServers.ast-grep;
         in
         {
@@ -110,8 +109,6 @@ function hostRenderExpr() {
           };
           astGrepSecretNames = builtins.filter astGrepRelated (builtins.attrNames config.home.mcp.keychainSecrets);
           astGrepFileSourcedEnvNames = builtins.filter astGrepRelated (builtins.attrNames config.home.mcp.fileSourcedEnv);
-          opencodeMcpNames = builtins.attrNames opencodeMcp;
-          opencodeMcpproxy = opencodeMcp.mcpproxy or { };
         };
     in
     {
@@ -188,7 +185,7 @@ test('personal host renders ast-grep upstream through mcpproxy and preserves exi
   assertAstGrepServer(rendered.personal.astGrep, 'personal');
 });
 
-test('ast-grep host declarations add no required secrets or direct opencode MCP entries', () => {
+test('ast-grep host declarations add no required secrets or direct MCP entries', () => {
   const rendered = nixEvalJson(hostRenderExpr());
 
   for (const [hostKey, host] of Object.entries(rendered)) {
@@ -199,12 +196,5 @@ test('ast-grep host declarations add no required secrets or direct opencode MCP 
     assert.match(host.astGrepSource.command, /\/[^/]*ast-grep-mcp-0\.1\.0\/bin\/ast-grep-mcp$/, `${hostKey} source ast-grep command points at package binary`);
     assert.deepEqual(host.astGrepSecretNames, [], `${hostKey} has no ast-grep keychain secret`);
     assert.deepEqual(host.astGrepFileSourcedEnvNames, [], `${hostKey} has no ast-grep file-sourced env`);
-    assert.deepEqual(host.opencodeMcpNames, ['mcpproxy'], `${hostKey} has no direct ast-grep opencode MCP entry`);
-    assert.deepEqual(host.opencodeMcpproxy, {
-      enabled: true,
-      type: 'remote',
-      url: 'http://127.0.0.1:8080/mcp',
-      timeout: 930000,
-    });
   }
 });
