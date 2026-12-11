@@ -139,7 +139,7 @@ Each family task adds its separate case module and coverage row, registers its f
   - _Boundary: Root Fly source fixture_
   - _Depends: 1_
 
-- [ ] 3. Verify root selector compatibility and probe laziness
+- [x] 3. Verify root selector compatibility and probe laziness
   - Enumerate root checks/apps without forcing unrelated host outputs or companion probes; preserve baseline public selectors and supported systems.
   - Reject an empty applicable selection, distinguish `.drvPath` evaluation from case execution, and keep actual secrets/host activation out of probes.
   - **Observable completion:** the laziness fixture passes and a blocked-platform probe is recorded as excluded, not passed.
