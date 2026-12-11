@@ -19,7 +19,7 @@
   - _Boundary: Area matrix and root selector catalog_
   - _Depends: 1.1_
 
-- [ ] 1.3 Verify full/scoped routing and in-repository failure propagation
+- [x] 1.3 Verify full/scoped routing and in-repository failure propagation
   - Exercise changed area, root test, fixture, driver, and lock paths in planner tests and workflow checks.
   - Inject missing and failing check/companion results; verify the existing `Required result` job fails.
   - Verify the Fly Nix check runs in the native ARM Linux lane alongside the existing loopback deployment checks.
