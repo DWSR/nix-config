@@ -15,10 +15,10 @@
 # Podman with a Docker-compatible API socket (fabro's docker sandbox
 # provider) plus the fabro, LiteLLM, and OpenCode services (with their
 # secrets from sops-nix, `sops` block below), a loopback-only iii engine
-# (flakes/fabro-vm/iii.nix) with its ADE console project
-# (flakes/fabro-vm/iii-console.nix) and the `software-factory` llm-router
-# project (flakes/fabro-vm/iii-software-factory.nix), and joins the tailnet as
-# a Tailscale Services host advertising the applications (./tailscale.nix).
+# (flakes/fabro-vm/iii.nix) and the `software-factory` project
+# (flakes/fabro-vm/iii-software-factory.nix, which also runs the `ade` ADE
+# console), and joins the tailnet as a Tailscale Services host advertising
+# the applications (./tailscale.nix).
 {
   areaFabroVm,
   areaLitellm,
@@ -76,16 +76,13 @@ in
     # rendered to a store path plus `iii.service` (DynamicUser, state in
     # /var/lib/iii) that executes the `iii` package installed below.
     areaFabroVm.nixosModules.iii
-    # The iii console: `iii-console.service` runs the pinned `ade` worker
-    # inside a generated `console` Compose project against the loopback
-    # engine, with its state in /var/lib/iii-console.
-    areaFabroVm.nixosModules.iii-console
     # The `software-factory` iii Compose project: the pinned `llm-router`,
     # `provider-openai`, `state`, `session-manager`, `queue`,
     # `context-manager`, `harness`, `worktree`, `workflow`, `cron`, `github`,
-    # `ide`, `kanban`, `judge`, and source-built `judge-openai` workers,
-    # pointed at the loopback LiteLLM proxy, with its state in
-    # /var/lib/iii-software-factory.
+    # `ide`, `kanban`, `judge`, and source-built `judge-openai` workers, plus
+    # the `ade` console worker (the iii web UI, still the
+    # svc:iii-console handler's loopback target), pointed at the loopback
+    # LiteLLM proxy, with its state in /var/lib/iii-software-factory.
     areaFabroVm.nixosModules.iii-software-factory
     # Tailnet registration (OAuth credential auth key) and advertisement
     # of the fabro, litellm, opencode, iii, and iii-console services
