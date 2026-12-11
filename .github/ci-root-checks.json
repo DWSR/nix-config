@@ -378,6 +378,12 @@
       "owner": "checks/nixtest-conformance.nix",
       "triggers": ["flake.lock", "flake/outputs.nix", "checks/lib/nixtest.nix", "checks/lib/nixtest-observe.py", "checks/lib/nixtest-root.nix", "checks/lib/nixtest-root-probe.py", "checks/lib/nixtest-root-readme.py", "checks/lib/nixtest-root-readme.nix", "checks/lib/nixtest-root-pin.py", "checks/lib/nixtest-root-pin.nix", "checks/lib/nixtest-root-litellm-catalog.py", "checks/lib/nixtest-root-litellm-catalog.nix", "checks/lib/nixtest-root-litellm-service.py", "checks/lib/nixtest-root-litellm-service.nix", "checks/lib/nixtest-root-git-mcp-signing.py", "checks/lib/nixtest-root-git-mcp-signing.nix", "checks/lib/nixtest-root-git-mcp-source.py", "checks/nixtest-conformance.nix", "tests/nixtest-migration/**", "tests/nixtest-migration/root/litellm-service-app.test.py", "tests/nixtest-migration/root/fixtures/litellm-service/**", "tests/nixtest-migration/root/git-mcp-signing-app.test.py", "tests/nixtest-migration/root/fixtures/git-mcp-signing/**", "tests/git-mcp/**", "tests/litellm-routing/**", "tests/litellm-service/**"]
     },
+    "nixtest-root-agentmemory-matrix": {
+      "lane": "root",
+      "owner": "checks/integration/root-agentmemory-matrix.nix",
+      "system": "aarch64-darwin",
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-agentmemory-matrix.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/agentmemory-matrix.nix", "flakes/agentmemory/**", "overlays/default.nix", "tests/agentmemory-opencode/**", "home-manager/**", "configurations/personal/**"]
+    },
     "nixtest-root-litellm-catalog": {
       "lane": "root",
       "owner": "checks/integration/root-litellm-catalog.nix",

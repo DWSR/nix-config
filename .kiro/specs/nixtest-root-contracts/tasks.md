@@ -92,7 +92,7 @@ Each family task adds its separate case module and coverage row, registers its f
   - _Boundary: Root Git MCP source contract_
   - _Depends: 2.9_
 
-- [ ] 2.11 Migrate AgentMemory root matrix and package-selection contracts
+- [x] 2.11 Migrate AgentMemory root matrix and package-selection contracts
   - Use actual root host projections for module enablement and declarative package provenance.
   - Keep package contents, activation, importer, and OpenCode runtime failures in the existing runtime suites.
   - **Observable completion:** focused host cases cover the root matrix without reading built package files or secret values.
