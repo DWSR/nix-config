@@ -267,8 +267,11 @@ jobs:
           # Names only: this must not force unrelated derivations.
           nix eval --json .#checks.aarch64-darwin --apply builtins.attrNames \
             > "$RUNNER_TEMP/live-checks.json"
+          nix eval --json .#apps.aarch64-darwin --apply builtins.attrNames \
+            > "$RUNNER_TEMP/live-apps.json"
           python3 scripts/ci-plan.py check-inventory --system aarch64-darwin \
-            --live "$RUNNER_TEMP/live-checks.json"
+            --live "$RUNNER_TEMP/live-checks.json" \
+            --live-apps "$RUNNER_TEMP/live-apps.json"
 
       - name: Run flake checks
         env:
@@ -280,6 +283,27 @@ jobs:
           attrs=$(python3 -c 'import json, os; print(" ".join(".#checks.aarch64-darwin." + name for name in json.loads(os.environ["ROOT_SELECTORS"])))')
           # shellcheck disable=SC2086
           nix build --no-link --keep-going $attrs
+
+      # Each planned root selector carries its declared diagnostic companion
+      # app. The apps observe evaluator diagnostics the sandboxed checks cannot
+      # see, so a nonzero app exit or a missing app fails this required job; the
+      # list is never empty-masked because the planner publishes it in full and
+      # scoped modes alike.
+      - name: Run root evaluator companions
+        env:
+          ROOT_COMPANIONS: ${{ needs.scope-matrix.outputs.darwin-companions }}
+        run: |
+          set -euo pipefail
+          python3 -c 'import json, os
+          print("\n".join(json.loads(os.environ["ROOT_COMPANIONS"])))' \
+            > "$RUNNER_TEMP/root-companions"
+          while IFS= read -r companion; do
+            [[ -n "$companion" ]] || continue
+            echo "::group::${companion}"
+            nix run ".#apps.aarch64-darwin.${companion}" \
+              -- --output "$RUNNER_TEMP/${companion}.json"
+            echo "::endgroup::"
+          done < "$RUNNER_TEMP/root-companions"
 
       # Pull requests only need the filtered build above; the full flake
       # output evaluation and IFD materialization are a main-only gate.
@@ -348,8 +372,11 @@ jobs:
         run: |
           nix eval --json .#checks.aarch64-linux --apply builtins.attrNames \
             > "$RUNNER_TEMP/live-checks.json"
+          nix eval --json .#apps.aarch64-linux --apply builtins.attrNames \
+            > "$RUNNER_TEMP/live-apps.json"
           python3 scripts/ci-plan.py check-inventory --system aarch64-linux \
-            --live "$RUNNER_TEMP/live-checks.json"
+            --live "$RUNNER_TEMP/live-checks.json" \
+            --live-apps "$RUNNER_TEMP/live-apps.json"
 
       - name: Run flake checks
         env:
@@ -358,6 +385,24 @@ jobs:
           attrs=$(python3 -c 'import json, os; print(" ".join(".#checks.aarch64-linux." + name for name in json.loads(os.environ["ROOT_SELECTORS"])))')
           # shellcheck disable=SC2086
           nix build --no-link --keep-going $attrs
+
+      # Same companion contract as the Darwin job, scoped to the selectors this
+      # job was asked to build.
+      - name: Run Linux root evaluator companions
+        env:
+          ROOT_COMPANIONS: ${{ needs.scope-matrix.outputs.linux-companions }}
+        run: |
+          set -euo pipefail
+          python3 -c 'import json, os
+          print("\n".join(json.loads(os.environ["ROOT_COMPANIONS"])))' \
+            > "$RUNNER_TEMP/root-companions"
+          while IFS= read -r companion; do
+            [[ -n "$companion" ]] || continue
+            echo "::group::${companion}"
+            nix run ".#apps.aarch64-linux.${companion}" \
+              -- --output "$RUNNER_TEMP/${companion}.json"
+            echo "::endgroup::"
+          done < "$RUNNER_TEMP/root-companions"
 
   # Limactl refuses to run as root, and the flake-check job reconfigures the
   # daemon to run builds as root, so Lima validation runs in its own job.
@@ -399,6 +444,8 @@ jobs:
       root-mode: ${{ steps.matrix.outputs.root-mode }}
       root-selectors: ${{ steps.matrix.outputs.root-selectors }}
       root-selectors-linux: ${{ steps.matrix.outputs.root-selectors-linux }}
+      darwin-companions: ${{ steps.matrix.outputs.darwin-companions }}
+      linux-companions: ${{ steps.matrix.outputs.linux-companions }}
       root-darwin: ${{ steps.matrix.outputs.root-darwin }}
       root-linux: ${{ steps.matrix.outputs.root-linux }}
       lima-config: ${{ steps.matrix.outputs.lima-config }}
@@ -885,6 +932,17 @@ jobs:
             echo "::endgroup::"
           done
 
+      # The sandboxed check cannot observe the evaluator diagnostic, so the
+      # fabro row also runs the owner-scoped service companion app on its
+      # native runner. (The reviewed policy omits the Darwin fabro row, so the
+      # app runs on whatever fabro row the plan emits.)
+      - name: Run the fabro evaluator app
+        if: matrix.area == 'fabro'
+        run: |
+          set -euo pipefail
+          nix run 'path:.?dir=flakes/fabro#nixtest-eval-fabro-service' \
+            -- --output "$RUNNER_TEMP/nixtest-eval-fabro-service.json"
+
       # The sandboxed check cannot observe the renderer's failure text, so the
       # macOS Desktop row also runs the owner-scoped keybindings companion app
       # on its runner. The valid control and the six fixed malformed-fixture
@@ -976,6 +1034,10 @@ jobs:
           export FLY_APP_PUBLISH_NIX="$FLY_APP_PUBLISH_SCRIPT"
           export FLY_APP_RECONCILE_NIX="$FLY_APP_RECONCILE_SCRIPT"
           nix build --no-link 'path:.?dir=flakes/fly#packages.aarch64-linux.fly-app-deploy'
+          # The migrated Fly Nix contract executes on this native lane too, so a
+          # fixture or source change is protected by the contract check and by
+          # the loopback deployment gates below.
+          nix build --no-link '.#checks.aarch64-linux.nixtest-root-fly-source'
           # Exercise the root generator and every real deploy-* app program,
           # not only the stub harness, so fly-apps/ changes cover production
           # declarations.
@@ -1097,6 +1159,7 @@ jobs:
               return parsed
 
           root_mode, root_selectors, root_selectors_linux = "none", [], []
+          root_companions, root_companions_linux = [], []
           lima_planned = fly_planned = area_planned = False
           if mode in ("scoped", "full"):
               scope = needs.get("scope-matrix") or {}
@@ -1119,6 +1182,33 @@ jobs:
                       "root-selectors", plan_outputs.get("root-selectors"), list)
                   root_selectors_linux = parse_json(
                       "root-selectors-linux", plan_outputs.get("root-selectors-linux"), list)
+                  root_companions = parse_json(
+                      "darwin-companions",
+                      plan_outputs.get("darwin-companions"), list)
+                  root_companions_linux = parse_json(
+                      "linux-companions",
+                      plan_outputs.get("linux-companions"), list)
+                  for name, companions, owners in (
+                      ("darwin-companions", root_companions, root_selectors),
+                      ("linux-companions", root_companions_linux,
+                       root_selectors_linux),
+                  ):
+                      if companions is None:
+                          continue
+                      invalid = any(not isinstance(item, str) or not item
+                                    for item in companions)
+                      if invalid:
+                          failures.append(f"scope-matrix output {name!r} is "
+                                          "not a list of companion names")
+                          continue
+                      if len(set(companions)) != len(companions):
+                          failures.append(f"scope-matrix output {name!r} "
+                                          "repeats a companion")
+                      if (companions and isinstance(owners, list)
+                              and not owners):
+                          failures.append(f"scope-matrix output {name!r} "
+                                          "published companions without "
+                                          "planned selectors")
                   root_mode = str(plan_outputs.get("root-mode", "")).strip()
                   if root_mode not in ("none", "scoped", "full"):
                       failures.append("scope-matrix root-mode is invalid: %r" % root_mode)

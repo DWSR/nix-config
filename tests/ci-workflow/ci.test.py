@@ -237,6 +237,7 @@ LITELLM_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 
 def load_module():
     spec = importlib.util.spec_from_file_location("flake_scope_ci", SCRIPT)
+    assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -247,6 +248,7 @@ SCOPE = load_module()
 
 def load_plan_module():
     spec = importlib.util.spec_from_file_location("ci_plan", PLAN_SCRIPT)
+    assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -861,6 +863,34 @@ class InventoryCrossCheckTests(unittest.TestCase):
                 capture_output=True, text=True)
             self.assertEqual(complete_linux.returncode, 0, complete_linux.stderr)
 
+    def test_check_inventory_fails_when_a_declared_companion_app_is_missing(self):
+        inventory = load(ROOT_CHECKS)
+        live_checks = sorted(inventory["selectors"])
+        live_apps = sorted({companion for entry in inventory["selectors"].values()
+                            for companion in entry.get("companions", [])})
+        self.assertIn("nixtest-eval-root-litellm-service", live_apps)
+        with tempfile.TemporaryDirectory() as workdir:
+            work = pathlib.Path(workdir)
+            (work / "checks.json").write_text(json.dumps(live_checks))
+            (work / "apps.json").write_text(json.dumps(live_apps))
+            command = [
+                sys.executable, str(PLAN_SCRIPT), "check-inventory",
+                "--inventory", str(ROOT_CHECKS),
+                "--live", str(work / "checks.json"),
+                "--live-apps", str(work / "apps.json"),
+            ]
+            complete = subprocess.run(command, capture_output=True, text=True,
+                                      check=False)
+            self.assertEqual(complete.returncode, 0, complete.stderr)
+            (work / "apps.json").write_text(json.dumps([
+                name for name in live_apps
+                if name != "nixtest-eval-root-litellm-service"]))
+            missing = subprocess.run(command, capture_output=True, text=True,
+                                     check=False)
+            self.assertNotEqual(missing.returncode, 0)
+            self.assertIn("nixtest-eval-root-litellm-service", missing.stderr)
+            self.assertIn("nixtest-root-litellm-service", missing.stderr)
+
     def test_area_inventories_match_workflow_and_root_scope(self):
         checks, dag = workflow_area_inventory(CI.read_text())
         self.assertEqual(checks["fly"]["aarch64-linux"], FLY_CHECKS)
@@ -1001,6 +1031,66 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(pi["systems"], PI_SYSTEMS)
         litellm = load(REPO / "flakes" / "litellm" / "area.json")
         self.assertEqual(litellm["systems"], LITELLM_SYSTEMS)
+
+
+class RootCompanionCatalogTests(unittest.TestCase):
+    def setUp(self):
+        self.inventory = load(ROOT_CHECKS)
+
+    def failures(self, inventory):
+        return "\n".join(CI_PLAN.validate_inventory(inventory))
+
+    def mutated(self):
+        return json.loads(json.dumps(self.inventory))
+
+    def test_catalog_declares_each_evaluator_companion_once(self):
+        declared = {}
+        for name, entry in self.inventory["selectors"].items():
+            for companion in entry.get("companions", []):
+                self.assertNotIn(companion, declared, companion)
+                declared[companion] = name
+        self.assertEqual(declared, {
+            "nixtest-eval-root-registration": "nixtest-conformance",
+            "nixtest-eval-root-git-mcp-signing": "nixtest-root-git-mcp-signing",
+            "nixtest-eval-root-linux-builder-pin": "nixtest-root-linux-builder",
+            "nixtest-eval-root-linux-builder-readme": "nixtest-root-linux-builder",
+            "nixtest-eval-root-litellm-catalog": "nixtest-root-litellm-catalog",
+            "nixtest-eval-root-litellm-service": "nixtest-root-litellm-service",
+        })
+        self.assertEqual(CI_PLAN.validate_inventory(self.inventory), [])
+
+    def test_catalog_rejects_malformed_companion_lists(self):
+        for companions, needle in (
+            ("nixtest-eval-root-litellm-catalog", "nonempty list"),
+            ([], "nonempty list"),
+            (["root-litellm-catalog"], "must start with"),
+            (["nixtest-eval-root-litellm-catalog",
+              "nixtest-eval-root-litellm-catalog"], "repeats"),
+            ([42], "empty or non-string"),
+        ):
+            with self.subTest(companions=companions):
+                inventory = self.mutated()
+                inventory["selectors"]["nixtest-root-litellm-catalog"][
+                    "companions"] = companions
+                result = self.failures(inventory)
+                self.assertIn("nixtest-root-litellm-catalog", result)
+                self.assertIn(needle, result)
+
+    def test_catalog_rejects_a_companion_outside_the_root_lane(self):
+        inventory = self.mutated()
+        inventory["selectors"]["agentmemory-opencode-matrix"]["companions"] = [
+            "nixtest-eval-root-registration"]
+        result = self.failures(inventory)
+        self.assertIn("agentmemory-opencode-matrix", result)
+        self.assertIn("lane", result)
+
+    def test_catalog_rejects_a_companion_shared_by_two_selectors(self):
+        inventory = self.mutated()
+        inventory["selectors"]["nixtest-root-litellm-service"]["companions"] = [
+            "nixtest-eval-root-litellm-catalog"]
+        result = self.failures(inventory)
+        self.assertIn("nixtest-eval-root-litellm-catalog", result)
+        self.assertIn("both", result)
 
 
 class WorkflowContractTests(unittest.TestCase):
@@ -1219,9 +1309,10 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertNotIn("build-users-group", lima)
 
     def runner(self, job):
-        block = self.text.split("\n  %s:\n" % job, 1)[1]
+        block = self.text.split(f"\n  {job}:\n", 1)[1]
         match = re.search(r"(?m)^    runs-on: (.+)$", block)
         self.assertIsNotNone(match, job)
+        assert match is not None
         return match.group(1).strip()
 
     def test_prek_keeps_the_devshell_command_on_arm_linux(self):
@@ -1485,8 +1576,16 @@ class WorkflowContractTests(unittest.TestCase):
             "lockfile-hashes-triggers": "{}",
         }
 
+    @staticmethod
+    def all_success():
+        return dict.fromkeys(
+            ("commit-count", "size", "analyze", "prek", "gitleaks", "flake-check",
+             "flake-check-linux", "lima-config", "scope-matrix", "area-checks",
+             "fly-shell", "lockfile-hashes"), "success")
+
     def scope(self, root_mode="full", area=True, lima=True, fly=True,
-              root_selectors=("nixvim-config",), linux_selectors=()):
+              root_selectors=("nixvim-config",), linux_selectors=(),
+              root_companions=(), linux_companions=()):
         include = [{"area": "nixvim", "system": "aarch64-darwin"}] if area else []
         return {
             "matrix": json.dumps({"include": include}),
@@ -1494,6 +1593,8 @@ class WorkflowContractTests(unittest.TestCase):
             "root-mode": root_mode,
             "root-selectors": json.dumps(list(root_selectors)),
             "root-selectors-linux": json.dumps(list(linux_selectors)),
+            "darwin-companions": json.dumps(list(root_companions)),
+            "linux-companions": json.dumps(list(linux_companions)),
             "root-darwin": str(bool(root_selectors)).lower(),
             "root-linux": str(bool(linux_selectors)).lower(),
             "lima-config": str(lima).lower(),
@@ -1540,7 +1641,8 @@ class WorkflowContractTests(unittest.TestCase):
             "flake-check-linux", "lima-config", "scope-matrix", "area-checks",
             "fly-shell", "lockfile-hashes")}
         for key in ("matrix", "area-checks", "root-mode", "root-selectors",
-                    "root-selectors-linux", "root-darwin", "root-linux",
+                    "root-selectors-linux", "darwin-companions",
+                    "linux-companions", "root-darwin", "root-linux",
                     "lima-config", "fly-shell"):
             scope = self.scope()
             del scope[key]
@@ -1655,6 +1757,191 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertNotEqual(
             self.aggregate(self.needs(failed, planned=self.planned("off"))).returncode, 0)
 
+    def test_planned_root_companions_require_their_owning_job(self):
+        results = self.all_success()
+        scope = self.scope(
+            root_mode="scoped", area=False, lima=False, fly=False,
+            root_selectors=("nixtest-root-litellm-catalog",),
+            root_companions=("nixtest-eval-root-litellm-catalog",))
+        self.assertEqual(self.aggregate(self.needs(results, scope=scope)).returncode, 0)
+        self.assertNotEqual(
+            self.aggregate(self.needs(dict(results, **{"flake-check": "failure"}),
+                                      scope=scope)).returncode, 0)
+
+    def test_companions_without_a_planned_selector_fail_the_required_result(self):
+        results = self.all_success()
+        for scope in (
+            self.scope(root_mode="none", area=False, lima=False, fly=False,
+                       root_selectors=(),
+                       root_companions=("nixtest-eval-root-litellm-catalog",)),
+            self.scope(root_selectors=("nixvim-config",),
+                       linux_companions=("nixtest-eval-root-litellm-service",)),
+        ):
+            result = self.aggregate(self.needs(results, scope=scope))
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("companion", result.stdout + result.stderr)
+
+    def test_malformed_companion_output_fails_the_required_result(self):
+        results = self.all_success()
+        base = self.scope(
+            root_mode="scoped", area=False, lima=False, fly=False,
+            root_selectors=("nixtest-root-litellm-catalog",),
+            root_companions=("nixtest-eval-root-litellm-catalog",))
+        for broken in (
+            dict(base, **{"darwin-companions": "{not json"}),
+            dict(base, **{"darwin-companions": json.dumps({"name": "x"})}),
+            dict(base, **{"darwin-companions": json.dumps([""])}),
+            dict(base, **{"darwin-companions": json.dumps([
+                "nixtest-eval-root-litellm-catalog",
+                "nixtest-eval-root-litellm-catalog"])}),
+        ):
+            self.assertNotEqual(
+                self.aggregate(self.needs(results, scope=broken)).returncode, 0)
+
+    def test_root_jobs_run_the_companions_of_their_planned_selectors(self):
+        self.assertIn(
+            "darwin-companions: ${{ steps.matrix.outputs.darwin-companions }}",
+            self.text)
+        self.assertIn(
+            "linux-companions: ${{ steps.matrix.outputs.linux-companions }}",
+            self.text)
+        for job, step, output, system in (
+            ("flake-check", "Run root evaluator companions",
+             "darwin-companions", "aarch64-darwin"),
+            ("flake-check-linux", "Run Linux root evaluator companions",
+             "linux-companions", "aarch64-linux"),
+        ):
+            if job == "flake-check":
+                block = self.text.split("\n  flake-check:\n", 1)[1]
+                block = block.split("\n  flake-check-linux:\n", 1)[0]
+            else:
+                block = self.text.split("\n  flake-check-linux:\n", 1)[1]
+                block = block.split("\n  lima-config:\n", 1)[0]
+            self.assertIn(step, block)
+            self.assertIn(
+                f"${{{{ needs.scope-matrix.outputs.{output} }}}}", block)
+            self.assertIn(f'run ".#apps.{system}.${{companion}}"', block)
+            self.assertNotIn("continue-on-error", block)
+            self.assertNotIn("|| true", block)
+            self.assertLess(block.index("Run flake checks"), block.index(step))
+
+    def test_root_companion_step_runs_each_name_and_fails_nonzero(self):
+        self.shell.stub(
+            "nix",
+            "#!/usr/bin/env bash\n"
+            "set -euo pipefail\n"
+            "printf '%s\\n' \"$*\" >> \"$NIX_LOG\"\n"
+            "exit \"${FAKE_NIX_STATUS:-0}\"\n",
+        )
+        temp = self.shell.root / "tmp"
+        temp.mkdir()
+        log = self.shell.root / "companion-nix-args"
+        env = {
+            "RUNNER_TEMP": str(temp),
+            "NIX_LOG": str(log),
+            "ROOT_COMPANIONS": json.dumps([
+                "nixtest-eval-root-registration",
+                "nixtest-eval-root-git-mcp-signing",
+            ]),
+            "FAKE_NIX_STATUS": "1",
+        }
+        script = step_run(self.text, "Run root evaluator companions")
+        failed, _ = self.shell.run(script, env)
+        self.assertNotEqual(failed.returncode, 0)
+        failed_calls = log.read_text()
+        self.assertIn("nixtest-eval-root-registration", failed_calls)
+        self.assertIn("--output", failed_calls)
+        log.unlink()
+        passed, _ = self.shell.run(script, dict(env, FAKE_NIX_STATUS="0"))
+        self.assertEqual(passed.returncode, 0, passed.stderr)
+        calls = log.read_text()
+        self.assertIn(".#apps.aarch64-darwin.nixtest-eval-root-git-mcp-signing", calls)
+        self.assertEqual(
+            calls.count(".#apps.aarch64-darwin.nixtest-eval-root-registration"), 1)
+        log.unlink()
+        empty, _ = self.shell.run(script, dict(env, ROOT_COMPANIONS="[]"))
+        self.assertEqual(empty.returncode, 0, empty.stderr)
+        self.assertFalse(log.exists())
+        malformed, _ = self.shell.run(script, dict(env, ROOT_COMPANIONS="{not json"))
+        self.assertNotEqual(malformed.returncode, 0)
+
+    def test_root_jobs_fail_by_name_when_a_declared_companion_app_is_missing(self):
+        inventory = load(ROOT_CHECKS)
+        live_checks = sorted(inventory["selectors"])
+        live_apps = sorted({companion for entry in inventory["selectors"].values()
+                            for companion in entry.get("companions", [])})
+        checks_path = self.shell.root / "live-checks.json"
+        apps_path = self.shell.root / "live-apps.json"
+        checks_path.write_text(json.dumps(live_checks))
+        apps_path.write_text(json.dumps([
+            name for name in live_apps
+            if name != "nixtest-eval-root-litellm-catalog"]))
+        self.shell.stub(
+            "nix",
+            "#!/usr/bin/env bash\n"
+            "set -euo pipefail\n"
+            "case \"$*\" in\n"
+            "  *'.\u0023checks.'*) cat \"$FAKE_LIVE_CHECKS\" ;;\n"
+            "  *'.\u0023apps.'*) cat \"$FAKE_LIVE_APPS\" ;;\n"
+            "  *) echo '[]' ;;\n"
+            "esac\n",
+        )
+        env = {
+            "RUNNER_TEMP": str(self.shell.root / "tmp"),
+            "FAKE_LIVE_CHECKS": str(checks_path),
+            "FAKE_LIVE_APPS": str(apps_path),
+        }
+        (self.shell.root / "tmp").mkdir()
+        script = step_run(self.text, "Check root check inventory")
+        result, _ = self.shell.run(script, env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("nixtest-eval-root-litellm-catalog", result.stderr)
+        self.assertIn("nixtest-root-litellm-catalog", result.stderr)
+        apps_path.write_text(json.dumps(live_apps))
+        complete, _ = self.shell.run(script, env)
+        self.assertEqual(complete.returncode, 0, complete.stderr)
+
+    def test_fly_shell_lane_builds_the_fly_nix_contract(self):
+        shell = self.text.split("\n  fly-shell:\n", 1)[1]
+        shell = shell.split("\n  lockfile-hashes:\n", 1)[0]
+        self.assertIn(
+            "nix build --no-link '.#checks.aarch64-linux.nixtest-root-fly-source'",
+            shell)
+        for retained in (
+            "node --test tests/fly-app/stub-inputs.test.js",
+            "python3 tests/fly-app/publish.test.py",
+            "python3 tests/fly-app/reconcile.test.py",
+            "python3 tests/fly-app/deploy-credentials.test.py",
+        ):
+            self.assertIn(retained, shell)
+
+    def test_fabro_area_row_runs_its_evaluator_app(self):
+        app = workflow_step_block(self.text, "Run the fabro evaluator app")
+        self.assertIn("if: matrix.area == 'fabro'", app)
+        self.assertNotIn("continue-on-error", app)
+        self.assertNotIn("|| true", app)
+        self.assertIn(
+            "nix run 'path:.?dir=flakes/fabro#nixtest-eval-fabro-service'", app)
+        self.assertIn("--output \"$RUNNER_TEMP/nixtest-eval-fabro-service.json\"", app)
+        self.shell.stub(
+            "nix",
+            "#!/usr/bin/env bash\n"
+            "set -euo pipefail\n"
+            "printf '%s\\n' \"$*\" >> \"$NIX_LOG\"\n"
+            "exit \"${FAKE_NIX_STATUS:-0}\"\n",
+        )
+        temp = self.shell.root / "tmp"
+        temp.mkdir()
+        log = self.shell.root / "fabro-app-nix-args"
+        env = {"RUNNER_TEMP": str(temp), "NIX_LOG": str(log),
+               "FAKE_NIX_STATUS": "1"}
+        script = step_run(self.text, "Run the fabro evaluator app")
+        failed, _ = self.shell.run(script, env)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("nixtest-eval-fabro-service", log.read_text())
+        passed, _ = self.shell.run(script, dict(env, FAKE_NIX_STATUS="0"))
+        self.assertEqual(passed.returncode, 0, passed.stderr)
+
 
 def full_matrix_report(workdir, root=REPO, allow_fail=False, policy=None):
     checks, dag = workflow_area_inventory(CI.read_text())
@@ -1692,12 +1979,106 @@ class PlanTests(unittest.TestCase):
             "paths": paths,
         }))
         report_path.write_text(json.dumps(report or self.report))
+        command = [sys.executable, str(PLAN_SCRIPT), "plan",
+                   "--root-checks", str(ROOT_CHECKS), "--plan", str(plan_path),
+                   "--matrix", str(report_path), "--dag", str(self.dag)]
+        result = subprocess.run(command, capture_output=True, text=True)
+        return result, json.loads(result.stdout) if result.stdout.strip() else {}
+
+    def plan_with_outputs(self, paths, mode="scoped", inventory=None):
+        """Plan with ``--github-output`` and return ``(result, plan, outputs)``."""
+        plan_path = self.dir / "dispatch-plan.json"
+        report_path = self.dir / "plan-matrix.json"
+        output_path = self.dir / "github-output"
+        plan_path.write_text(json.dumps({
+            "schemaVersion": 1, "mode": mode, "reason": "fixture",
+            "paths": paths,
+        }))
+        report_path.write_text(json.dumps(self.report))
+        if output_path.exists():
+            output_path.unlink()
         result = subprocess.run(
             [sys.executable, str(PLAN_SCRIPT), "plan",
-             "--root-checks", str(ROOT_CHECKS), "--plan", str(plan_path),
-             "--matrix", str(report_path), "--dag", str(self.dag)],
-            capture_output=True, text=True)
-        return result, json.loads(result.stdout) if result.stdout.strip() else None
+             "--root-checks", str(inventory or ROOT_CHECKS), "--plan", str(plan_path),
+             "--matrix", str(report_path), "--dag", str(self.dag),
+             "--github-output", str(output_path)],
+            capture_output=True, text=True, check=False)
+        outputs = {}
+        if output_path.is_file():
+            for line in output_path.read_text().splitlines():
+                key, _, value = line.partition("=")
+                outputs[key] = value
+        plan = json.loads(result.stdout) if result.stdout.strip() else {}
+        return result, plan, outputs
+
+    def test_full_plan_publishes_each_declared_companion_once(self):
+        result, plan, outputs = self.plan_with_outputs([], mode="full")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        expected = [
+            "nixtest-eval-root-registration",
+            "nixtest-eval-root-git-mcp-signing",
+            "nixtest-eval-root-linux-builder-pin",
+            "nixtest-eval-root-linux-builder-readme",
+            "nixtest-eval-root-litellm-catalog",
+            "nixtest-eval-root-litellm-service",
+        ]
+        self.assertEqual(plan["rootCompanions"], expected)
+        self.assertEqual(plan["rootCompanionsLinux"], [])
+        self.assertEqual(json.loads(outputs["darwin-companions"]), expected)
+        self.assertEqual(json.loads(outputs["linux-companions"]), [])
+
+    def test_linux_selector_companion_routes_to_the_linux_job_only(self):
+        inventory = json.loads(ROOT_CHECKS.read_text())
+        linux_selector = next(
+            name for name, entry in inventory["selectors"].items()
+            if entry.get("lane") == "root"
+            and entry.get("system") == "aarch64-linux")
+        inventory["selectors"][linux_selector]["companions"] = [
+            "nixtest-eval-fixture-linux"]
+        path = self.dir / "linux-companion-catalog.json"
+        path.write_text(json.dumps(inventory))
+        result, plan, outputs = self.plan_with_outputs(
+            [], mode="full", inventory=path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(linux_selector, plan["rootSelectorsLinux"])
+        self.assertEqual(json.loads(outputs["linux-companions"]),
+                         ["nixtest-eval-fixture-linux"])
+        self.assertNotIn("nixtest-eval-fixture-linux", plan["rootCompanions"])
+        self.assertIn("nixtest-eval-root-registration", plan["rootCompanions"])
+
+    def test_scoped_plan_selects_only_the_changed_selectors_companions(self):
+        result, plan, outputs = self.plan_with_outputs(
+            ["checks/integration/root-litellm-catalog.nix"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(plan["rootSelectors"], ["nixtest-root-litellm-catalog"])
+        self.assertEqual(plan["rootCompanions"],
+                         ["nixtest-eval-root-litellm-catalog"])
+        self.assertEqual(json.loads(outputs["darwin-companions"]),
+                         ["nixtest-eval-root-litellm-catalog"])
+        result, unrelated = self.plan(["flakes/nixvim/plugins/example.nix"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(unrelated["rootCompanions"], [])
+        self.assertEqual(unrelated["rootCompanionsLinux"], [])
+
+    def test_full_and_scoped_plans_agree_on_companions_for_one_input(self):
+        path = "tests/nixtest-migration/root/litellm-service.nix"
+        result, scoped = self.plan([path])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        # The shared `tests/nixtest-migration/root/**` trigger also selects the
+        # Linux builder selector, whose two companions join the list.
+        self.assertEqual(scoped["rootCompanions"], [
+            "nixtest-eval-root-registration",
+            "nixtest-eval-root-linux-builder-pin",
+            "nixtest-eval-root-linux-builder-readme",
+            "nixtest-eval-root-litellm-service",
+        ])
+        result, full = self.plan([path], mode="full")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(full["rootCompanions"],
+                         CI_PLAN.root_companions(
+                             load(ROOT_CHECKS), full["rootSelectors"]))
+        for companion in scoped["rootCompanions"]:
+            self.assertIn(companion, full["rootCompanions"])
 
     def test_nixvim_only_keeps_one_area_row_four_root_checks_and_no_lanes(self):
         result, plan = self.plan(["flakes/nixvim/plugins/example.nix"])
