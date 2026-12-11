@@ -8,8 +8,10 @@
       url = "github:nix-community/home-manager/475da2fb56cd614867ca5609822d0423463df245";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Official Pi flake. It packages the CLI from source and exports no Home
+    # Manager module, so `modules/coding-agent.nix` owns the wrapper.
     pi = {
-      url = "github:lukasl-dev/pi.nix/f88231e7dbc27c22d3ef4187733de21863171404";
+      url = "github:earendil-works/pi/v1.9.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     packages = {
@@ -60,9 +62,10 @@
 
       piModule = {
         imports = [
-          pi.homeModules.default
+          ./modules/coding-agent.nix
           ./modules/pi.nix
         ];
+        _module.args.piFlake = pi;
         _module.args.kiroSpecOrchestrator = sdd.lib.paths.kiroSpecOrchestrator;
       };
 
