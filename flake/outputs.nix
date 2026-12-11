@@ -121,6 +121,9 @@ in
       rootLitellmCatalog = import ../checks/lib/nixtest-root-litellm-catalog.nix {
         inherit pkgs;
       };
+      rootLitellmService = import ../checks/lib/nixtest-root-litellm-service.nix {
+        inherit pkgs;
+      };
     in
     {
       nixtest-eval-root-registration = {
@@ -138,6 +141,10 @@ in
       nixtest-eval-root-litellm-catalog = {
         type = "app";
         program = "${rootLitellmCatalog}";
+      };
+      nixtest-eval-root-litellm-service = {
+        type = "app";
+        program = "${rootLitellmService}";
       };
       git-cache-clone = {
         type = "app";
@@ -321,6 +328,11 @@ in
       };
 
       rootLitellmCatalogIntegration = import ../checks/integration/root-litellm-catalog.nix {
+        inherit pkgs;
+        inherit (inputs) nixtest;
+      };
+
+      rootLitellmServiceIntegration = import ../checks/integration/root-litellm-service.nix {
         inherit pkgs;
         inherit (inputs) nixtest;
       };
@@ -1323,6 +1335,23 @@ in
       nixtest-root-litellm-catalog = rootLitellmCatalogIntegration {
         catalogPath = ../flakes/litellm/catalog.nix;
         catalogLib = nixpkgs.lib;
+      };
+
+      # Focused root Nixtest LiteLLM service render contract (spec
+      # nixtest-root-contracts, task 2.7). The subject is the real
+      # Home Manager module through the locked fixture plus the actual
+      # fabro-vm guest service projection. The fixed negative evaluator
+      # fixtures run through the lazy app
+      # `nixtest-eval-root-litellm-service`.
+      nixtest-root-litellm-service = rootLitellmServiceIntegration {
+        homeManager = inputs.home-manager;
+        inherit (inputs) nixpkgs;
+        fixedPackagesOverlay = outputs.overlays.fixed-packages;
+        litellmModule = ../flakes/litellm/home-manager.nix;
+        root = {
+          inherit (self) darwinConfigurations;
+        };
+        guest = self.nixosConfigurations.fabro-vm.config;
       };
 
       fabro-darwin-builds =
