@@ -354,6 +354,11 @@ in
         inherit (inputs) nixtest;
       };
 
+      rootAgentMemoryMatrixIntegration = import ../checks/integration/root-agentmemory-matrix.nix {
+        inherit pkgs;
+        inherit (inputs) nixtest;
+      };
+
       limaIntegration = import ../checks/integration/lima.nix {
         inherit pkgs;
       };
@@ -984,6 +989,35 @@ in
               node tests/agentmemory-opencode/index.js
               touch $out
             '';
+
+        # Focused root Nixtest AgentMemory matrix and package-selection
+        # contract (spec nixtest-root-contracts, task 2.11). The subjects are
+        # the actual personal Home Manager configuration and the same host
+        # extended with AgentMemory disabled, plus the actual root package
+        # selection and declarative flake/overlay sources. Package contents,
+        # activation, importer, and OpenCode runtime failures stay in the
+        # legacy runtime suite above.
+        nixtest-root-agentmemory-matrix =
+          let
+            personalHost = self.darwinConfigurations."Brandons-MacBook-Pro";
+            personal = personalHost.config.home-manager.users.brandonmcnama;
+          in
+          rootAgentMemoryMatrixIntegration {
+            inherit personal;
+            disabled =
+              (personalHost.extendModules {
+                modules = [
+                  {
+                    home-manager.users.brandonmcnama.programs.agentmemory.enable = pkgs.lib.mkForce false;
+                  }
+                ];
+              }).config.home-manager.users.brandonmcnama;
+            inherit agentMemoryPackage;
+            overlayPackage = pkgs.agentmemory;
+            upstreamVersion = inputs.agentmemory.packages.aarch64-darwin.agentmemory.version;
+            iiiEnginePackage = pkgs.iii-engine;
+            src = ../.;
+          };
       };
 
       # Offline gh-stack-mcp verification (tasks 3.4 and 5). The nested host

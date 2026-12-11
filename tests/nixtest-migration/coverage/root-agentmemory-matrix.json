@@ -1,0 +1,137 @@
+{
+  "owner": "root",
+  "task": "2.11",
+  "boundary": "Root AgentMemory matrix",
+  "selector": "root/agentmemory-matrix",
+  "check": "nixtest-root-agentmemory-matrix",
+  "evaluatorApps": [],
+  "systems": [
+    "aarch64-darwin"
+  ],
+  "excludedSystems": {
+    "x86_64-darwin": "the legacy agentmemory-opencode-matrix selector is absent on x86_64-darwin, and the shared nixpkgs 26.11 pin has dropped x86_64-darwin; the focused check is not published there",
+    "aarch64-linux": "the legacy agentmemory-opencode-matrix selector is absent on Linux, so the focused AgentMemory matrix check is not published there"
+  },
+  "retainedRuntime": [
+    "tests/agentmemory-opencode/package-contract.test.js (dependency manifest/lock contents and patch runtime contents)",
+    "tests/agentmemory-opencode/activation-secret.test.js",
+    "tests/agentmemory-opencode/import-obsidian.test.js",
+    "tests/agentmemory-opencode/index.js (OpenCode/importer/daemon runtime failures)"
+  ],
+  "rows": [
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/agentmemory-opencode/host-render.test.js",
+        "test": "personal host cuts OpenCode over to AgentMemory runtime wiring"
+      },
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\".config.home-manager.users.brandonmcnama (actual personal Home Manager configuration)",
+      "fixture": "none (actual personal host)",
+      "gate": "checks.aarch64-darwin.nixtest-root-agentmemory-matrix runs the pinned Nixtest CLI over the root/agentmemory-matrix selector and reads the actual declared launchd agent, settings text, package names, plugin registration, secret reference, and options; no host is activated, no package content is built or read, and no secret value is read",
+      "expectedOutcome": "pass when the personal host enables AgentMemory with the baseline directories, ports, launchd environment, loopback settings URLs, packages, capture plugin, importer, preflight, and 1Password secret reference",
+      "expectedBehavior": "enable is true; data/runtime/log directories derive from the personal host; ports are 3111/3112/3113/49134; the dev.dwsr.agentmemory launchd agent runs the agentmemory launcher with the exact non-secret environment; settings emit only the loopback REST, viewer, and engine URLs; the agentmemory packages and Obsidian importer are selected without the retired cavemem importer; the capture plugin is registered once; the wrapper keeps the AgentMemory preflight and does not invoke the importer; the secret reference resolves to op://Private/AgentMemory/Bearer and no bearer literal appears.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/agentmemory-matrix",
+        "check": "nixtest-root-agentmemory-matrix",
+        "case": "personal host cuts OpenCode over to AgentMemory runtime wiring"
+      },
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-agentmemory-matrix",
+        "result": "focused check built on aarch64-darwin; 4/4 suite cases passed",
+        "x86_64-darwin": "the legacy selector is absent and the shared nixpkgs 26.11 pin has dropped x86_64-darwin; not published, built, or reported as passed",
+        "aarch64-linux": "the legacy selector is absent on Linux; not published or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/agentmemory-opencode/matrix.test.js",
+        "test": "the focused AgentMemory host-render matrix validates personal and disabled runtimes"
+      },
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\".config.home-manager.users.brandonmcnama and the same host extended with home-manager.users.brandonmcnama.programs.agentmemory.enable = false",
+      "fixture": "none (actual personal host plus its disabled AgentMemory extension)",
+      "gate": "checks.aarch64-darwin.nixtest-root-agentmemory-matrix runs the pinned Nixtest CLI over the root/agentmemory-matrix selector and asserts the personal and disabled projections without activation or a secret value",
+      "expectedOutcome": "pass when the personal matrix has one AgentMemory MCP registration, no Obsidian/retired pipeline wiring, the expected nono profiles and stock prompt, and the disabled variant contributes no runtime file, package, service, or MCP registration",
+      "expectedBehavior": "personal mcpproxy registers agentmemory exactly once, keeps mcpproxy as the only OpenCode MCP entry, omits the Obsidian server/vault option/MCP packages and retired pipeline packages, keeps nono profiles loopback-only for 8080/3111 with AGENTMEMORY_SECRET, renders the stock AgentMemory prompt without vault/Obsidian language, omits vault agents, and keeps the native compact command; the disabled variant has no agentmemory launchd agent, settings file, capture plugin, package, MCP server, AgentMemory secret variable, or AgentMemory port, while mcpproxy remains the only OpenCode MCP entry.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/agentmemory-matrix",
+        "check": "nixtest-root-agentmemory-matrix",
+        "case": "the focused AgentMemory host-render matrix validates personal and disabled runtimes"
+      },
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-agentmemory-matrix",
+        "result": "focused check built on aarch64-darwin; 4/4 suite cases passed",
+        "x86_64-darwin": "the legacy selector is absent and the shared nixpkgs 26.11 pin has dropped x86_64-darwin; not published, built, or reported as passed",
+        "aarch64-linux": "the legacy selector is absent on Linux; not published or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/agentmemory-opencode/package-contract.test.js",
+        "test": "the effective AgentMemory package comes from the flake and retains its patches"
+      },
+      "baselineSubcase": "declarative flake/overlay selection and evaluated package metadata; dependency manifest/lock contents and patch runtime contents stay in the legacy runtime suite",
+      "subject": "flake/outputs.nix agentMemoryPackage = pkgs.agentmemory, overlays/default.nix, flakes/agentmemory/pkgs/agentmemory.nix, flakes/agentmemory/modules/agentmemory.nix, and the actual root package selection",
+      "fixture": "none (actual root flake/overlay sources and evaluated package selection)",
+      "gate": "checks.aarch64-darwin.nixtest-root-agentmemory-matrix compares the actual selected package metadata and patch file names, verifies the module default and composition selection resolve to the same derivation, and checks the declarative flake/overlay source wiring; it does not build the package, read built package files, read lockfile contents, or read patch contents",
+      "expectedOutcome": "pass when agentMemoryPackage is pkgs.agentmemory with pname agentmemory, the upstream version, sourceRevision 0d9306db408b1243a5b27dfa0d0c3c2790d9f6a6, iiiVersion 0.11.5, iiiRevision iii/v0.11.5, and the four declared patch file names",
+      "expectedBehavior": "the composition selects pkgs.agentmemory, the module default selects the same derivation, the flake pins github:DWSR/agentmemory, the root overlay selects the area AgentMemory overlay and applies it, and the package overlay retains overrideAttrs plus the importNpmLock package.json/package-lock wiring; dependency manifest/lock contents and patch runtime behavior are not re-read here.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/agentmemory-matrix",
+        "check": "nixtest-root-agentmemory-matrix",
+        "case": "the effective AgentMemory package comes from the flake and retains its patches"
+      },
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-agentmemory-matrix",
+        "result": "focused check built on aarch64-darwin; 4/4 suite cases passed",
+        "retainedRuntime": "tests/agentmemory-opencode/package-contract.test.js keeps the dependency manifest/lock and patch runtime content cases in the legacy runtime suite",
+        "x86_64-darwin": "the legacy selector is absent and the shared nixpkgs 26.11 pin has dropped x86_64-darwin; not published, built, or reported as passed",
+        "aarch64-linux": "the legacy selector is absent on Linux; not published or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/agentmemory-opencode/package-contract.test.js",
+        "test": "the separate iii-engine overlay pins both Darwin releases without a second AgentMemory definition"
+      },
+      "subject": "flakes/agentmemory/pkgs/iii-engine.nix evaluated for both Darwin release selections plus the actual root iii-engine package selection",
+      "fixture": "none (actual iii-engine overlay source and pure values probe for aarch64-darwin/x86_64-darwin)",
+      "gate": "checks.aarch64-darwin.nixtest-root-agentmemory-matrix evaluates the actual aarch64-darwin pkgs.iii-engine metadata and applies the real iii-engine overlay to a pure fetchurl/mkDerivation stand-in for both Darwin systems; it does not build the engine, read built package files, or import the unsupported x86_64-darwin nixpkgs",
+      "expectedOutcome": "pass when the overlay defines only iii-engine, pins both iii-aarch64-apple-darwin and iii-x86_64-apple-darwin 0.11.5 release URLs with sha256 hashes, and contains no second AgentMemory definition",
+      "expectedBehavior": "aarch64-darwin and x86_64-darwin probes both report pname iii-engine, version 0.11.5, sourceRevision iii/v0.11.5, the correct release URL, and a sha256 hash; the actual root aarch64-darwin selection matches the overlay metadata and URL; the overlay output has no agentmemory attr and its source has no buildNpmPackage or agentmemory binding.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/agentmemory-matrix",
+        "check": "nixtest-root-agentmemory-matrix",
+        "case": "the separate iii-engine overlay pins both Darwin releases without a second AgentMemory definition"
+      },
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-agentmemory-matrix",
+        "result": "focused check built on aarch64-darwin; 4/4 suite cases passed",
+        "x86_64-darwin": "the shared nixpkgs 26.11 pin dropped x86_64-darwin, so the x86 release is asserted from the actual overlay source/values probe without importing that package set; not reported as a built x86 pass",
+        "aarch64-linux": "the legacy selector is absent on Linux; not published or reported as passed"
+      }
+    }
+  ]
+}
