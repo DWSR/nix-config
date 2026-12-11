@@ -1,0 +1,225 @@
+{
+  "owner": "root",
+  "task": "2.16",
+  "boundary": "Root Fly source fixture",
+  "selector": "root/fly-source",
+  "check": "nixtest-root-fly-source",
+  "evaluatorApps": [],
+  "systems": [
+    "aarch64-darwin",
+    "aarch64-linux"
+  ],
+  "retainedRuntime": [
+    "tests/fly-app/deploy.test.js loopback publication, credential safety, state, and two-stage deployment suite (executed by the existing checks.aarch64-linux.fly-app-deploy selector, unchanged)",
+    "tests/fly-app/publish.test.py, tests/fly-app/reconcile.test.py, and tests/fly-app/deploy-credentials.test.py publication, reconciliation, and credential suites (executed by the native aarch64-linux fly-shell CI lane, unchanged; the focused check does not run them)",
+    "the focused case 'the legacy Fly runtime lane remains registered and separate' asserts only that flake/outputs.nix keeps the legacy fly-app-deploy suite command, the fixture nixpkgs export, and the module/image/generator selectors; it does not execute the runtime"
+  ],
+  "rows": [
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/fly-app/stub-inputs.test.js",
+        "test": "stub builds import a supplied nixpkgs, not the isolated fixture path"
+      },
+      "baselineSubcase": "the deploy suite source never evaluates the isolated consumer fixture and its deploy builder imports the supplied nixpkgs source",
+      "subject": "tests/fly-app/deploy.test.js full source captured with builtins.readFile",
+      "fixture": "none (actual deploy test source)",
+      "gate": "checks.<system>.nixtest-root-fly-source runs the pinned Nixtest CLI over the root/fly-source selector and asserts the actual deploy test source has no builtins.getFlake, 'path:' + fixture fetch, or fixture path flake reference, and that the deployPackageExpression builder imports ${nixLiteral(nixpkgsSource)}, publishScript, and deployScript; it does not evaluate a deployment script or build a stub package",
+      "expectedOutcome": "pass when the stub harness imports the supplied nixpkgs source and carries no isolated fixture evaluation",
+      "expectedBehavior": "the deploy test reads tests/fly-app/fixture/flake.lock, requires FLY_APP_FIXTURE_NIXPKGS through inputFromEnvironment, checks FLY_APP_FIXTURE_NIXPKGS_REV and FLY_APP_FIXTURE_NIXPKGS_NARHASH, and its deployPackageExpression builder imports the supplied nixpkgs while retaining no getFlake, fixture, or path: reference.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/fly-source",
+        "check": "nixtest-root-fly-source",
+        "case": "stub builds import a supplied nixpkgs, not the isolated fixture path"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-fly-source",
+        "result": "focused check built on aarch64-darwin; 4/4 suite cases passed",
+        "retainedRuntime": "the legacy deploy suite still runs the same source through fly-app-deploy on the native Linux lane",
+        "x86_64-darwin": "not published: the legacy fly-app-generator selector is absent from the x86_64-darwin baseline, so the focused selector stays absent instead of reporting a pass",
+        "aarch64-linux": "selector published to match the legacy fly-app-generator availability; not built in this environment (no native root Linux lane), not reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/fly-app/stub-inputs.test.js",
+        "test": "the fixture pin matches the root input exported by the check"
+      },
+      "baselineSubcase": "the consumer fixture lock rev/narHash equals the root lock and the exported root nixpkgs input",
+      "subject": "tests/fly-app/fixture/flake.lock, flake.lock, and flake/outputs.nix full source captured with builtins.readFile",
+      "fixture": "none (actual lock files and composition source)",
+      "gate": "checks.<system>.nixtest-root-fly-source parses the actual fixture and root lock files, compares rev/narHash with each other and with the root nixpkgs input passed by the check, and asserts flake/outputs.nix exports FLY_APP_FIXTURE_NIXPKGS, FLY_APP_FIXTURE_NIXPKGS_REV, FLY_APP_FIXTURE_NIXPKGS_NARHASH, fixturePinMatches, and the fixture lock path; it does not fetch the fixture or evaluate its flake",
+      "expectedOutcome": "pass when the consumer fixture pin matches the root nixpkgs input and the composition exports that pin",
+      "expectedBehavior": "the fixture flake.lock and root flake.lock pin nixpkgs 24fa04fa841017cb27eb4c30b116ab36c6bc399d with narHash sha256-8heQn7gY8OhypjTV+yNDoFKHWIEHAaL4RbQdwBCEMTQ=; flake/outputs.nix exports \"${inputs.nixpkgs}\" plus fixturePin.rev/fixturePin.narHash and asserts fixturePin.rev == inputs.nixpkgs.rev and fixturePin.narHash == inputs.nixpkgs.narHash.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/fly-source",
+        "check": "nixtest-root-fly-source",
+        "case": "the fixture pin matches the root input exported by the check"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-fly-source",
+        "result": "focused check built on aarch64-darwin; 4/4 suite cases passed; a temporary fixture-lock rev mutation failed 'the consumer fixture lock pins the root nixpkgs revision' and was restored",
+        "retainedRuntime": "the legacy deploy check keeps its own fixturePinMatches assertion against the same root input",
+        "x86_64-darwin": "not published: the legacy fly-app-generator selector is absent from the x86_64-darwin baseline, so the focused selector stays absent instead of reporting a pass",
+        "aarch64-linux": "selector published to match the legacy fly-app-generator availability; not built in this environment, not reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/fly-app/stub-inputs.test.js",
+        "test": "script inputs are supplied explicitly by the check and test shell"
+      },
+      "baselineSubcase": "FLY_APP_DEPLOY_SCRIPT, FLY_APP_PUBLISH_SCRIPT, and FLY_APP_RECONCILE_SCRIPT appear in both the deploy test and the root check shell",
+      "subject": "tests/fly-app/deploy.test.js and flake/outputs.nix full source captured with builtins.readFile",
+      "fixture": "none (actual deploy test and composition source)",
+      "gate": "checks.<system>.nixtest-root-fly-source asserts each script environment name and repository script path appears in the deploy test and in flake/outputs.nix, and that the composition exports the script paths while the test reads them through inputFromEnvironment with the repository paths as fallbacks; it does not invoke any script",
+      "expectedOutcome": "pass when the check and test shell supply the deploy, publish, and reconcile script inputs explicitly",
+      "expectedBehavior": "FLY_APP_DEPLOY_SCRIPT, FLY_APP_PUBLISH_SCRIPT, and FLY_APP_RECONCILE_SCRIPT are named in both sources; flake/outputs.nix exports each $PWD/flakes/fly/scripts/fly-app-*.nix path; tests/fly-app/deploy.test.js passes each name to inputFromEnvironment with the same repository path fallback.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/fly-source",
+        "check": "nixtest-root-fly-source",
+        "case": "script inputs are supplied explicitly by the check and test shell"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-fly-source",
+        "result": "focused check built on aarch64-darwin; 4/4 suite cases passed",
+        "retainedRuntime": "the legacy deploy check and fly-shell lane keep exporting the same three script inputs",
+        "x86_64-darwin": "not published: the legacy fly-app-generator selector is absent from the x86_64-darwin baseline, so the focused selector stays absent instead of reporting a pass",
+        "aarch64-linux": "selector published to match the legacy fly-app-generator availability; not built in this environment, not reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/fly-app/deploy.test.js",
+        "test": "first deployment publishes, records non-secret state, and reconciles the resolved image"
+      },
+      "baselineSubcase": "loopback deployment, registry publication, state, two-stage reconciliation, and stub deploy execution",
+      "subject": "the real deploy wrapper, publisher, and reconciler executed by checks.aarch64-linux.fly-app-deploy against in-process registry, CLI, and Machines API stubs",
+      "fixture": "in-process loopback registry/API stubs (runtime lane)",
+      "gate": "checks.aarch64-linux.fly-app-deploy (unchanged) runs node --test tests/fly-app/stub-inputs.test.js tests/fly-app/deploy.test.js; the focused root/fly-source check never starts a loopback server, executes a deployment script, builds a stub package, or reads a credential",
+      "expectedOutcome": "retained in the existing native Linux runtime suite; executable deployment behavior is out of boundary for the focused source-input check",
+      "expectedBehavior": "the deploy suite publishes and reconciles resolved images against in-process stubs, records non-secret state, preserves credential redaction, and observes Fly rejections as nonzero statuses.",
+      "runtimeDisposition": "retain",
+      "replacement": {
+        "selector": "fly-app-deploy",
+        "check": "fly-app-deploy",
+        "case": "tests/fly-app/deploy.test.js"
+      },
+      "systems": [
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "evidence": {
+        "check": "fly-app-deploy",
+        "result": "legacy selector and test file left unchanged; the native Linux lane still runs the suite",
+        "aarch64-darwin": "the legacy deploy runtime selector is not published on Darwin; the focused check is declarative only",
+        "aarch64-linux": "runtime lane retained; not executed in this Darwin environment, not reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/fly-app/publish.test.py",
+        "test": "first_publication_confirms_app_scoped_reference_and_digest"
+      },
+      "baselineSubcase": "publication, registry inspection, transport reuse, and publication-state behavior",
+      "subject": "the real fly-app-publish.nix publisher with in-process registry and stub nix2container",
+      "fixture": "in-process registry stub (runtime lane)",
+      "gate": "the native aarch64-linux fly-shell CI lane runs python3 tests/fly-app/publish.test.py with FLY_APP_PUBLISH_SCRIPT; the focused root/fly-source check only asserts the explicit script input wiring",
+      "expectedOutcome": "retained in the existing native Linux runtime lane; publication behavior is out of boundary for the source-input check",
+      "expectedBehavior": "the publisher confirms app-scoped references and digests, reuses final archives, refuses republish of intact state, and persists identity without secrets.",
+      "runtimeDisposition": "retain",
+      "replacement": {
+        "selector": "fly-shell",
+        "check": "tests/fly-app/publish.test.py",
+        "case": "FlyPublishTests"
+      },
+      "systems": [
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "evidence": {
+        "check": "fly-shell",
+        "result": "legacy test file and CI lane left unchanged",
+        "aarch64-linux": "runtime lane retained; not executed in this Darwin environment, not reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/fly-app/reconcile.test.py",
+        "test": "deploys_selected_primary_container_with_rendered_settings"
+      },
+      "baselineSubcase": "Fly CLI app-settings deployment, machine identity, volume, and reconciliation behavior",
+      "subject": "the real fly-app-reconcile.nix reconciler with a stub flyctl and Machines API",
+      "fixture": "in-process Machines API stub (runtime lane)",
+      "gate": "the native aarch64-linux fly-shell CI lane runs python3 tests/fly-app/reconcile.test.py with FLY_APP_RECONCILE_SCRIPT; the focused root/fly-source check only asserts the explicit script input wiring",
+      "expectedOutcome": "retained in the existing native Linux runtime lane; reconciliation behavior is out of boundary for the source-input check",
+      "expectedBehavior": "the reconciler deploys the selected primary container with rendered settings, retains declared process-group counts, maps machine identities, and rejects ambiguous or surplus managed machines without deleting.",
+      "runtimeDisposition": "retain",
+      "replacement": {
+        "selector": "fly-shell",
+        "check": "tests/fly-app/reconcile.test.py",
+        "case": "FlyReconcileTests"
+      },
+      "systems": [
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "evidence": {
+        "check": "fly-shell",
+        "result": "legacy test file and CI lane left unchanged",
+        "aarch64-linux": "runtime lane retained; not executed in this Darwin environment, not reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/fly-app/deploy-credentials.test.py",
+        "test": "private_runtime_docker_credentials_reach_publisher_and_are_cleaned"
+      },
+      "baselineSubcase": "deploy credential isolation, token delivery, redaction, and orchestration status propagation",
+      "subject": "the real fly-app-deploy.nix wrapper with a stub publisher and reconciler",
+      "fixture": "stub publisher/reconciler (runtime lane)",
+      "gate": "the native aarch64-linux fly-shell CI lane runs python3 tests/fly-app/deploy-credentials.test.py with FLY_APP_DEPLOY_SCRIPT; the focused root/fly-source check never reads a credential",
+      "expectedOutcome": "retained in the existing native Linux runtime lane; credential behavior is out of boundary for the source-input check",
+      "expectedBehavior": "private Docker credentials reach the publisher and are cleaned, the token travels through the environment only, diagnostics are redacted, and publisher/reconciler failures propagate nonzero.",
+      "runtimeDisposition": "retain",
+      "replacement": {
+        "selector": "fly-shell",
+        "check": "tests/fly-app/deploy-credentials.test.py",
+        "case": "FlyDeployCredentialsTests"
+      },
+      "systems": [
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "evidence": {
+        "check": "fly-shell",
+        "result": "legacy test file and CI lane left unchanged",
+        "aarch64-linux": "runtime lane retained; not executed in this Darwin environment, not reported as passed"
+      }
+    }
+  ]
+}
