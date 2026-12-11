@@ -19,6 +19,16 @@
       system = "aarch64-darwin";
       pkgs = nixpkgs.legacyPackages.${system};
       governor = self.packages.${system}.default;
+      governorExe = nixpkgs.lib.getExe governor;
+      # launchd starts system daemons before the /nix volume is mounted, so a store
+      # path in ProgramArguments fails to resolve, and the job is parked as
+      # EX_CONFIG for the rest of the boot. /bin/sh and /bin/wait4path are always
+      # present, and wait4path blocks until the store path appears.
+      daemonProgram = [
+        "/bin/sh"
+        "-c"
+        "/bin/wait4path ${governorExe} && exec ${governorExe}"
+      ];
     in
     {
       packages.${system}.default = pkgs.stdenvNoCC.mkDerivation {
@@ -44,7 +54,7 @@
       darwinModules.default = {
         launchd.daemons.audiomxd-governor.serviceConfig = {
           Label = "com.macfixes.audiomxd-governor";
-          ProgramArguments = [ (nixpkgs.lib.getExe governor) ];
+          ProgramArguments = daemonProgram;
           RunAtLoad = true;
           # A clean exit on a fixed macOS release must not cause a restart loop.
           KeepAlive.SuccessfulExit = false;
@@ -52,7 +62,13 @@
       };
 
       checks.${system}.audiomxd-governor = pkgs.runCommand "audiomxd-governor-test" { } ''
-        ${pkgs.python3.interpreter} ${./test.py} ${nixpkgs.lib.getExe governor}
+        ${pkgs.python3.interpreter} ${./test.py} ${governorExe}
+        # launchd must never resolve a store path before /nix is mounted.
+        test "${builtins.head daemonProgram}" = "/bin/sh"
+        case "${builtins.elemAt daemonProgram 2}" in
+          "/bin/wait4path ${governorExe} && exec ${governorExe}") ;;
+          *) echo "unexpected daemon command" >&2; exit 1 ;;
+        esac
         touch "$out"
       '';
     };

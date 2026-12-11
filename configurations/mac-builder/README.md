@@ -7,6 +7,11 @@ The `com.macfixes.audiomxd-governor` LaunchDaemon pauses `audiomxd` at
 releases older than 26.6.1, and macOS 27.0.1 or newer. It exits without
 signaling `audiomxd` on other versions.
 
+The daemon starts through `/bin/sh` and `/bin/wait4path`. launchd loads system
+daemons before the `/nix` volume is mounted, so a bare store path in
+`ProgramArguments` fails to resolve and the job is parked as `EX_CONFIG` for the
+rest of the boot; `wait4path` blocks until the governor is visible.
+
 ## Tailnet console policy
 
 In the Tailscale admin console, add the following scoped policy entries. They
