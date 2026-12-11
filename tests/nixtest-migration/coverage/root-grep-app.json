@@ -1,0 +1,108 @@
+{
+  "owner": "root",
+  "task": "2.14",
+  "boundary": "Root grep.app registration",
+  "selector": "root/grep-app",
+  "check": "nixtest-root-grep-app",
+  "evaluatorApps": [],
+  "systems": [
+    "aarch64-darwin",
+    "x86_64-darwin",
+    "aarch64-linux"
+  ],
+  "retainedRuntime": [
+    "tests/grep-app-mcp/hm-render.test.js package metadata and built executable output (executed by the existing checks.<system>.grep-app-mcp selector, unchanged)"
+  ],
+  "rows": [
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/grep-app-mcp/hm-render.test.js",
+        "test": "grep-app-mcp package exposes metadata and built executable output"
+      },
+      "subject": "the grep-app-mcp package selected by the actual root overlay",
+      "fixture": "none (actual package build)",
+      "gate": "retained in the existing checks.<system>.grep-app-mcp runtime suite; the focused root/grep-app check does not build the package, read its built files, or execute its binary",
+      "expectedOutcome": "retained in the existing legacy runtime suite; package metadata and built executable output are out of boundary for the focused registration check",
+      "expectedBehavior": "the package evaluates to grep-app-mcp 1.0.0 with the documented description, homepage, ISC license, and grep-app-mcp mainProgram; the build output contains bin/grep-app-mcp and lib/node_modules/grep_app_mcp/dist/server-stdio.js.",
+      "runtimeDisposition": "retain",
+      "replacement": {
+        "selector": "grep-app-mcp",
+        "check": "grep-app-mcp",
+        "case": "grep-app-mcp package exposes metadata and built executable output"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "evidence": {
+        "check": "grep-app-mcp",
+        "result": "legacy check and test file left unchanged; the focused root/grep-app check passes without building or reading the package"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/grep-app-mcp/hm-render.test.js",
+        "test": "personal host renders grep-app upstream through mcpproxy and preserves existing servers"
+      },
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\".config.home-manager.users.brandonmcnama.xdg.configFile.\"mcpproxy/mcp_config.json\" (actual personal Home Manager configuration)",
+      "fixture": "none (actual personal host)",
+      "gate": "checks.<system>.nixtest-root-grep-app runs the pinned Nixtest CLI over the root/grep-app selector and reads the actual rendered mcpproxy server list and routing mode; no host is activated, no package binary is built or executed, no mcpproxy process starts, no search request runs, and no secret value is read",
+      "expectedOutcome": "pass when the personal host renders grep-app through mcpproxy while preserving the existing server set",
+      "expectedBehavior": "the rendered server list omits obsidian and includes github, time, instances-mcp, git-mcp, agentmemory, grep-app, fastmail, kagi, slack-hangops, and beeper; routing_mode is retrieve_tools; grep-app is enabled, not quarantined, uses stdio with no args, and its command points at the packaged grep-app-mcp executable.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/grep-app",
+        "check": "nixtest-root-grep-app",
+        "case": "personal host renders grep-app upstream through mcpproxy and preserves existing servers"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-grep-app",
+        "result": "focused check built on aarch64-darwin; 2/2 suite cases passed",
+        "retainedRuntime": "the legacy grep-app-mcp suite still builds and inspects the package output",
+        "x86_64-darwin": "selector published to match the legacy grep-app-mcp availability; blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing), not built or reported as passed",
+        "aarch64-linux": "selector published to match the legacy grep-app-mcp availability; not built in this environment (no native root Linux lane), not reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/grep-app-mcp/hm-render.test.js",
+        "test": "opencode MCP config keeps only the mcpproxy wrapper entry"
+      },
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\".config.home-manager.users.brandonmcnama.programs.opencode.settings.mcp (actual personal Home Manager configuration)",
+      "fixture": "none (actual personal host)",
+      "gate": "checks.<system>.nixtest-root-grep-app reads the actual declared OpenCode MCP settings and asserts the sole wrapper entry; it does not start OpenCode, evaluate its runtime config, bind a port, or read a secret value",
+      "expectedOutcome": "pass when OpenCode has no direct grep-app MCP entry and keeps only the mcpproxy wrapper",
+      "expectedBehavior": "the OpenCode MCP names are exactly [ mcpproxy ]; the mcpproxy entry is enabled, remote, points at http://127.0.0.1:8080/mcp, and keeps timeout 930000.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/grep-app",
+        "check": "nixtest-root-grep-app",
+        "case": "opencode MCP config keeps only the mcpproxy wrapper entry"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-grep-app",
+        "result": "focused check built on aarch64-darwin; 2/2 suite cases passed",
+        "retainedRuntime": "the legacy grep-app-mcp suite still renders the OpenCode wrapper settings unchanged",
+        "x86_64-darwin": "selector published to match the legacy grep-app-mcp availability; blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing), not built or reported as passed",
+        "aarch64-linux": "selector published to match the legacy grep-app-mcp availability; not built in this environment (no native root Linux lane), not reported as passed"
+      }
+    }
+  ]
+}
