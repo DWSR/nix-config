@@ -1,0 +1,81 @@
+{
+  "owner": "root",
+  "task": "2.12",
+  "boundary": "Root Pi host wiring",
+  "selector": "root/pi",
+  "check": "nixtest-root-pi",
+  "evaluatorApps": [],
+  "systems": [
+    "aarch64-darwin"
+  ],
+  "excludedSystems": {
+    "x86_64-darwin": "the legacy agentmemory-opencode-matrix selector that carries the shared OpenCode/Pi startup contract is absent on x86_64-darwin, and the shared nixpkgs 26.11 pin has dropped x86_64-darwin; the focused check is not published there",
+    "aarch64-linux": "the legacy agentmemory-opencode-matrix selector is absent on Linux, so the focused Pi host-wiring check is not published there"
+  },
+  "retainedRuntime": [
+    "tests/agentmemory-opencode/pi-compatibility.test.mjs (bundled AgentMemory Pi integration, package layout, route, and security-helper runtime behavior; intentionally excluded from the feature runner by validation-suite.test.js and left untouched)",
+    "tests/agentmemory-opencode/cutover-contract.test.js (shared OpenCode/Pi startup aggregate retained for OpenCode process, adapter, and plugin behavior)"
+  ],
+  "rows": [
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/agentmemory-opencode/cutover-contract.test.js",
+        "test": "OpenCode and Pi rendered startup contracts keep the shortened preflight and AgentMemory gate"
+      },
+      "baselineSubcase": "the Pi host-wiring assertions: enable, AgentMemory URL, bundled AgentMemory and pi-mcpproxy-go extensions, mcpproxy transport port, rendered rules/instructions, and Fly skill wiring; OpenCode runtime, process, and plugin behavior stays in the legacy suite",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\".config.home-manager.users.brandonmcnama.programs.pi.coding-agent (actual personal Home Manager configuration)",
+      "fixture": "none (actual personal host)",
+      "gate": "checks.aarch64-darwin.nixtest-root-pi runs the pinned Nixtest CLI over the root/pi selector and reads the actual declared Pi enablement, environment URL, extension and skill lists, rendered rules content, and mcpproxy port; no host is activated, no Pi process or extension is started, and no secret value is read",
+      "expectedOutcome": "pass when the personal host enables Pi with the AgentMemory URL http://127.0.0.1:3111, the bundled AgentMemory and pi-mcpproxy-go extensions, mcpproxy port 8080, stock AgentMemory instructions without a retired vault workflow, and the Fly skill",
+      "expectedBehavior": "enable is true; AGENTMEMORY_URL resolves to http://127.0.0.1:3111; extensions match /integrations/pi/index.ts and pi-mcpproxy-go-*/index.ts; home.mcp.listenPort is 8080; the rules resource is the packaged assets/instructions.md and contains AgentMemory, retrieve_tools, memory_recall/memory_smart_search, memory_save/memory_lesson_save, and mcpproxy guidance; the instructions contain no obsidian, vault, MOC, memory-sync, vault-curator, or vault-synthesizer workflow text; skills include the /plugins/fly/skills/fly path.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/pi",
+        "check": "nixtest-root-pi",
+        "case": "OpenCode and Pi rendered startup contracts keep the shortened preflight and AgentMemory gate"
+      },
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-pi",
+        "result": "focused check built on aarch64-darwin; 2/2 suite cases passed",
+        "retainedRuntime": "tests/agentmemory-opencode/pi-compatibility.test.mjs remains in the legacy runtime suite for bundled Pi integration package and process behavior",
+        "x86_64-darwin": "the shared OpenCode/Pi startup selector is absent and the shared nixpkgs 26.11 pin has dropped x86_64-darwin; not published, built, or reported as passed",
+        "aarch64-linux": "the legacy selector is absent on Linux; not published or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/agentmemory-opencode/cutover-contract.test.js",
+        "test": "OpenCode and Pi rendered startup contracts keep the shortened preflight and AgentMemory gate"
+      },
+      "baselineSubcase": "added disablement coverage: the real Pi module with programs.pi.coding-agent.enable = false, evaluated through the same personal host extension",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with home-manager.users.brandonmcnama.programs.pi.coding-agent.enable = false (actual Pi module, disabled)",
+      "fixture": "none (actual personal host extended with the disabled Pi option; no synthetic module substitute)",
+      "gate": "checks.aarch64-darwin.nixtest-root-pi evaluates the disabled host variant through the same pinned Nixtest CLI; it does not build the Pi package, render a wrapper, activate the host, or read a secret value",
+      "expectedOutcome": "pass when the disabled variant installs no Pi package, renders no Pi extension or rule file, and contributes no Pi AgentMemory activation",
+      "expectedBehavior": "enable is false; home.packages contains no pi, pi-*, rpiv-*, or ponytail-* package and not the Pi final package; xdg.configFile and home.file contain no pi/agent extension or rules path; piAgentMemorySecret is absent from home.activation; the unconditional option values are inert and contribute no rendered file.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/pi",
+        "check": "nixtest-root-pi",
+        "case": "disabled Pi coding-agent contributes no rendered extension, rule, package, or AgentMemory wiring"
+      },
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-pi",
+        "result": "focused check built on aarch64-darwin; 2/2 suite cases passed",
+        "retainedRuntime": "tests/agentmemory-opencode/pi-compatibility.test.mjs remains untouched",
+        "x86_64-darwin": "the shared OpenCode/Pi startup selector is absent and the shared nixpkgs 26.11 pin has dropped x86_64-darwin; not published, built, or reported as passed",
+        "aarch64-linux": "the legacy selector is absent on Linux; not published or reported as passed"
+      }
+    }
+  ]
+}

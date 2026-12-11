@@ -359,6 +359,11 @@ in
         inherit (inputs) nixtest;
       };
 
+      rootPiIntegration = import ../checks/integration/root-pi.nix {
+        inherit pkgs;
+        inherit (inputs) nixtest;
+      };
+
       limaIntegration = import ../checks/integration/lima.nix {
         inherit pkgs;
       };
@@ -2230,6 +2235,24 @@ in
           source = inputs.area-macos-desktop.checks.${system};
         };
         agentmemory = agentMemoryChecks;
+        pi = pkgs.lib.optionalAttrs (system == "aarch64-darwin") {
+          nixtest-root-pi =
+            let
+              personalHost = self.darwinConfigurations."Brandons-MacBook-Pro";
+              personal = personalHost.config.home-manager.users.brandonmcnama;
+            in
+            rootPiIntegration {
+              inherit personal;
+              disabled =
+                (personalHost.extendModules {
+                  modules = [
+                    {
+                      home-manager.users.brandonmcnama.programs.pi.coding-agent.enable = pkgs.lib.mkForce false;
+                    }
+                  ];
+                }).config.home-manager.users.brandonmcnama;
+            };
+        };
         gh-stack = ghStackMcpChecks;
         # Git isolation moved to the home-base area (spec
         # flake-repository-layout, task 15; Requirements 2.2, 3.1, 3.3,

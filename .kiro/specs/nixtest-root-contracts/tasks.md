@@ -100,7 +100,7 @@ Each family task adds its separate case module and coverage row, registers its f
   - _Boundary: Root AgentMemory matrix_
   - _Depends: 1_
 
-- [ ] 2.12 Migrate Pi root host wiring contracts
+- [x] 2.12 Migrate Pi root host wiring contracts
   - Assert actual personal-host Pi module enablement, disablement, and declaration wiring from the root configuration.
   - Retain Pi process, adapter, and plugin behavior in the current runtime harness.
   - **Observable completion:** focused root cases use the host subject, while the existing Pi runtime suite stays reachable.
