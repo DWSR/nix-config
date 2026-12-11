@@ -11,7 +11,7 @@
   - _Requirements: 1.1, 1.2, 5.3_
   - _Boundary: Root/area follows and lock integration_
 
-- [ ] 1.2 Route area and root checks through the existing CI plan
+- [x] 1.2 Route area and root checks through the existing CI plan
   - Add area selectors and owner-scoped apps to existing system rows; add root selectors, trigger paths, and companion names to the root catalog.
   - Keep platform-inapplicable rows blocked or excluded rather than passed.
   - **Observable completion:** a changed area or root contract input selects its check and any required app on the applicable existing runner.
@@ -154,3 +154,8 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 2.4, 4.1, 4.2, 4.3, 5.1, 5.2, 5.3, 5.4_
   - _Boundary: Cross-owner final audit and contributor instructions_
   - _Depends: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7_
+
+## Implementation Notes
+
+- `tests/flake-layout/flake_scope.test.py` is not wired into a nix check; the real lock gate is `scripts/flake-scope.py matrix` in the `scope-matrix` job, and `scripts/flake-scope.py validate` reports the per-area and Fly-fixture `nixtest` identity.
+- Root selector companions are declared in `.github/ci-root-checks.json` (`companions`) and run inside the required root jobs; the `Required result` job has no checkout, so companion/selector correspondence is enforced by the planner, not by the aggregate.
