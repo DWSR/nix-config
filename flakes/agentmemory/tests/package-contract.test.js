@@ -22,7 +22,7 @@ test('dependency manifest and lock retain the selected upstream package contract
   assert.equal(manifest.repository.url, 'https://github.com/DWSR/agentmemory');
   assert.equal(manifest.type, 'module');
   assert.equal(manifest.license, 'Apache-2.0');
-  assert.equal(manifest.dependencies['iii-sdk'], '0.26.0');
+  assert.equal(manifest.dependencies['iii-sdk'], '0.27.1');
   for (const requiredFile of [
     'dist/', 'plugin/', 'integrations/', 'iii-config.yaml',
     'iii-config.docker.yaml', 'docker-compose.yml', '.env.example',
@@ -35,7 +35,7 @@ test('dependency manifest and lock retain the selected upstream package contract
   const lockRoot = lock.packages[''];
   for (const key of ['name', 'version', 'license']) assert.equal(lockRoot[key], manifest[key]);
   for (const key of ['dependencies', 'optionalDependencies', 'devDependencies', 'engines', 'bin']) assert.deepEqual(lockRoot[key], manifest[key]);
-  assert.equal(lock.packages['node_modules/iii-sdk'].version, '0.26.0');
+  assert.equal(lock.packages['node_modules/iii-sdk'].version, '0.27.1');
 });
 
 test('the runtime overlay keeps the patched source, npm tree, and passthru metadata', () => {
