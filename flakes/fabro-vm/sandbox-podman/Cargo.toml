@@ -1,0 +1,19 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "sandbox-podman"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "sandbox-podman"
+path = "src/main.rs"
+
+[[bin]]
+name = "sandbox-helper"
+path = "src/bin/sandbox-helper.rs"
+
+[dependencies]
+iii-sdk = "=0.26.0"
