@@ -369,6 +369,16 @@ in
         inherit (inputs) nixtest;
       };
 
+      rootGhStackIntegration = import ../checks/integration/root-gh-stack.nix {
+        inherit pkgs;
+        inherit (inputs) nixtest;
+      };
+
+      rootGrepAppIntegration = import ../checks/integration/root-grep-app.nix {
+        inherit pkgs;
+        inherit (inputs) nixtest;
+      };
+
       limaIntegration = import ../checks/integration/lima.nix {
         inherit pkgs;
       };
@@ -2284,6 +2294,37 @@ in
             };
         };
         gh-stack = ghStackMcpChecks;
+        # Focused root Nixtest GH Stack registration contract (spec
+        # nixtest-root-contracts, task 2.14). The subject is the actual
+        # personal Home Manager configuration plus the actual composition
+        # source for the legacy gh-stack-mcp check. Proxy routing, timeout,
+        # loopback, package executable, and runbook behavior stay in the
+        # legacy gh-stack-mcp runtime suite.
+        gh-stack-root-nixtest = pkgs.lib.optionalAttrs (system == "aarch64-darwin") {
+          nixtest-root-gh-stack =
+            let
+              personalHost = self.darwinConfigurations."Brandons-MacBook-Pro";
+            in
+            rootGhStackIntegration {
+              personal = personalHost.config.home-manager.users.brandonmcnama;
+              src = ../.;
+            };
+        };
+        # Focused root Nixtest grep.app registration contract (spec
+        # nixtest-root-contracts, task 2.14). The subject is the actual
+        # personal Home Manager configuration. Package metadata and built
+        # executable output stay in the legacy grep-app-mcp runtime suite.
+        # The selector is published wherever the legacy grep-app-mcp check
+        # is available.
+        grep-app-root-nixtest = {
+          nixtest-root-grep-app =
+            let
+              personalHost = self.darwinConfigurations."Brandons-MacBook-Pro";
+            in
+            rootGrepAppIntegration {
+              personal = personalHost.config.home-manager.users.brandonmcnama;
+            };
+        };
         # Git isolation moved to the home-base area (spec
         # flake-repository-layout, task 15; Requirements 2.2, 3.1, 3.3,
         # 4.1). These published names alias the area checks in the root

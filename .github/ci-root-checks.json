@@ -410,6 +410,12 @@
       "system": "aarch64-darwin",
       "triggers": ["flake.lock", "flake/**", "checks/integration/root-fabro-darwin.nix", "checks/integration/builders.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/**", "tests/fabro-darwin-builds/**", "configurations/fabro-vm/**", "configurations/mac-builder/**", "flakes/builders/**", "flakes/fabro-vm/**", "scripts/fabro-darwin-live-validate.nix", "secrets/fabro-vm.yaml"]
     },
+    "nixtest-root-gh-stack": {
+      "lane": "root",
+      "owner": "checks/integration/root-gh-stack.nix",
+      "system": "aarch64-darwin",
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-gh-stack.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/gh-stack.nix", "flakes/mcp/**", "tests/gh-stack-mcp/**", "home-manager/**", "configurations/personal/**"]
+    },
     "nixtest-root-git-mcp-signing": {
       "lane": "root",
       "owner": "checks/integration/root-git-mcp-signing.nix",
@@ -421,6 +427,12 @@
       "owner": "checks/integration/root-git-mcp-source.nix",
       "system": "aarch64-darwin",
       "triggers": ["flake.lock", "flake/**", "checks/integration/root-git-mcp-source.nix", "checks/lib/nixtest-root-git-mcp-source.py", "checks/lib/nixtest*", "tests/nixtest-migration/root/git-mcp-source.nix", "tests/nixtest-migration/root/git-mcp-source-scanner.test.py", "tests/nixtest-migration/root/fixtures/git-mcp-source/**", "tests/git-mcp/**"]
+    },
+    "nixtest-root-grep-app": {
+      "lane": "root",
+      "owner": "checks/integration/root-grep-app.nix",
+      "system": "aarch64-darwin",
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-grep-app.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/grep-app.nix", "flakes/mcp/**", "tests/grep-app-mcp/**", "home-manager/**", "configurations/personal/**"]
     },
     "nixtest-root-lima": {
       "lane": "root",

@@ -116,7 +116,7 @@ Each family task adds its separate case module and coverage row, registers its f
   - _Boundary: Root RTK host wiring_
   - _Depends: 1_
 
-- [ ] 2.14 Migrate GH Stack and grep.app root registration contracts
+- [x] 2.14 Migrate GH Stack and grep.app root registration contracts
   - Assert root server registration and declared inputs for these two MCP tools.
   - Retain proxy/search protocol, timeout, and loopback behavior in their current runtime tests.
   - **Observable completion:** each registered root server has a focused case and its runtime suite still runs.

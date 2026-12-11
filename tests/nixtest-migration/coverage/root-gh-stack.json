@@ -1,0 +1,239 @@
+{
+  "owner": "root",
+  "task": "2.14",
+  "boundary": "Root GH Stack registration",
+  "selector": "root/gh-stack",
+  "check": "nixtest-root-gh-stack",
+  "evaluatorApps": [],
+  "systems": [
+    "aarch64-darwin"
+  ],
+  "excludedSystems": {
+    "x86_64-darwin": "the legacy gh-stack-mcp root selector is aarch64-darwin only, so the focused registration check is not published there",
+    "aarch64-linux": "the legacy gh-stack-mcp root selector is aarch64-darwin only, so the focused registration check is not published there"
+  },
+  "retainedRuntime": [
+    "tests/gh-stack-mcp/hm-render.test.js host render, GH_STACK_MCP_EXTENSION_PATH wrapper assignment, and packaged executable path (executed by the existing checks.aarch64-darwin.gh-stack-mcp selector, unchanged)",
+    "flakes/mcp/tests/gh-stack-mcp/proxy-contract.test.js proxy routing, failure isolation, nested timeout, and loopback behavior (executed by the existing checks.aarch64-darwin.gh-stack-mcp selector and area gh-stack-mcp-fixture, unchanged)",
+    "tests/gh-stack-mcp/runbook.test.js operator runbook contract and offline/manual boundary (executed by the existing checks.aarch64-darwin.gh-stack-mcp selector, unchanged)",
+    "flakes/mcp/pkgs/gh-stack-mcp Go package tests (executed by the existing checks.aarch64-darwin.gh-stack-mcp selector and area gh-stack-mcp-fixture, unchanged)"
+  ],
+  "rows": [
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/gh-stack-mcp/hm-render.test.js",
+        "test": "personal host renders one packaged gh-stack-mcp stdio upstream through mcpproxy"
+      },
+      "baselineSubcase": "host render, gh-stack extension metadata, mcpproxy registration, preserved GitHub upstream, and OpenCode wrapper; the rendered wrapper-script extension-path read stays in the legacy runtime suite",
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\".config.home-manager.users.brandonmcnama.home.mcp.extraServers, programs.gh.extensions, xdg.configFile.\"mcpproxy/mcp_config.json\", and programs.opencode.settings.mcp (actual personal Home Manager configuration)",
+      "fixture": "none (actual personal host)",
+      "gate": "checks.aarch64-darwin.nixtest-root-gh-stack runs the pinned Nixtest CLI over the root/gh-stack selector and reads the actual declared gh-stack-mcp source entry, gh-stack extension metadata, rendered mcpproxy registration, preserved GitHub upstream, and OpenCode wrapper; no host is activated, no package binary or wrapper is executed, no mcpproxy process starts, no proxy/search request runs, and no secret value is read",
+      "expectedOutcome": "pass when the personal host registers exactly one packaged gh-stack-mcp stdio upstream through mcpproxy while preserving the GitHub MCP server and the mcpproxy-only OpenCode entry",
+      "expectedBehavior": "home.mcp.extraServers declares gh-stack-mcp once with only command at the packaged 0.1.0 executable; exactly one gh-stack extension is installed at v0.1.1; no gh-stack-mcp home package, keychain secret, or file-sourced secret is added; mcpproxy keeps 127.0.0.1:8080, retrieve_tools routing, 15m15s call deadline, and 0s tool discovery; one enabled unquarantined stdio upstream points at the packaged executable with no args or extra transport fields; the github upstream keeps stdio, --toolsets=all, the GitHub token env, and enabled state; OpenCode keeps only the mcpproxy remote entry at http://127.0.0.1:8080/mcp with timeout 930000.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/gh-stack",
+        "check": "nixtest-root-gh-stack",
+        "case": "personal host renders one packaged gh-stack-mcp stdio upstream through mcpproxy"
+      },
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-gh-stack",
+        "result": "focused check built on aarch64-darwin; 2/2 suite cases passed",
+        "retainedRuntime": "the legacy gh-stack-mcp suite still reads the rendered package wrapper and executes the proxy/search protocol, timeout, and loopback tests",
+        "x86_64-darwin": "the legacy selector is absent; not published, built, or reported as passed",
+        "aarch64-linux": "the legacy selector is absent; not published or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/gh-stack-mcp/hm-render.test.js",
+        "test": "root gh-stack-mcp check keeps the original area wiring"
+      },
+      "subject": "flake/outputs.nix ghStackMcpChecks block (actual composition source)",
+      "fixture": "none (actual repository source)",
+      "gate": "checks.aarch64-darwin.nixtest-root-gh-stack reads the actual composition source, extracts the ghStackMcpChecks block, and asserts the original aarch64-darwin gate and declared Go, package, and proxy-contract inputs; it does not evaluate or build the legacy check, run Go, or start the proxy",
+      "expectedOutcome": "pass when the legacy gh-stack-mcp check keeps its original area wiring and declared inputs",
+      "expectedBehavior": "the composition declares ghStackMcpChecks; the block gates on aarch64-darwin and keeps pkgs.gh-stack-mcp.goModules, pkgs.go_1_26, the vendored go test -mod=vendor ./... command, the pkgs.gh-stack-mcp input, and the flakes/mcp/tests/gh-stack-mcp/proxy-contract.test.js runtime suite.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/gh-stack",
+        "check": "nixtest-root-gh-stack",
+        "case": "root gh-stack-mcp check keeps the original area wiring"
+      },
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-gh-stack",
+        "result": "focused check built on aarch64-darwin; 2/2 suite cases passed",
+        "retainedRuntime": "checks.aarch64-darwin.gh-stack-mcp is unchanged and still runs the vendored Go and proxy-contract suites",
+        "x86_64-darwin": "the legacy selector is absent; not published, built, or reported as passed",
+        "aarch64-linux": "the legacy selector is absent; not published or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/gh-stack-mcp/hm-render.test.js",
+        "test": "personal host renders one packaged gh-stack-mcp stdio upstream through mcpproxy"
+      },
+      "baselineSubcase": "the rendered package wrapper sets GH_STACK_MCP_EXTENSION_PATH to the installed gh-stack derivation and the package executable exists",
+      "subject": "the packaged gh-stack-mcp wrapper output selected by the actual personal host declaration",
+      "fixture": "none (actual personal host package selection)",
+      "gate": "retained in the existing checks.aarch64-darwin.gh-stack-mcp runtime suite; the focused root/gh-stack check does not read the built package wrapper or assert the package executable",
+      "expectedOutcome": "retained in the existing legacy runtime suite; the focused registration check deliberately avoids building or reading package contents",
+      "expectedBehavior": "the legacy hm-render test reads the rendered wrapper and asserts exactly one GH_STACK_MCP_EXTENSION_PATH assignment equal to the installed gh-stack extension derivation; the proxy-contract suite asserts the packaged gh-stack-mcp and mcpproxy executables exist.",
+      "runtimeDisposition": "retain",
+      "replacement": {
+        "selector": "gh-stack-mcp",
+        "check": "gh-stack-mcp",
+        "case": "personal host renders one packaged gh-stack-mcp stdio upstream through mcpproxy"
+      },
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "retained",
+      "evidence": {
+        "check": "gh-stack-mcp",
+        "result": "legacy check and test files left unchanged; the focused root/gh-stack check passes without reading or executing package contents"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/gh-stack-mcp/proxy-contract.test.js",
+        "test": "the MCP area Darwin check runs vendored Go contracts across all packages"
+      },
+      "subject": "flakes/mcp/checks/default.nix gh-stack-mcp-fixture and the root gh-stack-mcp check inputs",
+      "fixture": "none (legacy runtime harness)",
+      "gate": "retained in the existing area gh-stack-mcp-fixture and root gh-stack-mcp runtime suites; the focused root/gh-stack check does not run Go, build the package, or inspect the legacy check body",
+      "expectedOutcome": "retained in the existing legacy runtime suites; not a root registration contract",
+      "expectedBehavior": "the legacy suites run the vendored Go package tests and the proxy-contract suite against the built package.",
+      "runtimeDisposition": "retain",
+      "replacement": {
+        "selector": "gh-stack-mcp",
+        "check": "gh-stack-mcp",
+        "case": "the MCP area Darwin check runs vendored Go contracts across all packages"
+      },
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "retained",
+      "evidence": {
+        "check": "gh-stack-mcp",
+        "result": "legacy checks and test files left unchanged; not executed by the focused registration check"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/gh-stack-mcp/proxy-contract.test.js",
+        "test": "mcpproxy routes Stack view through write and every mutation through destructive"
+      },
+      "subject": "the prebuilt gh-stack-mcp and mcpproxy packages plus a local stdio fixture served through mcpproxy",
+      "fixture": "local stdio fixture inside the legacy proxy-contract suite",
+      "gate": "retained in the existing area gh-stack-mcp-fixture runtime suite; the focused root/gh-stack check does not start mcpproxy, bind a loopback port, or issue a tools call",
+      "expectedOutcome": "retained in the existing legacy runtime suite; proxy/search protocol behavior is out of boundary for the focused registration check",
+      "expectedBehavior": "mcpproxy exposes stack_view as a write-class tool and every Stack mutation as destructive-class through the live loopback proxy.",
+      "runtimeDisposition": "retain",
+      "replacement": {
+        "selector": "gh-stack-mcp",
+        "check": "gh-stack-mcp",
+        "case": "mcpproxy routes Stack view through write and every mutation through destructive"
+      },
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "retained",
+      "evidence": {
+        "check": "gh-stack-mcp",
+        "result": "legacy proxy-contract test left unchanged; the focused registration check passes without executing proxy behavior"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/gh-stack-mcp/proxy-contract.test.js",
+        "test": "a missing Stack upstream reports its failure without blocking an unrelated upstream"
+      },
+      "subject": "the prebuilt mcpproxy package with a missing Stack upstream and an unrelated local stdio fixture",
+      "fixture": "local stdio fixture inside the legacy proxy-contract suite",
+      "gate": "retained in the existing area gh-stack-mcp-fixture runtime suite; the focused root/gh-stack check does not start mcpproxy or exercise upstream failure isolation",
+      "expectedOutcome": "retained in the existing legacy runtime suite; failure isolation is runtime proxy behavior",
+      "expectedBehavior": "a missing Stack upstream reports its failure without blocking calls to an unrelated upstream.",
+      "runtimeDisposition": "retain",
+      "replacement": {
+        "selector": "gh-stack-mcp",
+        "check": "gh-stack-mcp",
+        "case": "a missing Stack upstream reports its failure without blocking an unrelated upstream"
+      },
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "retained",
+      "evidence": {
+        "check": "gh-stack-mcp",
+        "result": "legacy proxy-contract test left unchanged; the focused registration check passes without executing proxy behavior"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "flakes/mcp/tests/gh-stack-mcp/proxy-contract.test.js",
+        "test": "a shortened nested deadline bounds Stack calls while unrelated tools remain callable"
+      },
+      "subject": "the prebuilt mcpproxy package with a shortened nested Stack deadline and an unrelated local stdio fixture",
+      "fixture": "local slow stdio fixture inside the legacy proxy-contract suite",
+      "gate": "retained in the existing area gh-stack-mcp-fixture runtime suite; the focused root/gh-stack check asserts only the declared 15m15s mcpproxy deadline and never starts a proxy or waits on a timeout",
+      "expectedOutcome": "retained in the existing legacy runtime suite; timeout behavior is out of boundary for the focused registration check",
+      "expectedBehavior": "a shortened nested deadline bounds Stack calls while unrelated tools remain callable.",
+      "runtimeDisposition": "retain",
+      "replacement": {
+        "selector": "gh-stack-mcp",
+        "check": "gh-stack-mcp",
+        "case": "a shortened nested deadline bounds Stack calls while unrelated tools remain callable"
+      },
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "retained",
+      "evidence": {
+        "check": "gh-stack-mcp",
+        "result": "legacy proxy-contract test left unchanged; the focused registration check passes without executing timeout behavior"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/gh-stack-mcp/runbook.test.js",
+        "test": "operator runbook documents the Stack MCP contract and offline/manual boundary"
+      },
+      "subject": "docs/gh-stack-mcp.md operator runbook",
+      "fixture": "none (legacy documentation test)",
+      "gate": "retained in the existing checks.aarch64-darwin.gh-stack-mcp runtime suite; the focused root/gh-stack check does not read the runbook",
+      "expectedOutcome": "retained in the existing legacy runtime suite; documentation behavior is out of boundary for the focused registration check",
+      "expectedBehavior": "the runbook documents local/remote Stack roles, authentication, time ceilings, loopback boundary, uncertain outcomes, postcondition gates, and the offline/manual smoke boundary.",
+      "runtimeDisposition": "retain",
+      "replacement": {
+        "selector": "gh-stack-mcp",
+        "check": "gh-stack-mcp",
+        "case": "operator runbook documents the Stack MCP contract and offline/manual boundary"
+      },
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "state": "retained",
+      "evidence": {
+        "check": "gh-stack-mcp",
+        "result": "legacy runbook test and document left unchanged; the focused registration check passes without reading the runbook"
+      }
+    }
+  ]
+}
