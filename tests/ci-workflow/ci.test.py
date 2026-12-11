@@ -1943,6 +1943,118 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertEqual(passed.returncode, 0, passed.stderr)
 
 
+    def inventory_step(self, live_checks, live_apps):
+        checks_path = self.shell.root / "live-checks.json"
+        apps_path = self.shell.root / "live-apps.json"
+        checks_path.write_text(json.dumps(live_checks))
+        apps_path.write_text(json.dumps(live_apps))
+        self.shell.stub(
+            "nix",
+            "#!/usr/bin/env bash\n"
+            "set -euo pipefail\n"
+            "case \"$*\" in\n"
+            "  *'.\u0023checks.'*) cat \"$FAKE_LIVE_CHECKS\" ;;\n"
+            "  *'.\u0023apps.'*) cat \"$FAKE_LIVE_APPS\" ;;\n"
+            "  *) echo '[]' ;;\n"
+            "esac\n",
+        )
+        temp = self.shell.root / "tmp"
+        temp.mkdir(exist_ok=True)
+        return step_run(self.text, "Check root check inventory"), {
+            "RUNNER_TEMP": str(temp),
+            "FAKE_LIVE_CHECKS": str(checks_path),
+            "FAKE_LIVE_APPS": str(apps_path),
+        }
+
+    def test_missing_planned_check_fails_the_inventory_step_and_required_result(self):
+        inventory = load(ROOT_CHECKS)
+        live_checks = sorted(inventory["selectors"])
+        live_checks.remove("nixtest-root-litellm-catalog")
+        live_apps = sorted({companion for entry in inventory["selectors"].values()
+                            for companion in entry.get("companions", [])})
+        script, env = self.inventory_step(live_checks, live_apps)
+        result, _ = self.shell.run(script, env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("nixtest-root-litellm-catalog",
+                      result.stdout + result.stderr)
+        self.assertIn("inventory", result.stdout + result.stderr)
+
+        results = self.all_success()
+        scope = self.scope(
+            root_mode="scoped", area=False, lima=False, fly=False,
+            root_selectors=("nixtest-root-litellm-catalog",),
+            root_companions=("nixtest-eval-root-litellm-catalog",))
+        self.assertEqual(self.aggregate(self.needs(results, scope=scope)).returncode, 0)
+        failed = self.aggregate(self.needs(
+            dict(results, **{"flake-check": "failure"}), scope=scope))
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("flake-check", failed.stdout + failed.stderr)
+
+    def test_failing_migrated_check_build_fails_the_required_result(self):
+        self.shell.stub(
+            "nix",
+            "#!/usr/bin/env bash\n"
+            "set -euo pipefail\n"
+            "printf '%s\\n' \"$*\" >> \"$NIX_LOG\"\n"
+            "exit \"${FAKE_NIX_STATUS:-0}\"\n",
+        )
+        log = self.shell.root / "check-nix-args"
+        env = {
+            "ROOT_SELECTORS": json.dumps(["nixtest-root-litellm-service"]),
+            "NIX_LOG": str(log),
+            "FAKE_NIX_STATUS": "1",
+        }
+        script = step_run(self.text, "Run flake checks")
+        failed, _ = self.shell.run(script, env)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("nixtest-root-litellm-service", log.read_text())
+        passed, _ = self.shell.run(script, dict(env, FAKE_NIX_STATUS="0"))
+        self.assertEqual(passed.returncode, 0, passed.stderr)
+
+        results = self.all_success()
+        scope = self.scope(root_mode="scoped", area=False, lima=False, fly=False,
+                           root_selectors=("nixtest-root-litellm-service",))
+        failed = self.aggregate(self.needs(
+            dict(results, **{"flake-check": "failure"}), scope=scope))
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("flake-check", failed.stdout + failed.stderr)
+
+    def test_failing_companion_fails_the_required_result_through_its_job(self):
+        self.shell.stub(
+            "nix",
+            "#!/usr/bin/env bash\n"
+            "set -euo pipefail\n"
+            "printf '%s\\n' \"$*\" >> \"$NIX_LOG\"\n"
+            "exit \"${FAKE_NIX_STATUS:-0}\"\n",
+        )
+        temp = self.shell.root / "tmp"
+        temp.mkdir(exist_ok=True)
+        log = self.shell.root / "failing-companion-nix-args"
+        env = {
+            "RUNNER_TEMP": str(temp),
+            "NIX_LOG": str(log),
+            "ROOT_COMPANIONS": json.dumps(["nixtest-eval-root-litellm-service"]),
+            "FAKE_NIX_STATUS": "1",
+        }
+        script = step_run(self.text, "Run root evaluator companions")
+        failed, _ = self.shell.run(script, env)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("nixtest-eval-root-litellm-service", log.read_text())
+
+        # The companion rides inside the required root job, so its failure is a
+        # planned job failure at the shared required result.
+        results = self.all_success()
+        scope = self.scope(
+            root_mode="scoped", area=False, lima=False, fly=False,
+            root_selectors=("nixtest-root-litellm-service",),
+            root_companions=("nixtest-eval-root-litellm-service",))
+        self.assertEqual(self.aggregate(self.needs(results, scope=scope)).returncode, 0)
+        result = self.aggregate(self.needs(
+            dict(results, **{"flake-check": "failure"}), scope=scope))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("flake-check", result.stdout + result.stderr)
+
+
 def full_matrix_report(workdir, root=REPO, allow_fail=False, policy=None):
     checks, dag = workflow_area_inventory(CI.read_text())
     checks_path = pathlib.Path(workdir) / "checks.json"
@@ -2478,6 +2590,211 @@ class PlanTests(unittest.TestCase):
         result, _ = self.plan(["flakes/packages/example.nix"], report=report)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("home-base", result.stderr)
+
+
+    # Migrated input classes the cutover must route. Each case names the
+    # owners the changed path belongs to, the migrated names that must survive,
+    # and unrelated owners that must stay out of the scoped plan.
+    PARITY_CASES = (
+        (
+            "area contract case input",
+            "flakes/builders/checks/nixtest-builder-roles.nix",
+            ("builders",),
+            ("nixtest-builder-roles", "nixtest-lima-vm"),
+            ("nixtest-root-lima", "nixtest-root-linux-builder"),
+            ("nixtest-root-pi", "nixtest-root-rtk"),
+        ),
+        (
+            "area lock",
+            "flakes/pi/flake.lock",
+            ("pi",),
+            ("nixtest-module-render",),
+            ("nixtest-root-pi",),
+            ("nixtest-root-fly-source", "nixtest-root-rtk"),
+        ),
+        (
+            "area flake",
+            "flakes/pi/flake.nix",
+            ("pi",),
+            ("nixtest-module-render",),
+            ("nixtest-root-pi",),
+            ("nixtest-root-rtk",),
+        ),
+        (
+            "root case module",
+            "tests/nixtest-migration/root/litellm-service.nix",
+            (),
+            (),
+            ("nixtest-root-litellm-service",),
+            ("nixtest-root-rtk",),
+        ),
+        (
+            "root fixture",
+            "tests/nixtest-migration/root/fixtures/litellm-service/control.nix",
+            (),
+            (),
+            ("nixtest-root-litellm-service",),
+            ("nixtest-root-rtk",),
+        ),
+        (
+            "root evaluator driver",
+            "tests/nixtest-migration/root/litellm-service-app.test.py",
+            (),
+            (),
+            ("nixtest-root-litellm-service",),
+            ("nixtest-root-rtk",),
+        ),
+        (
+            "Fly consumer fixture",
+            "tests/fly-app/fixture/flake.lock",
+            (),
+            (),
+            ("nixtest-root-fly-source",),
+            ("nixtest-root-rtk", "nixtest-root-litellm-service"),
+        ),
+    )
+
+    def coverage(self, plan):
+        """Return ``{(area, system): checks}`` and its migrated subset."""
+        rows = {(row["area"], row["system"]): list(row["checks"])
+                for row in plan["matrix"]["include"]}
+        migrated = {(area, system): sorted(name for name in checks
+                                           if name.startswith("nixtest"))
+                    for (area, system), checks in rows.items()}
+        return rows, migrated
+
+    def test_full_and_scoped_plans_select_the_same_migrated_coverage(self):
+        catalog = load(ROOT_CHECKS)["selectors"]
+        for label, path, areas, checks, root_names, unrelated in self.PARITY_CASES:
+            with self.subTest(label=label, path=path):
+                result, scoped = self.plan([path])
+                self.assertEqual(result.returncode, 0, result.stderr)
+                result, full = self.plan([path], mode="full")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIsNone(scoped["fallback"], label)
+
+                scoped_rows, scoped_migrated = self.coverage(scoped)
+                full_rows, full_migrated = self.coverage(full)
+
+                # The full plan is the superset; the scoped plan keeps the same
+                # check-for-check row for every owner it selects.
+                for key, row_checks in scoped_rows.items():
+                    self.assertIn(key, full_rows, label)
+                    self.assertEqual(row_checks, full_rows[key], (label, key))
+                # Scoped selection keeps every full row of every selected area;
+                # a dropped row is a routed coverage gap, not a subset.
+                self.assertEqual(set(scoped_rows), {
+                    key for key in full_rows
+                    if key[0] in scoped["areas"]["selected"]}, label)
+                for area in areas:
+                    self.assertIn(area, scoped["areas"]["selected"], label)
+                    self.assertIn(area, full["areas"]["selected"], label)
+                for name in checks:
+                    self.assertIn(name,
+                                  [n for names in scoped_migrated.values()
+                                   for n in names], label)
+                    self.assertIn(name,
+                                  [n for names in full_migrated.values()
+                                   for n in names], label)
+
+                # Root selectors and companions are scoped subsets of full.
+                for key in ("rootSelectors", "rootSelectorsLinux",
+                            "rootCompanions", "rootCompanionsLinux"):
+                    self.assertTrue(set(scoped[key]) <= set(full[key]),
+                                    (label, key, scoped[key]))
+                for name in root_names:
+                    self.assertIn(name, scoped["rootSelectors"] +
+                                  scoped["rootSelectorsLinux"], label)
+                    self.assertIn(name, full["rootSelectors"] +
+                                  full["rootSelectorsLinux"], label)
+                for name in unrelated:
+                    self.assertNotIn(name, scoped["rootSelectors"] +
+                                     scoped["rootSelectorsLinux"], label)
+
+                # The companions published for a scoped plan are exactly the
+                # declared companions of its selected root selectors.
+                expected = set()
+                for name in scoped["rootSelectors"] + scoped["rootSelectorsLinux"]:
+                    expected.update(catalog[name].get("companions", []))
+                self.assertEqual(
+                    set(scoped["rootCompanions"]) |
+                    set(scoped["rootCompanionsLinux"]), expected, label)
+                self.assertEqual(len(scoped["rootCompanions"]),
+                                 len(set(scoped["rootCompanions"])), label)
+
+                # The Fly fixture is a native ARM Linux lane trigger: the scoped
+                # plan must route the lane, not only the Darwin root selector.
+                if label == "Fly consumer fixture":
+                    self.assertTrue(scoped["flyShell"], label)
+
+    def test_full_suite_trigger_fallback_covers_every_migrated_owner(self):
+        result, scoped = self.plan(["flake.lock"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result, full = self.plan(["flake.lock"], mode="full")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(scoped["fallback"], "full-suite path")
+        self.assertIn("full-suite trigger", scoped["reason"])
+        self.assertIn("flake.lock", scoped["reason"])
+        self.assertEqual(scoped["matrix"], full["matrix"])
+        self.assertEqual(scoped["rootSelectors"], full["rootSelectors"])
+        self.assertEqual(scoped["rootCompanions"], full["rootCompanions"])
+        _, migrated = self.coverage(scoped)
+        # Every module and application area keeps its migrated checks.
+        for key in (("builders", "aarch64-linux"), ("fabro", "aarch64-linux"),
+                    ("home-base", "aarch64-linux"), ("pi", "aarch64-linux"),
+                    ("mcp", "aarch64-linux"), ("opencode", "aarch64-linux")):
+            self.assertTrue(migrated.get(key), key)
+
+    def test_excluded_and_blocked_evidence_is_never_planned_as_a_pass(self):
+        catalog = load(ROOT_CHECKS)
+        result, full = self.plan([], mode="full")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        planned = set(full["rootSelectors"]) | set(full["rootSelectorsLinux"])
+        for name, entry in catalog["selectors"].items():
+            if entry.get("lane") in ("excluded", "lima-config", "fly-shell"):
+                self.assertNotIn(name, planned, name)
+                self.assertTrue(entry.get("reason"), name)
+        for name, reason in catalog["linuxIgnored"].items():
+            self.assertNotIn(name, full["rootSelectorsLinux"], name)
+            self.assertTrue(reason, name)
+        # A planned selector only counts on the system it declares.
+        for name in full["rootSelectors"]:
+            self.assertEqual(catalog["selectors"][name].get(
+                "system", "aarch64-darwin"), "aarch64-darwin", name)
+        for name in full["rootSelectorsLinux"]:
+            self.assertEqual(catalog["selectors"][name]["system"],
+                             "aarch64-linux", name)
+        # The Intel builder exception is an exception, never an emitted row.
+        self.assertNotIn("x86_64-darwin",
+                         {row["system"] for row in full["matrix"]["include"]})
+        # A reviewed omission must carry its destination or reason and must
+        # never appear as a selected row.
+        included = {(row["area"], row["system"]): list(row["checks"])
+                    for row in full["matrix"]["include"]}
+        for omission in full["omissions"]:
+            self.assertTrue(omission.get("coverage") or omission.get("reason"),
+                            omission)
+            key = (omission["area"], omission["system"])
+            if omission.get("kind") == "system":
+                self.assertNotIn(key, included, omission)
+                continue
+            self.assertIn(key, included, omission)
+            for name in omission.get("checks", []):
+                self.assertNotIn(name, included[key], omission)
+
+    def test_changed_path_without_an_applicable_suite_reports_its_reason(self):
+        result, plan = self.plan(["docs/flake-layout.md"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(plan["fallback"], "unclassified path")
+        self.assertIn("not classified", plan["reason"])
+        # An empty scoped plan is explicit about having nothing to run.
+        result, plan = self.plan([], mode="scoped")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(plan["rowCount"], 0)
+        self.assertEqual(plan["rootMode"], "none")
+        self.assertFalse(plan["areaChecks"])
+        self.assertFalse(plan["flyShell"])
+        self.assertFalse(plan["limaConfig"])
 
 
 class GitHistoryTests(unittest.TestCase):
