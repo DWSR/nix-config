@@ -154,9 +154,9 @@
         (
           toString litellm.package == toString guestPkgs.litellm-db-unstable
           && (litellm.package.pname or "") == "litellm"
-          && (litellm.package.version or "") == "1.108.0"
+          && (litellm.package.version or "") == "1.113.2"
         )
-        "fabro-vm: services.litellm.package must be pkgs.litellm-db-unstable (LiteLLM 1.108.0 with the generated Prisma client); got '${toString litellm.package}'."
+        "fabro-vm: services.litellm.package must be pkgs.litellm-db-unstable (LiteLLM 1.113.2 with the generated Prisma client); got '${toString litellm.package}'."
       )
       (pkgs.lib.assertMsg (builtins.length litellmDecisionDeployments == 1)
         "fabro-vm: LiteLLM's model_list must contain exactly one gpt-6-luna-decisions deployment for judge-openai; got ${toString (builtins.length litellmDecisionDeployments)}."

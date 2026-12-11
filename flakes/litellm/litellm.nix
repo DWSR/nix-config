@@ -30,7 +30,8 @@
 # dir persists across switches), then restart litellm.service.
 # /v1/chat/completions is bridged to the Responses API upstream.
 #
-# The guest runs the nixpkgs-unstable LiteLLM (1.108), which also serves
+# The guest runs the area's pinned LiteLLM (1.113.2, `./litellm-version.nix`
+# over the nixpkgs derivation), which also serves
 # `/v1/decisions`. The gateway-only `gpt-6-luna-decisions` deployment uses the
 # same ChatGPT subscription token, materialized into a root-only environment
 # file by `litellm-chatgpt-token.service`; `judge-openai` in the

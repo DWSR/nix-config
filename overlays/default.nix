@@ -14,10 +14,10 @@ let
   iii = inputs.area-fabro-vm.overlays.iii;
   fabro = inputs.area-fabro.overlays.fabro;
   litellmDb = inputs.area-litellm.overlays.litellm-db;
-  # The guest's proxy moved to nixpkgs-unstable's LiteLLM (1.108) for the
-  # Decisions API. The area reuses the same offline Prisma wiring against
-  # that package set so the proxy keeps its generated client and no runtime
-  # generation.
+  # The guest's proxy runs the area's LiteLLM pin (1.113.2, for the Decisions
+  # API) on the nixpkgs-unstable package set. The area reuses the same offline
+  # Prisma wiring against that set so the proxy keeps its generated client and
+  # no runtime generation.
   litellmDbUnstable = inputs.area-litellm.overlays.litellm-db-unstable;
   tailscale = inputs.area-packages.overlays.tailscale;
 in

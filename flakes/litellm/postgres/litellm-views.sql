@@ -1,6 +1,6 @@
 -- LiteLLM proxy views.
 --
--- Transcribed from the pinned LiteLLM 1.108.0
+-- Transcribed from the pinned LiteLLM 1.113.2
 -- `litellm/proxy/db/create_views.py` so the schema-initialization unit can
 -- create all eight views as the database's migration role before the proxy
 -- starts. The proxy's own startup path would otherwise try to create them as

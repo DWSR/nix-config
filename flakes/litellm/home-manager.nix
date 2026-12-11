@@ -177,26 +177,28 @@ let
   # user and fail under the Nix builder. Build the proxy and login helper
   # against a Python set with those tests skipped.
   litellmPython = pkgs.python3.override {
-    packageOverrides = _pyfinal: pyprev: {
-      starlette = pyprev.starlette.overridePythonAttrs (_: {
-        doCheck = false;
-      });
-      a2a-sdk = pyprev.a2a-sdk.overridePythonAttrs (_: {
-        doCheck = false;
-      });
-      fastapi = pyprev.fastapi.overridePythonAttrs (_: {
-        doCheck = false;
-      });
-      litellm = pyprev.litellm.overridePythonAttrs (_: {
-        doCheck = false;
-      });
-      mcp = pyprev.mcp.overridePythonAttrs (_: {
-        doCheck = false;
-      });
-      sse-starlette = pyprev.sse-starlette.overridePythonAttrs (_: {
-        doCheck = false;
-      });
-    };
+    packageOverrides = lib.composeExtensions (import ./litellm-version.nix { inherit pkgs; }) (
+      _pyfinal: pyprev: {
+        starlette = pyprev.starlette.overridePythonAttrs (_: {
+          doCheck = false;
+        });
+        a2a-sdk = pyprev.a2a-sdk.overridePythonAttrs (_: {
+          doCheck = false;
+        });
+        fastapi = pyprev.fastapi.overridePythonAttrs (_: {
+          doCheck = false;
+        });
+        litellm = pyprev.litellm.overridePythonAttrs (_: {
+          doCheck = false;
+        });
+        mcp = pyprev.mcp.overridePythonAttrs (_: {
+          doCheck = false;
+        });
+        sse-starlette = pyprev.sse-starlette.overridePythonAttrs (_: {
+          doCheck = false;
+        });
+      }
+    );
   };
   defaultLitellmPackage = litellmPython.pkgs.toPythonApplication (
     litellmPython.pkgs.litellm.overridePythonAttrs (oldAttrs: {
