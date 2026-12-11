@@ -364,6 +364,11 @@ in
         inherit (inputs) nixtest;
       };
 
+      rootRtkIntegration = import ../checks/integration/root-rtk.nix {
+        inherit pkgs;
+        inherit (inputs) nixtest;
+      };
+
       limaIntegration = import ../checks/integration/lima.nix {
         inherit pkgs;
       };
@@ -1633,6 +1638,31 @@ in
             python3 -m unittest discover -s flakes/litellm/tests/affinity-bridge
             touch $out
           '';
+
+      # Focused root Nixtest RTK host-wiring contract (spec
+      # nixtest-root-contracts, task 2.13). The subjects are the actual
+      # personal Home Manager configuration and the same host extended with
+      # `programs.opencode-rtk.defaultEnabled = false`. The legacy
+      # `rtk-opencode-tests` runtime suite keeps the peer assertion negative
+      # and wrapper-resolver execution; the area `rtk-opencode-fixture`
+      # keeps plugin startup and rewrite behavior.
+      nixtest-root-rtk =
+        let
+          personalHost = self.darwinConfigurations."Brandons-MacBook-Pro";
+        in
+        rootRtkIntegration {
+          personal = personalHost.config.home-manager.users.brandonmcnama;
+          defaultDisabled =
+            (personalHost.extendModules {
+              modules = [
+                {
+                  home-manager.users.brandonmcnama.programs.opencode-rtk.defaultEnabled =
+                    pkgs.lib.mkForce false;
+                }
+              ];
+            }).config.home-manager.users.brandonmcnama;
+          src = ../.;
+        };
 
       # RTK's local smoke/validate/plugin checks live in the opencode
       # area as `rtk-opencode-fixture`. Root keeps the real personal-host

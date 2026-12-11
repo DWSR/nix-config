@@ -446,6 +446,12 @@
       "system": "aarch64-darwin",
       "triggers": ["flake.lock", "flake/**", "checks/integration/root-pi.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/pi.nix", "flakes/pi/**", "tests/agentmemory-opencode/**", "home-manager/**", "configurations/personal/**"]
     },
+    "nixtest-root-rtk": {
+      "lane": "root",
+      "owner": "checks/integration/root-rtk.nix",
+      "system": "aarch64-darwin",
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-rtk.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/rtk.nix", "flakes/opencode/**", "tests/rtk-opencode/**", "home-manager/**", "configurations/personal/**"]
+    },
     "nixvim-config": {
       "lane": "root",
       "owner": "flakes/nixvim",
