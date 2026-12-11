@@ -1,0 +1,176 @@
+{
+  "owner": "root",
+  "task": "2.15",
+  "boundary": "Root ast-grep package contract",
+  "selector": "root/ast-grep",
+  "check": "nixtest-root-ast-grep",
+  "evaluatorApps": [],
+  "systems": [
+    "aarch64-darwin",
+    "x86_64-darwin",
+    "aarch64-linux"
+  ],
+  "retainedRuntime": [
+    "tests/ast-grep-mcp/hm-render.test.js built executable output, lib/ast-grep-mcp/main.py presence, and --help smoke path (executed by the existing checks.<system>.ast-grep-mcp selector, unchanged)",
+    "tests/ast-grep-mcp/hm-render.test.js package metadata assertions remain in the legacy runtime suite even though the focused root case also reads the same values declaratively"
+  ],
+  "rows": [
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/ast-grep-mcp/hm-render.test.js",
+        "test": "ast-grep-mcp package exposes metadata, built executable output, and help smoke path"
+      },
+      "baselineSubcase": "package pname, version, name, metadata, pinned source, and derivation identity as pure Nix values",
+      "subject": "the ast-grep-mcp package selected by the actual root overlay chain",
+      "fixture": "none (actual root package selection)",
+      "gate": "checks.<system>.nixtest-root-ast-grep runs the pinned Nixtest CLI over the root/ast-grep selector and reads pure Nix package name/version/meta, pinned source revision/url/hash, and derivation paths; it does not build the derivation, read built output, or execute the binary",
+      "expectedOutcome": "pass when the selected package keeps the declared ast-grep-mcp identity and pinned upstream source",
+      "expectedBehavior": "the package resolves to ast-grep-mcp 0.1.0 with the documented description, homepage, MIT license, and ast-grep-mcp mainProgram; src pins ast-grep/ast-grep-mcp revision 732c339c3812a44e9111e6c3aefec64894acd58f at https://github.com/ast-grep/ast-grep-mcp/archive/732c339c3812a44e9111e6c3aefec64894acd58f.tar.gz with sha256-jsKJRr68MsYUy+3siEag+6WAMXHgGug5xkG0Mq3voas=; the package derivation ends in -ast-grep-mcp-0.1.0.drv and the fixed-output source derivation ends in -source.drv.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/ast-grep",
+        "check": "nixtest-root-ast-grep",
+        "case": "root ast-grep-mcp package keeps its declared identity and pinned source"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-ast-grep",
+        "result": "focused check built on aarch64-darwin; 4/4 suite cases passed",
+        "retainedRuntime": "the legacy ast-grep-mcp suite is unchanged and still builds and inspects the package output",
+        "x86_64-darwin": "selector published to match the legacy ast-grep-mcp availability; blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing), not built or reported as passed",
+        "aarch64-linux": "selector published to match the legacy ast-grep-mcp availability; not built in this environment (no native root Linux lane), not reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/ast-grep-mcp/hm-render.test.js",
+        "test": "ast-grep-mcp package exposes metadata, built executable output, and help smoke path"
+      },
+      "baselineSubcase": "built executable output and --help smoke path",
+      "subject": "the built ast-grep-mcp derivation output and its bin/ast-grep-mcp executable",
+      "fixture": "none (actual package build)",
+      "gate": "retained in the existing checks.<system>.ast-grep-mcp runtime suite; the focused root/ast-grep check does not build the derivation, read lib/ast-grep-mcp/main.py, or execute --help",
+      "expectedOutcome": "retained in the existing legacy runtime suite; built artifact and --help behavior are out of boundary for the focused package identity check",
+      "expectedBehavior": "the legacy test builds the package, asserts bin/ast-grep-mcp and lib/ast-grep-mcp/main.py exist, and runs the executable with --help expecting usage, ast-grep, and --config in the output.",
+      "runtimeDisposition": "retain",
+      "replacement": {
+        "selector": "ast-grep-mcp",
+        "check": "ast-grep-mcp",
+        "case": "ast-grep-mcp package exposes metadata, built executable output, and help smoke path"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "retained",
+      "evidence": {
+        "check": "ast-grep-mcp",
+        "result": "legacy check and test file left unchanged; checks.aarch64-darwin.ast-grep-mcp still evaluates its drvPath and runs the Node runtime suite",
+        "x86_64-darwin": "the legacy selector stays declared; not built or reported as passed (pre-existing shared nixpkgs pin limitation)",
+        "aarch64-linux": "the legacy selector stays declared; not built in this environment, not reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/ast-grep-mcp/hm-render.test.js",
+        "test": "personal host renders ast-grep upstream through mcpproxy and preserves existing servers"
+      },
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\".config.home-manager.users.brandonmcnama.xdg.configFile.\"mcpproxy/mcp_config.json\" (actual personal Home Manager configuration)",
+      "fixture": "none (actual personal host)",
+      "gate": "checks.<system>.nixtest-root-ast-grep runs the pinned Nixtest CLI over the root/ast-grep selector and reads the actual rendered mcpproxy server list and routing mode; no host is activated, no package binary is built or executed, no mcpproxy process starts, and no secret value is read",
+      "expectedOutcome": "pass when the personal host renders ast-grep through mcpproxy while preserving the existing server set",
+      "expectedBehavior": "the rendered server list omits obsidian and includes github, time, instances-mcp, git-mcp, agentmemory, grep-app, ast-grep, fastmail, kagi, slack-hangops, and beeper; routing_mode is retrieve_tools; ast-grep is enabled, not quarantined, uses stdio with no args and no env/headers/url, and its command points at the packaged ast-grep-mcp executable.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/ast-grep",
+        "check": "nixtest-root-ast-grep",
+        "case": "personal host renders ast-grep upstream through mcpproxy and preserves existing servers"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-ast-grep",
+        "result": "focused check built on aarch64-darwin; 4/4 suite cases passed",
+        "retainedRuntime": "the legacy ast-grep-mcp suite still renders the same personal host configuration unchanged",
+        "x86_64-darwin": "selector published to match the legacy ast-grep-mcp availability; blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing), not built or reported as passed",
+        "aarch64-linux": "selector published to match the legacy ast-grep-mcp availability; not built in this environment (no native root Linux lane), not reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/ast-grep-mcp/hm-render.test.js",
+        "test": "ast-grep host declarations add no required secrets or direct opencode MCP entries"
+      },
+      "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\".config.home-manager.users.brandonmcnama.home.mcp.extraServers, home.mcp.keychainSecrets, home.mcp.fileSourcedEnv, and programs.opencode.settings.mcp (actual personal Home Manager configuration)",
+      "fixture": "none (actual personal host)",
+      "gate": "checks.<system>.nixtest-root-ast-grep reads the actual declared ast-grep source entry, ast-grep-related secret references, and OpenCode MCP settings; it does not start OpenCode, start mcpproxy, or read a secret value",
+      "expectedOutcome": "pass when the ast-grep declaration adds no required secret and no direct OpenCode MCP entry",
+      "expectedBehavior": "home.mcp.extraServers.ast-grep has only a command at the packaged ast-grep-mcp executable; no ast-grep keychain secret or file-sourced env is declared; OpenCode MCP names are exactly [ mcpproxy ]; the mcpproxy entry is enabled, remote, points at http://127.0.0.1:8080/mcp, and keeps timeout 930000.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/ast-grep",
+        "check": "nixtest-root-ast-grep",
+        "case": "ast-grep host declarations add no required secrets or direct opencode MCP entries"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-ast-grep",
+        "result": "focused check built on aarch64-darwin; 4/4 suite cases passed",
+        "retainedRuntime": "the legacy ast-grep-mcp suite still asserts the same host declarations and OpenCode wrapper unchanged",
+        "x86_64-darwin": "selector published to match the legacy ast-grep-mcp availability; blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing), not built or reported as passed",
+        "aarch64-linux": "selector published to match the legacy ast-grep-mcp availability; not built in this environment (no native root Linux lane), not reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/ast-grep-mcp/hm-render.test.js",
+        "test": "ast-grep-mcp package exposes metadata, built executable output, and help smoke path"
+      },
+      "baselineSubcase": "the legacy root ast-grep-mcp check selector wiring and package overlay delegation",
+      "subject": "flake/outputs.nix ast-grep-mcp check binding, overlays/default.nix MCP overlay delegation, and flakes/mcp/pkgs/mcp-servers.nix ast-grep-mcp declaration (actual repository source)",
+      "fixture": "none (actual repository source)",
+      "gate": "checks.<system>.nixtest-root-ast-grep reads the actual composition, overlay, and package sources and asserts the declarative selector wiring and pinned package declaration; it does not evaluate or build the legacy check, run Node, or execute the package",
+      "expectedOutcome": "pass when the legacy ast-grep-mcp selector keeps its unconditional runtime suite wiring and the package overlay keeps the pinned declaration",
+      "expectedBehavior": "flake/outputs.nix declares ast-grep-mcp = pkgs.runCommand \"ast-grep-mcp\" with pkgs.nix and pkgs.nodejs inputs and node --test tests/ast-grep-mcp/, without a system gate or --help; overlays/default.nix delegates mcpServers to inputs.area-mcp.overlays.mcp and applies it through the custom-packages overlay; flakes/mcp/pkgs/mcp-servers.nix declares ast-grep-mcp 0.1.0 at revision 732c339c3812a44e9111e6c3aefec64894acd58f with the recorded sha256 source hash.",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/ast-grep",
+        "check": "nixtest-root-ast-grep",
+        "case": "root ast-grep-mcp check keeps the original runtime suite wiring"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin",
+        "aarch64-linux"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-ast-grep",
+        "result": "focused check built on aarch64-darwin; 4/4 suite cases passed",
+        "retainedRuntime": "checks.<system>.ast-grep-mcp is unchanged and still runs the Node runtime suite",
+        "x86_64-darwin": "selector published to match the legacy ast-grep-mcp availability; not built or reported as passed",
+        "aarch64-linux": "selector published to match the legacy ast-grep-mcp availability; not built in this environment, not reported as passed"
+      }
+    }
+  ]
+}

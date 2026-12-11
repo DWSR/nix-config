@@ -124,7 +124,7 @@ Each family task adds its separate case module and coverage row, registers its f
   - _Boundary: Root GH Stack and grep.app registration_
   - _Depends: 1_
 
-- [ ] 2.15 Migrate ast-grep root package contracts
+- [x] 2.15 Migrate ast-grep root package contracts
   - Assert root package identity and module wiring; preserve packaged executable smoke checks in the runtime suite.
   - **Observable completion:** the root Nixtest case verifies the declarative selector without replacing `--help` or binary execution coverage.
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.4, 3.1, 3.2, 3.3, 4.1, 4.2, 4.4, 5.1, 5.2, 5.3, 5.4_

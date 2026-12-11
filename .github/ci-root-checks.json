@@ -386,6 +386,12 @@
       "system": "aarch64-darwin",
       "triggers": ["flake.lock", "flake/**", "checks/integration/root-agentmemory-matrix.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/agentmemory-matrix.nix", "flakes/agentmemory/**", "overlays/default.nix", "tests/agentmemory-opencode/**", "home-manager/**", "configurations/personal/**"]
     },
+    "nixtest-root-ast-grep": {
+      "lane": "root",
+      "owner": "checks/integration/root-ast-grep.nix",
+      "system": "aarch64-darwin",
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-ast-grep.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/ast-grep.nix", "flakes/mcp/**", "tests/ast-grep-mcp/**", "home-manager/**", "configurations/personal/**"]
+    },
     "nixtest-root-litellm-catalog": {
       "lane": "root",
       "owner": "checks/integration/root-litellm-catalog.nix",
