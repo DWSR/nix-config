@@ -22,6 +22,7 @@ in
     ./git.nix
     ./litellm.nix
     ./opencode.nix
+    inputs.rex.homeManagerModules.default
     ./sqlite-backup.nix
   ];
 
@@ -275,6 +276,12 @@ in
       ageKeySecretRef = "op://Private/sops-age-key-mac-builder";
     };
   };
+
+  # Rex installs the `rex` CLI, the xterm-rex terminfo entry, and the ssh
+  # guard (programs.ssh is enabled by the home-base ssh module). The Rex app
+  # runs the server on macOS, so services.rex, which is a systemd user
+  # service, stays off.
+  programs.rex.enable = true;
 
   programs.ssh = {
     settings = {
