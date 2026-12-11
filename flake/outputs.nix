@@ -384,6 +384,11 @@ in
         inherit (inputs) nixtest;
       };
 
+      rootFlySourceIntegration = import ../checks/integration/root-fly-source.nix {
+        inherit pkgs;
+        inherit (inputs) nixtest;
+      };
+
       limaIntegration = import ../checks/integration/lima.nix {
         inherit pkgs;
       };
@@ -2959,6 +2964,22 @@ in
         fly-darwin = pkgs.lib.optionalAttrs (system == "aarch64-darwin") {
           fly-app-generator = flyAppGeneratorCheck;
         };
+        # Focused root Nixtest Fly source-input contract (spec
+        # nixtest-root-contracts, task 2.16). The subjects are the actual
+        # consumer fixture lock, root lock, deploy test source, and
+        # `flake/outputs.nix` composition. The selector is published on the
+        # systems where the legacy `fly-app-generator` check exists; the
+        # loopback, credential, publish, reconcile, and stub deploy runtime
+        # stays in the native Linux lane.
+        fly-source-root-nixtest =
+          pkgs.lib.optionalAttrs (system == "aarch64-darwin" || system == "aarch64-linux")
+            {
+              nixtest-root-fly-source = rootFlySourceIntegration {
+                nixpkgsRev = inputs.nixpkgs.rev;
+                nixpkgsNarHash = inputs.nixpkgs.narHash;
+                src = ../.;
+              };
+            };
       };
     }
   );
