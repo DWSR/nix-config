@@ -1,0 +1,123 @@
+{
+  "owner": "root",
+  "task": "3",
+  "boundary": "Root selector and lazy probe integration",
+  "state": "verified",
+  "systems": {
+    "aarch64-darwin": {
+      "checks": 96,
+      "apps": 22,
+      "rootChecks": [
+        "nixtest-root-agentmemory-matrix",
+        "nixtest-root-ast-grep",
+        "nixtest-root-fabro-darwin",
+        "nixtest-root-fly-source",
+        "nixtest-root-gh-stack",
+        "nixtest-root-git-mcp-signing",
+        "nixtest-root-git-mcp-source",
+        "nixtest-root-grep-app",
+        "nixtest-root-lima",
+        "nixtest-root-linux-builder",
+        "nixtest-root-litellm-catalog",
+        "nixtest-root-litellm-service",
+        "nixtest-root-mac-builder",
+        "nixtest-root-personal-tailscale",
+        "nixtest-root-pi",
+        "nixtest-root-rtk"
+      ],
+      "evaluatorApps": [
+        "nixtest-eval-root-git-mcp-signing",
+        "nixtest-eval-root-linux-builder-pin",
+        "nixtest-eval-root-linux-builder-readme",
+        "nixtest-eval-root-litellm-catalog",
+        "nixtest-eval-root-litellm-service",
+        "nixtest-eval-root-registration"
+      ]
+    },
+    "aarch64-linux": {
+      "checks": 61,
+      "apps": 22,
+      "rootChecks": [
+        "nixtest-root-ast-grep",
+        "nixtest-root-fabro-darwin",
+        "nixtest-root-fly-source",
+        "nixtest-root-grep-app",
+        "nixtest-root-lima",
+        "nixtest-root-linux-builder",
+        "nixtest-root-litellm-catalog",
+        "nixtest-root-litellm-service",
+        "nixtest-root-mac-builder",
+        "nixtest-root-personal-tailscale",
+        "nixtest-root-rtk"
+      ],
+      "evaluatorApps": [
+        "nixtest-eval-root-git-mcp-signing",
+        "nixtest-eval-root-linux-builder-pin",
+        "nixtest-eval-root-linux-builder-readme",
+        "nixtest-eval-root-litellm-catalog",
+        "nixtest-eval-root-litellm-service",
+        "nixtest-eval-root-registration"
+      ]
+    }
+  },
+  "excludedSystems": {
+    "x86_64-darwin": "blocked before selector evaluation by the pre-existing nixpkgs 26.11 dropped-support pin; not built or reported as passed"
+  },
+  "laziness": {
+    "fixture": "tests/nixtest-migration/root/fixtures/poisoned-host.nix",
+    "driver": "tests/nixtest-migration/root/root-conformance.test.py",
+    "evidence": "the registration conformance check lists and forces one family while a poisoned sibling host module and companion remain unevaluated; selecting either poisoned family fails with its sentinel diagnostic",
+    "drvPathVsExecution": "the registration check asserts .drvPath evaluation and the built check output separately; focused family checks write outputs only after the pinned Nixtest runner executes"
+  },
+  "probeSafety": {
+    "companions": [
+      "nixtest-eval-root-git-mcp-signing",
+      "nixtest-eval-root-linux-builder-pin",
+      "nixtest-eval-root-linux-builder-readme",
+      "nixtest-eval-root-litellm-catalog",
+      "nixtest-eval-root-litellm-service",
+      "nixtest-eval-root-registration"
+    ],
+    "controls": "each companion evaluates a valid control at the same real evaluator boundary before its fixed rejection fixtures",
+    "noActivationOrSecrets": "companions evaluate fixed fixtures with normal store access; none activates a host, reads a secret value, updates a lock, or runs a nested build",
+    "excludedCompanions": "none in this task; blocked platforms are recorded rather than passed"
+  },
+  "baselineSelectors": {
+    "aarch64-darwin": [
+      "agentmemory-opencode-matrix",
+      "ast-grep-mcp",
+      "fabro-darwin-builds",
+      "fly-app-generator",
+      "gh-stack-mcp",
+      "git-mcp",
+      "grep-app-mcp",
+      "lima-vm-service",
+      "linux-nix-remote-builder",
+      "litellm-routing",
+      "litellm-service",
+      "mac-nix-remote-builder",
+      "personal-tailscale-service",
+      "rtk-opencode-tests"
+    ],
+    "aarch64-linux": [
+      "ast-grep-mcp",
+      "fabro-darwin-builds",
+      "fly-app-deploy",
+      "fly-app-generator",
+      "grep-app-mcp",
+      "lima-vm-service",
+      "linux-nix-remote-builder",
+      "litellm-routing",
+      "litellm-service",
+      "mac-nix-remote-builder",
+      "personal-tailscale-service",
+      "rtk-opencode-tests"
+    ]
+  },
+  "evidence": {
+    "focused": "all nixtest-root selectors built/executed on aarch64-darwin (per-task evidence); aarch64-linux selector .drvPaths evaluated",
+    "conformance": "checks.aarch64-darwin.nixtest-conformance passes including registration laziness and all companion unit/app tests",
+    "baseline": "checks.aarch64-darwin.flake-layout-baseline PASS (checks=90, apps=21; live Darwin names=96/apps=22)",
+    "inventory": "scripts/ci-plan.py check-inventory passes for aarch64-darwin and aarch64-linux"
+  }
+}
