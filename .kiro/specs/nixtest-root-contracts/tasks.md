@@ -108,7 +108,7 @@ Each family task adds its separate case module and coverage row, registers its f
   - _Boundary: Root Pi host wiring_
   - _Depends: 1_
 
-- [ ] 2.13 Migrate RTK root host declarations
+- [x] 2.13 Migrate RTK root host declarations
   - Assert the actual personal-host RTK wiring and effective Nix configuration.
   - Keep plugin startup/rewrite behavior in the existing application suite.
   - **Observable completion:** the root RTK selector checks host wiring independently of plugin runtime tests.
