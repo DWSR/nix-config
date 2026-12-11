@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "system": "aarch64-darwin",
-  "buildFilter": "^(opencode|agentmemory-opencode|lima-vm-config-validate|fabro-workflows-validate|formatting|pre-commit-check).*",
+  "buildFilter": "^(lima-vm-config-validate|fabro-workflows-validate|formatting|pre-commit-check).*",
   "fullTriggers": [
     "flake.nix",
     "flake.lock",
@@ -49,11 +49,6 @@
       "owner": "checks/repo.nix",
       "system": "aarch64-linux",
       "triggers": ["flake.nix", "flake.lock", "flake/**", "checks/repo.nix", "flakes/packages/**"]
-    },
-    "agentmemory-opencode-matrix": {
-      "lane": "excluded",
-      "owner": "flake/outputs.nix",
-      "reason": "Cold OpenCode builds exceed the flake-check runner budget; the nested evaluator also needs a real daemon."
     },
     "ast-grep-mcp": {
       "lane": "root",
@@ -384,7 +379,7 @@
       "lane": "root",
       "owner": "checks/integration/root-agentmemory-matrix.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flake.lock", "flake/**", "checks/integration/root-agentmemory-matrix.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/agentmemory-matrix.nix", "flakes/agentmemory/**", "overlays/default.nix", "tests/agentmemory-opencode/**", "home-manager/**", "configurations/personal/**"]
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-agentmemory-matrix.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/agentmemory-matrix.nix", "flakes/agentmemory/**", "overlays/default.nix", "home-manager/**", "configurations/personal/**"]
     },
     "nixtest-root-ast-grep": {
       "lane": "root",
@@ -468,13 +463,7 @@
       "lane": "root",
       "owner": "checks/integration/root-pi.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flake.lock", "flake/**", "checks/integration/root-pi.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/pi.nix", "flakes/pi/**", "tests/agentmemory-opencode/**", "home-manager/**", "configurations/personal/**"]
-    },
-    "nixtest-root-rtk": {
-      "lane": "root",
-      "owner": "checks/integration/root-rtk.nix",
-      "system": "aarch64-darwin",
-      "triggers": ["flake.lock", "flake/**", "checks/integration/root-rtk.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/rtk.nix", "flakes/opencode/**", "tests/rtk-opencode/**", "home-manager/**", "configurations/personal/**"]
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-pi.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/pi.nix", "flakes/pi/**", "home-manager/**", "configurations/personal/**"]
     },
     "nixvim-config": {
       "lane": "root",
@@ -506,51 +495,6 @@
       "system": "aarch64-darwin",
       "triggers": ["flake/**", "checks/integration/systemd-credentials/**", "tests/systemd-credentials/**", "configurations/**", "flakes/fabro-vm/**", "home-manager/**"]
     },
-    "opencode-nono-audit-tests": {
-      "lane": "excluded",
-      "owner": "flakes/opencode",
-      "reason": "Cold OpenCode builds exceed the flake-check runner budget."
-    },
-    "opencode-nono-audit-validate-check": {
-      "lane": "excluded",
-      "owner": "flakes/opencode",
-      "reason": "Cold OpenCode builds exceed the flake-check runner budget."
-    },
-    "opencode-nono-disabled-equiv": {
-      "lane": "excluded",
-      "owner": "flake/outputs.nix",
-      "reason": "Cold OpenCode builds exceed the flake-check runner budget."
-    },
-    "opencode-nono-launch-equiv": {
-      "lane": "excluded",
-      "owner": "flake/outputs.nix",
-      "reason": "Cold OpenCode builds exceed the flake-check runner budget."
-    },
-    "opencode-nono-tests": {
-      "lane": "excluded",
-      "owner": "flake/outputs.nix",
-      "reason": "Cold OpenCode builds exceed the flake-check runner budget."
-    },
-    "opencode-nono-validate-check": {
-      "lane": "excluded",
-      "owner": "flakes/opencode",
-      "reason": "Cold OpenCode builds exceed the flake-check runner budget."
-    },
-    "opencode-turn-timestamps-hosts": {
-      "lane": "excluded",
-      "owner": "flake/outputs.nix",
-      "reason": "Cold OpenCode builds exceed the flake-check runner budget; the host report is part of the cold set."
-    },
-    "opencode-turn-timestamps-package": {
-      "lane": "excluded",
-      "owner": "flakes/opencode",
-      "reason": "Cold OpenCode builds exceed the flake-check runner budget."
-    },
-    "opencode-turn-timestamps-tests": {
-      "lane": "excluded",
-      "owner": "flakes/opencode",
-      "reason": "Cold OpenCode builds exceed the flake-check runner budget."
-    },
     "personal-tailscale-service": {
       "lane": "root",
       "owner": "flake/outputs.nix",
@@ -561,18 +505,6 @@
       "lane": "excluded",
       "owner": "checks/repo.nix",
       "reason": "The prek lane runs the canonical pre-commit hooks; flake-check must not duplicate them."
-    },
-    "rtk-opencode-tests": {
-      "lane": "root",
-      "owner": "flake/outputs.nix",
-      "system": "aarch64-darwin",
-      "triggers": ["flakes/opencode/**", "tests/rtk-opencode/**", "home-manager/**"]
-    },
-    "rtk-opencode-validate-check": {
-      "lane": "root",
-      "owner": "flakes/opencode",
-      "system": "aarch64-darwin",
-      "triggers": ["flakes/opencode/**"]
     },
     "sops-single-file-per-config": {
       "lane": "root",
@@ -597,12 +529,6 @@
       "owner": "checks/integration/sqlite-backup-verify.nix",
       "system": "aarch64-darwin",
       "triggers": ["flakes/sqlite-backup/**", "flakes/mcp/**", "checks/integration/sqlite-backup-verify.nix", "configurations/common-darwin/sqlite-backup-verify.nix"]
-    },
-    "subagent-context-budget-tests": {
-      "lane": "root",
-      "owner": "flakes/opencode",
-      "system": "aarch64-darwin",
-      "triggers": ["flakes/opencode/**"]
     }
   }
 }

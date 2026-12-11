@@ -82,7 +82,7 @@ in
   };
 
   systemd.services.tailscale-serve = {
-    description = "Advertise the fabro, litellm, opencode, iii, and iii-console Tailscale Services";
+    description = "Advertise the fabro, litellm, iii, and iii-console Tailscale Services";
     after = [
       "tailscaled.service"
       "tailscaled-autoconnect.service"
@@ -93,11 +93,10 @@ in
       Type = "oneshot";
       Restart = "on-failure";
       RestartSec = 5;
-      # Tailnet-facing ports: all five admin-console resource definitions
+      # Tailnet-facing ports: all four admin-console resource definitions
       # use tcp:443, so the services are reachable at
       # https://fabro.tuxedo-musical.ts.net/,
       # https://litellm.tuxedo-musical.ts.net/,
-      # https://opencode.tuxedo-musical.ts.net/,
       # https://iii.tuxedo-musical.ts.net/, and
       # https://iii-console.tuxedo-musical.ts.net/ (no port suffix; TLS is
       # terminated by tailscaled under each service name). Tailnet clients
@@ -105,7 +104,6 @@ in
       # and the console at https://iii-console.tuxedo-musical.ts.net/.
       # The loopback targets are the listeners from flakes/fabro-vm/fabro.nix
       # (127.0.0.1:32276, API + web UI), litellm.nix (127.0.0.1:4000),
-      # opencode.nix (127.0.0.1:4096),
       # flakes/fabro-vm/iii.nix (the loopback-only engine), and
       # flakes/fabro-vm/iii-software-factory.nix (the loopback-only ADE
       # console). The `svc:iii`
@@ -116,7 +114,6 @@ in
       ExecStart = [
         "${lib.getExe cfg.package} serve --service=svc:fabro --https=443 http://127.0.0.1:32276"
         "${lib.getExe cfg.package} serve --service=svc:litellm --https=443 http://127.0.0.1:4000"
-        "${lib.getExe cfg.package} serve --service=svc:opencode --https=443 http://127.0.0.1:4096"
         "${lib.getExe cfg.package} serve --service=svc:iii --https=443 http://127.0.0.1:49134"
         "${lib.getExe cfg.package} serve --service=svc:iii-console --https=443 http://127.0.0.1:3113"
       ];

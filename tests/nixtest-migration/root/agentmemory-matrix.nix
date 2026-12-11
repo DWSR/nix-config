@@ -8,8 +8,8 @@
 # `pkgs.iii-engine`), and the declarative root flake/overlay sources. The
 # cases never build or read package contents, never start the daemon or any
 # importer, never activate the host, and never read a secret value. Package
-# contents, activation, importer, and OpenCode runtime failures stay in the
-# legacy `agentmemory-opencode-matrix` runtime suite.
+# contents, activation, and importer behavior are covered by the area's own
+# fixtures.
 {
   lib,
   personal,
@@ -29,13 +29,10 @@ let
     hasInfix
     hasPrefix
     mapAttrs
-    optional
     toLower
     ;
 
   search = pattern: text: builtins.length (builtins.split pattern text) > 1;
-
-  word = pattern: "(^|[^[:alnum:]_])${pattern}([^[:alnum:]_]|$)";
 
   discard = value: builtins.unsafeDiscardStringContext value;
 
@@ -46,19 +43,11 @@ let
   settingsPath = "${agentMemory.runtimeDir}/.env";
   settingsPresent = builtins.hasAttr settingsPath host.home.file;
   settingsText = if settingsPresent then discard host.home.file.${settingsPath}.text else "";
-  context = discard host.programs.opencode.context;
-  lowerContext = toLower context;
   mcpText = discard host.xdg.configFile."mcpproxy/mcp_config.json".text;
   lowerMcpText = toLower mcpText;
   mcp = builtins.fromJSON mcpText;
   mcpServerNames = map (server: server.name) mcp.mcpServers;
   agentMemoryServers = filter (server: server.name == "agentmemory") mcp.mcpServers;
-  opencodeMcpNames = attrNames (host.programs.opencode.settings.mcp or { });
-  configFiles = attrNames host.xdg.configFile;
-  memoryPluginFiles = filter (
-    file: builtins.match "opencode/plugins/agentmemory-.*" file != null
-  ) configFiles;
-  wrapperText = concatStringsSep "\n" (map discard host.home.opencode.wrapperCommands);
   homeTexts = map (value: if value ? text && value.text != null then discard value.text else "") (
     builtins.attrValues (
       lib.filterAttrs (name: _: builtins.match ".*agentmemory.*" name != null) host.home.file
@@ -66,12 +55,7 @@ let
   );
   hostPackageNames = map packageNameOf host.home.packages;
   agentMemoryPackageNames = filter (
-    name:
-    hasPrefix "agentmemory" name
-    || builtins.elem name [
-      "restart-agentmemory"
-      "opencode-cache-validate"
-    ]
+    name: hasPrefix "agentmemory" name || name == "restart-agentmemory"
   ) hostPackageNames;
   obsidianPackageNames = filter (name: hasInfix "mcp-obsidian" name) hostPackageNames;
   retiredPipelinePackageNames = filter (
@@ -82,39 +66,6 @@ let
     ]
   ) hostPackageNames;
   agentMemoryJob = host.launchd.agents.agentmemory or null;
-  nonoProfiles = mapAttrs (_: value: builtins.fromJSON (discard value.text)) (
-    lib.filterAttrs (name: _: builtins.match "nono/profiles/.*\\.json" name != null) host.xdg.configFile
-  );
-  nonoSummary = mapAttrs (_: profile: {
-    openPortIncludesMcpProxy = builtins.elem 8080 profile.network.open_port;
-    openPortIncludesAgentMemory = builtins.elem 3111 profile.network.open_port;
-    allowsAgentMemorySecret = builtins.elem "AGENTMEMORY_SECRET" profile.environment.allow_vars;
-    hasRetiredCavememData = search "CAVEMEM_DATA_DIR|local/share/cavemem" (builtins.toJSON profile);
-  }) nonoProfiles;
-  expectedNonoSummary = mapAttrs (_: _: {
-    openPortIncludesMcpProxy = true;
-    openPortIncludesAgentMemory = true;
-    allowsAgentMemorySecret = true;
-    hasRetiredCavememData = false;
-  }) nonoProfiles;
-  allProfilesAllowAgentMemorySecret = builtins.all (
-    profile: builtins.elem "AGENTMEMORY_SECRET" profile.environment.allow_vars
-  ) (builtins.attrValues nonoProfiles);
-  allProfilesOmitCavemem = builtins.all (
-    profile: !(search "CAVEMEM_DATA_DIR|local/share/cavemem" (builtins.toJSON profile))
-  ) (builtins.attrValues nonoProfiles);
-
-  promptViolations =
-    optional (search (word "obsidian") lowerContext) "obsidian"
-    ++ optional (search (word "vault") lowerContext) "vault"
-    ++ optional (search (word "mocs?") lowerContext) "mocs"
-    ++ optional (search "memories/" lowerContext) "memories/"
-    ++ optional (search "write-note" lowerContext) "write-note"
-    ++ optional (search "read-note" lowerContext) "read-note"
-    ++ optional (search "list-notes" lowerContext) "list-notes"
-    ++ optional (search "search-by-tags" lowerContext) "search-by-tags"
-    ++ optional (search "search-vault" lowerContext) "search-vault";
-
   mcpViolations = filter (needle: search needle lowerMcpText) [
     "obsidianvaultpath"
     "mcp-obsidian"
@@ -216,9 +167,7 @@ let
   allGeneratedText = concatStringsSep "\n" (
     [
       settingsText
-      context
       mcpText
-      wrapperText
       (if launchdSummary == null then "" else builtins.toJSON launchdSummary.EnvironmentVariables)
     ]
     ++ homeTexts
@@ -233,35 +182,13 @@ let
   disabledAgentMemoryCount = builtins.length (
     filter (server: server.name == "agentmemory") disabledMcp.mcpServers
   );
-  disabledOpencodeNames = attrNames (disabled.programs.opencode.settings.mcp or { });
   disabledLaunchdAgentNames = filter (name: hasPrefix "agentmemory" name) (
     attrNames disabled.launchd.agents
   );
-  disabledMemoryPluginFiles = filter (
-    file: builtins.match "opencode/plugins/agentmemory-.*" file != null
-  ) (attrNames disabled.xdg.configFile);
   disabledPackageNames = map packageNameOf disabled.home.packages;
   disabledAgentMemoryPackageNames = filter (
-    name:
-    hasPrefix "agentmemory" name
-    || builtins.elem name [
-      "restart-agentmemory"
-      "opencode-cache-validate"
-    ]
+    name: hasPrefix "agentmemory" name || name == "restart-agentmemory"
   ) disabledPackageNames;
-  disabledNonoProfiles = mapAttrs (_: value: builtins.fromJSON (discard value.text)) (
-    lib.filterAttrs (
-      name: _: builtins.match "nono/profiles/.*\\.json" name != null
-    ) disabled.xdg.configFile
-  );
-  disabledNonoOpenPorts = mapAttrs (_: profile: profile.network.open_port) disabledNonoProfiles;
-  disabledNonoAllowsAgentMemorySecret = mapAttrs (
-    _: profile: builtins.elem "AGENTMEMORY_SECRET" profile.environment.allow_vars
-  ) disabledNonoProfiles;
-  disabledNonoHasRetiredCavemem = mapAttrs (
-    _: profile: search "CAVEMEM_DATA_DIR|local/share/cavemem" (builtins.toJSON profile)
-  ) disabledNonoProfiles;
-  disabledWrapperText = concatStringsSep "\n" (map discard disabled.home.opencode.wrapperCommands);
   disabledHomeTexts =
     map (value: if value ? text && value.text != null then discard value.text else "")
       (
@@ -269,14 +196,7 @@ let
           lib.filterAttrs (name: _: builtins.match ".*agentmemory.*" name != null) disabled.home.file
         )
       );
-  disabledGeneratedText = concatStringsSep "\n" (
-    [
-      disabledMcpText
-      (discard disabled.programs.opencode.context)
-      disabledWrapperText
-    ]
-    ++ disabledHomeTexts
-  );
+  disabledGeneratedText = concatStringsSep "\n" ( [ disabledMcpText ] ++ disabledHomeTexts );
 
   flakeSource = builtins.readFile (src + "/flake.nix");
   compositionSource = builtins.readFile (src + "/flake/outputs.nix");
@@ -331,7 +251,7 @@ in
 {
   suites."root/agentmemory-matrix".tests = [
     {
-      name = "personal host cuts OpenCode over to AgentMemory runtime wiring";
+      name = "personal host wires the AgentMemory runtime";
       type = "unit";
       expected = {
         enable = true;
@@ -349,18 +269,14 @@ in
         settings = expectedSettings;
         urls = expectedUrls;
         secretReference = "op://Private/AgentMemory/Bearer";
-        capturePlugins = [ "opencode/plugins/agentmemory-capture.ts" ];
         agentMemoryPackageNames = [
           "agentmemory"
           "agentmemory-status"
           "restart-agentmemory"
           "agentmemory-reap-sessions"
           "agentmemory-import-obsidian"
-          "opencode-cache-validate"
         ];
         hasObsidianImporter = true;
-        wrapperHasObsidianImporter = false;
-        wrapperHasAgentMemoryPreflight = true;
         hasNoBearerLiteral = true;
         settingsHasNoSecretAssignment = true;
       };
@@ -380,11 +296,8 @@ in
         settings = settingsText;
         urls = urlsOf settingsText;
         secretReference = host.home.mcp.keychainSecrets."agentmemory-bearer";
-        capturePlugins = memoryPluginFiles;
         inherit agentMemoryPackageNames;
         hasObsidianImporter = builtins.elem "agentmemory-import-obsidian" hostPackageNames;
-        wrapperHasObsidianImporter = search "agentmemory-import-obsidian" wrapperText;
-        wrapperHasAgentMemoryPreflight = search "AgentMemory daemon preflight failed" wrapperText;
         hasNoBearerLiteral = noBearerLiteral allGeneratedText;
         settingsHasNoSecretAssignment = !(hasInfix ("AGENTMEMORY_SECRET" + "=") settingsText);
       };
@@ -397,28 +310,12 @@ in
         "personal host registers the AgentMemory MCP server exactly once" =
           builtins.length agentMemoryServers == 1;
         "personal mcpproxy config includes AgentMemory" = builtins.elem "agentmemory" mcpServerNames;
-        "personal host keeps mcpproxy as the only OpenCode MCP entry" = opencodeMcpNames == [ "mcpproxy" ];
         "personal host omits the Obsidian MCP server" = !(builtins.elem "obsidian" mcpServerNames);
         "personal host omits the Obsidian vault-path option" =
           !(builtins.hasAttr "obsidianVaultPath" host.home.mcp);
         "personal host omits Obsidian MCP packages" = obsidianPackageNames == [ ];
         "personal host omits retired pipeline packages" = retiredPipelinePackageNames == [ ];
         "personal mcpproxy config omits Obsidian and retired pipeline references" = mcpViolations == [ ];
-        "personal nono profiles expose only the expected loopback contract" =
-          nonoSummary == expectedNonoSummary;
-        "personal nono profiles carry the AgentMemory secret reference" = allProfilesAllowAgentMemorySecret;
-        "personal nono profiles omit the retired cavemem data directory" = allProfilesOmitCavemem;
-        "personal AgentMemory prompt is the stock policy" =
-          search "stock agentmemory" lowerContext
-          && search "memory_recall" lowerContext
-          && search "memory_save" lowerContext
-          && search "memory_lesson_save" lowerContext;
-        "personal AgentMemory prompt omits Obsidian and vault pipeline language" = promptViolations == [ ];
-        "personal host omits vault curator and synthesizer agents" =
-          !(builtins.hasAttr "vault-curator" host.programs.opencode.agents)
-          && !(builtins.hasAttr "vault-synthesizer" host.programs.opencode.agents);
-        "personal host keeps the native compact command" =
-          builtins.hasAttr "compact" host.programs.opencode.commands;
         "personal generated AgentMemory content contains no bearer literal" =
           noBearerLiteral allGeneratedText;
         "personal settings contain no AgentMemory secret assignment" =
@@ -426,19 +323,10 @@ in
         "disabled AgentMemory variant is disabled" = disabledAgentMemory.enable == false;
         "disabled variant registers no AgentMemory launchd service" = disabledLaunchdAgentNames == [ ];
         "disabled variant writes no AgentMemory settings file" = !disabledSettingsPresent;
-        "disabled variant installs no AgentMemory capture plugin" = disabledMemoryPluginFiles == [ ];
         "disabled variant installs no AgentMemory packages" = disabledAgentMemoryPackageNames == [ ];
         "disabled variant registers no AgentMemory MCP server" = disabledAgentMemoryCount == 0;
-        "disabled variant keeps mcpproxy as the only OpenCode MCP entry" =
-          disabledOpencodeNames == [ "mcpproxy" ];
         "disabled variant mcpproxy config contains no AgentMemory reference" =
           !(search "agentmemory" lowerDisabledMcpText);
-        "disabled variant nono profiles open only the mcpproxy port" =
-          disabledNonoOpenPorts == mapAttrs (_: _: [ 8080 ]) disabledNonoProfiles;
-        "disabled variant nono profiles omit the AgentMemory secret" =
-          disabledNonoAllowsAgentMemorySecret == mapAttrs (_: _: false) disabledNonoProfiles;
-        "disabled variant nono profiles omit the retired cavemem data directory" =
-          disabledNonoHasRetiredCavemem == mapAttrs (_: _: false) disabledNonoProfiles;
         "disabled variant generated content contains no bearer literal" =
           noBearerLiteral disabledGeneratedText;
       };
@@ -453,8 +341,6 @@ in
         iiiVersion = "0.11.5";
         iiiRevision = "iii/v0.11.5";
         patches = [
-          "opencode-capture.patch"
-          "opencode-cache-stability.patch"
           "bm25-index-cap.patch"
           "disable-otel.patch"
         ];

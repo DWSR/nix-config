@@ -53,7 +53,6 @@ test('the runtime overlay keeps the patched source, npm tree, and passthru metad
   assert.equal(packages.iiiVersion, '0.11.5');
   assert.equal(packages.iiiRevision, 'iii/v0.11.5');
   assert.deepEqual(packages.patches, [
-    'opencode-capture.patch', 'opencode-cache-stability.patch',
     'bm25-index-cap.patch', 'disable-otel.patch',
   ]);
   assert.match(packages.npmDepsName, /agentmemory-agentmemory-0\.9\.29/);

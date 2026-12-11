@@ -461,51 +461,6 @@ jobs:
               "sandbox-rules-fixture"
             ]
           },
-          "opencode": {
-            "aarch64-darwin": [
-              "nixtest-nono-module",
-              "nixtest-rtk-module",
-              "nixtest-subagent-context-budget-module",
-              "opencode-cost-diagnosis-tests",
-              "opencode-nono-audit-tests",
-              "opencode-nono-audit-validate-check",
-              "opencode-nono-fixture",
-              "opencode-nono-validate-check",
-              "opencode-turn-timestamps-package",
-              "opencode-turn-timestamps-tests",
-              "opencode-web-fixture",
-              "rtk-opencode-fixture",
-              "rtk-opencode-validate-check",
-              "session-compaction-tests",
-              "subagent-context-budget-tests"
-            ],
-            "x86_64-darwin": [
-              "nixtest-rtk-module",
-              "nixtest-subagent-context-budget-module",
-              "opencode-cost-diagnosis-tests",
-              "opencode-nono-audit-tests",
-              "opencode-nono-audit-validate-check",
-              "opencode-turn-timestamps-tests",
-              "opencode-web-fixture",
-              "rtk-opencode-fixture",
-              "rtk-opencode-validate-check",
-              "session-compaction-tests",
-              "subagent-context-budget-tests"
-            ],
-            "aarch64-linux": [
-              "nixtest-rtk-module",
-              "nixtest-subagent-context-budget-module",
-              "opencode-cost-diagnosis-tests",
-              "opencode-nono-audit-validate-check",
-              "opencode-turn-timestamps-package",
-              "opencode-turn-timestamps-tests",
-              "opencode-web-fixture",
-              "rtk-opencode-fixture",
-              "rtk-opencode-validate-check",
-              "session-compaction-tests",
-              "subagent-context-budget-tests"
-            ]
-          },
           "agentmemory": {
             "aarch64-darwin": [
               "agentmemory-importer-fixture",
@@ -725,7 +680,7 @@ jobs:
           }
         }
       AREA_DAG: |
-        {"agentmemory": ["packages"], "audiomxd-governor": [], "builders": ["packages"], "fabro": ["packages"], "fabro-vm": ["packages"], "fly": [], "home-base": ["packages"], "litellm": ["packages"], "macos-desktop": [], "mcp": ["packages"], "nixvim": ["packages"], "opencode": ["packages"], "packages": [], "pi": ["packages", "sdd"], "rex": [], "sdd": ["packages"], "sqlite-backup": ["packages"]}
+        {"agentmemory": ["packages"], "audiomxd-governor": [], "builders": ["packages"], "fabro": ["packages"], "fabro-vm": ["packages"], "fly": [], "home-base": ["packages"], "litellm": ["packages"], "macos-desktop": [], "mcp": ["packages"], "nixvim": ["packages"], "packages": [], "pi": ["packages", "sdd"], "rex": [], "sdd": ["packages"], "sqlite-backup": ["packages"]}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1

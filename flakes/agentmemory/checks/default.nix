@@ -59,10 +59,9 @@ let
   );
 
   fixturePackage = pkgs.runCommand "agentmemory-fixture" { } ''
-    mkdir -p "$out/bin" "$out/lib/node_modules/@agentmemory/agentmemory/plugin/opencode"
+    mkdir -p "$out/bin"
     printf '#!/bin/sh\nexit 0\n' > "$out/bin/agentmemory"
     chmod +x "$out/bin/agentmemory"
-    printf 'export const AgentmemoryCapturePlugin = {};\n' > "$out/lib/node_modules/@agentmemory/agentmemory/plugin/opencode/agentmemory-capture.ts"
   '';
 
   mkFixture =
@@ -97,7 +96,6 @@ let
     let
       cfg = config.programs.agentmemory;
       settingsPath = "${cfg.runtimeDir}/.env";
-      pluginPath = "opencode/plugins/agentmemory-capture.ts";
       agent = config.launchd.agents.agentmemory or null;
       reaper = config.launchd.agents.agentmemory-session-reaper or null;
     in
@@ -114,9 +112,6 @@ let
         workingDirectory = toString a.config.WorkingDirectory;
         environment = a.config.EnvironmentVariables;
       }) agent;
-      pluginSource = lib.mapNullable (file: toString file.source) (
-        config.xdg.configFile.${pluginPath} or null
-      );
       reaperLabel = lib.mapNullable (r: r.config.Label) reaper;
       reaperProgramArguments = lib.mapNullable (r: map toString r.config.ProgramArguments) reaper;
     };

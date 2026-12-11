@@ -45,7 +45,6 @@ function hostRenderExpr() {
           ghStackServer = if ghStackServers == [ ] then { } else builtins.head ghStackServers;
           githubServers = builtins.filter (server: server.name == "github") rendered.mcpServers;
           githubServer = if githubServers == [ ] then { } else builtins.head githubServers;
-          opencodeMcp = config.programs.opencode.settings.mcp or { };
           ghStackRelated = name: builtins.match ".*gh[-_]stack.*" name != null;
           installedGhStackPackages = builtins.filter
             (name: builtins.match ".*gh-stack-mcp.*" name != null)
@@ -104,8 +103,6 @@ function hostRenderExpr() {
             enabled = githubServer.enabled or false;
             hasGithubTokenEnv = (githubServer ? env) && (githubServer.env ? GITHUB_PERSONAL_ACCESS_TOKEN);
           };
-          opencodeMcpNames = builtins.attrNames opencodeMcp;
-          opencodeMcpproxy = opencodeMcp.mcpproxy or { };
         };
     in
     {
@@ -194,14 +191,6 @@ function assertGhStackHost(host, hostKey) {
     enabled: true,
     hasGithubTokenEnv: true,
   }, `${hostKey} preserves the GitHub MCP Stack tool server`);
-
-  assert.deepEqual(host.opencodeMcpNames, ['mcpproxy'], `${hostKey} keeps mcpproxy as the sole OpenCode MCP entry`);
-  assert.deepEqual(host.opencodeMcpproxy, {
-    enabled: true,
-    timeout: 930000,
-    type: 'remote',
-    url: 'http://127.0.0.1:8080/mcp',
-  }, `${hostKey} preserves the OpenCode proxy endpoint and timeout`);
 }
 
 test('personal host renders one packaged gh-stack-mcp stdio upstream through mcpproxy', () => {

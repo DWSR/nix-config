@@ -93,14 +93,11 @@ function hostRenderExpr() {
           rendered = builtins.fromJSON (builtins.unsafeDiscardStringContext config.xdg.configFile."mcpproxy/mcp_config.json".text);
           servers = builtins.listToAttrs (map (server: { name = server.name; value = server; }) rendered.mcpServers);
           serverNames = builtins.attrNames servers;
-          opencodeMcp = config.programs.opencode.settings.mcp or { };
         in
         {
           routingMode = rendered.routing_mode;
           serverNames = serverNames;
           grepApp = servers.grep-app;
-          opencodeMcpNames = builtins.attrNames opencodeMcp;
-          opencodeMcpproxy = opencodeMcp.mcpproxy or { };
         };
     in
     {
@@ -160,18 +157,4 @@ test('personal host renders grep-app upstream through mcpproxy and preserves exi
 
   assert.equal(rendered.personal.routingMode, 'retrieve_tools');
   assertGrepAppServer(rendered.personal.grepApp, 'personal');
-});
-
-test('opencode MCP config keeps only the mcpproxy wrapper entry', () => {
-  const rendered = nixEvalJson(hostRenderExpr());
-
-  for (const [hostKey, host] of Object.entries(rendered)) {
-    assert.deepEqual(host.opencodeMcpNames, ['mcpproxy'], `${hostKey} has no direct grep-app opencode MCP entry`);
-    assert.deepEqual(host.opencodeMcpproxy, {
-      enabled: true,
-      type: 'remote',
-      url: 'http://127.0.0.1:8080/mcp',
-      timeout: 930000,
-    });
-  }
 });

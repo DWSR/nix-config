@@ -70,8 +70,6 @@ in
     # credential in any sandbox environment. The guest owns its identity and
     # the firewall binding below.
     areaFabroVm.nixosModules.fabro-api-bridge
-    # The OpenCode v1 web console (DynamicUser service; svc:opencode).
-    ./opencode.nix
     # The loopback-only iii engine: the `fabro.iii` configuration
     # rendered to a store path plus `iii.service` (DynamicUser, state in
     # /var/lib/iii) that executes the `iii` package installed below.
@@ -85,8 +83,8 @@ in
     # LiteLLM proxy, with its state in /var/lib/iii-software-factory.
     areaFabroVm.nixosModules.iii-software-factory
     # Tailnet registration (OAuth credential auth key) and advertisement
-    # of the fabro, litellm, opencode, iii, and iii-console services
-    # (svc:fabro / svc:litellm / svc:opencode / svc:iii / svc:iii-console).
+    # of the fabro, litellm, iii, and iii-console services
+    # (svc:fabro / svc:litellm / svc:iii / svc:iii-console).
     ./tailscale.nix
   ];
 
@@ -163,13 +161,6 @@ in
       # same 1Password item as build-client-key (not a separate item).
       "linux-builder-client-key" =
         "op://Infrastructure/Fabro nix remote builder key/private key?ssh-format=openssh";
-      # The OpenCode v1 server's secrets (opencode.nix): a dedicated
-      # GitHub PAT, its basic-auth server password, and the SSH
-      # commit-signing key (a 1Password SSH Key item — multi-line value;
-      # fabro-sync-from-1password emits it as a YAML double-quoted scalar).
-      "opencode-github-token" = "op://Private/GitHub/Tokens/OpenCode";
-      "opencode-server-password" = "op://Private/OpenCode/Server Password";
-      "opencode-signing-key" = "op://Private/OpenCode Signing Key/private key";
     };
 
     # nixpkgs' rsync bump to 3.5.0 broke the kernel build's post-install
@@ -283,30 +274,11 @@ in
         # LITELLM_API_KEY was already back post-delete), so each FRESH
         # VM needs that one `secret set` run again after the switch.
         github-token = { };
-
-        # OpenCode server secrets (opencode.nix). The dedicated GitHub PAT
-        # for the opencode service (source:
-        # op://Private/GitHub/Tokens/OpenCode): exported as both
-        # GITHUB_TOKEN and GH_TOKEN by the opencode-env template below;
-        # git pushes authenticate through `gh auth git-credential`.
-        opencode-github-token = { };
-        # The opencode server's basic-auth password (source:
-        # op://Private/OpenCode/Server Password); the username defaults to
-        # `opencode`. The tailnet ACL gates reachability; this gates the
-        # app itself.
-        opencode-server-password = { };
-        # The git SSH commit-signing key (source:
-        # op://Private/OpenCode Signing Key — a 1Password SSH Key item,
-        # so the value is multi-line; fabro-sync-from-1password emits it
-        # as a YAML double-quoted scalar). Handed to the service as a
-        # systemd credential (opencode.nix: LoadCredential), never via
-        # the environment.
-        opencode-signing-key = { };
       };
 
       # systemd EnvironmentFiles the services consume
-      # (flakes/fabro-vm/fabro.nix, flakes/litellm/litellm.nix, and
-      # opencode.nix reference config.sops.templates.<name>.path):
+      # (flakes/fabro-vm/fabro.nix and flakes/litellm/litellm.nix reference
+      # config.sops.templates.<name>.path):
       #   * fabro-env — the dev-token auth pair fabro REQUIRES (dev-token
       #     start refuses to run without SESSION_SECRET + FABRO_DEV_TOKEN),
       #     plus GITHUB_TOKEN (the GitHub PAT: the token-strategy
@@ -314,14 +286,10 @@ in
       #     github-token sops.secrets comment above — and this export
       #     is the rendered source to seed the vault from).
       #   * litellm-env — LITELLM_MASTER_KEY, which litellm honours as the
-      #     proxy master key, and OPENCODE_API_KEY, which the opencode-*
-      #     deployments resolve via `os.environ/OPENCODE_API_KEY` (the
-      #     same env-var shape the mac launchd wrapper exported; no secret
-      #     lands in the config in the store).
-      #   * opencode-env — the opencode server's token env (the same PAT
-      #     as both GITHUB_TOKEN and GH_TOKEN), the litellm master key for
-      #     the provider's `{env:LITELLM_MASTER_KEY}` api key, and the
-      #     server's basic-auth password.
+      #     proxy master key, and OPENCODE_API_KEY, which the opencode.ai
+      #     zen provider entries resolve via `os.environ/OPENCODE_API_KEY`
+      #     (the same env-var shape the mac launchd wrapper exported; no
+      #     secret lands in the config in the store).
       #   * iii-software-factory-env — OPENAI_API_KEY, the credential
       #     fallback read in llm-router's process and judge-openai's proxy
       #     authentication, carrying the LiteLLM master key so both workers
@@ -348,16 +316,6 @@ in
           content = ''
             LITELLM_MASTER_KEY=${config.sops.placeholder.litellm-master-key}
             OPENCODE_API_KEY=${config.sops.placeholder.opencode-api-key}
-          '';
-        };
-
-        "opencode-env" = {
-          restartUnits = [ "opencode.service" ];
-          content = ''
-            GITHUB_TOKEN=${config.sops.placeholder."opencode-github-token"}
-            GH_TOKEN=${config.sops.placeholder."opencode-github-token"}
-            LITELLM_MASTER_KEY=${config.sops.placeholder.litellm-master-key}
-            OPENCODE_SERVER_PASSWORD=${config.sops.placeholder."opencode-server-password"}
           '';
         };
 

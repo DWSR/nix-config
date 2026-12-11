@@ -33,13 +33,6 @@
     inputs.area-builders.homeManagerModules.lima-vm
     inputs.area-builders.homeManagerModules.lima-linux-builder
     inputs.area-litellm.homeManagerModules.litellm
-    inputs.area-opencode.homeManagerModules.opencode-cost-diagnosis
-    inputs.area-opencode.homeManagerModules.opencode-nono
-    inputs.area-opencode.homeManagerModules.opencode-nono-audit
-    inputs.area-opencode.homeManagerModules.opencode-rtk
-    inputs.area-opencode.homeManagerModules.opencode
-    inputs.area-opencode.homeManagerModules.session-compaction
-    inputs.area-opencode.homeManagerModules.subagent-context-budget
     inputs.area-pi.homeManagerModules.pi
     inputs.area-sqlite-backup.homeManagerModules.sqlite-backup
     inputs.area-home-base.homeManagerModules.ssh
@@ -83,7 +76,6 @@
     "${inputs.home-manager}/modules/programs/neovim"
     "${inputs.home-manager}/modules/programs/nix-index.nix"
     "${inputs.home-manager}/modules/programs/nix-your-shell.nix"
-    "${inputs.home-manager}/modules/programs/opencode.nix"
     "${inputs.home-manager}/modules/programs/pandoc.nix"
     "${inputs.home-manager}/modules/programs/patdiff.nix"
     "${inputs.home-manager}/modules/programs/pay-respects.nix"
@@ -197,12 +189,6 @@
     ];
   };
 
-  home.opencode = {
-    agentsCcSdd = inputs.area-sdd.lib.paths.agentsCcSdd;
-    kiroSpecOrchestrator = inputs.area-sdd.lib.paths.kiroSpecOrchestrator;
-    fabroWorkflowSkill = inputs.area-fabro.lib.paths.fabroWorkflowSkill;
-  };
-
   programs.cc-sdd.enable = true;
   programs.git-clone-isolation.enable = true;
 
@@ -250,12 +236,6 @@
   programs.jq.enable = true;
   programs.jqp.enable = true;
   programs.k9s.enable = true;
-  programs.opencode-cost-diagnosis.enable = true;
-  programs.opencode-nono.enable = true;
-  programs.opencode-nono-audit.enable = true;
-  programs.opencode-rtk.enable = true;
-  programs.subagent-context-budget.enable = true;
-  programs.session-compaction.enable = true;
   programs.nix-index.enable = true;
   programs.nix-index-database.comma.enable = true;
   programs.nix-your-shell.enable = true;
@@ -265,7 +245,4 @@
   programs.ripgrep.enable = true;
   programs.tealdeer.enable = true;
   programs.zoxide.enable = true;
-
-  xdg.configFile."opencode/plugins/zellij-attention.ts".source =
-    ./opencode-plugins/zellij-attention.ts;
 }

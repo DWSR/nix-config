@@ -111,10 +111,6 @@ let
     hasGithubTokenEnv = (githubServer ? env) && (githubServer.env ? GITHUB_PERSONAL_ACCESS_TOKEN);
   };
 
-  opencodeMcp = host.programs.opencode.settings.mcp or { };
-  opencodeMcpNames = builtins.attrNames opencodeMcp;
-  opencodeMcpproxy = opencodeMcp.mcpproxy or { };
-
   composition = builtins.readFile (src + "/flake/outputs.nix");
   compositionBlock = beforeFirst "\n    in\n" (suffixAfterFirst "ghStackMcpChecks =" composition);
 in
@@ -181,16 +177,6 @@ in
             ]
           && github.enabled
           && github.hasGithubTokenEnv;
-
-        "OpenCode keeps mcpproxy as the sole MCP entry with the loopback endpoint and timeout" =
-          opencodeMcpNames == [ "mcpproxy" ]
-          &&
-            opencodeMcpproxy == {
-              enabled = true;
-              timeout = 930000;
-              type = "remote";
-              url = "http://127.0.0.1:8080/mcp";
-            };
       };
     }
     {

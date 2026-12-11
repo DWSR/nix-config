@@ -4,7 +4,7 @@
 # assertion order; `flake.nix` keeps the `fabro-vm-guest-eval` selector, asserts
 # the aggregate, and writes the guest facts report. The families live in
 # lima.nix, boot.nix, persistence.nix, maintenance.nix, service.nix,
-# postgres.nix, litellm.nix, iii.nix, network.nix, projects.nix, opencode.nix,
+# postgres.nix, litellm.nix, iii.nix, network.nix, projects.nix,
 # and sandbox.nix.
 { pkgs }:
 let
@@ -19,7 +19,6 @@ let
   mkIiiAssertions = import ./iii.nix { inherit pkgs; };
   mkNetworkAssertions = import ./network.nix { inherit pkgs; };
   mkProjectAssertions = import ./projects.nix { inherit pkgs; };
-  mkOpencodeAssertions = import ./opencode.nix { inherit pkgs; };
   mkSandboxAssertions = import ./sandbox.nix { inherit pkgs; };
   inherit (litellm) mkLitellmEnvironmentAssertions mkLitellmAssertions;
   inherit (persistence) mkStateShareAssertions mkStateMountAssertions;
@@ -34,7 +33,6 @@ in
     mkIiiAssertions
     mkNetworkAssertions
     mkProjectAssertions
-    mkOpencodeAssertions
     mkSandboxAssertions
     mkLitellmEnvironmentAssertions
     mkLitellmAssertions
@@ -89,6 +87,5 @@ in
     ++ mkIiiAssertions { inherit guest; }
     ++ mkNetworkAssertions { inherit guest; }
     ++ mkProjectAssertions { inherit guest guestPkgs; }
-    ++ mkOpencodeAssertions { inherit guest; }
     ++ mkSandboxAssertions { inherit guest; };
 }
