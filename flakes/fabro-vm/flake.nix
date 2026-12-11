@@ -36,6 +36,15 @@
       sandboxArtifacts = import ./lib/sandbox-artifacts.nix;
       sandboxPins = import ./lib/sandbox-pins.nix;
 
+      # Task 1.1/1.2 package and offline reference image. The image artifacts
+      # are the delivery platform's (`aarch64-linux`) even when evaluated from
+      # darwin, and `image.nix` exposes the archive and its documented
+      # manifest identity together.
+      sandboxPodman = (pkgsFor "aarch64-linux").callPackage ./sandbox-podman/package.nix { };
+      sandboxPodmanImage = (pkgsFor "aarch64-linux").callPackage ./sandbox-podman/image.nix {
+        inherit sandboxPodman;
+      };
+
       pkgsFor =
         system:
         import nixpkgs {
@@ -68,7 +77,11 @@
 
       apps = evaluatorApps;
 
-      packages.aarch64-linux.sandbox-podman = (pkgsFor "aarch64-linux").callPackage ./sandbox-podman/package.nix { };
+      packages.aarch64-linux = {
+        sandbox-podman = sandboxPodman;
+        sandbox-podman-image = sandboxPodmanImage.archive;
+        sandbox-podman-image-digest = sandboxPodmanImage.digest;
+      };
 
       nixosModules = {
         boot = ./boot.nix;
