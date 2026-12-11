@@ -1,0 +1,680 @@
+{
+  "owner": "root",
+  "task": "2.10",
+  "boundary": "Root Git MCP source contract",
+  "selector": "root/git-mcp-source",
+  "check": "nixtest-root-git-mcp-source",
+  "evaluatorApps": [],
+  "systems": [
+    "aarch64-darwin",
+    "x86_64-darwin"
+  ],
+  "rows": [
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "git-mcp check extraction accepts a parenthesized terminal result attrset"
+      },
+      "subject": "flake/outputs.nix checks = forAllSystems (...) result attrset",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-source/parenthesized-terminal.nix.txt",
+      "gate": "checks.<system>.nixtest-root-git-mcp-source scans the actual flake/outputs.nix and the fixed fixture table with the root source scanner, then runs the pinned Nixtest CLI over the root/git-mcp-source selector; no legacy Go/Node command executes",
+      "expectedOutcome": "pass with the direct git-mcp binding inside a parenthesized terminal result attrset",
+      "expectedBehavior": "the scanner selects the real binding after the extra parentheses and keeps the declared nativeBuildInputs and exact executable command sequence",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-source",
+        "check": "nixtest-root-git-mcp-source",
+        "case": "git-mcp check extraction accepts a parenthesized terminal result attrset"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-source",
+        "result": "focused check built on aarch64-darwin; 20/20 cases passed",
+        "aarch64-linux": "the baseline records no native ARM Linux root git-mcp lane and the focused check is absent on Linux",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "git-mcp check extraction requires commands in its executable shell body"
+      },
+      "subject": "flake/outputs.nix checks = forAllSystems (...) result attrset",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-source/commands-in-executable-body.nix.txt",
+      "gate": "checks.<system>.nixtest-root-git-mcp-source scans the actual flake/outputs.nix and the fixed fixture table with the root source scanner, then runs the pinned Nixtest CLI over the root/git-mcp-source selector; no legacy Go/Node command executes",
+      "expectedOutcome": "reject with diagnostic git-mcp check has an exact executable command sequence",
+      "expectedBehavior": "a command moved into passthru.inertCommand is not part of the executable shell body; the exact sequence misses cp -R ${../.} source",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-source",
+        "check": "nixtest-root-git-mcp-source",
+        "case": "git-mcp check extraction requires commands in its executable shell body"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-source",
+        "result": "focused check built on aarch64-darwin; 20/20 cases passed",
+        "aarch64-linux": "the baseline records no native ARM Linux root git-mcp lane and the focused check is absent on Linux",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "git-mcp check extraction rejects commands in heredoc data"
+      },
+      "subject": "flake/outputs.nix checks = forAllSystems (...) result attrset",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-source/heredoc-data.nix.txt",
+      "gate": "checks.<system>.nixtest-root-git-mcp-source scans the actual flake/outputs.nix and the fixed fixture table with the root source scanner, then runs the pinned Nixtest CLI over the root/git-mcp-source selector; no legacy Go/Node command executes",
+      "expectedOutcome": "reject with diagnostic git-mcp check has an exact executable command sequence",
+      "expectedBehavior": "the signer Go command inside an INERT_GO heredoc is heredoc data, not an executable line, so the exact sequence fails",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-source",
+        "check": "nixtest-root-git-mcp-source",
+        "case": "git-mcp check extraction rejects commands in heredoc data"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-source",
+        "result": "focused check built on aarch64-darwin; 20/20 cases passed",
+        "aarch64-linux": "the baseline records no native ARM Linux root git-mcp lane and the focused check is absent on Linux",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "git-mcp check extraction rejects commands after a space-indented heredoc delimiter"
+      },
+      "subject": "flake/outputs.nix checks = forAllSystems (...) result attrset",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-source/space-indented-heredoc.nix.txt",
+      "gate": "checks.<system>.nixtest-root-git-mcp-source scans the actual flake/outputs.nix and the fixed fixture table with the root source scanner, then runs the pinned Nixtest CLI over the root/git-mcp-source selector; no legacy Go/Node command executes",
+      "expectedOutcome": "reject with diagnostic git-mcp check has an exact executable command sequence",
+      "expectedBehavior": "a space-indented INERT_GO line does not terminate the heredoc, so the following signer Go command stays data and the exact sequence fails",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-source",
+        "check": "nixtest-root-git-mcp-source",
+        "case": "git-mcp check extraction rejects commands after a space-indented heredoc delimiter"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-source",
+        "result": "focused check built on aarch64-darwin; 20/20 cases passed",
+        "aarch64-linux": "the baseline records no native ARM Linux root git-mcp lane and the focused check is absent on Linux",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "git-mcp check extraction preserves <<- tab-only heredoc terminators"
+      },
+      "baselineSubcase": "tab-stripped heredoc terminator closes the data",
+      "subject": "flake/outputs.nix checks = forAllSystems (...) result attrset",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-source/heredoc-strip-tabs.nix.txt",
+      "gate": "checks.<system>.nixtest-root-git-mcp-source scans the actual flake/outputs.nix and the fixed fixture table with the root source scanner, then runs the pinned Nixtest CLI over the root/git-mcp-source selector; no legacy Go/Node command executes",
+      "expectedOutcome": "extract executable lines ['', ': <<-END', 'echo after', '']",
+      "expectedBehavior": "a <<- heredoc strips leading tabs from its terminator only; the tab-stripped END line closes the data and echo after remains executable",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-source",
+        "check": "nixtest-root-git-mcp-source",
+        "case": "git-mcp check extraction preserves <<- tab-only heredoc terminators"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-source",
+        "result": "focused check built on aarch64-darwin; 20/20 cases passed",
+        "aarch64-linux": "the baseline records no native ARM Linux root git-mcp lane and the focused check is absent on Linux",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "git-mcp check extraction preserves <<- tab-only heredoc terminators"
+      },
+      "baselineSubcase": "exact << terminator keeps tabbed lines as data",
+      "subject": "flake/outputs.nix checks = forAllSystems (...) result attrset",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-source/heredoc-exact-tabs.nix.txt",
+      "gate": "checks.<system>.nixtest-root-git-mcp-source scans the actual flake/outputs.nix and the fixed fixture table with the root source scanner, then runs the pinned Nixtest CLI over the root/git-mcp-source selector; no legacy Go/Node command executes",
+      "expectedOutcome": "extract executable lines ['', ': <<END']",
+      "expectedBehavior": "without <<-, tab-indented END and echo after stay heredoc data and only the opener is executable",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-source",
+        "check": "nixtest-root-git-mcp-source",
+        "case": "git-mcp check extraction preserves exact heredoc tab terminators"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-source",
+        "result": "focused check built on aarch64-darwin; 20/20 cases passed",
+        "aarch64-linux": "the baseline records no native ARM Linux root git-mcp lane and the focused check is absent on Linux",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "git-mcp check extraction rejects continued no-op commands"
+      },
+      "subject": "flake/outputs.nix checks = forAllSystems (...) result attrset",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-source/continued-noop.nix.txt",
+      "gate": "checks.<system>.nixtest-root-git-mcp-source scans the actual flake/outputs.nix and the fixed fixture table with the root source scanner, then runs the pinned Nixtest CLI over the root/git-mcp-source selector; no legacy Go/Node command executes",
+      "expectedOutcome": "reject with diagnostic git-mcp check has an exact executable command sequence",
+      "expectedBehavior": "a backslash-continued : no-op adds an executable line before each Go command and the exact sequence fails",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-source",
+        "check": "nixtest-root-git-mcp-source",
+        "case": "git-mcp check extraction rejects continued no-op commands"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-source",
+        "result": "focused check built on aarch64-darwin; 20/20 cases passed",
+        "aarch64-linux": "the baseline records no native ARM Linux root git-mcp lane and the focused check is absent on Linux",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "git-mcp check extraction rejects carriage-return suffixed commands"
+      },
+      "subject": "flake/outputs.nix checks = forAllSystems (...) result attrset",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-source/carriage-return.nix.txt",
+      "gate": "checks.<system>.nixtest-root-git-mcp-source scans the actual flake/outputs.nix and the fixed fixture table with the root source scanner, then runs the pinned Nixtest CLI over the root/git-mcp-source selector; no legacy Go/Node command executes",
+      "expectedOutcome": "reject with diagnostic git-mcp check has an exact executable command sequence",
+      "expectedBehavior": "a trailing carriage return stays in the command text instead of being trimmed, so the exact sequence fails",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-source",
+        "check": "nixtest-root-git-mcp-source",
+        "case": "git-mcp check extraction rejects carriage-return suffixed commands"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-source",
+        "result": "focused check built on aarch64-darwin; 20/20 cases passed",
+        "aarch64-linux": "the baseline records no native ARM Linux root git-mcp lane and the focused check is absent on Linux",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "git-mcp check extraction requires direct native build inputs"
+      },
+      "subject": "flake/outputs.nix checks = forAllSystems (...) result attrset",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-source/direct-native-inputs.nix.txt",
+      "gate": "checks.<system>.nixtest-root-git-mcp-source scans the actual flake/outputs.nix and the fixed fixture table with the root source scanner, then runs the pinned Nixtest CLI over the root/git-mcp-source selector; no legacy Go/Node command executes",
+      "expectedOutcome": "reject with diagnostic git-mcp check has required direct nativeBuildInputs entries",
+      "expectedBehavior": "pkgs.go, pkgs.stdenv.cc, and pkgs.apple-sdk moved to passthru.nativeBuildInputs are not direct entries of the runCommand nativeBuildInputs list",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-source",
+        "check": "nixtest-root-git-mcp-source",
+        "case": "git-mcp check extraction requires direct native build inputs"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-source",
+        "result": "focused check built on aarch64-darwin; 20/20 cases passed",
+        "aarch64-linux": "the baseline records no native ARM Linux root git-mcp lane and the focused check is absent on Linux",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "git-mcp check extraction ignores a complete block-comment decoy"
+      },
+      "subject": "flake/outputs.nix checks = forAllSystems (...) result attrset",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-source/decoy-block-comment.nix.txt",
+      "gate": "checks.<system>.nixtest-root-git-mcp-source scans the actual flake/outputs.nix and the fixed fixture table with the root source scanner, then runs the pinned Nixtest CLI over the root/git-mcp-source selector; no legacy Go/Node command executes",
+      "expectedOutcome": "pass with the real binding selected and decoyMarkerSelected false",
+      "expectedBehavior": "the complete git-mcp binding inside a /* ... */ block comment is skipped by the tokenizer; the real binding and its exact sequence are selected",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-source",
+        "check": "nixtest-root-git-mcp-source",
+        "case": "git-mcp check extraction ignores a complete block-comment decoy"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-source",
+        "result": "focused check built on aarch64-darwin; 20/20 cases passed",
+        "aarch64-linux": "the baseline records no native ARM Linux root git-mcp lane and the focused check is absent on Linux",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "git-mcp check extraction ignores a complete double-string interpolation decoy"
+      },
+      "subject": "flake/outputs.nix checks = forAllSystems (...) result attrset",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-source/decoy-double-string-interpolation.nix.txt",
+      "gate": "checks.<system>.nixtest-root-git-mcp-source scans the actual flake/outputs.nix and the fixed fixture table with the root source scanner, then runs the pinned Nixtest CLI over the root/git-mcp-source selector; no legacy Go/Node command executes",
+      "expectedOutcome": "pass with the real binding selected and decoyMarkerSelected false",
+      "expectedBehavior": "the decoy inside a double-string let interpolation is skipped as string content; the real binding and its exact sequence are selected",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-source",
+        "check": "nixtest-root-git-mcp-source",
+        "case": "git-mcp check extraction ignores a complete double-string interpolation decoy"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-source",
+        "result": "focused check built on aarch64-darwin; 20/20 cases passed",
+        "aarch64-linux": "the baseline records no native ARM Linux root git-mcp lane and the focused check is absent on Linux",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "git-mcp check extraction ignores a complete indented-string interpolation decoy"
+      },
+      "subject": "flake/outputs.nix checks = forAllSystems (...) result attrset",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-source/decoy-indented-string-interpolation.nix.txt",
+      "gate": "checks.<system>.nixtest-root-git-mcp-source scans the actual flake/outputs.nix and the fixed fixture table with the root source scanner, then runs the pinned Nixtest CLI over the root/git-mcp-source selector; no legacy Go/Node command executes",
+      "expectedOutcome": "pass with the real binding selected and decoyMarkerSelected false",
+      "expectedBehavior": "the decoy inside an indented-string interpolation is skipped with the real indented-string escapes; the real binding and its exact sequence are selected",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-source",
+        "check": "nixtest-root-git-mcp-source",
+        "case": "git-mcp check extraction ignores a complete indented-string interpolation decoy"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-source",
+        "result": "focused check built on aarch64-darwin; 20/20 cases passed",
+        "aarch64-linux": "the baseline records no native ARM Linux root git-mcp lane and the focused check is absent on Linux",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "git-mcp check extraction ignores a valid dotted nested decoy"
+      },
+      "subject": "flake/outputs.nix checks = forAllSystems (...) result attrset",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-source/decoy-dotted-nested.nix.txt",
+      "gate": "checks.<system>.nixtest-root-git-mcp-source scans the actual flake/outputs.nix and the fixed fixture table with the root source scanner, then runs the pinned Nixtest CLI over the root/git-mcp-source selector; no legacy Go/Node command executes",
+      "expectedOutcome": "pass with the real binding selected and decoyMarkerSelected false",
+      "expectedBehavior": "unrelated.git-mcp is ignored because its git-mcp token follows a dot; the direct real binding and its exact sequence are selected",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-source",
+        "check": "nixtest-root-git-mcp-source",
+        "case": "git-mcp check extraction ignores a valid dotted nested decoy"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-source",
+        "result": "focused check built on aarch64-darwin; 20/20 cases passed",
+        "aarch64-linux": "the baseline records no native ARM Linux root git-mcp lane and the focused check is absent on Linux",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "git-mcp check extraction ignores a valid local-let decoy"
+      },
+      "subject": "flake/outputs.nix checks = forAllSystems (...) result attrset",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-source/decoy-local-let.nix.txt",
+      "gate": "checks.<system>.nixtest-root-git-mcp-source scans the actual flake/outputs.nix and the fixed fixture table with the root source scanner, then runs the pinned Nixtest CLI over the root/git-mcp-source selector; no legacy Go/Node command executes",
+      "expectedOutcome": "pass with the real binding selected and decoyMarkerSelected false",
+      "expectedBehavior": "the nested let binding is ignored while let depth is nonzero; the direct real binding and its exact sequence are selected",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-source",
+        "check": "nixtest-root-git-mcp-source",
+        "case": "git-mcp check extraction ignores a valid local-let decoy"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-source",
+        "result": "focused check built on aarch64-darwin; 20/20 cases passed",
+        "aarch64-linux": "the baseline records no native ARM Linux root git-mcp lane and the focused check is absent on Linux",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "git-mcp check extraction rejects duplicate direct candidates as ambiguous"
+      },
+      "subject": "flake/outputs.nix checks = forAllSystems (...) result attrset",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-source/duplicate-direct.nix.txt",
+      "gate": "checks.<system>.nixtest-root-git-mcp-source scans the actual flake/outputs.nix and the fixed fixture table with the root source scanner, then runs the pinned Nixtest CLI over the root/git-mcp-source selector; no legacy Go/Node command executes",
+      "expectedOutcome": "reject with diagnostic checks result has an ambiguous git-mcp check",
+      "expectedBehavior": "two direct git-mcp runCommand candidates in the checks result attrset are rejected as ambiguous",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-source",
+        "check": "nixtest-root-git-mcp-source",
+        "case": "git-mcp check extraction rejects duplicate direct candidates as ambiguous"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-source",
+        "result": "focused check built on aarch64-darwin; 20/20 cases passed",
+        "aarch64-linux": "the baseline records no native ARM Linux root git-mcp lane and the focused check is absent on Linux",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "git-mcp check extraction rejects a missing local terminator"
+      },
+      "subject": "flake/outputs.nix checks = forAllSystems (...) result attrset",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-source/missing-local-terminator.nix.txt",
+      "gate": "checks.<system>.nixtest-root-git-mcp-source scans the actual flake/outputs.nix and the fixed fixture table with the root source scanner, then runs the pinned Nixtest CLI over the root/git-mcp-source selector; no legacy Go/Node command executes",
+      "expectedOutcome": "reject with diagnostic git-mcp check has its runCommand terminator",
+      "expectedBehavior": "a shell string without its own semicolon is rejected instead of borrowing the following binding terminator",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-source",
+        "check": "nixtest-root-git-mcp-source",
+        "case": "git-mcp check extraction rejects a missing local terminator"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-source",
+        "result": "focused check built on aarch64-darwin; 20/20 cases passed",
+        "aarch64-linux": "the baseline records no native ARM Linux root git-mcp lane and the focused check is absent on Linux",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "git-mcp check extraction accepts blank lines after the binding"
+      },
+      "subject": "flake/outputs.nix checks = forAllSystems (...) result attrset",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-source/blank-lines.nix.txt",
+      "gate": "checks.<system>.nixtest-root-git-mcp-source scans the actual flake/outputs.nix and the fixed fixture table with the root source scanner, then runs the pinned Nixtest CLI over the root/git-mcp-source selector; no legacy Go/Node command executes",
+      "expectedOutcome": "pass with the real binding selected and the exact executable sequence",
+      "expectedBehavior": "blank lines and tabs between git-mcp = and pkgs.runCommand are whitespace tokens and do not change extraction",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-source",
+        "check": "nixtest-root-git-mcp-source",
+        "case": "git-mcp check extraction accepts blank lines after the binding"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-source",
+        "result": "focused check built on aarch64-darwin; 20/20 cases passed",
+        "aarch64-linux": "the baseline records no native ARM Linux root git-mcp lane and the focused check is absent on Linux",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "git-mcp check extraction ignores unrelated following comments"
+      },
+      "subject": "flake/outputs.nix checks = forAllSystems (...) result attrset",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-source/following-comments.nix.txt",
+      "gate": "checks.<system>.nixtest-root-git-mcp-source scans the actual flake/outputs.nix and the fixed fixture table with the root source scanner, then runs the pinned Nixtest CLI over the root/git-mcp-source selector; no legacy Go/Node command executes",
+      "expectedOutcome": "pass with the real binding selected and the exact executable sequence",
+      "expectedBehavior": "an unrelated following comment is skipped and cannot leak into the selected shell body",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-source",
+        "check": "nixtest-root-git-mcp-source",
+        "case": "git-mcp check extraction ignores unrelated following comments"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-source",
+        "result": "focused check built on aarch64-darwin; 20/20 cases passed",
+        "aarch64-linux": "the baseline records no native ARM Linux root git-mcp lane and the focused check is absent on Linux",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "git-mcp check uses Nix Go to run both Go modules before isolated Node suites"
+      },
+      "subject": "actual flake/outputs.nix checks = forAllSystems (...) direct git-mcp runCommand binding",
+      "fixture": "flake/outputs.nix (actual checks = forAllSystems (...) git-mcp binding)",
+      "gate": "checks.<system>.nixtest-root-git-mcp-source scans the actual flake/outputs.nix and the fixed fixture table with the root source scanner, then runs the pinned Nixtest CLI over the root/git-mcp-source selector; no legacy Go/Node command executes",
+      "expectedOutcome": "pass with the actual direct nativeBuildInputs and exact executable command sequence",
+      "expectedBehavior": "the actual source keeps pkgs.nix, pkgs.nodejs, pkgs.go, pkgs.stdenv.cc, pkgs.apple-sdk, pkgs.git, pkgs.openssh, pkgs.mcpproxy-go, pkgs.coreutils and runs the signer Go module, the fixtures Go module, then the JSON Node suites before touch $out",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-source",
+        "check": "nixtest-root-git-mcp-source",
+        "case": "git-mcp check uses Nix Go to run both Go modules before isolated Node suites"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-source",
+        "result": "focused check built on aarch64-darwin; 20/20 cases passed",
+        "aarch64-linux": "the baseline records no native ARM Linux root git-mcp lane and the focused check is absent on Linux",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "git-mcp check extraction rejects continued no-op commands"
+      },
+      "baselineSubcase": "assertNixExpressionParses keeps the continued no-op fixture valid Nix",
+      "subject": "flake/outputs.nix checks = forAllSystems (...) result attrset",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-source/continued-noop.nix.txt",
+      "gate": "checks.<system>.nixtest-root-git-mcp-source scans the actual flake/outputs.nix and the fixed fixture table with the root source scanner, then runs the pinned Nixtest CLI over the root/git-mcp-source selector; no legacy Go/Node command executes",
+      "expectedOutcome": "pass with nix-instantiate --parse status 0",
+      "expectedBehavior": "the continued no-op fixture remains valid Nix source before the scanner rejects its executable command sequence",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-source",
+        "check": "nixtest-root-git-mcp-source",
+        "case": "git-mcp check extraction parses valid fixture controls as Nix source"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-source",
+        "result": "focused check built on aarch64-darwin; 20/20 cases passed",
+        "aarch64-linux": "the baseline records no native ARM Linux root git-mcp lane and the focused check is absent on Linux",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "git-mcp check extraction requires direct native build inputs"
+      },
+      "baselineSubcase": "assertNixExpressionParses keeps the passthru nativeBuildInputs fixture valid Nix",
+      "subject": "flake/outputs.nix checks = forAllSystems (...) result attrset",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-source/direct-native-inputs.nix.txt",
+      "gate": "checks.<system>.nixtest-root-git-mcp-source scans the actual flake/outputs.nix and the fixed fixture table with the root source scanner, then runs the pinned Nixtest CLI over the root/git-mcp-source selector; no legacy Go/Node command executes",
+      "expectedOutcome": "pass with nix-instantiate --parse status 0",
+      "expectedBehavior": "the passthru nativeBuildInputs fixture remains valid Nix source before the scanner rejects the missing direct entries",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-source",
+        "check": "nixtest-root-git-mcp-source",
+        "case": "git-mcp check extraction parses valid fixture controls as Nix source"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-source",
+        "result": "focused check built on aarch64-darwin; 20/20 cases passed",
+        "aarch64-linux": "the baseline records no native ARM Linux root git-mcp lane and the focused check is absent on Linux",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "git-mcp check extraction ignores a complete block-comment decoy"
+      },
+      "baselineSubcase": "assertNixFixtureParses keeps each decoy fixture valid Nix",
+      "subject": "flake/outputs.nix checks = forAllSystems (...) result attrset",
+      "fixture": "tests/nixtest-migration/root/fixtures/git-mcp-source/decoy-block-comment.nix.txt",
+      "gate": "checks.<system>.nixtest-root-git-mcp-source scans the actual flake/outputs.nix and the fixed fixture table with the root source scanner, then runs the pinned Nixtest CLI over the root/git-mcp-source selector; no legacy Go/Node command executes",
+      "expectedOutcome": "pass with nix-instantiate --parse status 0 for every declared parse fixture",
+      "expectedBehavior": "the block-comment, double-string, indented-string, dotted nested, local-let, parenthesized, continued no-op, and direct native input fixtures stay valid Nix source controls",
+      "runtimeDisposition": "port",
+      "replacement": {
+        "selector": "root/git-mcp-source",
+        "check": "nixtest-root-git-mcp-source",
+        "case": "git-mcp check extraction parses valid fixture controls as Nix source"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "ported",
+      "evidence": {
+        "check": "nixtest-root-git-mcp-source",
+        "result": "focused check built on aarch64-darwin; 20/20 cases passed",
+        "aarch64-linux": "the baseline records no native ARM Linux root git-mcp lane and the focused check is absent on Linux",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+      }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "git-mcp check runtime exposes its Git, SSH, proxy, and process tools"
+      },
+      "subject": "legacy checks.aarch64-darwin.git-mcp runCommand runtime PATH",
+      "fixture": "none (legacy GIT_MCP_CHECK_RUNTIME=1 git-mcp check)",
+      "gate": "checks.<system>.nixtest-root-git-mcp-source scans the actual flake/outputs.nix and the fixed fixture table with the root source scanner, then runs the pinned Nixtest CLI over the root/git-mcp-source selector; no legacy Go/Node command executes",
+      "expectedOutcome": "retained in the existing legacy runtime suite; out of boundary for the source-contract check",
+      "expectedBehavior": "when the legacy runtime check runs, git, ssh, ssh-keygen, mcpproxy, timeout, and kill resolve from the declared Nix inputs; the new source check does not execute these commands",
+      "runtimeDisposition": "retain",
+      "replacement": {
+        "selector": "git-mcp",
+        "check": "git-mcp",
+        "case": "git-mcp check runtime exposes its Git, SSH, proxy, and process tools"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained"
+    }
+  ]
+}

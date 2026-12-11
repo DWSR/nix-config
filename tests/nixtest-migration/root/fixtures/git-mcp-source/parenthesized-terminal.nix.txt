@@ -1,0 +1,54 @@
+# Fixture: parenthesized terminal result attrset
+let
+  forAllSystems = f: { };
+  pkgs = { runCommand = name: attrs: shell: { }; };
+  nixpkgs = { outPath = ""; };
+  not-an-interpolation = null;
+in
+{
+  checks = forAllSystems (
+    system:
+    (
+      {
+      git-mcp =
+        pkgs.runCommand "git-mcp"
+          {
+            nativeBuildInputs = [
+              pkgs.nix
+              pkgs.nodejs
+              pkgs.go
+              pkgs.stdenv.cc
+              pkgs.apple-sdk
+              pkgs.git
+              pkgs.openssh
+              pkgs.mcpproxy-go
+              pkgs.coreutils
+            ];
+            NIXPKGS_PATH = nixpkgs.outPath;
+            GIT_MCP_CHECK_RUNTIME = "1";
+            GIT_MCP_FIXTURE_ENV_FILE =
+              (import ../flakes/mcp/tests/git-mcp/fixture-env.nix { inherit pkgs; }).environment;
+          }
+          ''
+            export HOME=$(mktemp -d)
+            export NIX_CONFIG="experimental-features = nix-command flakes"
+            export GIT_MCP_CHECK_RUNTIME=1
+            cp -R ${../.} source
+            chmod -R u+w source
+            cd source
+            go -C flakes/mcp/scripts/git-mcp-secure-enclave-signer test ./...
+            go -C flakes/mcp/tests/git-mcp/fixtures test ./...
+            # The signer suite owns a fixed real-time worker deadline, so
+            # run each contract suite in a fresh Node process.
+            node --test flakes/mcp/tests/git-mcp/fixtures/signing-tools.test.js
+            node --test flakes/mcp/tests/git-mcp/signer-adapter.test.js
+            node --test tests/git-mcp/hm-render.test.js
+            node --test flakes/mcp/tests/git-mcp/admin-contract.test.js
+            node --test flakes/mcp/tests/git-mcp/upstream-isolation.test.js
+            node --test flakes/mcp/tests/git-mcp/acceptance-client.test.js
+            touch $out
+          '';
+      }
+    )
+  );
+}
