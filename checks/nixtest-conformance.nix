@@ -122,6 +122,10 @@ pkgs.runCommand "nixtest-conformance"
     NIXTEST_ROOT_GIT_MCP_SIGNING_APP = "${./lib}/nixtest-root-git-mcp-signing.py";
     NIXTEST_ROOT_GIT_MCP_SIGNING_FIXTURES = "${../tests/nixtest-migration/root}/fixtures/git-mcp-signing";
     NIXTEST_ROOT_GIT_MCP_SIGNING_BASELINE = "${../tests/git-mcp}/hm-render.test.js";
+    NIXTEST_ROOT_GIT_MCP_SOURCE_SCANNER = "${./lib}/nixtest-root-git-mcp-source.py";
+    NIXTEST_ROOT_GIT_MCP_SOURCE_FIXTURES = "${../tests/nixtest-migration/root}/fixtures/git-mcp-source";
+    NIXTEST_ROOT_GIT_MCP_SOURCE_BASELINE = "${../tests/git-mcp}/hm-render.test.js";
+    NIXTEST_ROOT_GIT_MCP_SOURCE_SOURCE = "${../flake/outputs.nix}";
     NIXTEST_ROOT_POISONED_HOST = "${../tests/nixtest-migration/root}/fixtures/poisoned-host.nix";
     NIXTEST_ROOT_REGISTRATION_MANIFEST = "${registrationManifest}";
     NIXTEST_ROOT_REGISTRATION_APP = "${root.apps.registration}";
@@ -149,5 +153,6 @@ pkgs.runCommand "nixtest-conformance"
     python3 ${../tests/nixtest-migration/root}/litellm-catalog-app.test.py
     python3 ${../tests/nixtest-migration/root}/litellm-service-app.test.py
     python3 ${../tests/nixtest-migration/root}/git-mcp-signing-app.test.py
+    python3 ${../tests/nixtest-migration/root}/git-mcp-source-scanner.test.py
     touch $out
   ''
