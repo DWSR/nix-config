@@ -414,6 +414,12 @@
       "system": "aarch64-darwin",
       "triggers": ["flake.lock", "flake/**", "checks/integration/root-fabro-darwin.nix", "checks/integration/builders.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/**", "tests/fabro-darwin-builds/**", "configurations/fabro-vm/**", "configurations/mac-builder/**", "flakes/builders/**", "flakes/fabro-vm/**", "scripts/fabro-darwin-live-validate.nix", "secrets/fabro-vm.yaml"]
     },
+    "nixtest-root-fly-source": {
+      "lane": "root",
+      "owner": "checks/integration/root-fly-source.nix",
+      "system": "aarch64-darwin",
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-fly-source.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/fly-source.nix", "tests/nixtest-migration/coverage/root-fly-source.json", "tests/fly-app/**", "flakes/fly/**", "fly-apps/**"]
+    },
     "nixtest-root-gh-stack": {
       "lane": "root",
       "owner": "checks/integration/root-gh-stack.nix",

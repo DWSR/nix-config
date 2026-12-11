@@ -131,7 +131,7 @@ Each family task adds its separate case module and coverage row, registers its f
   - _Boundary: Root ast-grep package contract_
   - _Depends: 1_
 
-- [ ] 2.16 Migrate Fly root source-input contracts
+- [x] 2.16 Migrate Fly root source-input contracts
   - Check the actual consumer fixture's declared input and lock-source contract using full source capture.
   - Retain loopback deployment, credentials, publish, and reconciliation cases in the native Linux runtime lane.
   - **Observable completion:** the focused Nix case detects source/lock drift and the existing Fly runtime tests remain reachable.
