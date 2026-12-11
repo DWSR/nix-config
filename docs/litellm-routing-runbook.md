@@ -1,7 +1,8 @@
 # LiteLLM routing runbook
 
-The fabro-vm guest runs one LiteLLM 1.108.0 gateway on
-`http://127.0.0.1:4000` (nixpkgs-unstable, for the Decisions API). Behaviour
+The fabro-vm guest runs one LiteLLM 1.113.2 gateway on
+`http://127.0.0.1:4000` (the area pin over nixpkgs-unstable, for the Decisions
+API). Behaviour
 notes below that name 1.86.0 explicitly record the pre-Decisions proxy and
 may differ on the current build. It serves the provider-free logical model ids
 generated from `flakes/litellm/catalog.nix`. Each response

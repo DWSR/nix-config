@@ -540,7 +540,7 @@ in
       # flakes/fabro-vm/fabro.nix and flakes/litellm/litellm.nix).
       # `fabro` and `litellm-db-unstable` come
       # from the repo's overlay (applied in flake.nix): the latter is the
-      # offline LiteLLM 1.108 proxy build (nixpkgs-unstable) with the
+      # offline LiteLLM 1.113.2 proxy build (nixpkgs-unstable) with the
       # generated Prisma client, not nixpkgs' stable litellm.
       fabro
       pkgs.litellm-db-unstable

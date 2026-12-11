@@ -22,6 +22,12 @@ let
     url = "https://binaries.prisma.sh/all_commits/${engineCommit}/${enginePlatform}/schema-engine.gz";
     hash = "sha256-aAH6ieyw7xq+ncAkcmH/m0fKqw7SjyIp4KKJ7+Fk+NA=";
   };
+
+  # The area's LiteLLM pin (`./litellm-version.nix`), applied to the python set
+  # the client's schema and the proxy environment are built from, so the
+  # generated client is generated from the schema the init unit pushes.
+  litellmOverrides = import ./litellm-version.nix { pkgs = final; };
+  litellmPin = (final.python3.override { packageOverrides = litellmOverrides; }).pkgs.litellm;
 in
 {
   litellm-prisma-engines = final.stdenv.mkDerivation {
@@ -147,7 +153,7 @@ in
             # its schema and point the prisma-client-py generator at a fixed
             # temporary output directory. A fixed path (not `mktemp -d`) keeps the
             # prisma-formatted schema embedded in the generated package reproducible.
-            cp ${final.python3Packages.litellm}/lib/python*/site-packages/litellm/proxy/schema.prisma "$schemaDir/schema.prisma"
+            cp ${litellmPin}/lib/python*/site-packages/litellm/proxy/schema.prisma "$schemaDir/schema.prisma"
             chmod u+w "$schemaDir/schema.prisma"
             ${final.python3.interpreter} - "$schemaDir/schema.prisma" "$generatedDir" <<'PYTHON'
       import re
@@ -241,7 +247,6 @@ in
   # that package installs no `bin/prisma`.
   litellm-db =
     let
-      litellm = final.python3Packages.litellm;
       prismaClient = final.litellm-prisma-client;
 
       # The cached upstream `litellm` package stays untouched: rebuilding it
@@ -252,33 +257,39 @@ in
       # override also catches transitive references, so the only `prisma`
       # module in the environment is the generated client.
       litellmPython = final.python3.override {
-        packageOverrides = _pyfinal: _pyprev: {
-          prisma = prismaClient;
-          # Starlette 1.7.0's static-file permission tests assume a
-          # non-root build user; the Nix builder runs as root and the
-          # checks fail even though the proxy does not rely on them. The
-          # dependent package tests also pull heavy fixtures and are not
-          # needed for the runtime proxy.
-          starlette = _pyprev.starlette.overridePythonAttrs (_: {
-            doCheck = false;
-          });
-          a2a-sdk = _pyprev.a2a-sdk.overridePythonAttrs (_: {
-            doCheck = false;
-          });
-          fastapi = _pyprev.fastapi.overridePythonAttrs (_: {
-            doCheck = false;
-          });
-          litellm = _pyprev.litellm.overridePythonAttrs (_: {
-            doCheck = false;
-          });
-          mcp = _pyprev.mcp.overridePythonAttrs (_: {
-            doCheck = false;
-          });
-          sse-starlette = _pyprev.sse-starlette.overridePythonAttrs (_: {
-            doCheck = false;
-          });
-        };
+        packageOverrides = final.lib.composeExtensions litellmOverrides (
+          _pyfinal: _pyprev: {
+            prisma = prismaClient;
+            # Starlette 1.7.0's static-file permission tests assume a
+            # non-root build user; the Nix builder runs as root and the
+            # checks fail even though the proxy does not rely on them. The
+            # dependent package tests also pull heavy fixtures and are not
+            # needed for the runtime proxy.
+            starlette = _pyprev.starlette.overridePythonAttrs (_: {
+              doCheck = false;
+            });
+            a2a-sdk = _pyprev.a2a-sdk.overridePythonAttrs (_: {
+              doCheck = false;
+            });
+            fastapi = _pyprev.fastapi.overridePythonAttrs (_: {
+              doCheck = false;
+            });
+            litellm = _pyprev.litellm.overridePythonAttrs (_: {
+              doCheck = false;
+            });
+            mcp = _pyprev.mcp.overridePythonAttrs (_: {
+              doCheck = false;
+            });
+            sse-starlette = _pyprev.sse-starlette.overridePythonAttrs (_: {
+              doCheck = false;
+            });
+          }
+        );
       };
+
+      # The proxy environment above is the pinned package's own build, so the
+      # reported version comes from the same override the schema was read from.
+      litellm = litellmPin;
 
       litellmProxy =
         (litellmPython.withPackages (
@@ -352,9 +363,9 @@ in
             mkdir -p "$HOME"
             version=$("${litellmProxy}/bin/litellm" --version 2>&1)
             case "$version" in
-              *"LiteLLM: Current Version = ${final.python3Packages.litellm.version}"*) ;;
+              *"LiteLLM: Current Version = ${litellm.version}"*) ;;
               *)
-                echo "FAIL: litellm --version did not report ${final.python3Packages.litellm.version}:" >&2
+                echo "FAIL: litellm --version did not report ${litellm.version}:" >&2
                 echo "$version" >&2
                 exit 1
                 ;;
