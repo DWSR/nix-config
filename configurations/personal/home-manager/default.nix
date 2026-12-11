@@ -138,6 +138,17 @@ in
           command = "${pkgs.gh-stack-mcp}/bin/gh-stack-mcp";
         };
 
+        # Rex docs + Discord community commentary (rendered docs, changelog,
+        # archived threads) published by Superlogical. Remote streamable-HTTP
+        # upstream behind Discord OAuth; mcpproxy runs the OAuth login flow on
+        # first use, so no `oauth` block or secret is declared here. Named
+        # `superlogical` per upstream docs so it does not collide with the Rex
+        # CLI/skills.
+        superlogical = {
+          type = "streamable-http";
+          url = "https://www.superlogical.com/rex/community-mcp";
+        };
+
         beeper = {
           type = "http";
           url = "http://localhost:23373/v0/mcp";
