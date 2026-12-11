@@ -159,45 +159,56 @@ final: _prev: {
           input;
     in
     opencode.packages.${final.stdenv.hostPlatform.system}.opencode.overrideAttrs (old: {
-      version = "1.19.0";
+      version = "2.4.3";
       __intentionallyOverridingVersion = true;
 
       nativeBuildInputs = (map replaceBun (old.nativeBuildInputs or [ ])) ++ [ opencodeCodesign ];
 
-      # 1. Turn timestamp rendering. Operators need a host rebuild plus a fresh
-      #    OpenCode process before this behavior appears; already-running
-      #    processes keep the old package.
-      # 3. Git root-detection early-exit. Upstream Git.repo.discover
-      #    (packages/core/src/git.ts) walks the FSUtil `up` helper from the cwd
-      #    to the filesystem root, collecting every ancestor .git, then keeps
-      #    only the nearest (matches[0]). The patch adds an opt-in `limit` to
-      #    `up` (packages/core/src/fs-util.ts) and passes `limit: 1` from
-      #    Git.repo.discover, so the walk stops at the first .git.
-      #    Behavior-preserving; avoids stat-ing every parent dir up to / on
-      #    each project resolve. Other `up` callers (config/skill discovery)
-      #    omit `limit` and are unchanged.
+      # v2.4.3's committed nix/hashes.json entries for aarch64-linux and
+      # aarch64-darwin are stale: Bun resolves the same bun.lock to a different
+      # node_modules tree than the recorded hash, so the upstream FODs fail
+      # their hash checks. Keep the fetched tree but pin the hash each build
+      # actually produces (reproducible across consecutive builds). Drop each
+      # entry once upstream refreshes it.
+      node_modules = old.node_modules.overrideAttrs (
+        _oldNodeModules:
+        final.lib.optionalAttrs
+          (final.lib.elem final.stdenv.hostPlatform.system [
+            "aarch64-linux"
+            "aarch64-darwin"
+          ])
+          {
+            outputHash =
+              {
+                "aarch64-linux" = "sha256-+LjhxY054MMEG3lmkCk6riPk+x/uGV+j0ZOGEBj9KIQ=";
+                "aarch64-darwin" = "sha256-a+wFH4GWGfZ5Cf41dgDfXUevze4j5KrLWBWDBWdPkpU=";
+              }
+              .${final.stdenv.hostPlatform.system};
+          }
+      );
+
+      # Turn timestamp rendering. Operators need a host rebuild plus a fresh
+      # OpenCode process before this behavior appears; already-running
+      # processes keep the old package.
+      # v2.4.3 implements the former Git root-detection early-exit patch
+      # upstream: FSUtil.up now accepts mode: "first" and Git.repo.discover
+      # passes it, so the walk stops at the first .git without a local patch.
       patches = (old.patches or [ ]) ++ [
         ./opencode-turn-timestamps.patch
-        ./opencode-git-find-early-exit.patch
       ];
 
-      # 2. Caveman-lite compressions of the bundled model-specific system
-      #    prompts (anthropic / beast / codex / default / gemini / gpt / kimi /
-      #    trinity). Replaces each .txt file Bun bundles in at build time via
-      #    `import PROMPT_X from "./prompt/X.txt"` in
-      #    packages/opencode/src/session/system.ts. Source baseline, compression
-      #    style, refresh procedure, and verification steps documented in
-      #    ./opencode-prompts/README.md. If upstream renames any of these files,
-      #    the `cp -f` below will fail loud at build time — that is the canary.
+      # Caveman-lite compressions of the bundled model-specific system prompts
+      # (anthropic / gpt / trinity). v2.4.3 keeps those three of the older
+      # prompt set (beast / codex / default / gemini / kimi no longer exist),
+      # and replaces each .txt file Bun bundles in at build time via the imports
+      # in packages/core/src/plugin/optimize.ts. Source baseline, compression
+      # style, refresh procedure, and verification steps documented in
+      # ./opencode-prompts/README.md. If upstream renames any of these files,
+      # the `cp -f` below will fail loud at build time — that is the canary.
       postPatch = (old.postPatch or "") + ''
-        cp -f ${./opencode-prompts/anthropic.txt} packages/opencode/src/session/prompt/anthropic.txt
-        cp -f ${./opencode-prompts/beast.txt}     packages/opencode/src/session/prompt/beast.txt
-        cp -f ${./opencode-prompts/codex.txt}     packages/opencode/src/session/prompt/codex.txt
-        cp -f ${./opencode-prompts/default.txt}   packages/opencode/src/session/prompt/default.txt
-        cp -f ${./opencode-prompts/gemini.txt}    packages/opencode/src/session/prompt/gemini.txt
-        cp -f ${./opencode-prompts/gpt.txt}       packages/opencode/src/session/prompt/gpt.txt
-        cp -f ${./opencode-prompts/kimi.txt}      packages/opencode/src/session/prompt/kimi.txt
-        cp -f ${./opencode-prompts/trinity.txt}   packages/opencode/src/session/prompt/trinity.txt
+        cp -f ${./opencode-prompts/anthropic.txt} packages/core/src/plugin/system-prompt/anthropic.txt
+        cp -f ${./opencode-prompts/gpt.txt}       packages/core/src/plugin/system-prompt/gpt.txt
+        cp -f ${./opencode-prompts/trinity.txt}   packages/core/src/plugin/system-prompt/trinity.txt
       '';
     });
 }

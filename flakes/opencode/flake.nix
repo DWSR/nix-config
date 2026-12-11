@@ -14,7 +14,7 @@
       inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
     };
     opencode = {
-      url = "github:anomalyco/opencode/v1.19.0";
+      url = "github:anomalyco/opencode/v2.4.3";
     };
     fenix = {
       url = "github:nix-community/fenix/0b88bfd10f819d000d35d296debe283db89b623b";
@@ -93,7 +93,6 @@
           guestAgentsMd = ./assets/guest/AGENTS.md;
           githubNativeStacks = ./assets/skills/github-native-stacks;
           opencodeTurnTimestampsPatch = ./overlays/opencode-turn-timestamps.patch;
-          opencodeGitFindEarlyExitPatch = ./overlays/opencode-git-find-early-exit.patch;
           opencodePrompts = ./overlays/opencode-prompts;
           processFlowDiagramSkill = "${processFlowDiagramSkill}/process-flow-diagram";
           architectureDiagramSkill = "${architectureDiagramSkill}/architecture-diagram";
