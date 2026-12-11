@@ -69,7 +69,7 @@ Each family task adds its separate case module and coverage row, registers its f
   - _Boundary: Root LiteLLM service output_
   - _Depends: 1_
 
-- [ ] 2.8 Migrate Git MCP host signing diagnostics
+- [x] 2.8 Migrate Git MCP host signing diagnostics
   - Port identity, registration, and option-negative cases against the real Darwin toplevel, including enabled/disabled controls where the baseline distinguishes them.
   - Use locked fixture values only; preserve expected diagnostics and valid signer controls without actual key material or host activation.
   - **Observable completion:** focused host cases distinguish intended rejections from successful controls without evaluating an area fixture.

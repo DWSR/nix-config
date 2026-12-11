@@ -124,6 +124,9 @@ in
       rootLitellmService = import ../checks/lib/nixtest-root-litellm-service.nix {
         inherit pkgs;
       };
+      rootGitMcpSigning = import ../checks/lib/nixtest-root-git-mcp-signing.nix {
+        inherit pkgs;
+      };
     in
     {
       nixtest-eval-root-registration = {
@@ -145,6 +148,10 @@ in
       nixtest-eval-root-litellm-service = {
         type = "app";
         program = "${rootLitellmService}";
+      };
+      nixtest-eval-root-git-mcp-signing = {
+        type = "app";
+        program = "${rootGitMcpSigning}";
       };
       git-cache-clone = {
         type = "app";
@@ -333,6 +340,11 @@ in
       };
 
       rootLitellmServiceIntegration = import ../checks/integration/root-litellm-service.nix {
+        inherit pkgs;
+        inherit (inputs) nixtest;
+      };
+
+      rootGitMcpSigningIntegration = import ../checks/integration/root-git-mcp-signing.nix {
         inherit pkgs;
         inherit (inputs) nixtest;
       };
@@ -2210,6 +2222,29 @@ in
         # duplicate detection instead of being silently shadowed.
         darwin = pkgs.lib.optionalAttrs (builtins.elem system darwinSystems) {
         /*nixfmt:disable*/
+      # Focused root Nixtest Git MCP signing contract (spec
+      # nixtest-root-contracts, task 2.8). The subject is the actual personal
+      # Darwin host; fixed declarations extend that host and the 23 negative
+      # fixtures run through the lazy app
+      # `nixtest-eval-root-git-mcp-signing`. The selector stays on the
+      # systems where the legacy `git-mcp` root check exists.
+      nixtest-root-git-mcp-signing =
+        let
+          personalHost = self.darwinConfigurations."Brandons-MacBook-Pro";
+        in
+        rootGitMcpSigningIntegration {
+          personal = personalHost.config.home-manager.users.brandonmcnama;
+          withSigningFixture =
+            { case, sshPublicKey ? null }:
+            (personalHost.extendModules {
+              modules = [
+                (import ../tests/nixtest-migration/root/fixtures/git-mcp-signing/declaration.nix {
+                  inherit case sshPublicKey;
+                })
+              ];
+            }).config.home-manager.users.brandonmcnama;
+        };
+
       # The root-only SQLite backup verifier integration: the backup area
       # exports the script/package, while this module reads the evaluated
       # Home Manager config and orders after the MCP SOPS bridge.
