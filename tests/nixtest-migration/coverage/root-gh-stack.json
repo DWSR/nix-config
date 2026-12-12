@@ -23,9 +23,9 @@
       "owner": "root",
       "baselineCase": {
         "file": "tests/gh-stack-mcp/hm-render.test.js",
-        "test": "personal host renders one packaged gh-stack-mcp stdio upstream through mcpproxy"
+        "test": "personal host renders one packaged gh-stack-mcp stdio upstream through mcpproxy",
+        "baselineSubcase": "host render, gh-stack extension metadata, mcpproxy registration, preserved GitHub upstream, and OpenCode wrapper; the rendered wrapper-script extension-path read stays in the legacy runtime suite"
       },
-      "baselineSubcase": "host render, gh-stack extension metadata, mcpproxy registration, preserved GitHub upstream, and OpenCode wrapper; the rendered wrapper-script extension-path read stays in the legacy runtime suite",
       "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\".config.home-manager.users.brandonmcnama.home.mcp.extraServers, programs.gh.extensions, xdg.configFile.\"mcpproxy/mcp_config.json\", and programs.opencode.settings.mcp (actual personal Home Manager configuration)",
       "fixture": "none (actual personal host)",
       "gate": "checks.aarch64-darwin.nixtest-root-gh-stack runs the pinned Nixtest CLI over the root/gh-stack selector and reads the actual declared gh-stack-mcp source entry, gh-stack extension metadata, rendered mcpproxy registration, preserved GitHub upstream, and OpenCode wrapper; no host is activated, no package binary or wrapper is executed, no mcpproxy process starts, no proxy/search request runs, and no secret value is read",
@@ -82,9 +82,9 @@
       "owner": "root",
       "baselineCase": {
         "file": "tests/gh-stack-mcp/hm-render.test.js",
-        "test": "personal host renders one packaged gh-stack-mcp stdio upstream through mcpproxy"
+        "test": "personal host renders one packaged gh-stack-mcp stdio upstream through mcpproxy",
+        "baselineSubcase": "the rendered package wrapper sets GH_STACK_MCP_EXTENSION_PATH to the installed gh-stack derivation and the package executable exists"
       },
-      "baselineSubcase": "the rendered package wrapper sets GH_STACK_MCP_EXTENSION_PATH to the installed gh-stack derivation and the package executable exists",
       "subject": "the packaged gh-stack-mcp wrapper output selected by the actual personal host declaration",
       "fixture": "none (actual personal host package selection)",
       "gate": "retained in the existing checks.aarch64-darwin.gh-stack-mcp runtime suite; the focused root/gh-stack check does not read the built package wrapper or assert the package executable",
