@@ -464,22 +464,19 @@ jobs:
             "aarch64-darwin": ["audiomxd-governor"]
           },
           "builders": {
-            "aarch64-darwin": ["builder-roles-fixture", "lima-vm-fixture", "nixtest-builder-roles", "nixtest-lima-vm"],
-            "aarch64-linux": ["builder-roles-fixture", "lima-vm-fixture", "nixtest-builder-roles", "nixtest-lima-vm"]
+            "aarch64-darwin": ["nixtest-builder-roles", "nixtest-lima-vm"],
+            "aarch64-linux": ["nixtest-builder-roles", "nixtest-lima-vm"]
           },
           "fabro": {
             "aarch64-darwin": [
-              "fabro-service",
               "fabro-tailscale-reconcile",
               "nixtest-fabro-service"
             ],
             "x86_64-darwin": [
-              "fabro-service",
               "fabro-tailscale-reconcile",
               "nixtest-fabro-service"
             ],
             "aarch64-linux": [
-              "fabro-service",
               "fabro-tailscale-reconcile",
               "nixtest-fabro-service"
             ]
@@ -577,8 +574,7 @@ jobs:
               "git-clone-isolation-package",
               "nixtest-git-clone-isolation",
               "nixtest-tailscale-serve",
-              "shell-render",
-              "tailscale-serve-render"
+              "shell-render"
             ],
             "x86_64-darwin": [
               "git-cache-clone",
@@ -587,8 +583,7 @@ jobs:
               "git-clone-isolation-package",
               "nixtest-git-clone-isolation",
               "nixtest-tailscale-serve",
-              "shell-render",
-              "tailscale-serve-render"
+              "shell-render"
             ],
             "aarch64-linux": [
               "git-cache-clone",
@@ -597,8 +592,7 @@ jobs:
               "git-clone-isolation-package",
               "nixtest-git-clone-isolation",
               "nixtest-tailscale-serve",
-              "shell-render",
-              "tailscale-serve-render"
+              "shell-render"
             ]
           },
           "packages": {

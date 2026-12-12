@@ -371,7 +371,7 @@ class FlakeScopeTests(unittest.TestCase):
 
     def test_cli_validate_current_repo_passes_with_registered_areas(self):
         packages = ["overlay-metadata"]
-        home_base = ["shell-render", "tailscale-serve-render"]
+        home_base = ["shell-render"]
         nixvim = [
             "nixvim-config-fixture",
             "nixvim-integration-fixture",
@@ -422,8 +422,8 @@ class FlakeScopeTests(unittest.TestCase):
         ]
         sdd_checks = ["kiro-spec-cli", "sdd-packages"]
         pi_checks = ["pi-module-fixture", "pi-packages-fixture"]
-        builders_checks = ["builder-roles-fixture", "lima-vm-fixture"]
-        fabro_checks = ["fabro-service", "fabro-tailscale-reconcile"]
+        builders_checks = ["nixtest-builder-roles", "nixtest-lima-vm"]
+        fabro_checks = ["fabro-tailscale-reconcile", "nixtest-fabro-service"]
         fabro_vm_checks = [
             "boot-image-fixture",
             "fabro-service-fixture",
@@ -1042,15 +1042,16 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
         report = SCOPE.validate_repo(REPO, checks=self.checks, dag=self.dag, policy=policy)
         self.assertEqual(report["status"], "pass", "\n".join(report["failures"]))
 
-    def test_area_policy_routes_portable_builder_roles(self):
+    def test_area_policy_keeps_the_full_builder_inventory(self):
+        # The migrated builder checks replace the retired fixture checks, so the
+        # area keeps every remaining check on both declared systems.
         policy = load(REPO / ".github" / "ci-area-policy.json")
-        darwin = policy["areas"]["builders"]["checks"]["aarch64-darwin"]
-        self.assertFalse(darwin["builder-roles-fixture"]["run"])
-        self.assertTrue(darwin["builder-roles-fixture"]["coverage"])
-        self.assertFalse(darwin["lima-vm-fixture"]["run"])
-        self.assertTrue(darwin["lima-vm-fixture"]["triggers"])
+        self.assertNotIn("builders", policy["areas"])
         report = SCOPE.validate_repo(REPO, checks=self.checks, dag=self.dag, policy=policy)
         self.assertEqual(report["status"], "pass", "\n".join(report["failures"]))
+        for system in ("aarch64-darwin", "aarch64-linux"):
+            self.assertEqual(self.checks["builders"][system],
+                             ["nixtest-builder-roles", "nixtest-lima-vm"])
 
     def test_area_policy_routes_sqlite_backup_cli_to_linux(self):
         policy = load(REPO / ".github" / "ci-area-policy.json")

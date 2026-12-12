@@ -100,12 +100,6 @@
       "system": "aarch64-linux",
       "triggers": ["flakes/fabro-vm/**", "configurations/fabro-vm/**"]
     },
-    "fabro-service": {
-      "lane": "root",
-      "owner": "flakes/fabro",
-      "system": "aarch64-darwin",
-      "triggers": ["flakes/fabro/**"]
-    },
     "fabro-tailscale-reconcile": {
       "lane": "root",
       "owner": "flakes/fabro",

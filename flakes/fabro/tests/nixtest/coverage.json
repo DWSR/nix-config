@@ -680,7 +680,7 @@
       "runner": "macos-latest",
       "job": "area-checks",
       "status": "excluded",
-      "routing": "the reviewed policy omits the fabro Darwin row; root fabro-service and fabro-tailscale-reconcile selectors keep the composed Darwin coverage",
+      "routing": "the reviewed policy omits the fabro Darwin row; the root fabro-tailscale-reconcile selector keeps the composed Darwin coverage",
       "command": "nix build --no-link 'path:.?dir=flakes/fabro#checks.aarch64-darwin.nixtest-fabro-service'"
     },
     "x86_64-darwin": {

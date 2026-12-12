@@ -106,12 +106,7 @@
           pkgs = pkgsFor system;
         in
         import ./checks/default.nix {
-          inherit
-            system
-            nixpkgs
-            home-manager
-            pkgs
-            ;
+          inherit pkgs;
           root = ./.;
         }
         // {

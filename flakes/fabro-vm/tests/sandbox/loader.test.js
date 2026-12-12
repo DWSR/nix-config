@@ -7,15 +7,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { report, shellText, source } = require('./helpers');
-
 const IMAGE_NAME = 'localhost/fabro-sandbox';
 const MATCHING_DIGEST =
   'sha256:0000000000000000000000000000000000000000000000000000000000000000';
 const OTHER_DIGEST =
   'sha256:1111111111111111111111111111111111111111111111111111111111111111';
-
-const subject = report();
 
 function verifyBinary() {
   const binary = process.env.SANDBOX_VERIFY_BIN;
@@ -65,187 +61,6 @@ function environmentBody(dir, docker) {
     `${JSON.stringify({ id: 'default', revision: '1', image: { docker } })}\n`,
   );
 }
-
-// --- loader/keep/reconciler/smoke source contracts ------------------------
-
-test('loader is a writeShellApplication with the podman/coreutils runtime', () => {
-  const loader = source('scripts/fabro-sandbox-image-load.nix');
-  assert.match(loader, /pkgs\.writeShellApplication \{/);
-  assert.match(loader, /name = "fabro-sandbox-image-load";/);
-  assert.match(loader, /pkgs\.podman/);
-  assert.match(loader, /pkgs\.coreutils/);
-  assert.match(loader, /\{ pkgs, name \}:/);
-});
-
-test('loader loads the archive into the local podman store', () => {
-  const body = shellText(source('scripts/fabro-sandbox-image-load.nix'));
-  assert.match(body, /podman load -i "\$archive"/);
-});
-
-test('loader verifies the immutable digest reference and fails on it', () => {
-  const body = shellText(source('scripts/fabro-sandbox-image-load.nix'));
-  assert.match(body, /ref="\$\{name\}@\$digest"/);
-  assert.match(body, /podman image exists "\$ref"/);
-  assert.match(body, /exit 1/);
-});
-
-test('loader records the digest for the reconciler and smoke check', () => {
-  const body = shellText(source('scripts/fabro-sandbox-image-load.nix'));
-  assert.match(body, /\/run\/fabro-sandbox\/digest/);
-  assert.match(body, /chmod 0644/);
-});
-
-test('loader never pushes to or contacts a registry', () => {
-  const body = shellText(source('scripts/fabro-sandbox-image-load.nix'));
-  for (const forbidden of ['push', 'skopeo', 'tls-verify', 'podman pull', 'docker pull']) {
-    assert.equal(body.includes(forbidden), false, `loader text must not contain ${forbidden}`);
-  }
-});
-
-test('keeper is a writeShellApplication with the podman/coreutils runtime', () => {
-  const keeper = source('scripts/fabro-sandbox-image-keep.nix');
-  assert.match(keeper, /pkgs\.writeShellApplication \{/);
-  assert.match(keeper, /name = "fabro-sandbox-image-keep";/);
-  assert.match(keeper, /pkgs\.podman/);
-  assert.match(keeper, /pkgs\.coreutils/);
-  assert.match(keeper, /\{ pkgs, name \}:/);
-});
-
-test('keeper reads the declared digest to form the immutable reference', () => {
-  const body = shellText(source('scripts/fabro-sandbox-image-keep.nix'));
-  assert.match(body, /digest_file="\$1"/);
-  assert.match(body, /ref="\$\{name\}@\$\(cat "\$digest_file"\)"/);
-  assert.match(body, /exit 1/);
-});
-
-test('keeper fails on a missing image rather than pulling it', () => {
-  const body = shellText(source('scripts/fabro-sandbox-image-keep.nix'));
-  assert.match(body, /podman image exists "\$ref"/);
-  assert.match(body, /--pull=never/);
-});
-
-test('keeper replaces any stale keeper and runs the container in the foreground', () => {
-  const body = shellText(source('scripts/fabro-sandbox-image-keep.nix'));
-  assert.match(body, /podman rm --force --ignore fabro-sandbox-image-keep/);
-  assert.match(body, /exec podman run --rm --name fabro-sandbox-image-keep --pull=never/);
-  assert.match(body, /"\$ref" \/bin\/bash -c "trap 'exit 0' TERM; sleep infinity & wait"/);
-});
-
-test('keeper never pushes to or contacts a registry', () => {
-  const body = shellText(source('scripts/fabro-sandbox-image-keep.nix'));
-  for (const forbidden of ['push', 'skopeo', 'tls-verify', 'podman pull', 'docker pull']) {
-    assert.equal(body.includes(forbidden), false, `keeper text must not contain ${forbidden}`);
-  }
-});
-
-test('reconciler is a writeShellApplication with the curl/jq/coreutils runtime', () => {
-  const reconciler = source('scripts/fabro-sandbox-env-reconcile.nix');
-  assert.match(reconciler, /pkgs\.writeShellApplication \{/);
-  assert.match(reconciler, /name = "fabro-sandbox-env-reconcile";/);
-  assert.match(reconciler, /pkgs\.curl/);
-  assert.match(reconciler, /pkgs\.jq/);
-  assert.match(reconciler, /pkgs\.coreutils/);
-  assert.match(reconciler, /\{ pkgs, name \}:/);
-});
-
-test('reconciler forms the declared reference from the name and recorded digest', () => {
-  const body = shellText(source('scripts/fabro-sandbox-env-reconcile.nix'));
-  assert.match(body, /ref="\$\{name\}@/);
-  assert.match(body, /\/run\/fabro-sandbox\/digest/);
-  assert.match(body, /cat "\$digest_file"/);
-});
-
-test('reconciler GETs the default environment with the dev token', () => {
-  const body = shellText(source('scripts/fabro-sandbox-env-reconcile.nix'));
-  assert.match(body, /\/environments\/default/);
-  assert.match(body, /Authorization: Bearer \$FABRO_DEV_TOKEN/);
-});
-
-test('reconciler reports declared/persisted when the environment is missing', () => {
-  const body = shellText(source('scripts/fabro-sandbox-env-reconcile.nix'));
-  assert.match(body, /declared=\$ref persisted=<missing>/);
-  assert.match(body, /"404"/);
-});
-
-test('reconciler reads the revision and the persisted image reference', () => {
-  const body = shellText(source('scripts/fabro-sandbox-env-reconcile.nix'));
-  assert.match(body, /\.revision/);
-  assert.match(body, /\.image\.docker/);
-});
-
-test('reconciler is idempotent when the persisted reference already matches', () => {
-  const body = shellText(source('scripts/fabro-sandbox-env-reconcile.nix'));
-  assert.match(body, /"\$persisted" = "\$ref"/);
-  assert.match(body, /exit 0/);
-});
-
-test('reconciler PUTs with the quoted If-Match revision', () => {
-  const body = shellText(source('scripts/fabro-sandbox-env-reconcile.nix'));
-  assert.match(body, /-X PUT/);
-  assert.match(body, /If-Match: \\"\$revision\\"/);
-});
-
-test('reconciler builds the replace body from the persisted environment', () => {
-  const body = shellText(source('scripts/fabro-sandbox-env-reconcile.nix'));
-  assert.match(body, /del\(\.id, \.revision\) \| \.image\.docker = \$ref/);
-});
-
-test('reconciler reports both references and the HTTP status on failure', () => {
-  const body = shellText(source('scripts/fabro-sandbox-env-reconcile.nix'));
-  assert.match(body, /declared=\$ref persisted=\$persisted/);
-  assert.match(body, /HTTP \$(put_)?status/);
-});
-
-test('smoke script is a writeShellApplication with the podman/coreutils runtime', () => {
-  const smoke = source('scripts/fabro-sandbox-smoke.nix');
-  assert.match(smoke, /pkgs\.writeShellApplication \{/);
-  assert.match(smoke, /name = "fabro-sandbox-smoke";/);
-  assert.match(smoke, /pkgs\.podman/);
-  assert.match(smoke, /pkgs\.coreutils/);
-  assert.match(smoke, /\{ pkgs, name \}:/);
-});
-
-test('smoke script defaults the reference to the recorded image digest', () => {
-  const body = shellText(source('scripts/fabro-sandbox-smoke.nix'));
-  assert.match(body, /\/run\/fabro-sandbox\/digest/);
-  assert.match(body, /ref="\$\{name\}@\$/);
-});
-
-test('smoke script runs the home, env, tools, certs, store, daemon, and registry probes', () => {
-  const body = shellText(source('scripts/fabro-sandbox-smoke.nix'));
-  assert.match(body, /probe home 'test -n "\$HOME"; test -d "\$HOME"; test -w "\$HOME"'/);
-  assert.match(body, /probe usr-bin-env '\/usr\/bin\/env sh -c "exit 0"'/);
-  assert.match(body, /bash --version; git --version; gh --version; python3 --version; command -v find; command -v grep; command -v nix; command -v setsid/);
-  assert.match(body, /probe agent-tools 'rg --version; awk --version; jq --version; curl --version; sed --version'/);
-  assert.match(body, /test -s \/etc\/ssl\/certs\/ca-bundle\.crt/);
-  assert.match(body, /test -e \/nix\/store; ls \/nix\/store/);
-  assert.match(body, /nix store ping/);
-  assert.match(body, /probe nix-registry 'nix registry list >\/dev\/null'/);
-  assert.match(body, /podman run --rm "\$ref" \/bin\/bash -c/);
-});
-
-test('smoke script gates the network-dependent nix shell probe', () => {
-  const body = shellText(source('scripts/fabro-sandbox-smoke.nix'));
-  assert.match(body, /FABRO_SANDBOX_SMOKE_NETWORK/);
-  assert.match(body, /probe nix-shell 'nix shell nixpkgs#hello --command hello'/);
-});
-
-test('smoke script banners each step and names the failed step', () => {
-  const body = shellText(source('scripts/fabro-sandbox-smoke.nix'));
-  assert.match(body, /fabro-sandbox-smoke: \[%s\]/);
-  assert.match(body, /step %s failed/);
-  assert.match(body, /exit 1/);
-});
-
-test('the guest installs the smoke and verify scripts in environment.systemPackages', () => {
-  const sandbox = source('sandbox.nix');
-  assert.match(sandbox, /scripts\/fabro-sandbox-smoke\.nix/);
-  assert.match(sandbox, /scripts\/fabro-sandbox-verify\.nix/);
-  const block = sandbox.match(/environment\.systemPackages = \[([\s\S]*?)\]/);
-  assert.notEqual(block, null, 'sandbox.nix must set environment.systemPackages');
-  assert.match(block[1], /\bsmokeScript\b/);
-  assert.match(block[1], /\bverifyScript\b/);
-});
 
 // --- verify subcommand contract ------------------------------------------
 
@@ -406,7 +221,3 @@ test('all runs reproducibility, wiring, and smoke', () => {
   }
 });
 
-test('the configured archive and digest remain bound to the image', () => {
-  assert.equal(subject.image.archiveSystem, 'aarch64-linux');
-  assert.match(subject.image.digestBuildCommand, /jq -r '\.manifests\[0\]\.digest'/);
-});
