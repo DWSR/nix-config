@@ -38,7 +38,7 @@
   - _Boundary: Module-area coverage records_
   - _Depends: 1.3_
 
-- [ ] 2.2 (P) Reconcile application-area parity evidence
+- [x] 2.2 (P) Reconcile application-area parity evidence
   - Compare AgentMemory, Pi, MCP, oMLX, and OpenCode ledger rows with focused check/app outputs and retained runtime gates.
   - Preserve blocked or platform-excluded rows without reporting a pass.
   - **Observable completion:** each application-area row records its replacement selector, actual result, platform, and runtime disposition.

@@ -35,11 +35,15 @@ STATES = frozenset(("ported", "retained", "blocked", "excluded", "out-of-scope")
 # Reconciled by nixtest-ci-cutover task 2.1; extended by 2.2-2.7 and finally
 # required for every owner by task 4.
 RECONCILED_RECORDS = (
+    "flakes/agentmemory/tests/nixtest/coverage.json",
     "flakes/builders/tests/nixtest/coverage.json",
     "flakes/fabro/tests/nixtest/coverage.json",
     "flakes/fabro-vm/tests/nixtest/coverage.json",
     "flakes/home-base/tests/nixtest/coverage.json",
     "flakes/macos-desktop/tests/nixtest/coverage.json",
+    "flakes/mcp/tests/nixtest/coverage.json",
+    "flakes/opencode/tests/nixtest/coverage.json",
+    "flakes/pi/tests/nixtest/coverage.json",
 )
 # A row-level blocker is evidence about the replacement check itself. Platform
 # keys (`aarch64-…`, `x86_64-…`) record what happened on other runners and
@@ -216,6 +220,21 @@ class CoverageLedgerTests(unittest.TestCase):
                         self.assertIn(system, SUPPORTED_SYSTEMS)
                         if declared:
                             self.assertIn(system, declared)
+
+    def test_the_removed_omlx_owner_has_no_directory_and_no_rows(self):
+        # oMLX was deleted from the repository; the mcp ledger records that as a
+        # removed owner instead of keeping or inventing rows for it.
+        path = "flakes/mcp/tests/nixtest/coverage.json"
+        _, record = self.ledgers[path]
+        removed = {entry.get("owner"): entry
+                   for entry in record.get("removedOwners") or []}
+        self.assertIn("omlx", removed)
+        self.assertRegex(removed["omlx"].get("removedBy") or "", r"^[0-9a-f]{7,40}$")
+        self.assertFalse((REPO / "flakes" / "omlx").exists())
+        self.assertEqual(
+            [row for row in record.get("rows", [])
+             if "flakes/omlx/" in json.dumps(row) or row.get("owner") == "omlx"],
+            [])
 
 
 if __name__ == "__main__":

@@ -225,5 +225,44 @@
       "state": "retained",
       "reason": "Importer CLI and dry-run runtime behavior: the check executes the packaged importer's --help and --dry-run paths and inspects its launcher script, not declarative Nix module or package metadata."
     }
-  ]
+  ],
+  "ci": [
+    {
+      "selector": "nixtest-module-render",
+      "inventory": ".github/workflows/ci.yml (AREA_CHECKS)",
+      "job": "area-checks",
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "companions": [],
+      "routing": "planned by scope-matrix for the agentmemory aarch64-darwin row; required through Required result",
+      "observed": "drvPath evaluated on aarch64-darwin in this environment; the x86_64-darwin lane drvPath evaluation fails with 'error: Nixpkgs 26.11 has dropped support for x86_64-darwin' and is recorded blocked; the area check is not cached locally, so no new build was performed; focused execution is the recorded upstream run"
+    },
+    {
+      "selector": "nixtest-package-contract",
+      "inventory": ".github/workflows/ci.yml (AREA_CHECKS)",
+      "job": "area-checks",
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "companions": [],
+      "routing": "planned by scope-matrix for the agentmemory aarch64-darwin row; required through Required result",
+      "observed": "drvPath evaluated on aarch64-darwin in this environment; the x86_64-darwin lane drvPath evaluation fails with 'error: Nixpkgs 26.11 has dropped support for x86_64-darwin' and is recorded blocked; the area check is not cached locally, so no new build was performed; focused execution is the recorded upstream run"
+    }
+  ],
+  "platforms": {
+    "aarch64-darwin": {
+      "runner": "macos-latest",
+      "job": "area-checks",
+      "status": "selected",
+      "routing": "AREA_CHECKS row for agentmemory; both migrated checks and their retained importer/module/package fixtures run natively"
+    },
+    "x86_64-darwin": {
+      "runner": "macos-latest",
+      "job": "area-checks",
+      "status": "blocked",
+      "routing": "the AREA_CHECKS x86_64-darwin row has no runner (named builder exception) and drvPath evaluation fails with 'error: Nixpkgs 26.11 has dropped support for x86_64-darwin'; never reported as passed",
+      "command": "nix eval --raw 'path:.?dir=flakes/agentmemory#checks.x86_64-darwin.nixtest-module-render.drvPath'"
+    }
+  }
 }
