@@ -11,7 +11,10 @@ selectors. This suite keeps that mapping honest and offline:
   replacement check is linked to an entry, and that selector exists in the
   real inventory (``.github/ci-root-checks.json`` selectors or the
   ``AREA_CHECKS`` block of ``.github/workflows/ci.yml``);
-- declared systems are supported by the owner manifest.
+- declared systems are supported by the owner manifest;
+- a ledger that declares ``outcomes`` accounts for every row exactly once as a
+  positive control, an intended negative, or a success-with-warning, so
+  rejections and warnings stay distinct from ordinary passes.
 
 The ``ci`` list is required for the ledgers named in ``RECONCILED_RECORDS``.
 Later cutover tasks extend that tuple as they reconcile their owners; the final
@@ -44,6 +47,12 @@ RECONCILED_RECORDS = (
     "flakes/mcp/tests/nixtest/coverage.json",
     "flakes/opencode/tests/nixtest/coverage.json",
     "flakes/pi/tests/nixtest/coverage.json",
+    "tests/nixtest-migration/coverage/root-fabro-darwin.json",
+    "tests/nixtest-migration/coverage/root-lima.json",
+    "tests/nixtest-migration/coverage/root-linux-builder.json",
+    "tests/nixtest-migration/coverage/root-linux-builder-pin.json",
+    "tests/nixtest-migration/coverage/root-mac-builder.json",
+    "tests/nixtest-migration/coverage/root-personal-tailscale.json",
 )
 # A row-level blocker is evidence about the replacement check itself. Platform
 # keys (`aarch64-…`, `x86_64-…`) record what happened on other runners and
@@ -220,6 +229,36 @@ class CoverageLedgerTests(unittest.TestCase):
                         self.assertIn(system, SUPPORTED_SYSTEMS)
                         if declared:
                             self.assertIn(system, declared)
+
+    @staticmethod
+    def row_outcome_name(row):
+        """Name a row by its baseline test, plus the subcase when it repeats."""
+        case = row.get("baselineCase") or {}
+        name = case.get("test")
+        subcase = case.get("baselineSubcase") or case.get("subcase")
+        return f"{name}: {subcase}" if subcase else name
+
+    def test_declared_outcomes_account_for_every_row(self):
+        keys = {"positiveControl", "intendedNegative", "successWithWarning"}
+        for path, (_, record) in self.ledgers.items():
+            outcomes = record.get("outcomes")
+            if outcomes is None:
+                if path in RECONCILED_RECORDS and path.startswith("tests/"):
+                    self.fail(f"{path}: reconciled root ledger has no outcomes")
+                continue
+            with self.subTest(path=path):
+                self.assertEqual(set(outcomes), keys)
+                self.assertIsInstance(outcomes["positiveControl"], int)
+                names = [self.row_outcome_name(row)
+                         for row in record.get("rows", [])]
+                listed = outcomes["intendedNegative"] + outcomes["successWithWarning"]
+                self.assertTrue(all(isinstance(name, str) and name for name in listed))
+                self.assertEqual(len(set(listed)), len(listed),
+                                 "a row is listed twice")
+                self.assertEqual(set(listed) - set(names), set(),
+                                 "outcome names unknown rows")
+                self.assertEqual(outcomes["positiveControl"] + len(listed), len(names),
+                                 "outcomes do not account for every row")
 
     def test_the_removed_omlx_owner_has_no_directory_and_no_rows(self):
         # oMLX was deleted from the repository; the mcp ledger records that as a
