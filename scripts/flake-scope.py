@@ -81,9 +81,11 @@ def read_inventory(path, flag):
     try:
         return read_json(path)
     except OSError as error:
-        raise ValueError("%s %s is unreadable: %s" % (flag, path, error))
+        msg = f"{flag} {path} is unreadable: {error}"
+        raise ValueError(msg) from error
     except ValueError as error:
-        raise ValueError("%s %s is invalid JSON: %s" % (flag, path, error))
+        msg = f"{flag} {path} is invalid JSON: {error}"
+        raise ValueError(msg) from error
 
 
 def normalize_path(value):
@@ -119,52 +121,52 @@ def describe_identity(identity):
     ) or identity.get("type") or "unknown"
     details = [source]
     if identity.get("rev"):
-        details.append("rev=%s" % identity["rev"])
+        details.append("rev={}".format(identity["rev"]))
     if identity.get("dir"):
-        details.append("dir=%s" % identity["dir"])
+        details.append("dir={}".format(identity["dir"]))
     if identity.get("narHash"):
-        details.append("narHash=%s" % identity["narHash"])
+        details.append("narHash={}".format(identity["narHash"]))
     return " ".join(details)
 
 
 def _resolve_value(lock, value, trail):
     nodes = lock.get("nodes", {})
     if isinstance(value, str):
-        return (value, None) if value in nodes else (None, "missing pin node '%s'" % value)
+        return (value, None) if value in nodes else (None, f"missing pin node '{value}'")
     if isinstance(value, list):
         current = lock.get("root", "root")
         for name in value:
             if not isinstance(name, str):
-                return None, "invalid follows chain %r" % (value,)
+                return None, f"invalid follows chain {value!r}"
             node = nodes.get(current)
             if not isinstance(node, dict):
-                return None, "follows chain %r visits missing node '%s'" % (value, current)
+                return None, f"follows chain {value!r} visits missing node '{current}'"
             inputs = node.get("inputs", {})
             if name not in inputs:
-                return None, "follows chain %r has no input '%s' on node '%s'" % (value, name, current)
+                return None, f"follows chain {value!r} has no input '{name}' on node '{current}'"
             key = (current, name)
             if key in trail:
-                return None, "follows chain cycle at '%s' input '%s'" % (current, name)
+                return None, f"follows chain cycle at '{current}' input '{name}'"
             target, error = _resolve_value(lock, inputs[name], trail + (key,))
             if error:
                 return None, error
             current = target
         return current, None
-    return None, "invalid input edge %r" % (value,)
+    return None, f"invalid input edge {value!r}"
 
 
 def resolve_input(lock, owner, input_name):
     node = lock.get("nodes", {}).get(owner)
     if not isinstance(node, dict):
-        return {"error": "missing node '%s'" % owner}
+        return {"error": f"missing node '{owner}'"}
     inputs = node.get("inputs", {})
     if input_name not in inputs:
-        return {"error": "node '%s' has no input '%s'" % (owner, input_name)}
+        return {"error": f"node '{owner}' has no input '{input_name}'"}
     target, error = _resolve_value(lock, inputs[input_name], ((owner, input_name),))
     if error:
         return {"error": error}
     if target == lock.get("root", "root"):
-        return {"error": "input '%s' on '%s' depends on root" % (input_name, owner),
+        return {"error": f"input '{input_name}' on '{owner}' depends on root",
                 "dependsOnRoot": True}
     target_node = lock["nodes"][target]
     locked = target_node.get("locked", {})
@@ -206,27 +208,26 @@ def node_consumers(lock):
 def graph_errors(lock, label):
     nodes, root = lock.get("nodes"), lock.get("root")
     if not isinstance(nodes, dict) or not isinstance(root, str) or root not in nodes:
-        return ["%s: root node is missing" % label]
+        return [f"{label}: root node is missing"]
     errors, consumers = [], node_consumers(lock)
     for node_name in sorted(nodes):
         node = nodes[node_name]
         if not isinstance(node, dict):
-            errors.append("%s: node '%s' is not an object" % (label, node_name))
+            errors.append(f"{label}: node '{node_name}' is not an object")
             continue
         if node_name != root and not isinstance(node.get("locked"), dict):
-            errors.append("%s: missing pin '%s' (node has no locked identity)" % (label, node_name))
+            errors.append(f"{label}: missing pin '{node_name}' (node has no locked identity)")
         for input_name in sorted(node.get("inputs", {})):
             result = resolve_input(lock, node_name, input_name)
             if result.get("error"):
-                errors.append("%s: %s" % (label, result["error"]))
+                errors.append("{}: {}".format(label, result["error"]))
         locked = node.get("locked", {})
         if isinstance(locked, dict) and locked.get("type") == "path":
             parent, claims = node.get("parent"), consumers.get(node_name, [])
             if not isinstance(parent, list) or len(claims) != 1 or parent != claims[0]:
                 errors.append(
-                    "%s: ambiguous local edge for '%s': parent %r does not match the unique "
-                    "consumer path %r" % (label, node_name, parent,
-                                          claims[0] if len(claims) == 1 else claims))
+                    f"{label}: ambiguous local edge for '{node_name}': parent {parent!r} does not match the unique "
+                    f"consumer path {claims[0] if len(claims) == 1 else claims!r}")
     return errors
 
 
@@ -240,74 +241,68 @@ def registered_area_inputs(root_lock):
             continue
         area_id, value = name[len(AREA_PREFIX):], nodes[root]["inputs"][name]
         if not isinstance(value, str):
-            errors.append("root flake.lock: ambiguous local edge for input '%s' "
-                          "(expected one path node, got follows chain %r)" % (name, value))
+            errors.append(f"root flake.lock: ambiguous local edge for input '{name}' "
+                          f"(expected one path node, got follows chain {value!r})")
             continue
         node = nodes.get(value)
         if not isinstance(node, dict):
-            errors.append("root flake.lock: missing pin '%s' for registered area input '%s'"
-                          % (value, name))
+            errors.append(f"root flake.lock: missing pin '{value}' for registered area input '{name}'")
             continue
         locked = node.get("locked", {})
         path = normalize_path(locked.get("path")) if (
             isinstance(locked, dict) and locked.get("type") == "path") else None
         expected = "flakes/" + area_id
         if path != expected:
-            errors.append("root flake.lock: registered input '%s' points to %r, expected '%s'"
-                          % (name, path or locked, expected))
+            errors.append(f"root flake.lock: registered input '{name}' points to {path or locked!r}, expected '{expected}'")
         if node.get("parent") != []:
-            errors.append("root flake.lock: ambiguous local edge for '%s': parent %r, expected []"
-                          % (name, node.get("parent")))
+            errors.append("root flake.lock: ambiguous local edge for '{}': parent {!r}, expected []".format(name, node.get("parent")))
         registered[area_id] = {"input": name, "node": value, "path": path}
     return registered, errors
 
 
 def validate_area_manifest(area_id, manifest, checks, registered, systems):
     if not isinstance(manifest, dict):
-        return ["area '%s': area.json is not an object" % area_id]
+        return [f"area '{area_id}': area.json is not an object"]
     errors, declared_id = [], manifest.get("id")
     if declared_id != area_id:
-        errors.append("area '%s': area.json id %r does not match directory '%s'"
-                      % (area_id, declared_id, area_id))
+        errors.append(f"area '{area_id}': area.json id {declared_id!r} does not match directory '{area_id}'")
     system_list = manifest.get("systems")
     if not isinstance(system_list, list) or not system_list:
-        errors.append("area '%s': area.json systems must be a nonempty list" % area_id)
+        errors.append(f"area '{area_id}': area.json systems must be a nonempty list")
         system_list = []
     invalid = [value for value in system_list if not isinstance(value, str)]
     if invalid:
-        errors.append("area '%s': area.json systems contain non-string values %r"
-                      % (area_id, invalid))
+        errors.append(f"area '{area_id}': area.json systems contain non-string values {invalid!r}")
     system_list = [value for value in system_list if isinstance(value, str)]
     if len(set(system_list)) != len(system_list):
-        errors.append("area '%s': area.json systems must not repeat a system" % area_id)
+        errors.append(f"area '{area_id}': area.json systems must not repeat a system")
     unsupported = [value for value in system_list if value not in systems]
     if unsupported:
-        errors.append("area '%s': area.json declares unsupported system(s) %s; root supports %s"
-                      % (area_id, ", ".join(unsupported), ", ".join(systems)))
+        errors.append("area '{}': area.json declares unsupported system(s) {}; root supports {}".format(area_id, ", ".join(unsupported), ", ".join(systems)))
     if area_id not in registered:
-        errors.append("area '%s' is an unregistered production area; root flake.lock must "
-                      "register input '%s%s'" % (area_id, AREA_PREFIX, area_id))
+        errors.append(f"area '{area_id}' is an unregistered production area; root flake.lock must "
+                      f"register input '{AREA_PREFIX}{area_id}'")
     if checks is None:
-        errors.append("area '%s': no checks inventory provided; pass --checks once areas "
+        errors.append(f"area '{area_id}': no checks inventory provided; pass --checks once areas "
                       "exist (task 9/11 supplies the inventory) to validate area.json systems "
-                      "against checks" % area_id)
+                      "against checks")
         return errors
     if not isinstance(checks, dict):
-        errors.append("area '%s': checks inventory is not an object" % area_id)
+        errors.append(f"area '{area_id}': checks inventory is not an object")
         return errors
     declared = set(system_list)
     for system in system_list:
         names = checks.get(system)
         if not isinstance(names, list) or not names:
-            errors.append("area '%s': area.json declares system '%s' but checks has no checks "
-                          "there" % (area_id, system))
+            errors.append(f"area '{area_id}': area.json declares system '{system}' but checks has no checks "
+                          "there")
         elif any(not isinstance(name, str) or not name for name in names):
-            errors.append("area '%s': checks for system '%s' contain an empty or non-string "
-                          "name" % (area_id, system))
+            errors.append(f"area '{area_id}': checks for system '{system}' contain an empty or non-string "
+                          "name")
     for system, names in checks.items():
         if names and system not in declared:
-            errors.append("area '%s': checks exposes system '%s' but area.json does not declare "
-                          "it" % (area_id, system))
+            errors.append(f"area '{area_id}': checks exposes system '{system}' but area.json does not declare "
+                          "it")
     return errors
 
 
@@ -325,11 +320,11 @@ def policy_text(value):
 def policy_omission_detail(errors, label, entry):
     coverage, reason = entry.get("coverage"), entry.get("reason")
     if not policy_text(coverage) and not policy_text(reason):
-        errors.append("%s: omission requires a coverage destination or reason" % label)
+        errors.append(f"{label}: omission requires a coverage destination or reason")
         return
     for key, value in (("coverage", coverage), ("reason", reason)):
         if value is not None and not policy_text(value):
-            errors.append("%s: %s must be a nonempty string" % (label, key))
+            errors.append(f"{label}: {key} must be a nonempty string")
 
 
 def validate_policy(policy, areas, checks, systems):
@@ -346,9 +341,9 @@ def validate_policy(policy, areas, checks, systems):
         return ["area policy is not an object"], normalized
     unknown = sorted(set(policy) - POLICY_TOP_KEYS)
     if unknown:
-        errors.append("area policy has unknown top-level key(s) %s" % ", ".join(unknown))
+        errors.append("area policy has unknown top-level key(s) {}".format(", ".join(unknown)))
     if policy.get("schemaVersion") != POLICY_SCHEMA_VERSION:
-        errors.append("area policy schemaVersion must be %d" % POLICY_SCHEMA_VERSION)
+        errors.append(f"area policy schemaVersion must be {POLICY_SCHEMA_VERSION}")
     entries = policy.get("areas")
     if not isinstance(entries, dict):
         errors.append("area policy areas must be an object")
@@ -356,49 +351,47 @@ def validate_policy(policy, areas, checks, systems):
     area_by_id = {area["id"]: area for area in areas}
     for area_id in sorted(entries):
         entry = entries[area_id]
-        label = "area policy '%s'" % area_id
+        label = f"area policy '{area_id}'"
         if area_id not in area_by_id:
-            errors.append("%s is not a registered area" % label)
+            errors.append(f"{label} is not a registered area")
             continue
         if not isinstance(entry, dict):
-            errors.append("%s is not an object" % label)
+            errors.append(f"{label} is not an object")
             continue
         unknown = sorted(set(entry) - POLICY_AREA_KEYS)
         if unknown:
-            errors.append("%s has unknown key(s) %s" % (label, ", ".join(unknown)))
+            errors.append("{} has unknown key(s) {}".format(label, ", ".join(unknown)))
         declared = set(area_by_id[area_id].get("systems", []))
         area_checks = checks.get(area_id, {}) if isinstance(checks, dict) else {}
         system_entries = entry.get("systems") or {}
         if not isinstance(system_entries, dict):
-            errors.append("%s systems must be an object" % label)
+            errors.append(f"{label} systems must be an object")
             system_entries = {}
         omitted_systems = set()
         for system in sorted(system_entries):
             disposition = system_entries[system]
-            system_label = "%s system '%s'" % (label, system)
+            system_label = f"{label} system '{system}'"
             if system not in systems:
-                errors.append("%s is not a supported root system" % system_label)
+                errors.append(f"{system_label} is not a supported root system")
                 continue
             if system not in declared:
-                errors.append("%s is not declared by the area" % system_label)
+                errors.append(f"{system_label} is not declared by the area")
                 continue
             if not isinstance(disposition, dict):
-                errors.append("%s is not an object" % system_label)
+                errors.append(f"{system_label} is not an object")
                 continue
             unknown = sorted(set(disposition) - POLICY_SYSTEM_KEYS)
             if unknown:
-                errors.append("%s has unknown key(s) %s"
-                              % (system_label, ", ".join(unknown)))
+                errors.append("{} has unknown key(s) {}".format(system_label, ", ".join(unknown)))
             run = disposition.get("run")
             if not isinstance(run, bool):
-                errors.append("%s run must be a boolean" % system_label)
+                errors.append(f"{system_label} run must be a boolean")
                 continue
             if run:
                 for key in ("coverage", "reason"):
                     value = disposition.get(key)
                     if value is not None and not policy_text(value):
-                        errors.append("%s %s must be a nonempty string"
-                                      % (system_label, key))
+                        errors.append(f"{system_label} {key} must be a nonempty string")
             else:
                 policy_omission_detail(errors, system_label, disposition)
                 omitted_systems.add(system)
@@ -409,56 +402,53 @@ def validate_policy(policy, areas, checks, systems):
             }
         check_entries = entry.get("checks") or {}
         if not isinstance(check_entries, dict):
-            errors.append("%s checks must be an object" % label)
+            errors.append(f"{label} checks must be an object")
             check_entries = {}
         for system in sorted(check_entries):
-            system_label = "%s system '%s'" % (label, system)
+            system_label = f"{label} system '{system}'"
             if system in omitted_systems:
-                errors.append("%s is omitted at the system level and must not declare check "
-                              "dispositions" % system_label)
+                errors.append(f"{system_label} is omitted at the system level and must not declare check "
+                              "dispositions")
                 continue
             if system not in systems:
-                errors.append("%s is not a supported root system" % system_label)
+                errors.append(f"{system_label} is not a supported root system")
                 continue
             if system not in declared:
-                errors.append("%s is not declared by the area" % system_label)
+                errors.append(f"{system_label} is not declared by the area")
                 continue
             inventory = area_checks.get(system)
             if not isinstance(inventory, list) or not inventory:
-                errors.append("%s has no checks in the inventory" % system_label)
+                errors.append(f"{system_label} has no checks in the inventory")
                 continue
             dispositions = check_entries[system]
             if not isinstance(dispositions, dict):
-                errors.append("%s check dispositions must be an object" % system_label)
+                errors.append(f"{system_label} check dispositions must be an object")
                 continue
             for check in sorted(dispositions):
                 disposition = dispositions[check]
-                check_label = "%s check '%s'" % (system_label, check)
+                check_label = f"{system_label} check '{check}'"
                 if check not in inventory:
-                    errors.append("%s is not in the checks inventory" % check_label)
+                    errors.append(f"{check_label} is not in the checks inventory")
                     continue
                 if not isinstance(disposition, dict):
-                    errors.append("%s is not an object" % check_label)
+                    errors.append(f"{check_label} is not an object")
                     continue
                 unknown = sorted(set(disposition) - POLICY_CHECK_KEYS)
                 if unknown:
-                    errors.append("%s has unknown key(s) %s"
-                                  % (check_label, ", ".join(unknown)))
+                    errors.append("{} has unknown key(s) {}".format(check_label, ", ".join(unknown)))
                 run = disposition.get("run")
                 if not isinstance(run, bool):
-                    errors.append("%s run must be a boolean" % check_label)
+                    errors.append(f"{check_label} run must be a boolean")
                     continue
                 triggers = disposition.get("triggers")
                 trigger_list = []
                 if triggers is not None:
                     if run:
-                        errors.append("%s triggers are only allowed for an omitted check"
-                                      % check_label)
+                        errors.append(f"{check_label} triggers are only allowed for an omitted check")
                     elif not isinstance(triggers, list) or not triggers:
-                        errors.append("%s triggers must be a nonempty list of path globs"
-                                      % check_label)
+                        errors.append(f"{check_label} triggers must be a nonempty list of path globs")
                     elif any(not policy_text(trigger) for trigger in triggers):
-                        errors.append("%s triggers must be nonempty strings" % check_label)
+                        errors.append(f"{check_label} triggers must be nonempty strings")
                     else:
                         trigger_list = list(triggers)
                 if not run:
@@ -486,9 +476,8 @@ def validate_policy(policy, areas, checks, systems):
                         and not dispositions.get(name, {}).get("triggers"))
             ]
             if not remaining:
-                errors.append("area policy '%s' system '%s' has no scheduled checks after "
-                              "policy; omit the system or keep at least one check"
-                              % (area_id, system))
+                errors.append(f"area policy '{area_id}' system '{system}' has no scheduled checks after "
+                              "policy; omit the system or keep at least one check")
     return errors, normalized
 
 
@@ -505,8 +494,8 @@ def shared_pin_errors(area_id, area_lock, root_lock):
         if standalone["identity"] is None or root_pin["identity"] is None:
             continue
         if standalone["identity"] != root_pin["identity"]:
-            errors.append("area '%s': shared pin '%s' drift between standalone (%s) and root "
-                          "(%s) identity" % (area_id, name, describe_identity(standalone["identity"]),
+            errors.append("area '{}': shared pin '{}' drift between standalone ({}) and root "
+                          "({}) identity".format(area_id, name, describe_identity(standalone["identity"]),
                                              describe_identity(root_pin["identity"])))
     return errors
 
@@ -526,8 +515,8 @@ def composed_shared_pin_errors(area_id, root_lock, node_name):
         if composed["identity"] is None or root_pin["identity"] is None:
             continue
         if composed["identity"] != root_pin["identity"]:
-            errors.append("area '%s': shared pin '%s' drift in root composition (%s) against "
-                          "root (%s) identity" % (area_id, name, describe_identity(composed["identity"]),
+            errors.append("area '{}': shared pin '{}' drift in root composition ({}) against "
+                          "root ({}) identity".format(area_id, name, describe_identity(composed["identity"]),
                                                   describe_identity(root_pin["identity"])))
     return errors
 
@@ -605,22 +594,19 @@ def area_lock_edges(area_id, lock, area_ids):
         if path is None:
             continue
         if isinstance(raw, str) and pathlib.PurePosixPath(raw).is_absolute():
-            errors.append("area '%s': input '%s' has absolute local path '%s'; local inputs "
-                          "must stay inside the area tree or point at '../<registered-area>'"
-                          % (area_id, input_name, raw))
+            errors.append(f"area '{area_id}': input '{input_name}' has absolute local path '{raw}'; local inputs "
+                          "must stay inside the area tree or point at '../<registered-area>'")
             continue
         if path == "." or not path.startswith(".."):
             continue
         if path == ".." or path == "../.." or path.startswith("../../"):
-            errors.append("area '%s': input '%s' depends on root (%s); reversed area->root edge"
-                          % (area_id, input_name, path))
+            errors.append(f"area '{area_id}': input '{input_name}' depends on root ({path}); reversed area->root edge")
             continue
         parts = path.split("/")
         if len(parts) == 2 and parts[1] in known:
             deps.add(parts[1])
         else:
-            errors.append("area '%s': input '%s' points to '%s', which is not a registered area"
-                          % (area_id, input_name, path))
+            errors.append(f"area '{area_id}': input '{input_name}' points to '{path}', which is not a registered area")
     return deps, errors
 
 
@@ -635,16 +621,13 @@ def composed_area_edges(area_id, lock, node_name, registered):
         if result.get("error"):
             continue
         if not result.get("local"):
-            errors.append("area '%s': dependency input '%s' is not a local path edge"
-                          % (area_id, input_name))
+            errors.append(f"area '{area_id}': dependency input '{input_name}' is not a local path edge")
             continue
         path, expected = normalize_path(result.get("path")), "flakes/" + dep
         if path != expected:
-            errors.append("area '%s': input '%s' points to %r, expected '%s'"
-                          % (area_id, input_name, path, expected))
+            errors.append(f"area '{area_id}': input '{input_name}' points to {path!r}, expected '{expected}'")
         if dep not in registered:
-            errors.append("area '%s': dependency '%s' is not a registered production area"
-                          % (area_id, dep))
+            errors.append(f"area '{area_id}': dependency '{dep}' is not a registered production area")
         deps.add(dep)
     return deps, errors
 
@@ -660,11 +643,11 @@ def dag_errors(edges, dag):
             reverse = declared.get(dep, [])
             reverse = set(reverse) if isinstance(reverse, list) else set()
             if owner in reverse:
-                errors.append("area '%s' depends on '%s', which reverses the declared DAG "
-                              "('%s' -> '%s' is declared)" % (owner, dep, dep, owner))
+                errors.append(f"area '{owner}' depends on '{dep}', which reverses the declared DAG "
+                              f"('{dep}' -> '{owner}' is declared)")
             else:
-                errors.append("area '%s' depends on '%s', which is not a declared sibling "
-                              "dependency" % (owner, dep))
+                errors.append(f"area '{owner}' depends on '{dep}', which is not a declared sibling "
+                              "dependency")
     return errors
 
 
@@ -727,29 +710,27 @@ def directory_coverage_errors(wanted, dependabot_text, cooldown_days=COOLDOWN_DA
                 entry = candidate
                 break
         if entry is None:
-            errors.append("%s: %s is not covered by a Dependabot nix entry"
-                          % (label, directory))
+            errors.append(f"{label}: {directory} is not covered by a Dependabot nix entry")
             continue
         days = entry["cooldown"].get("default-days")
         if days is None:
-            errors.append("%s: Dependabot nix entry for %s has no cooldown; expected at "
-                          "least %d days" % (label, directory, cooldown_days))
+            errors.append(f"{label}: Dependabot nix entry for {directory} has no cooldown; "
+                          f"expected at least {cooldown_days} days")
             continue
         try:
             days = int(days)
         except (TypeError, ValueError):
-            errors.append("%s: Dependabot nix entry for %s has non-numeric cooldown %r"
-                          % (label, directory, days))
+            errors.append(f"{label}: Dependabot nix entry for {directory} has non-numeric cooldown {days!r}")
             continue
         if days < cooldown_days:
-            errors.append("%s: Dependabot nix entry for %s cools down for %d days, "
-                          "expected at least %d days" % (label, directory, days, cooldown_days))
+            errors.append(f"{label}: Dependabot nix entry for {directory} cools down for "
+                          f"{days} days, expected at least {cooldown_days} days")
     return errors
 
 
 def manifest_coverage_errors(area_ids, dependabot_text, cooldown_days=COOLDOWN_DAYS):
     return directory_coverage_errors(
-        [("area '%s'" % area_id, "/flakes/" + area_id) for area_id in area_ids],
+        [(f"area '{area_id}'", "/flakes/" + area_id) for area_id in area_ids],
         dependabot_text, cooldown_days)
 
 
@@ -801,24 +782,23 @@ def matrix_rows(root, checks, dag=None, systems=ROOT_SYSTEMS, runners=None,
         failures.append("no registered areas have a CI matrix row; refusing an empty matrix")
     if isinstance(checks, dict):
         for unknown in sorted(set(checks) - set(areas)):
-            failures.append("checks inventory names unknown area '%s'" % unknown)
+            failures.append(f"checks inventory names unknown area '{unknown}'")
     policy_errors, policy_map = validate_policy(policy, validation["areas"], checks, systems)
     if policy is not None:
         failures.extend(policy_errors)
     for area_id in sorted(areas):
         area_checks = checks.get(area_id, {}) if isinstance(checks, dict) else {}
         if not isinstance(area_checks, dict):
-            failures.append("area '%s': checks inventory is not an object" % area_id)
+            failures.append(f"area '{area_id}': checks inventory is not an object")
             continue
         for system in [value for value in systems if value in areas[area_id]["systems"]]:
             names = area_checks.get(system)
             if not isinstance(names, list) or not names:
-                failures.append("area '%s': system '%s' has no eligible shards in the checks "
-                                "inventory" % (area_id, system))
+                failures.append(f"area '{area_id}': system '{system}' has no eligible shards in the checks "
+                                "inventory")
                 continue
             if any(not isinstance(name, str) or not name for name in names):
-                failures.append("area '%s': system '%s' has an empty or non-string check name"
-                                % (area_id, system))
+                failures.append(f"area '{area_id}': system '{system}' has an empty or non-string check name")
                 continue
             system_disposition = policy_map["systems"].get(area_id, {}).get(system, {})
             if system_disposition.get("run") is False:
@@ -852,8 +832,7 @@ def matrix_rows(root, checks, dag=None, systems=ROOT_SYSTEMS, runners=None,
                 else:
                     kept.append(name)
             if not kept:
-                failures.append("area '%s': system '%s' has no scheduled checks after policy"
-                                % (area_id, system))
+                failures.append(f"area '{area_id}': system '{system}' has no scheduled checks after policy")
                 continue
             runner = runner_map.get(system)
             if not runner and system in exceptions:
@@ -861,8 +840,8 @@ def matrix_rows(root, checks, dag=None, systems=ROOT_SYSTEMS, runners=None,
                                        "reason": exceptions[system]})
                 continue
             if not runner:
-                failures.append("area '%s': system '%s' has no runner mapping; add a native "
-                                "runner or a named builder exception" % (area_id, system))
+                failures.append(f"area '{area_id}': system '{system}' has no runner mapping; add a native "
+                                "runner or a named builder exception")
                 continue
             rows.append({"area": area_id, "system": system, "runner": runner,
                          "lane": lane_map.get(area_id, MATRIX_LANE),
@@ -897,7 +876,7 @@ def filter_matrix_report(report, areas):
     known = {row.get("area") for row in report.get("include", [])}
     unknown = sorted(wanted - known)
     if unknown:
-        raise ValueError("unknown area(s): %s" % ", ".join(unknown))
+        raise ValueError("unknown area(s): {}".format(", ".join(unknown)))
     filtered = json.loads(json.dumps(report))
     filtered["include"] = [row for row in report.get("include", [])
                            if row.get("area") in wanted]
@@ -921,7 +900,7 @@ def validate_repo(root, checks=None, dag=None, systems=ROOT_SYSTEMS, dependabot=
     try:
         root_lock = read_json(root_lock_path)
     except (OSError, ValueError) as error:
-        return finish_report(root, systems, [], ["root flake.lock is unreadable: %s" % error], empty)
+        return finish_report(root, systems, [], [f"root flake.lock is unreadable: {error}"], empty)
     failures.extend(graph_errors(root_lock, "root flake.lock"))
     registered, registration_errors = registered_area_inputs(root_lock)
     failures.extend(registration_errors)
@@ -940,14 +919,12 @@ def validate_repo(root, checks=None, dag=None, systems=ROOT_SYSTEMS, dependabot=
             try:
                 manifest = read_json(manifests[area_id])
             except (OSError, ValueError) as error:
-                failures.append("area '%s': %s is unreadable: %s"
-                                % (area_id, manifests[area_id].name, error))
+                failures.append(f"area '{area_id}': {manifests[area_id].name} is unreadable: {error}")
         elif area_id in registered or area_id in locked:
-            failures.append("production area '%s' has no flakes/%s/area.json manifest"
-                            % (area_id, area_id))
+            failures.append(f"production area '{area_id}' has no flakes/{area_id}/area.json manifest")
             if area_id not in registered:
-                failures.append("area '%s' is an unregistered production area; root flake.lock "
-                                "must register input '%s%s'" % (area_id, AREA_PREFIX, area_id))
+                failures.append(f"area '{area_id}' is an unregistered production area; root flake.lock "
+                                f"must register input '{AREA_PREFIX}{area_id}'")
         if manifest is not None:
             if isinstance(manifest.get("systems"), list):
                 area_report["systems"] = [value for value in manifest["systems"]
@@ -957,20 +934,18 @@ def validate_repo(root, checks=None, dag=None, systems=ROOT_SYSTEMS, dependabot=
                                                    registered, systems))
         flake_nix, flake_lock = area_dir / "flake.nix", area_dir / "flake.lock"
         if not flake_nix.is_file():
-            failures.append("area '%s': flakes/%s/flake.nix is missing (Dependabot nix manifest)"
-                            % (area_id, area_id))
+            failures.append(f"area '{area_id}': flakes/{area_id}/flake.nix is missing (Dependabot nix manifest)")
         if not flake_lock.is_file():
-            failures.append("area '%s': flakes/%s/flake.lock is missing (locked area manifest)"
-                            % (area_id, area_id))
+            failures.append(f"area '{area_id}': flakes/{area_id}/flake.lock is missing (locked area manifest)")
         else:
             lock_count += 1
             area_report["lock"] = True
             try:
                 area_lock = read_json(flake_lock)
             except (OSError, ValueError) as error:
-                failures.append("area '%s': flake.lock is unreadable: %s" % (area_id, error))
+                failures.append(f"area '{area_id}': flake.lock is unreadable: {error}")
             else:
-                failures.extend(graph_errors(area_lock, "area '%s' flake.lock" % area_id))
+                failures.extend(graph_errors(area_lock, f"area '{area_id}' flake.lock"))
                 failures.extend(shared_pin_errors(area_id, area_lock, root_lock))
                 area_report["nixtest"] = nixtest_identity(area_lock)
                 if area_id in registered:
@@ -1001,15 +976,13 @@ def validate_repo(root, checks=None, dag=None, systems=ROOT_SYSTEMS, dependabot=
         dependabot_path = (pathlib.Path(dependabot) if dependabot
                            else root / ".github" / "dependabot.yml")
         if not dependabot_path.is_file():
-            failures.extend("area '%s': %s is missing; no Dependabot nix coverage"
-                            % (area_id, dependabot_path) for area_id in area_ids)
-            failures.extend("%s: %s is missing; no Dependabot nix coverage"
-                            % (label, dependabot_path) for label, _ in lock_fixtures)
+            failures.extend(f"area '{area_id}': {dependabot_path} is missing; no Dependabot nix coverage" for area_id in area_ids)
+            failures.extend(f"{label}: {dependabot_path} is missing; no Dependabot nix coverage" for label, _ in lock_fixtures)
         else:
             try:
                 text = dependabot_path.read_text()
             except OSError as error:
-                failures.append("%s is unreadable: %s" % (dependabot_path, error))
+                failures.append(f"{dependabot_path} is unreadable: {error}")
             else:
                 failures.extend(manifest_coverage_errors(area_ids, text))
                 failures.extend(directory_coverage_errors(lock_fixtures, text))
@@ -1024,11 +997,12 @@ def validate_repo(root, checks=None, dag=None, systems=ROOT_SYSTEMS, dependabot=
 
 
 def render(report):
-    lines = ["flake-scope validate: %s" % report["status"].upper(),
-             "  root: %s" % report["root"],
-             "  areas: %d (registered=%d, manifests=%d, locks=%d)"
-             % (report["checked"]["areas"], report["checked"]["registered"],
-                report["checked"]["manifests"], report["checked"]["locks"])]
+    lines = ["flake-scope validate: {}".format(report["status"].upper()),
+             "  root: {}".format(report["root"]),
+             (f"  areas: {report['checked']['areas']} "
+              f"(registered={report['checked']['registered']}, "
+              f"manifests={report['checked']['manifests']}, "
+              f"locks={report['checked']['locks']})")]
     for area in report["areas"]:
         line = (f"  area {area['id']}: systems={','.join(area['systems']) or '-'} "
                 f"dependencies={','.join(area['dependencies']) or '-'}")
@@ -1039,7 +1013,7 @@ def render(report):
     if fixture:
         lines.append(f"  fly fixture {fixture['path']}: capture={fixture['capture']} "
                      f"nixtest={describe_identity(fixture.get('identity'))}")
-    lines.extend("  FAIL %s" % failure for failure in report["failures"])
+    lines.extend(f"  FAIL {failure}" for failure in report["failures"])
     return "\n".join(lines)
 
 
@@ -1089,7 +1063,7 @@ def main(argv=None):
         try:
             policy = read_inventory(args.policy, "--policy") if args.policy else None
         except ValueError as error:
-            print("flake-scope validate: cannot load policy: %s" % error, file=sys.stderr)
+            print(f"flake-scope validate: cannot load policy: {error}", file=sys.stderr)
             return 1
         report = validate_repo(
             args.root,
@@ -1108,7 +1082,7 @@ def main(argv=None):
         dag = read_inventory(args.dag, "--dag")
         policy = read_inventory(args.policy, "--policy") if args.policy else None
     except ValueError as error:
-        print("flake-scope matrix: cannot load inventory: %s" % error, file=sys.stderr)
+        print(f"flake-scope matrix: cannot load inventory: {error}", file=sys.stderr)
         print(json.dumps({"include": []}, sort_keys=True))
         return 1
     report = matrix_rows(
@@ -1134,16 +1108,14 @@ def main(argv=None):
         pathlib.Path(args.output).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
     if report["status"] != "pass":
         for failure in report["failures"]:
-            print("flake-scope matrix: %s" % failure, file=sys.stderr)
+            print(f"flake-scope matrix: {failure}", file=sys.stderr)
         print(json.dumps(matrix_output(report), sort_keys=True))
         return 1
     for note in report["exceptions"]:
-        print("flake-scope matrix: exception %s/%s: %s"
-              % (note["area"], note["system"], note["reason"]), file=sys.stderr)
+        print("flake-scope matrix: exception {}/{}: {}".format(note["area"], note["system"], note["reason"]), file=sys.stderr)
     for note in report["policy"]["omissions"]:
         detail = note.get("coverage") or note.get("reason") or "omitted"
-        print("flake-scope matrix: policy omission %s/%s (%s): %s"
-              % (note["area"], note["system"], note["kind"], detail), file=sys.stderr)
+        print("flake-scope matrix: policy omission {}/{} ({}): {}".format(note["area"], note["system"], note["kind"], detail), file=sys.stderr)
     if args.json:
         print(json.dumps(report, indent=2, sort_keys=True))
     else:
