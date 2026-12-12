@@ -409,5 +409,51 @@
         "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
       }
     }
+  ],
+  "platforms": {
+    "aarch64-darwin": {
+      "runner": "macos-latest",
+      "job": "flake-check",
+      "status": "selected",
+      "routing": "the root catalog routes nixtest-root-litellm-service to the Darwin job; flake-check builds it in full and scoped plans; its declared companion app nixtest-eval-root-litellm-service runs in the same job, and a missing or nonzero app fails Required result"
+    },
+    "aarch64-linux": {
+      "runner": "ubuntu-24.04-arm",
+      "job": "flake-check-linux",
+      "status": "excluded",
+      "routing": "aarch64-linux publishes nixtest-root-litellm-service in the baseline inventory, but the root catalog routes the selector to the Darwin job only and the Linux selector list does not include it, so no Linux row builds it and it is never counted as a pass",
+      "command": "nix build --no-link '.#checks.aarch64-linux.nixtest-root-litellm-service'"
+    },
+    "x86_64-darwin": {
+      "status": "blocked",
+      "command": "nix build --no-link '.#checks.x86_64-darwin.nixtest-root-litellm-service'",
+      "note": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); CI has no x86_64-darwin lane, so the platform is never reported as passed"
+    }
+  },
+  "outcomes": {
+    "positiveControl": 9,
+    "intendedNegative": [
+      "enabled with empty settings fails the eval loudly",
+      "masterKeyReference must name a declared keychain secret when home.mcp is in scope",
+      "undeclared provider key references fail the eval loudly"
+    ],
+    "successWithWarning": [
+      "wrapper exports providerKeys from the keychain with warn-not-fail semantics"
+    ]
+  },
+  "ci": [
+    {
+      "selector": "nixtest-root-litellm-service",
+      "inventory": ".github/ci-root-checks.json",
+      "job": "flake-check",
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "companions": [
+        "nixtest-eval-root-litellm-service"
+      ],
+      "routing": "nixtest-root-litellm-service is a Darwin root selector in .github/ci-root-checks.json; scope-matrix plans it in full and scoped modes, the required flake-check job builds it; its declared companion app nixtest-eval-root-litellm-service runs in the same job, and a missing or nonzero app fails Required result",
+      "observed": "the selector's drvPath evaluation exceeded the local time budget in this environment and was not re-run; the recorded focused check (10/10 suite cases) and companion app runs are the upstream executions, and the warn-not-fail case is the declared success-with-warning observation"
+    }
   ]
 }
