@@ -1,7 +1,7 @@
 # Shared fixed inputs for the root LiteLLM catalog diagnostic fixtures (spec
 # nixtest-root-contracts, task 2.5; Requirements 1.1-1.4, 2.1-2.4). The small
-# providers match tests/litellm-routing/catalog.test.js and the real catalog
-# evaluator is imported from the production source, not copied.
+# providers match the retired tests/litellm-routing/catalog.test.js and the real
+# catalog evaluator is imported from the production source, not copied.
 { lib }:
 let
   catalog = import ../../../../../flakes/litellm/catalog.nix { inherit lib; };
