@@ -4,7 +4,7 @@
 
 ## 1. Compose pins and route checks
 
-- [ ] 1.1 Synchronize composed area pins and the Fly consumer lock
+- [x] 1.1 Synchronize composed area pins and the Fly consumer lock
   - Add root `follows` edges for area-owned Nixtest inputs after those pins exist; preserve the Home Base edge established by the foundation.
   - Check root, standalone-area, composed-area, and full-capture Fly consumer identities, including revision, `narHash`, and `dir`.
   - **Observable completion:** lock validation reports the expected source identity for each area and the Fly fixture from its full source capture.
