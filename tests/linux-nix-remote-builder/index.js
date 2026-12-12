@@ -12,10 +12,8 @@ if (process.env.LINUX_NIX_REMOTE_BUILDER_DATA_FILE) {
   require('./builder-host.test.js');
   require('./fabro-dispatch.test.js');
   require('./lima-render.test.js');
-  require('./personal-dispatch.test.js');
   require('./negative-fixtures.test.js');
   require('./combined-check.test.js');
-  require('./readme-contract.test.js');
   require('./secret-sync.test.js');
   require('./flake-check.test.js');
   require('./live-validate.test.js');

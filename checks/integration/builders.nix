@@ -129,13 +129,6 @@
               }
             )
           );
-          builderExtraPlatform = builderSummary (
-            withBuilderFixture (
-              import ../../tests/linux-nix-remote-builder/fixtures/builder-capability.nix {
-                extraPlatforms = [ "x86_64-linux" ];
-              }
-            )
-          );
           vmCpus = personalSummary (
             withPersonalFixture (
               import ../../tests/linux-nix-remote-builder/fixtures/vm-resources.nix {

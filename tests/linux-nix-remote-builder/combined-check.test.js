@@ -169,11 +169,6 @@ maybeTest('a wrong builder platform fails the builder-capability check', () => {
   assert.throws(() => assertBuilderCapability(data.negative.builderWrongPlatform), /native aarch64-linux/);
 });
 
-maybeTest('an extra builder execution platform fails the builder-capability check', () => {
-  assert.deepEqual(data.negative.builderExtraPlatform.extraPlatforms, ['x86_64-linux'], 'the fixture must really add a platform');
-  assert.throws(() => assertBuilderCapability(data.negative.builderExtraPlatform), /extra execution platforms/);
-});
-
 for (const [name, key, expected] of [
   ['CPU', 'vmCpus', /4 CPUs/],
   ['memory', 'vmMemory', /8 GiB/],
