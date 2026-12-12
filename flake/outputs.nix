@@ -1438,7 +1438,6 @@ in
                       "nixtest-git-clone-isolation"
                       "nixtest-tailscale-serve"
                       "shell-render"
-                      "tailscale-serve-render"
                     ];
                     x86_64-darwin = [
                       "git-cache-clone"
@@ -1448,7 +1447,6 @@ in
                       "nixtest-git-clone-isolation"
                       "nixtest-tailscale-serve"
                       "shell-render"
-                      "tailscale-serve-render"
                     ];
                     aarch64-linux = [
                       "git-cache-clone"
@@ -1458,7 +1456,6 @@ in
                       "nixtest-git-clone-isolation"
                       "nixtest-tailscale-serve"
                       "shell-render"
-                      "tailscale-serve-render"
                     ];
                   };
                   packages = {
@@ -1626,31 +1623,24 @@ in
                   };
                   builders = {
                     aarch64-darwin = [
-                      "builder-roles-fixture"
-                      "lima-vm-fixture"
                       "nixtest-builder-roles"
                       "nixtest-lima-vm"
                     ];
                     aarch64-linux = [
-                      "builder-roles-fixture"
-                      "lima-vm-fixture"
                       "nixtest-builder-roles"
                       "nixtest-lima-vm"
                     ];
                   };
                   fabro = {
                     aarch64-darwin = [
-                      "fabro-service"
                       "fabro-tailscale-reconcile"
                       "nixtest-fabro-service"
                     ];
                     x86_64-darwin = [
-                      "fabro-service"
                       "fabro-tailscale-reconcile"
                       "nixtest-fabro-service"
                     ];
                     aarch64-linux = [
-                      "fabro-service"
                       "fabro-tailscale-reconcile"
                       "nixtest-fabro-service"
                     ];
@@ -2205,10 +2195,7 @@ in
         # gate and alias the area checks in the root pin context.
         fabro-area = compat.reExport {
           origin = "fabro";
-          names = [
-            "fabro-service"
-            "fabro-tailscale-reconcile"
-          ];
+          names = [ "fabro-tailscale-reconcile" ];
           source = inputs.area-fabro.checks.${system};
         };
         # The pinned iii engine/worker catalog proof moved to the fabro-vm

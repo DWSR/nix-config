@@ -13,7 +13,7 @@
       "systems": {
         "aarch64-darwin": {
           "run": false,
-          "coverage": "root fabro-service and fabro-tailscale-reconcile selectors cover the legacy composed Darwin suites; nixtest-fabro-service Darwin routing is deferred to nixtest-ci-cutover; the aarch64-linux area row runs all three suites natively"
+          "coverage": "the root fabro-tailscale-reconcile selector covers the composed Darwin wiring; the aarch64-linux area row runs both remaining suites natively"
         }
       }
     },
@@ -37,7 +37,7 @@
       "systems": {
         "aarch64-darwin": {
           "run": false,
-          "coverage": "root git-clone-isolation-host and personal-tailscale-service selectors cover the personal-host wiring; Darwin routing for the expanded nixtest-tailscale-serve and new nixtest-git-clone-isolation checks is deferred to nixtest-ci-cutover; the aarch64-linux area row runs all eight portable Git, shell, and Tailscale fixtures"
+          "coverage": "root git-clone-isolation-host and personal-tailscale-service selectors cover the personal-host wiring; the aarch64-linux area row runs all seven portable Git, shell, and Tailscale fixtures"
         }
       }
     },
@@ -197,28 +197,6 @@
               "flakes/packages/**"
             ],
             "coverage": "the Darwin SOPS bridge contract stays for bridge, fixture, and activation-contract changes and full plans"
-          }
-        }
-      }
-    },
-    "builders": {
-      "checks": {
-        "aarch64-darwin": {
-          "builder-roles-fixture": {
-            "run": false,
-            "coverage": "the aarch64-linux area row evaluates the ARM builder and substituter roles natively"
-          },
-          "lima-vm-fixture": {
-            "run": false,
-            "triggers": [
-              "flakes/builders/modules/lima-vm.nix",
-              "flakes/builders/checks/**",
-              "flakes/builders/flake.nix",
-              "flakes/builders/flake.lock",
-              "flakes/packages/**",
-              "flake.lock"
-            ],
-            "coverage": "the aarch64-linux area row runs the platform rejection cases; the Darwin positive launchd, YAML, and VZ cases stay for Lima source, fixture, and shared pin changes and full plans"
           }
         }
       }
