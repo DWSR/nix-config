@@ -78,7 +78,7 @@
   - _Boundary: Root tool coverage records_
   - _Depends: 1.3_
 
-- [ ] 2.7 (P) Reconcile AgentMemory, Pi, and RTK root parity evidence
+- [x] 2.7 (P) Reconcile AgentMemory, Pi, and RTK root parity evidence
   - Compare actual-host/module rows with their focused check/app results and surviving importer, adapter, or plugin runtime gates.
   - Keep secret validation, blocked lanes, and successful controls separate.
   - **Observable completion:** each root module row marked `ported` links its subject, case, runner, and in-repository CI result.
@@ -158,6 +158,7 @@
 ## Implementation Notes
 
 - `tests/flake-layout/flake_scope.test.py` is not wired into a nix check; the real lock gate is `scripts/flake-scope.py matrix` in the `scope-matrix` job, and `scripts/flake-scope.py validate` reports the per-area and Fly-fixture `nixtest` identity.
+- Task 4 audit note: `root-pi.json` row 2 is labelled `baselineSubcase: "added disablement coverage: …"`; the named baseline test in `tests/agentmemory-opencode/cutover-contract.test.js` only asserts the enabled host, so re-label it as new-contract coverage in the final inventory.
 - Task 4 audit note: `root-ast-grep.json` row 5 attributes a `baselineSubcase` (selector wiring / package overlay delegation) to `tests/ast-grep-mcp/hm-render.test.js`, which only has three metadata/build tests; that contract lives in `tests/nixtest-migration/root/ast-grep.nix`. Re-label it as a new-contract row or a real baseline subcase during the final inventory.
 - Open baseline case for the task 4 audit: `tests/git-mcp/hm-render.test.js` "fixture-injected signerPackage installs the selected Go signer package" has no row in either Git MCP root record; account for it as retained or out-of-scope when the final inventory is reconciled.
 - The `fly-shell` lane triggers include `checks/integration/root-fly-source.nix`, `tests/nixtest-migration/root/fly-source.nix`, and its fixtures, so a Fly contract-only change runs the ARM Linux Nix check next to the loopback gates.

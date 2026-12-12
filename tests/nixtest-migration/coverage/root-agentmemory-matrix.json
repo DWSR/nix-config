@@ -133,5 +133,43 @@
         "aarch64-linux": "the legacy selector is absent on Linux; not published or reported as passed"
       }
     }
+  ],
+  "platforms": {
+    "aarch64-darwin": {
+      "runner": "macos-latest",
+      "job": "flake-check",
+      "status": "selected",
+      "routing": "the root catalog routes nixtest-root-agentmemory-matrix to the Darwin job; scope-matrix plans it in full and scoped plans and the required flake-check job builds it; the catalog declares no companion app, so the sandboxed focused check is the whole selection and a missing or failed check fails Required result"
+    },
+    "x86_64-darwin": {
+      "status": "blocked",
+      "command": "nix build --no-link '.#checks.x86_64-darwin.nixtest-root-agentmemory-matrix'",
+      "note": "the shared nixpkgs 26.11 pin dropped x86_64-darwin and CI has no x86_64-darwin lane, so the platform is never selected or reported as passed"
+    },
+    "aarch64-linux": {
+      "runner": "ubuntu-24.04-arm",
+      "job": "flake-check-linux",
+      "status": "excluded",
+      "routing": "aarch64-linux publishes no nixtest-root-agentmemory-matrix selector (the legacy agentmemory-opencode-matrix selector is Darwin-only) and the root catalog routes the check to the Darwin job, so no Linux row builds it and it is never counted as a pass",
+      "command": "nix build --no-link '.#checks.aarch64-linux.nixtest-root-agentmemory-matrix'"
+    }
+  },
+  "outcomes": {
+    "positiveControl": 4,
+    "intendedNegative": [],
+    "successWithWarning": []
+  },
+  "ci": [
+    {
+      "selector": "nixtest-root-agentmemory-matrix",
+      "inventory": ".github/ci-root-checks.json",
+      "job": "flake-check",
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "companions": [],
+      "routing": "nixtest-root-agentmemory-matrix is an aarch64-darwin root selector in .github/ci-root-checks.json; scope-matrix plans it in full and scoped plans and the required flake-check job builds it; the catalog declares no companion app, so the host-render matrix check is the whole selection, and the retained AgentMemory activation-secret, package-contract manifest, and importer runtime gates keep their legacy runs instead of being counted as this check",
+      "observed": "not re-run in this environment: the 60 s per-command evaluation budget was exhausted while the shared eval cache was busy, so the recorded focused run (4/4 suite cases on aarch64-darwin) stands; no companion app is declared, and the activation/secret validation and importer runtime stay in their retained legacy suites"
+    }
   ]
 }
