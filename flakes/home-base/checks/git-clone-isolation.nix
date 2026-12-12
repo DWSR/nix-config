@@ -1,43 +1,10 @@
 {
   system,
   nixpkgs,
-  home-manager,
 }:
 let
   pkgs = import nixpkgs { inherit system; };
   gitCacheClone = pkgs.callPackage ../scripts/git-clone-isolation.nix { };
-
-  renderModule =
-    extra:
-    let
-      homeManager = home-manager.lib.homeManagerConfiguration {
-        inherit pkgs;
-        modules = [
-          ../modules/git-clone-isolation.nix
-          (_: {
-            home.username = "git-clone-isolation-test";
-            home.homeDirectory = "/home/git-clone-isolation-test";
-            home.stateVersion = "25.11";
-          })
-          extra
-        ];
-      };
-      inherit (homeManager) config;
-      packageNames = map (pkg: pkg.name or pkg.pname or "") config.home.packages;
-      gci = config.programs.git-clone-isolation;
-    in
-    {
-      inherit (gci) cacheRoot cloneRoot defaultBranch;
-      enabled = gci.enable;
-      packageInHomePackages = builtins.elem "git-cache-clone" packageNames;
-      expectedCacheRoot = "${config.xdg.stateHome}/git-clone-isolation";
-      expectedCloneRoot = "${config.home.homeDirectory}/scratch";
-    };
-
-  hmRender = {
-    enabled = renderModule { programs.git-clone-isolation.enable = true; };
-    disabled = renderModule { programs.git-clone-isolation.enable = false; };
-  };
 
   packageCheck = pkgs.runCommand "git-cache-clone-package" { } ''
     export HOME=$(mktemp -d)
@@ -70,7 +37,6 @@ let
           pkgs.nodejs
         ];
         GIT_CACHE_CLONE_BIN = "${gitCacheClone}/bin/git-cache-clone";
-        GIT_CLONE_ISOLATION_HM_RENDER = builtins.toJSON hmRender;
       }
       ''
         export HOME=$(mktemp -d)

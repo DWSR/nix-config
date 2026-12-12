@@ -29,14 +29,11 @@ LOCKFILE_HASHES = REPO / ".github" / "ci-lockfile-hashes.json"
 FIXTURES = REPO / "tests" / "flake-layout" / "fixtures" / "scope"
 FLY_CHECKS = ["fly-app-consumer", "fly-app-image", "fly-app-module"]
 BUILDERS_CHECKS = [
-    "builder-roles-fixture",
-    "lima-vm-fixture",
     "nixtest-builder-roles",
     "nixtest-lima-vm",
 ]
 BUILDERS_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
 FABRO_CHECKS = [
-    "fabro-service",
     "fabro-tailscale-reconcile",
     "nixtest-fabro-service",
 ]
@@ -118,7 +115,6 @@ HOME_BASE_CHECKS = [
     "nixtest-git-clone-isolation",
     "nixtest-tailscale-serve",
     "shell-render",
-    "tailscale-serve-render",
 ]
 HOME_BASE_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 PACKAGES_CHECKS = ["overlay-metadata"]
@@ -736,9 +732,11 @@ class InventoryCrossCheckTests(unittest.TestCase):
             else:
                 self.assertTrue(entry["reason"], name)
                 self.assertTrue(pattern.match(name), name)
-        self.assertEqual(len(root), 71)
+        # Deliberate pin: adding or removing a root selector is a reviewed
+        # routing change, so this count must be updated in the same slice.
+        self.assertEqual(len(root), 70)
         self.assertEqual(sum(1 for system in root.values()
-                             if system == "aarch64-darwin"), 65)
+                             if system == "aarch64-darwin"), 64)
         self.assertEqual(sum(1 for system in root.values()
                              if system == "aarch64-linux"), 6)
         self.assertIn("dependency-cooldown", root)
@@ -2409,7 +2407,7 @@ class PlanTests(unittest.TestCase):
         self.assertNotIn("mcp-packages", darwin)
         self.assertNotIn("grep-app-mcp-fixture", darwin)
 
-    def test_builders_splits_roles_from_lima_cases(self):
+    def test_builders_runs_both_nixtest_checks_on_every_system(self):
         def row(plan, area, system):
             return next(row for row in plan["matrix"]["include"]
                         if row["area"] == area and row["system"] == system)
@@ -2419,19 +2417,14 @@ class PlanTests(unittest.TestCase):
         rows = {(row["area"], row["system"]) for row in plan["matrix"]["include"]}
         self.assertIn(("builders", "aarch64-linux"), rows)
         self.assertIn(("builders", "aarch64-darwin"), rows)
-        self.assertIn("builder-roles-fixture",
-                      row(plan, "builders", "aarch64-linux")["checks"])
-        darwin = row(plan, "builders", "aarch64-darwin")["checks"]
-        self.assertNotIn("builder-roles-fixture", darwin)
-        self.assertNotIn("lima-vm-fixture", darwin)
-        self.assertEqual(darwin, ["nixtest-builder-roles", "nixtest-lima-vm"])
+        for system in ("aarch64-linux", "aarch64-darwin"):
+            self.assertEqual(row(plan, "builders", system)["checks"],
+                             BUILDERS_CHECKS, system)
 
         result, plan = self.plan(["flakes/builders/modules/lima-vm.nix"])
         self.assertEqual(result.returncode, 0, result.stderr)
-        darwin = row(plan, "builders", "aarch64-darwin")["checks"]
-        self.assertEqual(darwin, [
-            "lima-vm-fixture", "nixtest-builder-roles", "nixtest-lima-vm",
-        ])
+        self.assertEqual(row(plan, "builders", "aarch64-darwin")["checks"],
+                         BUILDERS_CHECKS)
         self.assertTrue(plan["limaConfig"])
 
     def test_sqlite_backup_splits_cli_from_native_pipeline(self):
@@ -2547,8 +2540,16 @@ class PlanTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(plan["rowCount"], 24, path)
             self.assertEqual(plan["rootMode"], "full", path)
-            self.assertEqual(len(plan["rootSelectors"]), 65, path)
-            self.assertEqual(len(plan["rootSelectorsLinux"]), 6, path)
+            catalog = load(ROOT_CHECKS)["selectors"]
+            darwin = [name for name, entry in catalog.items()
+                      if entry.get("lane") == "root"
+                      and entry.get("system", "aarch64-darwin")
+                      == "aarch64-darwin"]
+            linux = [name for name, entry in catalog.items()
+                     if entry.get("lane") == "root"
+                     and entry.get("system") == "aarch64-linux"]
+            self.assertEqual(len(plan["rootSelectors"]), len(darwin), path)
+            self.assertEqual(len(plan["rootSelectorsLinux"]), len(linux), path)
             self.assertIn("nixtest-root-rtk", plan["rootSelectors"], path)
             self.assertIn("nixtest-root-fly-source", plan["rootSelectors"], path)
             self.assertIn("nixtest-root-gh-stack", plan["rootSelectors"], path)
@@ -2633,7 +2634,7 @@ class PlanTests(unittest.TestCase):
             "flakes/builders/checks/nixtest-builder-roles.nix",
             ("builders",),
             ("nixtest-builder-roles", "nixtest-lima-vm"),
-            ("nixtest-root-lima", "nixtest-root-linux-builder"),
+            ("nixtest-root-lima",),
             ("nixtest-root-pi", "nixtest-root-rtk"),
         ),
         (
@@ -2657,7 +2658,7 @@ class PlanTests(unittest.TestCase):
             "tests/nixtest-migration/root/litellm-service.nix",
             (),
             (),
-            ("nixtest-root-litellm-service",),
+            ("nixtest-conformance",),
             ("nixtest-root-rtk",),
         ),
         (
@@ -2665,7 +2666,7 @@ class PlanTests(unittest.TestCase):
             "tests/nixtest-migration/root/fixtures/litellm-service/control.nix",
             (),
             (),
-            ("nixtest-root-litellm-service",),
+            ("nixtest-conformance",),
             ("nixtest-root-rtk",),
         ),
         (
@@ -2673,7 +2674,7 @@ class PlanTests(unittest.TestCase):
             "tests/nixtest-migration/root/litellm-service-app.test.py",
             (),
             (),
-            ("nixtest-root-litellm-service",),
+            ("nixtest-conformance",),
             ("nixtest-root-rtk",),
         ),
         (
@@ -2682,7 +2683,7 @@ class PlanTests(unittest.TestCase):
             (),
             (),
             ("nixtest-root-fly-source",),
-            ("nixtest-root-rtk", "nixtest-root-litellm-service"),
+            ("nixtest-root-rtk", "nixtest-root-grep-app"),
         ),
     )
 

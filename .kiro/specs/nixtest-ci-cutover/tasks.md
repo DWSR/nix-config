@@ -88,7 +88,7 @@
 
 ## 3. Retire only evidence-backed assertions
 
-- [ ] 3.1 (P) Retire ported module-area Nix assertions
+- [x] 3.1 (P) Retire ported module-area Nix assertions
   - Remove only builders, Fabro, Fabro VM, Home Base, and macOS Desktop rows marked `ported` in 2.1.
   - Retain blocked rows, shared helpers used by runtime tests, and the foundation Home Base pilot row exactly once.
   - **Observable completion:** no unported module-area assertion is deleted and all surviving runtime tests still resolve their helpers.
@@ -158,6 +158,7 @@
 ## Implementation Notes
 
 - `tests/flake-layout/flake_scope.test.py` is not wired into a nix check; the real lock gate is `scripts/flake-scope.py matrix` in the `scope-matrix` job, and `scripts/flake-scope.py validate` reports the per-area and Fly-fixture `nixtest` identity.
+- Retiring a legacy check whose cases are all `ported` also removes its selector and every inventory reference (`ci-root-checks.json`/`AREA_CHECKS`/policy/baseline/docs), because a zero-test check is a vacuous green. Ledger `registration`/`fixture`/`gate` fields keep the retired baseline provenance; `platforms`/`ci` describe current routing and must not name a retired selector.
 - Task 4 audit note: `root-pi.json` row 2 is labelled `baselineSubcase: "added disablement coverage: …"`; the named baseline test in `tests/agentmemory-opencode/cutover-contract.test.js` only asserts the enabled host, so re-label it as new-contract coverage in the final inventory.
 - Task 4 audit note: `root-ast-grep.json` row 5 attributes a `baselineSubcase` (selector wiring / package overlay delegation) to `tests/ast-grep-mcp/hm-render.test.js`, which only has three metadata/build tests; that contract lives in `tests/nixtest-migration/root/ast-grep.nix`. Re-label it as a new-contract row or a real baseline subcase during the final inventory.
 - Open baseline case for the task 4 audit: `tests/git-mcp/hm-render.test.js` "fixture-injected signerPackage installs the selected Go signer package" has no row in either Git MCP root record; account for it as retained or out-of-scope when the final inventory is reconciled.
