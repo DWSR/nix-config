@@ -294,7 +294,7 @@ package provenance check.
 
 The Home Base area keeps its Darwin declaration and all seven selectors, but the
 policy omits its standalone Darwin row because root `git-clone-isolation-host`
-and `personal-tailscale-service` cover the personal-host wiring, while the
+and `nixtest-root-personal-tailscale` cover the personal-host wiring, while the
 `aarch64-linux` area row runs the portable Git suite, the shell renderer, and the
 `nixtest-tailscale-serve` and `nixtest-git-clone-isolation` checks natively.
 
@@ -393,7 +393,7 @@ edit therefore runs no desktop Darwin row.
   service, and the `aarch64-linux` area row runs all five checks natively.
 - `home-base`'s standalone `aarch64-darwin` row is omitted by
   `.github/ci-area-policy.json`; root `git-clone-isolation-host` and
-  `personal-tailscale-service` cover the personal-host wiring, and the
+  `nixtest-root-personal-tailscale` cover the personal-host wiring, and the
   `aarch64-linux` area row runs all seven portable selectors natively.
 - `nixvim`'s standalone `aarch64-darwin` row is omitted by
   `.github/ci-area-policy.json`; root `nixvim-config`, `nixvim-integration`,

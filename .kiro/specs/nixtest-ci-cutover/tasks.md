@@ -104,7 +104,7 @@
   - _Boundary: Application-area legacy case cleanup_
   - _Depends: 2.2_
 
-- [ ] 3.3 (P) Retire ported root host and builder Nix assertions
+- [x] 3.3 (P) Retire ported root host and builder Nix assertions
   - Remove only root host/builder rows marked `ported` in 2.3.
   - Keep root runtime deployment, artifact, process, and service checks intact.
   - **Observable completion:** real-host runtime gates still use the same production subject and blocked Nix rows remain in the legacy suite.
@@ -158,6 +158,7 @@
 ## Implementation Notes
 
 - `tests/flake-layout/flake_scope.test.py` is not wired into a nix check; the real lock gate is `scripts/flake-scope.py matrix` in the `scope-matrix` job, and `scripts/flake-scope.py validate` reports the per-area and Fly-fixture `nixtest` identity.
+- Root legacy checks such as `lima-vm-service`/`personal-tailscale-service` were fixture producers for a single ported test; retire the check only after reading its HEAD definition and proving the replacement asserts the same production subject.
 - Verification lesson: `nix eval .#checks...attrNames` and `ci-plan check-inventory` do not force a check's derivations; a retired helper can still be imported by a surviving case. Evaluate `nix eval --raw 'path:.?dir=flakes/<area>#checks.<system>.<selector>.drvPath'` for every surviving migrated case after a cleanup (some heavy ones, e.g. `nixtest-lima-vm`, exceed the local budget and must be reported as skipped).
 - Retiring a legacy check whose cases are all `ported` also removes its selector and every inventory reference (`ci-root-checks.json`/`AREA_CHECKS`/policy/baseline/docs), because a zero-test check is a vacuous green. Ledger `registration`/`fixture`/`gate` fields keep the retired baseline provenance; `platforms`/`ci` describe current routing and must not name a retired selector.
 - Task 4 audit note: `root-pi.json` row 2 is labelled `baselineSubcase: "added disablement coverage: …"`; the named baseline test in `tests/agentmemory-opencode/cutover-contract.test.js` only asserts the enabled host, so re-label it as new-contract coverage in the final inventory.

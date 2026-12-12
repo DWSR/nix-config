@@ -710,9 +710,9 @@ class InventoryCrossCheckTests(unittest.TestCase):
                 self.assertTrue(pattern.match(name), name)
         # Deliberate pin: adding or removing a root selector is a reviewed
         # routing change, so this count must be updated in the same slice.
-        self.assertEqual(len(root), 70)
+        self.assertEqual(len(root), 69)
         self.assertEqual(sum(1 for system in root.values()
-                             if system == "aarch64-darwin"), 64)
+                             if system == "aarch64-darwin"), 63)
         self.assertEqual(sum(1 for system in root.values()
                              if system == "aarch64-linux"), 6)
         self.assertIn("dependency-cooldown", root)
@@ -2530,6 +2530,9 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(plan["rowCount"], 0)
         self.assertTrue(plan["limaConfig"])
+        # `lima-vm-service` was retired with its ported config cases; the
+        # native Lima lane is now the only owner of this input.
+        self.assertEqual(plan["rootSelectors"], [])
 
         result, plan = self.plan(["flakes/fly/modules/fly-app.nix"])
         self.assertEqual(result.returncode, 0, result.stderr)
