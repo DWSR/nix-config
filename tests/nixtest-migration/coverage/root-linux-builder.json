@@ -39,8 +39,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -69,8 +69,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -99,8 +99,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -129,8 +129,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -159,8 +159,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -189,8 +189,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -219,8 +219,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -249,8 +249,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -279,8 +279,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -309,8 +309,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -339,8 +339,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -369,8 +369,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -399,8 +399,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -429,8 +429,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -459,8 +459,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -489,8 +489,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -519,8 +519,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -549,8 +549,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -579,8 +579,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -609,8 +609,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -639,8 +639,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -669,8 +669,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -699,8 +699,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; the documented expression's meta.mainProgram resolved to linux-builder-sync-from-1password with the companion app",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       },
       "evaluatorApp": "nixtest-eval-root-linux-builder-readme"
     },
@@ -730,8 +730,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -760,8 +760,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -790,8 +790,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -820,8 +820,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -850,8 +850,8 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
     },
     {
@@ -880,9 +880,64 @@
       "evidence": {
         "check": "nixtest-root-linux-builder",
         "result": "focused check built on aarch64-darwin; 29/29 suite cases passed",
-        "aarch64-linux": "check drvPath evaluated on aarch64-darwin; the baseline records no native ARM Linux root lane (pre-existing blocker)",
-        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
+        "aarch64-linux": "drvPath evaluated on aarch64-linux in this environment; the root catalog routes this selector to the Darwin job, so the Linux root plan does not build it (evaluation-only, not reported as a pass)",
+        "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); not built or reported as passed"
       }
+    }
+  ],
+  "platforms": {
+    "aarch64-darwin": {
+      "runner": "macos-latest",
+      "job": "flake-check",
+      "status": "selected",
+      "routing": "the root catalog routes nixtest-root-linux-builder to the Darwin job; flake-check builds it in full and scoped plans; its declared companion apps nixtest-eval-root-linux-builder-pin and nixtest-eval-root-linux-builder-readme run in the same job, and a missing or nonzero app fails Required result"
+    },
+    "aarch64-linux": {
+      "runner": "ubuntu-24.04-arm",
+      "job": "flake-check-linux",
+      "status": "excluded",
+      "routing": "aarch64-linux publishes nixtest-root-linux-builder in the baseline inventory, but the root catalog routes the selector to the Darwin job only and the Linux selector list does not include it, so no Linux row builds it and it is never counted as a pass",
+      "command": "nix build --no-link '.#checks.aarch64-linux.nixtest-root-linux-builder'"
+    },
+    "x86_64-darwin": {
+      "status": "blocked",
+      "command": "nix build --no-link '.#checks.x86_64-darwin.nixtest-root-linux-builder'",
+      "note": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); CI has no x86_64-darwin lane, so the platform is never reported as passed"
+    }
+  },
+  "outcomes": {
+    "positiveControl": 16,
+    "intendedNegative": [
+      "a wrong builder platform is rejected",
+      "an extra builder execution platform fails the builder-capability check",
+      "personal policy rejects a missing Linux machine record",
+      "personal policy rejects a Linux client key outside the runtime SOPS path",
+      "personal policy rejects a Linux machine entry on an unsupported system",
+      "personal policy rejects an altered Darwin machine record",
+      "personal policy rejects a nonzero local job limit",
+      "personal policy rejects enabling global distributed builds",
+      "personal policy rejects a changed cache policy",
+      "personal policy detects an injected private key in generated machine data",
+      "personal policy detects an injected OAuth value in generated machine data",
+      "personal policy detects a private key placed in the client-key Nix store",
+      "builder OAuth secret wiring detects an injected plaintext credential"
+    ],
+    "successWithWarning": []
+  },
+  "ci": [
+    {
+      "selector": "nixtest-root-linux-builder",
+      "inventory": ".github/ci-root-checks.json",
+      "job": "flake-check",
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "companions": [
+        "nixtest-eval-root-linux-builder-pin",
+        "nixtest-eval-root-linux-builder-readme"
+      ],
+      "routing": "nixtest-root-linux-builder is a Darwin root selector in .github/ci-root-checks.json; scope-matrix plans it in full and scoped modes, the required flake-check job builds it; its declared companion apps nixtest-eval-root-linux-builder-pin and nixtest-eval-root-linux-builder-readme run in the same job, and a missing or nonzero app fails Required result. This record owns nixtest-eval-root-linux-builder-readme; the same selector also declares nixtest-eval-root-linux-builder-pin (owned by the sibling root-linux-builder-pin record)",
+      "observed": "drvPath evaluated on aarch64-darwin and aarch64-linux in this environment; x86_64-darwin evaluation fails at the dropped-support pin; the recorded focused run is the upstream execution; the companion apps were not re-run in this environment (an app run exceeded the local time budget), so their recorded app runs stand"
     }
   ]
 }
