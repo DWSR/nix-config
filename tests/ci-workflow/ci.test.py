@@ -1341,7 +1341,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("runs-on: ubuntu-24.04-arm", shell)
         self.assertIn('"$(uname -s)" != "Linux"', shell)
         self.assertIn('"$(uname -m)" != "aarch64"', shell)
-        self.assertIn("node --test tests/fly-app/stub-inputs.test.js tests/fly-app/deploy.test.js", shell)
+        self.assertIn("node --test tests/fly-app/deploy.test.js", shell)
         for harness in ("publish.test.py", "reconcile.test.py", "deploy-credentials.test.py"):
             self.assertIn(harness, shell)
         self.assertIn("fly-python-harness-fixture-fetch", shell)
@@ -1900,7 +1900,7 @@ class WorkflowContractTests(unittest.TestCase):
             "nix build --no-link '.#checks.aarch64-linux.nixtest-root-fly-source'",
             shell)
         for retained in (
-            "node --test tests/fly-app/stub-inputs.test.js",
+            "node --test tests/fly-app/deploy.test.js",
             "python3 tests/fly-app/publish.test.py",
             "python3 tests/fly-app/reconcile.test.py",
             "python3 tests/fly-app/deploy-credentials.test.py",

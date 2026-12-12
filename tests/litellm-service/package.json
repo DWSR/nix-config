@@ -2,6 +2,6 @@
   "name": "litellm-service-tests",
   "version": "0.0.0",
   "private": true,
-  "main": "hm-render.test.js",
-  "description": "Test suite entry point for the litellm-service home-manager module. The main field lets node --test load this directory."
+  "main": "personal-host.test.js",
+  "description": "Test suite entry point for the litellm-service personal-host suite. The main field lets node --test load this directory."
 }

@@ -48,11 +48,6 @@ FIXTURES = pathlib.Path(
     os.environ.get("NIXTEST_ROOT_LITELLM_SERVICE_FIXTURES")
     or REPO / SERVICE.FIXTURE_DIR
 )
-BASELINE = pathlib.Path(
-    os.environ.get("NIXTEST_ROOT_LITELLM_SERVICE_BASELINE")
-    or REPO / "tests" / "litellm-service" / "hm-render.test.js"
-)
-
 
 def control_stdout():
     return json.dumps(SERVICE.CONTROL_PROJECTION)
@@ -86,14 +81,6 @@ class FixtureWiringTests(unittest.TestCase):
             with self.subTest(case=case["case"]):
                 self.assertTrue(
                     case["diagnostic"].startswith("programs.litellm.")
-                )
-
-    def test_case_names_match_the_baseline_suite(self):
-        baseline = BASELINE.read_text()
-        for case in SERVICE.CASES:
-            with self.subTest(case=case["case"]):
-                self.assertIn(
-                    "test('%s'" % case["case"].replace("'", "\\'"), baseline
                 )
 
 

@@ -46,11 +46,6 @@ FIXTURES = pathlib.Path(
     os.environ.get("NIXTEST_ROOT_LITELLM_CATALOG_FIXTURES")
     or REPO / CATALOG.FIXTURE_DIR
 )
-BASELINE = pathlib.Path(
-    os.environ.get("NIXTEST_ROOT_LITELLM_CATALOG_BASELINE")
-    or REPO / "tests" / "litellm-routing" / "catalog.test.js"
-)
-
 NEW_NEGATIVES = {
     "an empty group names the logical model": (
         "empty-group.nix",
@@ -122,12 +117,6 @@ class FixtureWiringTests(unittest.TestCase):
         for case in CATALOG.CASES:
             with self.subTest(case=case["case"]):
                 self.assertTrue(case["diagnostic"].startswith("litellm-catalog: "))
-
-    def test_case_names_match_the_baseline_suite(self):
-        baseline = BASELINE.read_text()
-        for case in CATALOG.CASES:
-            with self.subTest(case=case["case"]):
-                self.assertIn("test('%s'" % case["case"].replace("'", "\\'"), baseline)
 
 
 class NewNegativeDiagnosticTests(unittest.TestCase):
