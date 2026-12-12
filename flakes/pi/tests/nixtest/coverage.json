@@ -132,13 +132,13 @@
       "runner": "ubuntu-24.04-arm",
       "job": "area-checks",
       "status": "selected",
-      "routing": "AREA_CHECKS row for pi; the migrated module-render check and the retained module/package fixtures run natively"
+      "routing": "AREA_CHECKS row for pi; the migrated nixtest-module-render check and the retained pi-packages-fixture run natively"
     },
     "aarch64-darwin": {
       "runner": "macos-latest",
       "job": "area-checks",
       "status": "excluded",
-      "routing": "the reviewed policy sets the Darwin system row to run:false (coverage: the aarch64-linux pi-module-fixture evaluates the aarch64-darwin package set and the Linux checks keep module rendering, Keychain text, and package provenance)",
+      "routing": "the reviewed policy sets the Darwin system row to run:false (coverage: the aarch64-linux nixtest-module-render check evaluates the aarch64-darwin package set and asserts csharp-ls is absent; the Linux row keeps module rendering, Keychain text, and package provenance)",
       "command": "python3 -c 'import json;print(json.load(open(\".github/ci-area-policy.json\"))[\"areas\"][\"pi\"][\"systems\"][\"aarch64-darwin\"])'"
     },
     "x86_64-darwin": {

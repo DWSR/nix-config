@@ -1999,13 +1999,13 @@
       "runner": "macos-latest",
       "job": "area-checks",
       "status": "selected",
-      "routing": "AREA_CHECKS row for mcp; the row keeps only the trigger-conditional github-mcp-server, git-mcp-fixture, gh-stack-mcp-fixture, and mcp-sops-bridge-fixture checks, plus the trigger-conditional migrated nixtest-sops-bridge, while the reviewed policy routes ast-grep-mcp-fixture, grep-app-mcp-fixture, mcp-packages, nixtest-module-render, and nixtest-packages to the native aarch64-linux row"
+      "routing": "AREA_CHECKS row for mcp; the Darwin row keeps the trigger-conditional github-mcp-server, git-mcp-fixture, gh-stack-mcp-fixture, and nixtest-sops-bridge checks, while the reviewed policy routes nixtest-packages and nixtest-module-render to the native aarch64-linux row"
     },
     "aarch64-linux": {
       "runner": "ubuntu-24.04-arm",
       "job": "area-checks",
       "status": "selected",
-      "routing": "AREA_CHECKS row for mcp; the portable package and module-render contracts run natively"
+      "routing": "AREA_CHECKS row for mcp; the portable nixtest-packages and nixtest-module-render contracts and the github-mcp-server package run on the native aarch64-linux row"
     },
     "x86_64-darwin": {
       "runner": "macos-latest",

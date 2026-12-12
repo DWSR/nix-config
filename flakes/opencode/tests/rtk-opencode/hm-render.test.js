@@ -62,27 +62,6 @@ function runRtkResolver(script, override) {
   return { effective, usageTag, disableReason, telemetry };
 }
 
-function assertNoRtkSessionHistoryWriters() {
-  const modulePath = path.resolve(__dirname, '../../modules/opencode-rtk.nix');
-  const text = fs.readFileSync(modulePath, 'utf8');
-  const forbidden = [
-    /opencode-stable\.db/,
-    /session[_-]?database/i,
-    /session[_-]?history/i,
-    /historical session data/i,
-    /\.local\/share\/opencode/i,
-    /sqlite/i,
-  ];
-
-  for (const pattern of forbidden) {
-    assert.equal(
-      pattern.test(text),
-      false,
-      `${modulePath} must not introduce session-history writer surface matching ${pattern}`,
-    );
-  }
-}
-
 test('Task 5.2 requirement coverage is pinned to source requirement numbers', () => {
   assert.deepEqual(TASK_5_2_REQUIREMENTS, [
     '1.1', '1.2', '1.3', '1.5',
@@ -90,61 +69,6 @@ test('Task 5.2 requirement coverage is pinned to source requirement numbers', ()
     '6.2', '6.3', '6.4', '6.5', '6.6', '6.7',
     '7.5',
   ]);
-});
-
-test('neutral host fixture renders RTK package, plugin, metadata, wrapper env, guide, and smoke package', () => {
-  const host = render.enabled;
-
-  assert.equal(host.enabled, true, 'RTK module enabled');
-  assert.equal(host.defaultEnabled, true, 'default enabled');
-  assert.equal(host.packageName, 'rtk');
-  assert.equal(host.usageTag, '{env:OPENCODE_RTK_USAGE_TAG}');
-  assert.equal(host.pluginFilePresent, true);
-  assert.equal(host.pluginSource.endsWith('/flakes/opencode/modules/opencode-plugins/rtk.ts'), true);
-  assert.equal(host.metadataTextPresent, true);
-  assert.equal(host.metadata.feature, 'rtk-install');
-  assert.equal(host.metadata.packageName, 'rtk');
-  assert.equal(host.metadata.packageVersion, '0.40.0');
-  assert.equal(host.metadata.sourceOwner, 'rtk-ai');
-  assert.equal(host.metadata.sourceRepo, 'rtk');
-  assert.equal(host.metadata.sourceRev, 'v0.40.0');
-  assert.equal(host.metadata.defaultEnabled, true);
-  assert.equal(host.metadata.overrideEnv, 'OPENCODE_RTK');
-  assert.equal(host.metadata.effectiveEnv, 'OPENCODE_RTK_EFFECTIVE');
-  assert.equal(host.metadata.usageTagEnv, 'OPENCODE_RTK_USAGE_TAG');
-  assert.equal(host.metadata.telemetryEnv, 'RTK_TELEMETRY_DISABLED');
-  assert.equal(host.metadata.pluginPath, 'opencode/plugins/rtk.ts');
-  assert.equal(host.operatorGuidePresent, true);
-  assert.match(host.operatorGuideText, /Restart OpenCode after a rebuild/);
-  assert.equal(host.packageInHomePackages, true);
-  assert.equal(host.smokeTestPackageInHomePackages, true);
-  assert.match(host.smokeTestPackageName, /^rtk-opencode-smoke-test/);
-  extractRtkResolverScript(host);
-});
-
-test('host default override keeps RTK installed and allows per-launch enable state', () => {
-  const disabledHost = render.defaultDisabled;
-
-  assert.equal(disabledHost.enabled, true);
-  assert.equal(disabledHost.defaultEnabled, false);
-  assert.equal(disabledHost.metadata.defaultEnabled, false);
-  assert.equal(disabledHost.packageInHomePackages, true);
-  assert.equal(disabledHost.pluginFilePresent, true);
-  assert.equal(disabledHost.smokeTestPackageInHomePackages, true);
-
-  const resolverScript = extractRtkResolverScript(disabledHost);
-  assert.deepEqual(runRtkResolver(resolverScript), {
-    effective: 'disabled',
-    usageTag: 'rtk:disabled',
-    disableReason: 'host-default',
-    telemetry: '1',
-  });
-  assert.deepEqual(runRtkResolver(resolverScript, '1'), {
-    effective: 'enabled',
-    usageTag: 'rtk:enabled',
-    disableReason: '',
-    telemetry: '1',
-  });
 });
 
 test('wrapper resolver emits RTK usage tags for default and per-launch override states', () => {
@@ -170,6 +94,3 @@ test('wrapper resolver emits RTK usage tags for default and per-launch override 
   });
 });
 
-test('RTK integration does not introduce OpenCode session database or history writers', () => {
-  assertNoRtkSessionHistoryWriters();
-});

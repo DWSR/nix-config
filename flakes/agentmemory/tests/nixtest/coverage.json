@@ -255,7 +255,7 @@
       "runner": "macos-latest",
       "job": "area-checks",
       "status": "selected",
-      "routing": "AREA_CHECKS row for agentmemory; both migrated checks and their retained importer/module/package fixtures run natively"
+      "routing": "AREA_CHECKS row for agentmemory; the migrated module-render and package-contract checks and the retained importer fixture run natively"
     },
     "x86_64-darwin": {
       "runner": "macos-latest",

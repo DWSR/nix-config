@@ -111,13 +111,7 @@
           pkgs = pkgsFor system;
         in
         import ./checks/default.nix {
-          inherit
-            system
-            home-manager
-            nix-darwin
-            sops-nix
-            ;
-          inherit pkgs;
+          inherit pkgs system;
         }
         // {
           nixtest-packages = import ./checks/nixtest-packages.nix {
