@@ -115,10 +115,8 @@ pkgs.runCommand "nixtest-conformance"
     NIXTEST_ROOT_PIN_APP = "${./lib}/nixtest-root-pin.py";
     NIXTEST_ROOT_LITELLM_CATALOG_APP = "${./lib}/nixtest-root-litellm-catalog.py";
     NIXTEST_ROOT_LITELLM_CATALOG_FIXTURES = "${../tests/nixtest-migration/root}/fixtures/litellm-catalog";
-    NIXTEST_ROOT_LITELLM_CATALOG_BASELINE = "${../tests/litellm-routing}/catalog.test.js";
     NIXTEST_ROOT_LITELLM_SERVICE_APP = "${./lib}/nixtest-root-litellm-service.py";
     NIXTEST_ROOT_LITELLM_SERVICE_FIXTURES = "${../tests/nixtest-migration/root}/fixtures/litellm-service";
-    NIXTEST_ROOT_LITELLM_SERVICE_BASELINE = "${../tests/litellm-service}/hm-render.test.js";
     NIXTEST_ROOT_GIT_MCP_SIGNING_APP = "${./lib}/nixtest-root-git-mcp-signing.py";
     NIXTEST_ROOT_GIT_MCP_SIGNING_FIXTURES = "${../tests/nixtest-migration/root}/fixtures/git-mcp-signing";
     NIXTEST_ROOT_GIT_MCP_SIGNING_BASELINE = "${../tests/git-mcp}/hm-render.test.js";

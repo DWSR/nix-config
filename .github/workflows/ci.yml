@@ -1036,7 +1036,7 @@ jobs:
             in
             [ pkgs.nodejs pkgs.python3 ]
           ' --command bash -euo pipefail -c '
-            node --test tests/fly-app/stub-inputs.test.js tests/fly-app/deploy.test.js
+            node --test tests/fly-app/deploy.test.js
             python3 tests/fly-app/publish.test.py
             python3 tests/fly-app/reconcile.test.py
             python3 tests/fly-app/deploy-credentials.test.py

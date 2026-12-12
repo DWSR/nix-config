@@ -147,7 +147,7 @@ in
       assertions = {
         "the composition keeps the Linux deploy runtime suite" =
           contains "fly-app-deploy =" composition
-          && contains "node --test tests/fly-app/stub-inputs.test.js tests/fly-app/deploy.test.js" composition
+          && contains "node --test tests/fly-app/deploy.test.js" composition
           && contains "FLY_APP_FIXTURE_NIXPKGS = \"\${inputs.nixpkgs}\"" composition;
 
         "the composition keeps the legacy Fly module, image, and generator checks" =

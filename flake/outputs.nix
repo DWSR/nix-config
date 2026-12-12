@@ -2784,7 +2784,7 @@ in
             export FLY_APP_DEPLOY_SCRIPT="$PWD/flakes/fly/scripts/fly-app-deploy.nix"
             export FLY_APP_PUBLISH_SCRIPT="$PWD/flakes/fly/scripts/fly-app-publish.nix"
             export FLY_APP_RECONCILE_SCRIPT="$PWD/flakes/fly/scripts/fly-app-reconcile.nix"
-            node --test tests/fly-app/stub-inputs.test.js tests/fly-app/deploy.test.js
+            node --test tests/fly-app/deploy.test.js
             touch $out
           '';
 
