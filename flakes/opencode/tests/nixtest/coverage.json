@@ -17953,5 +17953,61 @@
       "state": "out-of-scope",
       "reason": "Existing native NixOS render check with no JS/TS case: the systemd/config assertions run inside checks/default.nix webContract at evaluation time. The design treats existing native Nix tests as inputs, not migration targets, so there is no Nixtest replacement to name."
     }
-  ]
+  ],
+  "ci": [
+    {
+      "selector": "nixtest-nono-module",
+      "inventory": ".github/workflows/ci.yml (AREA_CHECKS)",
+      "job": "area-checks",
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "companions": [],
+      "routing": "planned by scope-matrix for the opencode aarch64-darwin row; the check is registered on Darwin only and required through Required result",
+      "observed": "drvPath evaluated on aarch64-darwin in this environment and the attribute is absent on aarch64-linux and x86_64-darwin; the area check is not cached locally, so no new build was performed; focused execution is the recorded upstream run"
+    },
+    {
+      "selector": "nixtest-rtk-module",
+      "inventory": ".github/workflows/ci.yml (AREA_CHECKS)",
+      "job": "area-checks",
+      "systems": [
+        "aarch64-linux"
+      ],
+      "companions": [],
+      "routing": "planned by scope-matrix for the opencode aarch64-linux row; the reviewed policy omits it from the Darwin row; required through Required result",
+      "observed": "drvPath evaluated on aarch64-darwin and aarch64-linux in this environment; the x86_64-darwin lane drvPath evaluation fails with 'error: Nixpkgs 26.11 has dropped support for x86_64-darwin' and is recorded blocked; the area check is not cached locally, so no new build was performed; focused execution is the recorded upstream run"
+    },
+    {
+      "selector": "nixtest-subagent-context-budget-module",
+      "inventory": ".github/workflows/ci.yml (AREA_CHECKS)",
+      "job": "area-checks",
+      "systems": [
+        "aarch64-linux"
+      ],
+      "companions": [],
+      "routing": "planned by scope-matrix for the opencode aarch64-linux row; the reviewed policy omits it from the Darwin row; required through Required result",
+      "observed": "drvPath evaluated on aarch64-darwin and aarch64-linux in this environment; the x86_64-darwin lane drvPath evaluation fails with 'error: Nixpkgs 26.11 has dropped support for x86_64-darwin' and is recorded blocked; the area check is not cached locally, so no new build was performed; focused execution is the recorded upstream run"
+    }
+  ],
+  "platforms": {
+    "aarch64-darwin": {
+      "runner": "macos-latest",
+      "job": "area-checks",
+      "status": "selected",
+      "routing": "AREA_CHECKS row for opencode; the row keeps nixtest-nono-module, the retained opencode-nono-audit-tests, opencode-nono-fixture, and opencode-nono-validate-check, plus the trigger-conditional opencode-turn-timestamps-package, while the reviewed policy routes nixtest-rtk-module, nixtest-subagent-context-budget-module, opencode-cost-diagnosis-tests, opencode-nono-audit-validate-check, opencode-turn-timestamps-tests, opencode-web-fixture, rtk-opencode-fixture, rtk-opencode-validate-check, session-compaction-tests, and subagent-context-budget-tests to the native aarch64-linux row"
+    },
+    "aarch64-linux": {
+      "runner": "ubuntu-24.04-arm",
+      "job": "area-checks",
+      "status": "selected",
+      "routing": "AREA_CHECKS row for opencode; the RTK and context-budget module contracts and the portable runtime suites run natively"
+    },
+    "x86_64-darwin": {
+      "runner": "macos-latest",
+      "job": "area-checks",
+      "status": "blocked",
+      "routing": "the AREA_CHECKS x86_64-darwin row has no runner (named builder exception) and drvPath evaluation fails with 'error: Nixpkgs 26.11 has dropped support for x86_64-darwin'; never reported as passed",
+      "command": "nix eval --raw 'path:.?dir=flakes/opencode#checks.x86_64-darwin.nixtest-rtk-module.drvPath'"
+    }
+  }
 }
