@@ -48,6 +48,7 @@ RECONCILED_RECORDS = (
     "flakes/mcp/tests/nixtest/coverage.json",
     "flakes/opencode/tests/nixtest/coverage.json",
     "flakes/pi/tests/nixtest/coverage.json",
+    "tests/nixtest-migration/coverage/root-agentmemory-matrix.json",
     "tests/nixtest-migration/coverage/root-ast-grep.json",
     "tests/nixtest-migration/coverage/root-fabro-darwin.json",
     "tests/nixtest-migration/coverage/root-fly-source.json",
@@ -62,6 +63,8 @@ RECONCILED_RECORDS = (
     "tests/nixtest-migration/coverage/root-linux-builder-pin.json",
     "tests/nixtest-migration/coverage/root-mac-builder.json",
     "tests/nixtest-migration/coverage/root-personal-tailscale.json",
+    "tests/nixtest-migration/coverage/root-pi.json",
+    "tests/nixtest-migration/coverage/root-rtk.json",
 )
 # A row-level blocker is evidence about the replacement check itself. Platform
 # keys (`aarch64-…`, `x86_64-…`) record what happened on other runners and
