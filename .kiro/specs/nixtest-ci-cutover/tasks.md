@@ -46,7 +46,7 @@
   - _Boundary: Application-area coverage records_
   - _Depends: 1.3_
 
-- [ ] 2.3 (P) Reconcile root host and builder parity evidence
+- [x] 2.3 (P) Reconcile root host and builder parity evidence
   - Compare root builder, personal-host, guest, and generated-file rows with their actual check/app observations.
   - Keep warnings, rejections, and blocked platforms distinct from ordinary passes.
   - **Observable completion:** every root host/builder row marked `ported` preserves its baseline subject, status, and diagnostic.
