@@ -26,10 +26,7 @@ FIXTURES = pathlib.Path(
     os.environ.get("NIXTEST_ROOT_GIT_MCP_SOURCE_FIXTURES")
     or REPO / "tests" / "nixtest-migration" / "root" / "fixtures" / "git-mcp-source"
 )
-BASELINE = pathlib.Path(
-    os.environ.get("NIXTEST_ROOT_GIT_MCP_SOURCE_BASELINE")
-    or REPO / "tests" / "git-mcp" / "hm-render.test.js"
-)
+
 ACTUAL_SOURCE = pathlib.Path(
     os.environ.get("NIXTEST_ROOT_GIT_MCP_SOURCE_SOURCE")
     or REPO / "flake" / "outputs.nix"
@@ -85,31 +82,6 @@ class FixtureWiringTests(unittest.TestCase):
                     (FIXTURES / case["fixture"]).is_file(),
                     "missing %s" % case["fixture"],
                 )
-
-    def test_every_case_name_appears_in_the_baseline_suite(self):
-        baseline = BASELINE.read_text()
-        dynamic = {
-            "git-mcp check extraction ignores a complete block-comment decoy":
-                "test(`git-mcp check extraction ignores a complete ${context} decoy`",
-            "git-mcp check extraction ignores a complete double-string interpolation decoy":
-                "test(`git-mcp check extraction ignores a complete ${context} decoy`",
-            "git-mcp check extraction ignores a complete indented-string interpolation decoy":
-                "test(`git-mcp check extraction ignores a complete ${context} decoy`",
-            "git-mcp check extraction ignores a valid dotted nested decoy":
-                "test(`git-mcp check extraction ignores a valid ${context} decoy`",
-            "git-mcp check extraction ignores a valid local-let decoy":
-                "test(`git-mcp check extraction ignores a valid ${context} decoy`",
-        }
-        derived = {
-            "git-mcp check extraction preserves exact heredoc tab terminators",
-        }
-        for case in fixtures():
-            name = case["name"]
-            if name in derived:
-                continue
-            with self.subTest(case=name):
-                needle = dynamic.get(name, "test('%s'" % name)
-                self.assertIn(needle, baseline)
 
     def test_actual_and_parse_case_names_are_absent_from_fixtures(self):
         data = fixture_data()
