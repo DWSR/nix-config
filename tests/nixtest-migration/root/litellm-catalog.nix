@@ -3,8 +3,8 @@
 #
 # The module receives the actual production catalog path and the locked
 # nixpkgs `lib`, then imports `flakes/litellm/catalog.nix` itself. The small
-# provider/deployment tables mirror tests/litellm-routing/catalog.test.js; the
-# real catalog is the production projection, not a copied expression. Only
+# provider/deployment tables mirror the retired tests/litellm-routing/catalog.test.js;
+# the real catalog is the production projection, not a copied expression. Only
 # the positive controls run here: the fixed negative fixtures are evaluated by
 # the lazy companion app `nixtest-eval-root-litellm-catalog` outside the
 # sandbox because evaluator diagnostics are not assertion values.
