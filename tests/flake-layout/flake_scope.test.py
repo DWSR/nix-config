@@ -399,29 +399,18 @@ class FlakeScopeTests(unittest.TestCase):
         sqlite_backup_linux = ["litestream-runtime-pin", "sqlite-backup-cli"]
         mcp_darwin = [
             "github-mcp-server",
-            "mcp-packages",
             "git-mcp-fixture",
             "gh-stack-mcp-fixture",
-            "grep-app-mcp-fixture",
-            "ast-grep-mcp-fixture",
-            "mcp-sops-bridge-fixture",
         ]
         mcp_x86 = [
             "github-mcp-server",
-            "mcp-packages",
             "git-mcp-fixture",
-            "grep-app-mcp-fixture",
-            "ast-grep-mcp-fixture",
-            "mcp-sops-bridge-fixture",
         ]
         mcp_linux = [
             "github-mcp-server",
-            "mcp-packages",
-            "grep-app-mcp-fixture",
-            "ast-grep-mcp-fixture",
         ]
         sdd_checks = ["kiro-spec-cli", "sdd-packages"]
-        pi_checks = ["pi-module-fixture", "pi-packages-fixture"]
+        pi_checks = ["pi-packages-fixture"]
         builders_checks = ["nixtest-builder-roles", "nixtest-lima-vm"]
         fabro_checks = ["fabro-tailscale-reconcile", "nixtest-fabro-service"]
         fabro_vm_checks = [
@@ -479,8 +468,6 @@ class FlakeScopeTests(unittest.TestCase):
         litellm_linux = litellm_darwin + ["litellm-package-provenance"]
         agentmemory_checks = [
             "agentmemory-importer-fixture",
-            "agentmemory-module-fixture",
-            "agentmemory-package-fixture",
         ]
         inventories = {
             "checks": {
@@ -1027,15 +1014,10 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
         report = SCOPE.validate_repo(REPO, checks=self.checks, dag=self.dag, policy=policy)
         self.assertEqual(report["status"], "pass", "\n".join(report["failures"]))
 
-    def test_area_policy_routes_portable_mcp_checks(self):
+    def test_area_policy_keeps_mcp_runtime_fixtures_change_triggered(self):
         policy = load(REPO / ".github" / "ci-area-policy.json")
         darwin = policy["areas"]["mcp"]["checks"]["aarch64-darwin"]
-        for name in ("mcp-packages", "grep-app-mcp-fixture", "ast-grep-mcp-fixture"):
-            with self.subTest(check=name):
-                self.assertFalse(darwin[name]["run"])
-                self.assertTrue(darwin[name]["coverage"])
-        for name in ("github-mcp-server", "git-mcp-fixture", "gh-stack-mcp-fixture",
-                     "mcp-sops-bridge-fixture"):
+        for name in ("github-mcp-server", "git-mcp-fixture", "gh-stack-mcp-fixture"):
             with self.subTest(check=name):
                 self.assertFalse(darwin[name]["run"])
                 self.assertTrue(darwin[name]["triggers"])

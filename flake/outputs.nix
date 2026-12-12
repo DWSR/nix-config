@@ -1913,15 +1913,11 @@ in
                   agentmemory = {
                     aarch64-darwin = [
                       "agentmemory-importer-fixture"
-                      "agentmemory-module-fixture"
-                      "agentmemory-package-fixture"
                       "nixtest-module-render"
                       "nixtest-package-contract"
                     ];
                     x86_64-darwin = [
                       "agentmemory-importer-fixture"
-                      "agentmemory-module-fixture"
-                      "agentmemory-package-fixture"
                       "nixtest-module-render"
                       "nixtest-package-contract"
                     ];
@@ -2037,32 +2033,21 @@ in
                   mcp = {
                     aarch64-darwin = [
                       "github-mcp-server"
-                      "mcp-packages"
                       "git-mcp-fixture"
                       "gh-stack-mcp-fixture"
-                      "grep-app-mcp-fixture"
-                      "ast-grep-mcp-fixture"
-                      "mcp-sops-bridge-fixture"
                       "nixtest-packages"
                       "nixtest-module-render"
                       "nixtest-sops-bridge"
                     ];
                     x86_64-darwin = [
                       "github-mcp-server"
-                      "mcp-packages"
                       "git-mcp-fixture"
-                      "grep-app-mcp-fixture"
-                      "ast-grep-mcp-fixture"
-                      "mcp-sops-bridge-fixture"
                       "nixtest-packages"
                       "nixtest-module-render"
                       "nixtest-sops-bridge"
                     ];
                     aarch64-linux = [
                       "github-mcp-server"
-                      "mcp-packages"
-                      "grep-app-mcp-fixture"
-                      "ast-grep-mcp-fixture"
                       "nixtest-packages"
                       "nixtest-module-render"
                     ];
@@ -2084,17 +2069,14 @@ in
                   pi = {
                     aarch64-darwin = [
                       "nixtest-module-render"
-                      "pi-module-fixture"
                       "pi-packages-fixture"
                     ];
                     x86_64-darwin = [
                       "nixtest-module-render"
-                      "pi-module-fixture"
                       "pi-packages-fixture"
                     ];
                     aarch64-linux = [
                       "nixtest-module-render"
-                      "pi-module-fixture"
                       "pi-packages-fixture"
                     ];
                   };

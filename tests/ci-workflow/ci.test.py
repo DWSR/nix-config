@@ -101,8 +101,6 @@ OPENCODE_CHECKS = {
 OPENCODE_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 AGENTMEMORY_CHECKS = [
     "agentmemory-importer-fixture",
-    "agentmemory-module-fixture",
-    "agentmemory-package-fixture",
     "nixtest-module-render",
     "nixtest-package-contract",
 ]
@@ -171,32 +169,21 @@ SQLITE_BACKUP_LINUX_CHECKS = [
 SQLITE_BACKUP_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 MCP_DARWIN_CHECKS = [
     "github-mcp-server",
-    "mcp-packages",
     "git-mcp-fixture",
     "gh-stack-mcp-fixture",
-    "grep-app-mcp-fixture",
-    "ast-grep-mcp-fixture",
-    "mcp-sops-bridge-fixture",
     "nixtest-packages",
     "nixtest-module-render",
     "nixtest-sops-bridge",
 ]
 MCP_X86_CHECKS = [
     "github-mcp-server",
-    "mcp-packages",
     "git-mcp-fixture",
-    "grep-app-mcp-fixture",
-    "ast-grep-mcp-fixture",
-    "mcp-sops-bridge-fixture",
     "nixtest-packages",
     "nixtest-module-render",
     "nixtest-sops-bridge",
 ]
 MCP_LINUX_CHECKS = [
     "github-mcp-server",
-    "mcp-packages",
-    "grep-app-mcp-fixture",
-    "ast-grep-mcp-fixture",
     "nixtest-packages",
     "nixtest-module-render",
 ]
@@ -208,7 +195,7 @@ MCP_CHECKS = {
 MCP_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 SDD_CHECKS = ["kiro-spec-cli", "sdd-packages"]
 SDD_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
-PI_CHECKS = ["nixtest-module-render", "pi-module-fixture", "pi-packages-fixture"]
+PI_CHECKS = ["nixtest-module-render", "pi-packages-fixture"]
 PI_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 REX_CHECKS = {
     "aarch64-darwin": ["rex-app", "rex-skill"],
@@ -2370,16 +2357,18 @@ class PlanTests(unittest.TestCase):
         self.assertIn(("mcp", "aarch64-linux"), rows)
         self.assertNotIn(("mcp", "aarch64-darwin"), rows)
         self.assertEqual(row(plan, "mcp", "aarch64-linux")["checks"], [
-            "ast-grep-mcp-fixture", "github-mcp-server", "grep-app-mcp-fixture",
-            "mcp-packages", "nixtest-module-render", "nixtest-packages",
+            "github-mcp-server", "nixtest-module-render", "nixtest-packages",
         ])
 
         result, plan = self.plan(["flakes/mcp/scripts/git-mcp-secure-enclave-signer/cmd/main.go"])
         self.assertEqual(result.returncode, 0, result.stderr)
         darwin = row(plan, "mcp", "aarch64-darwin")["checks"]
         self.assertIn("git-mcp-fixture", darwin)
-        self.assertNotIn("mcp-packages", darwin)
-        self.assertNotIn("grep-app-mcp-fixture", darwin)
+        # The ported package-surface and renderer fixtures are retired, not
+        # merely filtered, so no row can schedule them.
+        for retired in ("mcp-packages", "grep-app-mcp-fixture",
+                        "ast-grep-mcp-fixture", "mcp-sops-bridge-fixture"):
+            self.assertNotIn(retired, darwin)
 
     def test_builders_runs_both_nixtest_checks_on_every_system(self):
         def row(plan, area, system):
