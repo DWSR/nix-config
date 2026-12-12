@@ -70,7 +70,7 @@
   - _Boundary: Root Git MCP coverage records_
   - _Depends: 1.3_
 
-- [ ] 2.6 (P) Reconcile GH Stack, grep.app, and ast-grep root parity evidence
+- [x] 2.6 (P) Reconcile GH Stack, grep.app, and ast-grep root parity evidence
   - Compare each tool-registration/package row with its focused root result and retained packaged runtime check.
   - Preserve blocked or excluded platform status.
   - **Observable completion:** each root tool row marked `ported` links one selected check/app result and its surviving runtime gate.
@@ -158,6 +158,7 @@
 ## Implementation Notes
 
 - `tests/flake-layout/flake_scope.test.py` is not wired into a nix check; the real lock gate is `scripts/flake-scope.py matrix` in the `scope-matrix` job, and `scripts/flake-scope.py validate` reports the per-area and Fly-fixture `nixtest` identity.
+- Task 4 audit note: `root-ast-grep.json` row 5 attributes a `baselineSubcase` (selector wiring / package overlay delegation) to `tests/ast-grep-mcp/hm-render.test.js`, which only has three metadata/build tests; that contract lives in `tests/nixtest-migration/root/ast-grep.nix`. Re-label it as a new-contract row or a real baseline subcase during the final inventory.
 - Open baseline case for the task 4 audit: `tests/git-mcp/hm-render.test.js` "fixture-injected signerPackage installs the selected Go signer package" has no row in either Git MCP root record; account for it as retained or out-of-scope when the final inventory is reconciled.
 - The `fly-shell` lane triggers include `checks/integration/root-fly-source.nix`, `tests/nixtest-migration/root/fly-source.nix`, and its fixtures, so a Fly contract-only change runs the ARM Linux Nix check next to the loopback gates.
 - Coverage ledgers carry `ci` (selector → inventory/job/systems/companions) and `platforms` (status + command) evidence; `tests/nixtest-migration/coverage.test.py` validates them and runs in the `scope-matrix` job. Ledgers reconciled so far are listed in its `RECONCILED_RECORDS`.
