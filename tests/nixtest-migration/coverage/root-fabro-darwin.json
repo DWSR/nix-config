@@ -462,26 +462,6 @@
       }
     }
   ],
-  "platforms": {
-    "aarch64-darwin": {
-      "runner": "macos-latest",
-      "job": "flake-check",
-      "status": "selected",
-      "routing": "the root catalog routes nixtest-root-fabro-darwin to the Darwin job; flake-check builds it in full and scoped plans; no companion app is declared for this selector"
-    },
-    "aarch64-linux": {
-      "runner": "ubuntu-24.04-arm",
-      "job": "flake-check-linux",
-      "status": "excluded",
-      "routing": "aarch64-linux publishes nixtest-root-fabro-darwin in the baseline inventory, but the root catalog routes the selector to the Darwin job only and the Linux selector list does not include it, so no Linux row builds it and it is never counted as a pass",
-      "command": "nix build --no-link '.#checks.aarch64-linux.nixtest-root-fabro-darwin'"
-    },
-    "x86_64-darwin": {
-      "status": "blocked",
-      "command": "nix build --no-link '.#checks.x86_64-darwin.nixtest-root-fabro-darwin'",
-      "note": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); CI has no x86_64-darwin lane, so the platform is never reported as passed"
-    }
-  },
   "outcomes": {
     "positiveControl": 12,
     "intendedNegative": [
@@ -491,17 +471,9 @@
     ],
     "successWithWarning": []
   },
-  "ci": [
-    {
-      "selector": "nixtest-root-fabro-darwin",
-      "inventory": ".github/ci-root-checks.json",
-      "job": "flake-check",
-      "systems": [
-        "aarch64-darwin"
-      ],
-      "companions": [],
-      "routing": "nixtest-root-fabro-darwin is a Darwin root selector in .github/ci-root-checks.json; scope-matrix plans it in full and scoped modes, the required flake-check job builds it; no companion app is declared for this selector",
-      "observed": "drvPath evaluated on aarch64-darwin and aarch64-linux in this environment; x86_64-darwin evaluation fails at the dropped-support pin; the recorded focused run is the upstream execution; no companion app is declared, so none was run"
-    }
-  ]
+  "retirement": {
+    "check": "nixtest-root-fabro-darwin",
+    "removedBy": "90ea0561",
+    "reason": "the fabro DC darwin projection check was removed with the mac-builder guest and tests/fabro-darwin-builds; the guest dispatch and builder-tailnet subjects the rows assert no longer exist, so no live selector replaces it"
+  }
 }
