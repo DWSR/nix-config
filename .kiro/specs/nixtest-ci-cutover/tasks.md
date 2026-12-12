@@ -120,7 +120,7 @@
   - _Boundary: Root LiteLLM and Fly case cleanup_
   - _Depends: 2.4_
 
-- [ ] 3.5 (P) Retire ported Git MCP Nix assertions
+- [x] 3.5 (P) Retire ported Git MCP Nix assertions
   - Remove only Git MCP host, wire-format, and source rows marked `ported` in 2.5.
   - Keep signer deadlines, Go-before-Node order, package smoke, and runtime tool behavior unchanged.
   - **Observable completion:** any blocked Git MCP row remains in the legacy suite and surviving runtime commands still have their required inputs.

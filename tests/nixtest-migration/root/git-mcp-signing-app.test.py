@@ -48,10 +48,6 @@ FIXTURES = pathlib.Path(
     os.environ.get("NIXTEST_ROOT_GIT_MCP_SIGNING_FIXTURES")
     or REPO / SIGNING.FIXTURE_DIR
 )
-BASELINE = pathlib.Path(
-    os.environ.get("NIXTEST_ROOT_GIT_MCP_SIGNING_BASELINE")
-    or REPO / "tests" / "git-mcp" / "hm-render.test.js"
-)
 
 
 def fixture_data():
@@ -127,15 +123,6 @@ class FixtureWiringTests(unittest.TestCase):
                 self.assertLessEqual(set(case["required"]), allowed)
                 self.assertTrue(case["case"].startswith(case["baselineCase"]))
                 self.assertIn(case["subcase"], case["case"])
-
-    def test_every_baseline_name_appears_in_the_baseline_suite(self):
-        baseline = BASELINE.read_text()
-        for case in negative_cases():
-            with self.subTest(case=case["case"]):
-                self.assertIn(
-                    "test('%s'" % case["baselineCase"].replace("'", "\\'"),
-                    baseline,
-                )
 
     def test_fixture_specs_cover_the_baseline_wire_cases(self):
         specs = {
