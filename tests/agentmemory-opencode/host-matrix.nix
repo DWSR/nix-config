@@ -83,7 +83,6 @@ let
         builtins.match "opencode/skills/(binks-pr-review|create-yb-fix-pr|fabro-workflow|github-native-stacks|validate-yb-issue)" name
         != null
       ) hm.xdg.configFile;
-      pi = hm.programs.pi.coding-agent;
       nono = hm.programs.opencode-nono;
       launchd = {
         Label = agentMemoryJob.config.Label;
@@ -203,19 +202,6 @@ let
         commandNames = builtins.attrNames (hm.programs.opencode.commands or { });
         inherit packageNames skillNames;
         serverNames = map (server: server.name) mcpConfig.mcpServers;
-        pi = {
-          inherit (pi) enable;
-          agentMemoryUrl = pi.environment.AGENTMEMORY_URL.value;
-          extensions = map (extension: discard (toString extension)) pi.extensions;
-          skills = map (skill: discard (toString skill)) pi.skills;
-          instructionResources = [
-            {
-              path = discard (toString pi.rules);
-              content = discard (builtins.readFile pi.rules);
-            }
-          ];
-          mcpPort = hm.home.mcp.listenPort;
-        };
       };
 
       # The separate opencode-nono check reads this projection in its build sandbox.

@@ -58,7 +58,7 @@
       "gate": "checks.<system>.nixtest-root-rtk evaluates the same host with the real RTK module's defaultEnabled forced false; it does not build the rtk package, execute the wrapper, activate the host, start OpenCode, or read a secret value",
       "expectedOutcome": "pass when the overridden host keeps RTK installed while changing only the host default state and preserving the per-launch override path",
       "expectedBehavior": "enable is true and defaultEnabled is false; rendered metadata defaultEnabled is false; rtk, the repository plugin, and the smoke verifier stay installed; exactly one wrapper snippet declares the disabled host default while retaining the empty-override fallback, enabled/disabled override arms, usage-tag/effective/disable-reason exports, forced-off telemetry, and missing-binary branch.",
-      "runtimeDisposition": "port",
+      "runtimeDisposition": "retain",
       "replacement": {
         "selector": "root/rtk",
         "check": "nixtest-root-rtk",
@@ -69,14 +69,15 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "ported",
+      "state": "retained",
       "evidence": {
         "check": "nixtest-root-rtk",
         "result": "focused check built on aarch64-darwin; 4/4 suite cases passed",
         "retainedRuntime": "the legacy rtk-opencode-tests suite still executes the rendered wrapper for unset and OPENCODE_RTK=1 states",
         "x86_64-darwin": "selector published to match the legacy rtk-opencode-tests availability; blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing), not built or reported as passed",
         "aarch64-linux": "selector published to match the legacy rtk-opencode-tests availability; not built in this environment (the root CI lane builds aarch64-darwin only), not reported as passed"
-      }
+      },
+      "reason": "the rendered wrapper is executed by the retained legacy rtk-opencode-tests suite; the Nixtest case asserts the declaration only"
     },
     {
       "owner": "root",
@@ -90,7 +91,7 @@
       "gate": "checks.<system>.nixtest-root-rtk reads the rendered wrapper snippet for the default-enabled and default-disabled hosts and asserts the resolver declaration; it never executes the wrapper, starts OpenCode, activates the host, or reads a secret value",
       "expectedOutcome": "pass when the rendered wrapper declares the enabled/disabled host defaults and the per-launch override arms that select rtk:enabled or rtk:disabled",
       "expectedBehavior": "the default-enabled wrapper declares opencode_rtk_default=enabled and the default-disabled wrapper declares opencode_rtk_default=disabled; both declare the empty-override fallback, the 1/true/enabled and 0/false/disabled override arms, the host-default and override disable reasons, the rtk:$opencode_rtk_requested usage-tag export, the effective and disable-reason exports, the forced RTK_TELEMETRY_DISABLED=1 export, the invalid-override rtk:disabled declaration, and the missing-binary branch. The legacy suite still executes the snippet and asserts the emitted OPENCODE_RTK_EFFECTIVE/USAGE_TAG/DISABLE_REASON/RTK_TELEMETRY_DISABLED values.",
-      "runtimeDisposition": "port",
+      "runtimeDisposition": "retain",
       "replacement": {
         "selector": "root/rtk",
         "check": "nixtest-root-rtk",
@@ -101,14 +102,15 @@
         "x86_64-darwin",
         "aarch64-linux"
       ],
-      "state": "ported",
+      "state": "retained",
       "evidence": {
         "check": "nixtest-root-rtk",
         "result": "focused check built on aarch64-darwin; 4/4 suite cases passed",
         "retainedRuntime": "wrapper-resolver execution (unset, 0, enabled overrides against a fake rtk binary) stays in tests/rtk-opencode/hm-render.test.js under the existing rtk-opencode-tests selector",
         "x86_64-darwin": "selector published to match the legacy rtk-opencode-tests availability; blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing), not built or reported as passed",
         "aarch64-linux": "selector published to match the legacy rtk-opencode-tests availability; not built in this environment (the root CI lane builds aarch64-darwin only), not reported as passed"
-      }
+      },
+      "reason": "the rendered wrapper is executed by the retained legacy rtk-opencode-tests suite; the Nixtest case asserts the declaration only"
     },
     {
       "owner": "root",
@@ -164,7 +166,7 @@
       "evidence": {
         "check": "nixtest-root-rtk",
         "result": "focused check built on aarch64-darwin; 4/4 suite cases passed",
-        "retainedRuntime": "tests/rtk-opencode/hm-render.test.js remains unchanged and still runs under the legacy rtk-opencode-tests selector",
+        "retainedRuntime": "the legacy rtk-opencode-tests suite still runs the retained peer assertion, wrapper-resolver execution, and Task 5.2 self-check cases after the ported session-writer case was removed",
         "x86_64-darwin": "selector published to match the legacy rtk-opencode-tests availability; blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing), not built or reported as passed",
         "aarch64-linux": "selector published to match the legacy rtk-opencode-tests availability; not built in this environment (the root CI lane builds aarch64-darwin only), not reported as passed"
       }
@@ -219,7 +221,7 @@
     }
   },
   "outcomes": {
-    "positiveControl": 4,
+    "positiveControl": 2,
     "intendedNegative": [],
     "successWithWarning": []
   },

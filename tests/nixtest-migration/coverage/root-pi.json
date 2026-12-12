@@ -14,7 +14,7 @@
   },
   "retainedRuntime": [
     "tests/agentmemory-opencode/pi-compatibility.test.mjs (bundled AgentMemory Pi integration, package layout, route, and security-helper runtime behavior; intentionally excluded from the feature runner by validation-suite.test.js and left untouched)",
-    "tests/agentmemory-opencode/cutover-contract.test.js (shared OpenCode/Pi startup aggregate retained for OpenCode process, adapter, and plugin behavior)"
+    "tests/agentmemory-opencode/cutover-contract.test.js (OpenCode rendered startup contract retained: skill inventory, wrapper ordering, and forbidden-pattern negatives)"
   ],
   "rows": [
     {

@@ -136,7 +136,7 @@
   - _Boundary: Root GH Stack, grep.app, ast-grep legacy cases_
   - _Depends: 2.6_
 
-- [ ] 3.7 (P) Retire ported AgentMemory, Pi, and RTK root Nix assertions
+- [x] 3.7 (P) Retire ported AgentMemory, Pi, and RTK root Nix assertions
   - Remove only root module/provenance rows marked `ported` in 2.7.
   - Preserve AgentMemory activation/importer, Pi adapter, and RTK plugin behavior tests and their dependencies.
   - **Observable completion:** no surviving runtime package or test depends on a removed manifest/helper.
@@ -158,6 +158,7 @@
 ## Implementation Notes
 
 - `tests/flake-layout/flake_scope.test.py` is not wired into a nix check; the real lock gate is `scripts/flake-scope.py matrix` in the `scope-matrix` job, and `scripts/flake-scope.py validate` reports the per-area and Fly-fixture `nixtest` identity.
+- Task 4 cleanup candidates: `tests/agentmemory-opencode/host-matrix.nix` still serializes inert matrix-only fields (`allGeneratedText`, `agentMemory.*`, `mcp.*`, `consumers.*`, `secretReference`, `instructions.*`) with no reader; `docs/dead-nix-cleanup-ledger.md` still points the AgentMemory capture/sole-path rows at the deleted matrix/host-render tests; `tests/agentmemory-opencode/cutover-contract.test.js` "common producers and consumers…" has an empty body (pre-existing).
 - Task 4 audit note: `tests/nixtest-migration/coverage/root-litellm-catalog.json` prose says 12 deployments / 11 logical ids / 7 forwarded ids, while the executing case and the retired baseline assert 19 / 18 / 12; reconcile the row text.
 - Root legacy checks such as `lima-vm-service`/`personal-tailscale-service` were fixture producers for a single ported test; retire the check only after reading its HEAD definition and proving the replacement asserts the same production subject.
 - Verification lesson: `nix eval .#checks...attrNames` and `ci-plan check-inventory` do not force a check's derivations; a retired helper can still be imported by a surviving case. Evaluate `nix eval --raw 'path:.?dir=flakes/<area>#checks.<system>.<selector>.drvPath'` for every surviving migrated case after a cleanup (some heavy ones, e.g. `nixtest-lima-vm`, exceed the local budget and must be reported as skipped).
