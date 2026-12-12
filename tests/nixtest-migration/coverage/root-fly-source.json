@@ -43,7 +43,7 @@
         "result": "focused check built on aarch64-darwin; 4/4 suite cases passed",
         "retainedRuntime": "the legacy deploy suite still runs the same source through fly-app-deploy on the native Linux lane",
         "x86_64-darwin": "not published: the legacy fly-app-generator selector is absent from the x86_64-darwin baseline, so the focused selector stays absent instead of reporting a pass",
-        "aarch64-linux": "selector published to match the legacy fly-app-generator availability; not built in this environment (no native root Linux lane), not reported as passed"
+        "aarch64-linux": "the native aarch64-linux fly-shell CI lane builds checks.aarch64-linux.nixtest-root-fly-source; not executed in this Darwin environment, not reported as passed here"
       }
     },
     {
@@ -74,7 +74,7 @@
         "result": "focused check built on aarch64-darwin; 4/4 suite cases passed; a temporary fixture-lock rev mutation failed 'the consumer fixture lock pins the root nixpkgs revision' and was restored",
         "retainedRuntime": "the legacy deploy check keeps its own fixturePinMatches assertion against the same root input",
         "x86_64-darwin": "not published: the legacy fly-app-generator selector is absent from the x86_64-darwin baseline, so the focused selector stays absent instead of reporting a pass",
-        "aarch64-linux": "selector published to match the legacy fly-app-generator availability; not built in this environment, not reported as passed"
+        "aarch64-linux": "the native aarch64-linux fly-shell CI lane builds checks.aarch64-linux.nixtest-root-fly-source; not executed in this Darwin environment, not reported as passed here"
       }
     },
     {
@@ -105,7 +105,7 @@
         "result": "focused check built on aarch64-darwin; 4/4 suite cases passed",
         "retainedRuntime": "the legacy deploy check and fly-shell lane keep exporting the same three script inputs",
         "x86_64-darwin": "not published: the legacy fly-app-generator selector is absent from the x86_64-darwin baseline, so the focused selector stays absent instead of reporting a pass",
-        "aarch64-linux": "selector published to match the legacy fly-app-generator availability; not built in this environment, not reported as passed"
+        "aarch64-linux": "the native aarch64-linux fly-shell CI lane builds checks.aarch64-linux.nixtest-root-fly-source; not executed in this Darwin environment, not reported as passed here"
       }
     },
     {
@@ -220,6 +220,44 @@
         "result": "legacy test file and CI lane left unchanged",
         "aarch64-linux": "runtime lane retained; not executed in this Darwin environment, not reported as passed"
       }
+    }
+  ],
+  "platforms": {
+    "aarch64-darwin": {
+      "runner": "macos-latest",
+      "job": "flake-check",
+      "status": "selected",
+      "routing": "the root catalog routes nixtest-root-fly-source to the Darwin job; flake-check builds it in full and scoped plans; no companion app is declared for this selector"
+    },
+    "aarch64-linux": {
+      "runner": "ubuntu-24.04-arm",
+      "job": "fly-shell",
+      "status": "selected",
+      "routing": "the native ARM Linux fly-shell lane builds checks.aarch64-linux.nixtest-root-fly-source when the Fly Nix contract, its fixture, or flakes/fly/** changes, alongside the retained loopback publication, reconciliation, and credential suites; a failing check fails the lane and Required result. This is the fly-shell route, not the flake-check-linux root selector list"
+    },
+    "x86_64-darwin": {
+      "status": "blocked",
+      "command": "nix build --no-link '.#checks.x86_64-darwin.nixtest-root-fly-source'",
+      "note": "CI has no x86_64-darwin lane and the legacy fly-app-generator selector is absent from the x86_64-darwin baseline; the focused selector stays unpublished there, so the platform is never reported as passed"
+    }
+  },
+  "outcomes": {
+    "positiveControl": 3,
+    "intendedNegative": [],
+    "successWithWarning": []
+  },
+  "ci": [
+    {
+      "selector": "nixtest-root-fly-source",
+      "inventory": ".github/ci-root-checks.json",
+      "job": "flake-check and fly-shell",
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "companions": [],
+      "routing": "nixtest-root-fly-source is a Darwin root selector in .github/ci-root-checks.json, planned by scope-matrix for flake-check in full and scoped modes; the native aarch64-linux fly-shell lane also builds checks.aarch64-linux.nixtest-root-fly-source for Fly contract, fixture, and flakes/fly/** changes, next to the retained loopback deployment gates; no companion app is declared for this selector",
+      "observed": "drvPath evaluated on aarch64-darwin and aarch64-linux in this environment; the aarch64-darwin build was attempted but not observed to completion because the shared Nix daemon was busy, so no fresh build result is claimed; the native aarch64-linux fly-shell lane builds the check in CI; the retained publication, reconciliation, and credential suites stay in that lane, not in the focused check"
     }
   ]
 }

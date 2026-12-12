@@ -31,7 +31,10 @@
         "tests/fly-app/**",
         "fly-apps/**",
         ".sops.yaml",
-        "secrets/fly/**"
+        "secrets/fly/**",
+        "checks/integration/root-fly-source.nix",
+        "tests/nixtest-migration/root/fly-source.nix",
+        "tests/nixtest-migration/root/fixtures/fly-source/**"
       ]
     }
   },
