@@ -1958,5 +1958,61 @@
       "expectedBehavior": "A 2s nested call deadline returns a timeout error for the delayed Stack tool while the unrelated fixture remains callable.",
       "reason": "Exercises packaged gh-stack-mcp and mcpproxy runtime routing, annotation, failure, and deadline behavior; runtime protocol behavior, not a Nix contract."
     }
-  ]
+  ],
+  "ci": [
+    {
+      "selector": "nixtest-packages",
+      "inventory": ".github/workflows/ci.yml (AREA_CHECKS)",
+      "job": "area-checks",
+      "systems": [
+        "aarch64-linux"
+      ],
+      "companions": [],
+      "routing": "planned by scope-matrix for the mcp aarch64-linux row; the reviewed policy omits it from the Darwin row and points it at the portable Linux check; required through Required result",
+      "observed": "drvPath evaluated on aarch64-darwin and aarch64-linux in this environment; the x86_64-darwin lane drvPath evaluation fails with 'error: Nixpkgs 26.11 has dropped support for x86_64-darwin' and is recorded blocked; the area check is not cached locally, so no new build was performed; focused execution is the recorded upstream run"
+    },
+    {
+      "selector": "nixtest-module-render",
+      "inventory": ".github/workflows/ci.yml (AREA_CHECKS)",
+      "job": "area-checks",
+      "systems": [
+        "aarch64-linux"
+      ],
+      "companions": [],
+      "routing": "planned by scope-matrix for the mcp aarch64-linux row; the reviewed policy omits it from the Darwin row and points it at the portable Linux check; required through Required result",
+      "observed": "drvPath evaluated on aarch64-darwin and aarch64-linux in this environment; the x86_64-darwin lane drvPath evaluation fails with 'error: Nixpkgs 26.11 has dropped support for x86_64-darwin' and is recorded blocked; the area check is not cached locally, so no new build was performed; focused execution is the recorded upstream run"
+    },
+    {
+      "selector": "nixtest-sops-bridge",
+      "inventory": ".github/workflows/ci.yml (AREA_CHECKS)",
+      "job": "area-checks",
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "companions": [],
+      "routing": "conditional Darwin check: the reviewed policy omits it from the Darwin row unless a SOPS-bridge trigger path changes, and it is not registered on aarch64-linux; when planned it is required through Required result",
+      "observed": "drvPath evaluated on aarch64-darwin in this environment and the attribute is absent on aarch64-linux (the area check is not cached locally, so no new build was performed; focused execution is the recorded upstream run)"
+    }
+  ],
+  "platforms": {
+    "aarch64-darwin": {
+      "runner": "macos-latest",
+      "job": "area-checks",
+      "status": "selected",
+      "routing": "AREA_CHECKS row for mcp; the row keeps only the trigger-conditional github-mcp-server, git-mcp-fixture, gh-stack-mcp-fixture, and mcp-sops-bridge-fixture checks, plus the trigger-conditional migrated nixtest-sops-bridge, while the reviewed policy routes ast-grep-mcp-fixture, grep-app-mcp-fixture, mcp-packages, nixtest-module-render, and nixtest-packages to the native aarch64-linux row"
+    },
+    "aarch64-linux": {
+      "runner": "ubuntu-24.04-arm",
+      "job": "area-checks",
+      "status": "selected",
+      "routing": "AREA_CHECKS row for mcp; the portable package and module-render contracts run natively"
+    },
+    "x86_64-darwin": {
+      "runner": "macos-latest",
+      "job": "area-checks",
+      "status": "blocked",
+      "routing": "the AREA_CHECKS x86_64-darwin row has no runner (named builder exception) and drvPath evaluation fails with 'error: Nixpkgs 26.11 has dropped support for x86_64-darwin'; never reported as passed",
+      "command": "nix eval --raw 'path:.?dir=flakes/mcp#checks.x86_64-darwin.nixtest-packages.drvPath'"
+    }
+  }
 }
