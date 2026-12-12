@@ -958,7 +958,7 @@
       "runner": "macos-latest",
       "job": "area-checks",
       "status": "excluded",
-      "routing": "the reviewed policy omits the home-base Darwin row; root git-clone-isolation and personal-tailscale-service selectors keep the personal-host coverage",
+      "routing": "the reviewed policy omits the home-base Darwin row; the root git-clone-isolation-host and nixtest-root-personal-tailscale selectors keep the personal-host coverage",
       "command": "nix build --no-link 'path:.?dir=flakes/home-base#checks.aarch64-darwin.nixtest-tailscale-serve'"
     },
     "x86_64-darwin": {

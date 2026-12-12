@@ -1015,24 +1015,6 @@ in
         # Task 12 moved the root-only repository checks to
         # `checks/repo.nix`; the remaining inline block stays root-owned.
         /*nixfmt:disable*/
-      personal-tailscale-service =
-        pkgs.runCommand "personal-tailscale-service"
-          {
-            nativeBuildInputs = [
-              pkgs.nix
-              pkgs.nodejs
-            ];
-          }
-          ''
-            export HOME=$(mktemp -d)
-            export NIX_CONFIG="experimental-features = nix-command flakes"
-            cp -R ${../.} source
-            chmod -R u+w source
-            cd source
-            node --test tests/personal-tailscale-service/personal-host.test.js
-            touch $out
-          '';
-
       # The Git isolation module moved to the home-base area, so its
       # standalone suite renders an area-local fixture. This root check
       # keeps the original production-wiring assertion against the actual
