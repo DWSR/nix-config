@@ -46,20 +46,6 @@ function nixpkgsLib() {
 const NIX_EVAL_TIMEOUT_MS = 120_000;
 const NIX_EVAL_MAX_BUFFER = 64 * 1024 * 1024;
 
-function nixEvalJson(expr, options = {}) {
-  return JSON.parse(childProcess.execFileSync(
-    'nix',
-    nixEvalArgs(expr),
-    {
-      cwd: options.cwd ?? areaRoot,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: options.timeout ?? NIX_EVAL_TIMEOUT_MS,
-      maxBuffer: NIX_EVAL_MAX_BUFFER,
-    },
-  ));
-}
-
 function nixEvalRaw(expr, options = {}) {
   return childProcess.execFileSync(
     'nix',
@@ -72,26 +58,6 @@ function nixEvalRaw(expr, options = {}) {
       maxBuffer: NIX_EVAL_MAX_BUFFER,
     },
   );
-}
-
-function nixEvalFailure(expr, options = {}) {
-  try {
-    childProcess.execFileSync(
-      'nix',
-      nixEvalArgs(expr),
-      {
-        cwd: options.cwd ?? areaRoot,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-        timeout: options.timeout ?? NIX_EVAL_TIMEOUT_MS,
-        maxBuffer: NIX_EVAL_MAX_BUFFER,
-      },
-    );
-  } catch (error) {
-    return String(error.stderr ?? error.message);
-  }
-
-  throw new Error('expected nix eval to fail, but it succeeded');
 }
 
 // Nix expression that imports the pure renderer with nixpkgs `lib` and applies
@@ -133,8 +99,6 @@ function luacParse(luaSource) {
 
 module.exports = {
   luacParse,
-  nixEvalFailure,
-  nixEvalJson,
   nixEvalRaw,
   renderExpr,
   areaRoot,

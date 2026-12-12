@@ -89,11 +89,7 @@
         let
           pkgs = pkgsFor system;
         in
-        import ./checks/default.nix {
-          inherit system home-manager nixpkgs;
-          inherit pkgs;
-        }
-        // {
+        {
           nixtest-builder-roles = import ./checks/nixtest-builder-roles.nix {
             inherit pkgs nixpkgs nixtest;
             homeManager = home-manager;
