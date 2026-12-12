@@ -128,7 +128,7 @@
   - _Boundary: Root Git MCP legacy cases_
   - _Depends: 2.5_
 
-- [ ] 3.6 (P) Retire ported GH Stack, grep.app, and ast-grep Nix assertions
+- [x] 3.6 (P) Retire ported GH Stack, grep.app, and ast-grep Nix assertions
   - Remove only root registration/package rows marked `ported` in 2.6.
   - Preserve proxy protocol, search-client, and packaged executable runtime tests.
   - **Observable completion:** blocked rows remain and every surviving runtime suite still resolves its helper and package inputs.
