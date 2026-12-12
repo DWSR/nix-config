@@ -54,7 +54,3 @@ test('ast-grep-mcp package exposes metadata, built executable output, and help s
   assert.match(help, /ast-grep/i);
   assert.match(help, /--config/);
 });
-
-;
-
-;

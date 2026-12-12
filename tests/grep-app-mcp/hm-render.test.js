@@ -95,7 +95,3 @@ test('grep-app-mcp package exposes metadata and built executable output', () => 
   assert.equal(fs.existsSync(path.join(outPath, 'bin', 'grep-app-mcp')), true);
   assert.equal(fs.existsSync(path.join(outPath, 'lib', 'node_modules', 'grep_app_mcp', 'dist', 'server-stdio.js')), true);
 });
-
-;
-
-;

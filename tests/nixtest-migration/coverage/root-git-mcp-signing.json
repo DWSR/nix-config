@@ -895,6 +895,29 @@
         "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed",
         "aarch64-linux": "the app program evaluates through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane and the focused check is absent on Linux"
       }
+    },
+    {
+      "owner": "root",
+      "baselineCase": {
+        "file": "tests/git-mcp/hm-render.test.js",
+        "test": "fixture-injected signerPackage installs the selected Go signer package"
+      },
+      "subject": "the fixture-injected git-mcp-secure-enclave-signer package built by flakes/mcp/tests/git-mcp/fixture-env.nix",
+      "fixture": "the legacy git-mcp check's fixture environment (GIT_MCP_FIXTURE_ENV_FILE)",
+      "gate": "checks.<system>.git-mcp (unchanged) runs node --test tests/git-mcp/hm-render.test.js with the fixture environment; the focused root/git-mcp-signing case reads declarations only",
+      "expectedOutcome": "retained in the existing legacy runtime suite; out of boundary for the declarative signing check",
+      "expectedBehavior": "the fixture-injected signer package installs an executable bin/git-mcp-secure-enclave-signer and libexec/git-mcp-secure-enclave-signer-worker; the focused signing check does not build the package",
+      "runtimeDisposition": "retain",
+      "replacement": {
+        "selector": "git-mcp",
+        "check": "git-mcp",
+        "case": "fixture-injected signerPackage installs the selected Go signer package"
+      },
+      "systems": [
+        "aarch64-darwin",
+        "x86_64-darwin"
+      ],
+      "state": "retained"
     }
   ],
   "platforms": {

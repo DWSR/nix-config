@@ -306,8 +306,8 @@
       "subject": "flakes/litellm/catalog.nix real catalog projection imported from the production source with the locked nixpkgs lib",
       "fixture": "none (actual production catalog; no separate fixture)",
       "gate": "checks.<system>.nixtest-root-litellm-catalog evaluates the actual flake catalog module rather than a copied expression",
-      "expectedOutcome": "pass when the real catalog keeps 12 deployments across 11 logical ids with max group size 2, unique deployment ids, integer weights, and every weight equal to the default 1",
-      "expectedBehavior": "modelList exposes exactly 12 unique deployment ids, all weights are the integer default 1, logicalIds has 11 entries, and maxGroupSize is 2",
+      "expectedOutcome": "pass when the real catalog keeps 19 deployments across 18 logical ids with max group size 2, unique deployment ids, integer weights, and every weight equal to the default 1",
+      "expectedBehavior": "modelList exposes exactly 19 unique deployment ids, all weights are the integer default 1, logicalIds has 18 entries, and maxGroupSize is 2",
       "runtimeDisposition": "port",
       "replacement": {
         "selector": "root/litellm-catalog",

@@ -5,6 +5,10 @@
 `tests/flake-layout/flake_scope.test.py` enforces the scoped area
 registration, manifest, lock/pin, root-line-cap, and command-map contracts.
 
+The migrated Nix-contract checks, their companion apps, platform status, and
+the offline staging/ledger workflow are documented in [Nixtest
+contracts](nixtest.md).
+
 ## Area commands
 
 Each registered area owns `area.json`,
