@@ -113,5 +113,40 @@
       "state": "out-of-scope",
       "reason": "existing native Nix check input, not a JS/TS migration target; it performs extension and package provenance and asset greps natively, and no registered JS/TS extension or plugin runtime case exists in this suite."
     }
-  ]
+  ],
+  "ci": [
+    {
+      "selector": "nixtest-module-render",
+      "inventory": ".github/workflows/ci.yml (AREA_CHECKS)",
+      "job": "area-checks",
+      "systems": [
+        "aarch64-linux"
+      ],
+      "companions": [],
+      "routing": "planned by scope-matrix for the pi aarch64-linux row; the reviewed policy omits the Darwin system row and routes the migrated check there; required through Required result",
+      "observed": "drvPath evaluated on aarch64-darwin and aarch64-linux in this environment; the x86_64-darwin lane drvPath evaluation fails with 'error: Nixpkgs 26.11 has dropped support for x86_64-darwin' and is recorded blocked; the area check is not cached locally, so no new build was performed; focused execution is the recorded upstream run"
+    }
+  ],
+  "platforms": {
+    "aarch64-linux": {
+      "runner": "ubuntu-24.04-arm",
+      "job": "area-checks",
+      "status": "selected",
+      "routing": "AREA_CHECKS row for pi; the migrated module-render check and the retained module/package fixtures run natively"
+    },
+    "aarch64-darwin": {
+      "runner": "macos-latest",
+      "job": "area-checks",
+      "status": "excluded",
+      "routing": "the reviewed policy sets the Darwin system row to run:false (coverage: the aarch64-linux pi-module-fixture evaluates the aarch64-darwin package set and the Linux checks keep module rendering, Keychain text, and package provenance)",
+      "command": "python3 -c 'import json;print(json.load(open(\".github/ci-area-policy.json\"))[\"areas\"][\"pi\"][\"systems\"][\"aarch64-darwin\"])'"
+    },
+    "x86_64-darwin": {
+      "runner": "macos-latest",
+      "job": "area-checks",
+      "status": "blocked",
+      "routing": "the AREA_CHECKS x86_64-darwin row has no runner (named builder exception) and drvPath evaluation fails with 'error: Nixpkgs 26.11 has dropped support for x86_64-darwin'; never reported as passed",
+      "command": "nix eval --raw 'path:.?dir=flakes/pi#checks.x86_64-darwin.nixtest-module-render.drvPath'"
+    }
+  }
 }
