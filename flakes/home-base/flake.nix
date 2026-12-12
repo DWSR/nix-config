@@ -80,7 +80,6 @@
           inherit
             system
             nixpkgs
-            home-manager
             ;
         }
       );
@@ -115,15 +114,6 @@
             inherit homeManagerModules;
             inherit (overlays) zellij;
             zellijPlugins = overlays.zellij-plugins;
-          };
-
-          tailscale-serve-render = import ./checks/tailscale-serve-render.nix {
-            inherit
-              system
-              nixpkgs
-              home-manager
-              ;
-            root = ./.;
           };
 
           nixtest-tailscale-serve = import ./checks/nixtest-tailscale-serve.nix {
