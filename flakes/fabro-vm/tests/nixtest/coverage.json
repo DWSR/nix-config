@@ -85,7 +85,11 @@
       "evidence": {
         "check": "nixtest-sandbox-loader",
         "result": "focused check built on aarch64-darwin (26/26)",
-        "linux": "focused check built on aarch64-linux"
+        "linux": "focused check built on aarch64-linux",
+        "negativeCase": {
+          "case": "loader verifies the immutable digest reference and fails on it",
+          "source": "flakes/fabro-vm/tests/nixtest/sandbox-loader.nix"
+        }
       }
     },
     {
@@ -230,7 +234,11 @@
       "evidence": {
         "check": "nixtest-sandbox-loader",
         "result": "focused check built on aarch64-darwin (26/26)",
-        "linux": "focused check built on aarch64-linux"
+        "linux": "focused check built on aarch64-linux",
+        "negativeCase": {
+          "case": "keeper fails on a missing image rather than pulling it",
+          "source": "flakes/fabro-vm/tests/nixtest/sandbox-loader.nix"
+        }
       }
     },
     {
@@ -404,7 +412,11 @@
       "evidence": {
         "check": "nixtest-sandbox-loader",
         "result": "focused check built on aarch64-darwin (26/26)",
-        "linux": "focused check built on aarch64-linux"
+        "linux": "focused check built on aarch64-linux",
+        "negativeCase": {
+          "case": "reconciler reports declared/persisted when the environment is missing",
+          "source": "flakes/fabro-vm/tests/nixtest/sandbox-loader.nix"
+        }
       }
     },
     {
@@ -549,7 +561,11 @@
       "evidence": {
         "check": "nixtest-sandbox-loader",
         "result": "focused check built on aarch64-darwin (26/26)",
-        "linux": "focused check built on aarch64-linux"
+        "linux": "focused check built on aarch64-linux",
+        "negativeCase": {
+          "case": "reconciler reports both references and the HTTP status on failure",
+          "source": "flakes/fabro-vm/tests/nixtest/sandbox-loader.nix"
+        }
       }
     },
     {
@@ -694,7 +710,11 @@
       "evidence": {
         "check": "nixtest-sandbox-loader",
         "result": "focused check built on aarch64-darwin (26/26)",
-        "linux": "focused check built on aarch64-linux"
+        "linux": "focused check built on aarch64-linux",
+        "negativeCase": {
+          "case": "smoke script banners each step and names the failed step",
+          "source": "flakes/fabro-vm/tests/nixtest/sandbox-loader.nix"
+        }
       }
     },
     {
@@ -1141,7 +1161,11 @@
       "evidence": {
         "check": "nixtest-sandbox-pin",
         "result": "focused check built on aarch64-darwin (14/14)",
-        "linux": "focused check built on aarch64-linux"
+        "linux": "focused check built on aarch64-linux",
+        "negativeCase": {
+          "case": "an unpinned node resolved through the root edge fails with a named message",
+          "source": "flakes/fabro-vm/tests/nixtest/sandbox-pin.nix"
+        }
       }
     },
     {
@@ -1170,7 +1194,11 @@
       "evidence": {
         "check": "nixtest-sandbox-pin",
         "result": "focused check built on aarch64-darwin (14/14)",
-        "linux": "focused check built on aarch64-linux"
+        "linux": "focused check built on aarch64-linux",
+        "negativeCase": {
+          "case": "a pinned node without a root edge fails with a named message",
+          "source": "flakes/fabro-vm/tests/nixtest/sandbox-pin.nix"
+        }
       }
     },
     {
@@ -1199,7 +1227,11 @@
       "evidence": {
         "check": "nixtest-sandbox-pin",
         "result": "focused check built on aarch64-darwin (14/14)",
-        "linux": "focused check built on aarch64-linux"
+        "linux": "focused check built on aarch64-linux",
+        "negativeCase": {
+          "case": "a dangling root edge fails with a named message",
+          "source": "flakes/fabro-vm/tests/nixtest/sandbox-pin.nix"
+        }
       }
     },
     {
@@ -2042,6 +2074,58 @@
       ],
       "state": "retained",
       "reason": "Subject is the root real-guest package selectors, a root output alias outside this area's boundary; the area rules fixture skips it because subject.packages is null, and it runs only under the root real-guest check."
+    }
+  ],
+  "platforms": {
+    "aarch64-linux": {
+      "runner": "ubuntu-24.04-arm",
+      "job": "area-checks",
+      "status": "selected",
+      "routing": "AREA_CHECKS row for fabro-vm; the reviewed policy omits the Darwin system row, so the aarch64-linux row runs all three nixtest checks and the sandbox-pin evaluator app"
+    },
+    "aarch64-darwin": {
+      "runner": "macos-latest",
+      "job": "area-checks",
+      "status": "excluded",
+      "routing": "the reviewed policy omits the fabro-vm Darwin row; root fabro-vm-guest-eval, fabro-sandbox-pinned, fabro-sandbox-tests, and iii-packages selectors keep the Darwin guest coverage",
+      "command": "nix build --no-link 'path:.?dir=flakes/fabro-vm#checks.aarch64-darwin.nixtest-sandbox-loader'"
+    }
+  },
+  "ci": [
+    {
+      "selector": "nixtest-sandbox-loader",
+      "inventory": ".github/workflows/ci.yml (AREA_CHECKS)",
+      "job": "area-checks",
+      "systems": [
+        "aarch64-linux"
+      ],
+      "companions": [],
+      "routing": "planned by scope-matrix for the aarch64-linux fabro-vm row; required through Required result",
+      "observed": "drvPath evaluated on aarch64-darwin and aarch64-linux; focused execution is the recorded upstream run"
+    },
+    {
+      "selector": "nixtest-sandbox-pin",
+      "inventory": ".github/workflows/ci.yml (AREA_CHECKS)",
+      "job": "area-checks",
+      "systems": [
+        "aarch64-linux"
+      ],
+      "companions": [
+        "nixtest-eval-sandbox-pin"
+      ],
+      "routing": "planned by scope-matrix for the aarch64-linux fabro-vm row; the pinned-wrapper diagnostic app runs on the same row and a nonzero app exit fails the job",
+      "observed": "drvPath evaluated on aarch64-darwin and aarch64-linux; focused execution is the recorded upstream run"
+    },
+    {
+      "selector": "nixtest-sandbox-rules",
+      "inventory": ".github/workflows/ci.yml (AREA_CHECKS)",
+      "job": "area-checks",
+      "systems": [
+        "aarch64-linux"
+      ],
+      "companions": [],
+      "routing": "planned by scope-matrix for the aarch64-linux fabro-vm row; required through Required result",
+      "observed": "drvPath evaluated on aarch64-darwin and aarch64-linux; focused execution is the recorded upstream run"
     }
   ]
 }
