@@ -99,14 +99,7 @@
           piPackages = piPackagesFor system;
         in
         import ./checks/default.nix {
-          inherit
-            system
-            home-manager
-            piModule
-            pkgs
-            darwinPkgs
-            piPackages
-            ;
+          inherit pkgs piPackages;
         }
         // {
           nixtest-module-render = import ./checks/nixtest-module-render.nix {

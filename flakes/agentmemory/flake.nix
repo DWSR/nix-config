@@ -92,14 +92,7 @@
           pkgs = pkgsFor system;
         in
         import ./checks/default.nix {
-          inherit
-            system
-            home-manager
-            nixpkgs
-            pkgs
-            ;
-          overlay = overlays.agentmemory;
-          upstreamVersion = agentmemory.packages.${system}.agentmemory.version;
+          inherit pkgs;
         }
         // {
           nixtest-module-render = import ./checks/nixtest-module-render.nix {
