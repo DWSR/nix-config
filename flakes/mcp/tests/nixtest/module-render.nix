@@ -1,7 +1,8 @@
 # Declarative contract for the reusable `home.mcp` module: the neutral
 # Home Manager fixture renders the area grep-app/ast-grep servers and keeps
-# the base servers. Mirrors the `serverProblems`/`renderProblems` collection
-# in flakes/mcp/checks/default.nix.
+# the base servers. The retired `serverProblems`/`renderProblems` collection
+# in the legacy `flakes/mcp/checks/default.nix` is the baseline this case
+# replaces.
 {
   pkgs,
   homeManager,

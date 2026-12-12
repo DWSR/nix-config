@@ -1,8 +1,7 @@
 # Declarative contract for the SOPS bridge: the neutral nix-darwin fixture
 # declares the bridge secrets from the fixture SOPS file and orders the
-# activation fragment after sops-install-secrets. Ports the five baseline
-# assertions from flakes/mcp/tests/mcp-sops-bridge.nix without its
-# import-time asserts.
+# activation fragment after sops-install-secrets. Ports the five retired
+# baseline assertions without the old fixture's import-time asserts.
 {
   pkgs,
   system,

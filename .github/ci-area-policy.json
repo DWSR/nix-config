@@ -61,7 +61,7 @@
       "systems": {
         "aarch64-darwin": {
           "run": false,
-          "coverage": "the aarch64-linux pi-module-fixture evaluates the aarch64-darwin package set and asserts csharp-ls is absent; the Linux checks keep module rendering, Keychain text, and package provenance; Darwin routing for the migrated nixtest-module-render check is deferred to nixtest-ci-cutover"
+          "coverage": "the aarch64-linux nixtest-module-render check evaluates the aarch64-darwin package set and asserts csharp-ls is absent; the Linux row keeps module rendering, Keychain text, and package provenance"
         }
       }
     },
@@ -125,18 +125,6 @@
     "mcp": {
       "checks": {
         "aarch64-darwin": {
-          "mcp-packages": {
-            "run": false,
-            "coverage": "the aarch64-linux area row runs the portable package metadata check natively"
-          },
-          "grep-app-mcp-fixture": {
-            "run": false,
-            "coverage": "the aarch64-linux area row runs the portable grep-app renderer natively"
-          },
-          "ast-grep-mcp-fixture": {
-            "run": false,
-            "coverage": "the aarch64-linux area row runs the portable ast-grep renderer natively"
-          },
           "nixtest-packages": {
             "run": false,
             "coverage": "the aarch64-linux area row runs the focused package contract check natively"
@@ -176,21 +164,10 @@
             ],
             "coverage": "the Darwin gh-stack fixture stays for package, fixture, and helper changes and full plans"
           },
-          "mcp-sops-bridge-fixture": {
-            "run": false,
-            "triggers": [
-              "flakes/mcp/modules/mcp-sops-bridge.nix",
-              "flakes/mcp/tests/mcp-sops-bridge.nix",
-              "flakes/mcp/tests/fixtures/mcp-sops-bridge.yaml",
-              "flakes/packages/**"
-            ],
-            "coverage": "the Darwin SOPS bridge fixture stays for bridge, fixture, and activation-contract changes and full plans"
-          },
           "nixtest-sops-bridge": {
             "run": false,
             "triggers": [
               "flakes/mcp/modules/mcp-sops-bridge.nix",
-              "flakes/mcp/tests/mcp-sops-bridge.nix",
               "flakes/mcp/tests/fixtures/mcp-sops-bridge.yaml",
               "flakes/mcp/tests/nixtest/sops-bridge.nix",
               "flakes/mcp/checks/nixtest-sops-bridge.nix",
