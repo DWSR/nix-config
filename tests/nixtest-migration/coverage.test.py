@@ -12,9 +12,10 @@ selectors. This suite keeps that mapping honest and offline:
   real inventory (``.github/ci-root-checks.json`` selectors or the
   ``AREA_CHECKS`` block of ``.github/workflows/ci.yml``);
 - declared systems are supported by the owner manifest;
-- a ledger that declares ``outcomes`` accounts for every row exactly once as a
-  positive control, an intended negative, or a success-with-warning, so
-  rejections and warnings stay distinct from ordinary passes.
+- a ledger that declares ``outcomes`` accounts for every ``ported`` row
+  exactly once as a positive control, an intended negative, or a
+  success-with-warning, so rejections and warnings stay distinct from ordinary
+  passes (retained rows keep their runtime disposition instead).
 
 The ``ci`` list is required for the ledgers named in ``RECONCILED_RECORDS``.
 Later cutover tasks extend that tuple as they reconcile their owners; the final
@@ -48,7 +49,10 @@ RECONCILED_RECORDS = (
     "flakes/opencode/tests/nixtest/coverage.json",
     "flakes/pi/tests/nixtest/coverage.json",
     "tests/nixtest-migration/coverage/root-fabro-darwin.json",
+    "tests/nixtest-migration/coverage/root-fly-source.json",
     "tests/nixtest-migration/coverage/root-lima.json",
+    "tests/nixtest-migration/coverage/root-litellm-catalog.json",
+    "tests/nixtest-migration/coverage/root-litellm-service.json",
     "tests/nixtest-migration/coverage/root-linux-builder.json",
     "tests/nixtest-migration/coverage/root-linux-builder-pin.json",
     "tests/nixtest-migration/coverage/root-mac-builder.json",
@@ -238,7 +242,7 @@ class CoverageLedgerTests(unittest.TestCase):
         subcase = case.get("baselineSubcase") or case.get("subcase")
         return f"{name}: {subcase}" if subcase else name
 
-    def test_declared_outcomes_account_for_every_row(self):
+    def test_declared_outcomes_account_for_every_ported_row(self):
         keys = {"positiveControl", "intendedNegative", "successWithWarning"}
         for path, (_, record) in self.ledgers.items():
             outcomes = record.get("outcomes")
@@ -249,8 +253,12 @@ class CoverageLedgerTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(set(outcomes), keys)
                 self.assertIsInstance(outcomes["positiveControl"], int)
+                # Retained rows keep their runtime disposition instead of a
+                # replacement outcome, so the three buckets account for the rows
+                # that make a replacement claim (`ported`).
                 names = [self.row_outcome_name(row)
-                         for row in record.get("rows", [])]
+                         for row in record.get("rows", [])
+                         if row.get("state") == "ported"]
                 listed = outcomes["intendedNegative"] + outcomes["successWithWarning"]
                 self.assertTrue(all(isinstance(name, str) and name for name in listed))
                 self.assertEqual(len(set(listed)), len(listed),
@@ -258,7 +266,7 @@ class CoverageLedgerTests(unittest.TestCase):
                 self.assertEqual(set(listed) - set(names), set(),
                                  "outcome names unknown rows")
                 self.assertEqual(outcomes["positiveControl"] + len(listed), len(names),
-                                 "outcomes do not account for every row")
+                                 "outcomes do not account for every ported row")
 
     def test_the_removed_omlx_owner_has_no_directory_and_no_rows(self):
         # oMLX was deleted from the repository; the mcp ledger records that as a
