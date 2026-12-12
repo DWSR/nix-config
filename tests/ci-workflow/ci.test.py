@@ -1902,6 +1902,13 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertEqual(complete.returncode, 0, complete.stderr)
 
     def test_fly_shell_lane_builds_the_fly_nix_contract(self):
+        # A contract or fixture change must select the lane, so the native ARM
+        # Linux job builds the Nix check next to the loopback gates.
+        lane = load(ROOT_CHECKS)["lanes"]["fly-shell"]["triggers"]
+        for path in ("flakes/fly/**", "tests/fly-app/**",
+                     "checks/integration/root-fly-source.nix",
+                     "tests/nixtest-migration/root/fly-source.nix"):
+            self.assertIn(path, lane)
         shell = self.text.split("\n  fly-shell:\n", 1)[1]
         shell = shell.split("\n  lockfile-hashes:\n", 1)[0]
         self.assertIn(

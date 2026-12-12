@@ -54,7 +54,7 @@
   - _Boundary: Root host coverage records_
   - _Depends: 1.3_
 
-- [ ] 2.4 (P) Reconcile LiteLLM and Fly root parity evidence
+- [x] 2.4 (P) Reconcile LiteLLM and Fly root parity evidence
   - Compare LiteLLM catalog/service and Fly source rows with focused output, evaluator observations, and surviving runtime commands.
   - Preserve independent valid controls, forbidden diagnostics, and direct-only baseline registrations.
   - **Observable completion:** each `ported` row links the expected status/output and the selected in-repository CI result.
@@ -158,5 +158,6 @@
 ## Implementation Notes
 
 - `tests/flake-layout/flake_scope.test.py` is not wired into a nix check; the real lock gate is `scripts/flake-scope.py matrix` in the `scope-matrix` job, and `scripts/flake-scope.py validate` reports the per-area and Fly-fixture `nixtest` identity.
+- The `fly-shell` lane triggers include `checks/integration/root-fly-source.nix`, `tests/nixtest-migration/root/fly-source.nix`, and its fixtures, so a Fly contract-only change runs the ARM Linux Nix check next to the loopback gates.
 - Coverage ledgers carry `ci` (selector → inventory/job/systems/companions) and `platforms` (status + command) evidence; `tests/nixtest-migration/coverage.test.py` validates them and runs in the `scope-matrix` job. Ledgers reconciled so far are listed in its `RECONCILED_RECORDS`.
 - Root selector companions are declared in `.github/ci-root-checks.json` (`companions`) and run inside the required root jobs; the `Required result` job has no checkout, so companion/selector correspondence is enforced by the planner, not by the aggregate.
