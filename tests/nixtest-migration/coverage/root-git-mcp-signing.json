@@ -896,5 +896,69 @@
         "aarch64-linux": "the app program evaluates through the aarch64-darwin flake output; the baseline records no native ARM Linux root lane and the focused check is absent on Linux"
       }
     }
+  ],
+  "platforms": {
+    "aarch64-darwin": {
+      "runner": "macos-latest",
+      "job": "flake-check",
+      "status": "selected",
+      "routing": "the root catalog routes nixtest-root-git-mcp-signing to the Darwin job; flake-check builds it in full and scoped plans; its declared companion app nixtest-eval-root-git-mcp-signing runs in the same job, and a missing or nonzero app fails Required result"
+    },
+    "aarch64-linux": {
+      "runner": "ubuntu-24.04-arm",
+      "job": "flake-check-linux",
+      "status": "excluded",
+      "routing": "the baseline records no git-mcp root selector on aarch64-linux and the focused check is not published there; the catalog routes the selector to the Darwin job only, so no Linux row builds it",
+      "command": "nix build --no-link '.#checks.aarch64-linux.nixtest-root-git-mcp-signing' (selector absent on aarch64-linux; the platform is never reported as a pass)"
+    },
+    "x86_64-darwin": {
+      "status": "blocked",
+      "command": "nix build --no-link '.#checks.x86_64-darwin.nixtest-root-git-mcp-signing'",
+      "note": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin; CI has no x86_64-darwin lane, so the platform is never reported as passed"
+    }
+  },
+  "outcomes": {
+    "positiveControl": 5,
+    "intendedNegative": [
+      "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: missing identity label",
+      "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: unregistered GitHub signing key",
+      "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: relative state directory",
+      "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: empty identity label",
+      "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: uppercase CTK hash",
+      "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: wrong SSH public key type",
+      "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: wrong SSH fingerprint prefix",
+      "enabled signing rejects incomplete declarations even when parent MCP is disabled: missing identity label",
+      "enabled signing validates state and package options even when parent MCP is disabled: relative state directory",
+      "enabled signing validates state and package options even when parent MCP is disabled: invalid signer package",
+      "enabled signing validates state and package options even when parent MCP is disabled: invalid admin package",
+      "enabled signing rejects malformed OpenSSH metadata before marker rendering: truncated SSH public key blob",
+      "enabled signing rejects malformed OpenSSH metadata before marker rendering: invalid SSH public key Base64",
+      "enabled signing rejects malformed OpenSSH metadata before marker rendering: non-canonical SSH public key Base64 padding",
+      "enabled signing rejects malformed OpenSSH metadata before marker rendering: SSH public key trailing whitespace",
+      "enabled signing rejects malformed OpenSSH metadata before marker rendering: SSH public key trailing newline",
+      "enabled signing rejects malformed OpenSSH metadata before marker rendering: invalid SHA256 fingerprint encoding",
+      "enabled signing rejects an SSH-SK blob truncated by eight Base64 characters before marker rendering: blob truncated by eight Base64 characters",
+      "enabled signing rejects an SSH-SK blob with trailing wire data before marker rendering: blob with trailing wire data",
+      "enabled signing rejects a Base64-valid SSH-SK blob with an invalid P-256 point before marker rendering: blob with an invalid P-256 point",
+      "enabled signing rejects an SSH-SK application containing a NUL byte: application containing a NUL byte",
+      "enabled signing rejects SSH-SK key lines over 64 KiB without a stack overflow: key line over 64 KiB without a stack overflow",
+      "enabled signing rejects unpadded partial SSH-SK Base64: unpadded partial Base64"
+    ],
+    "successWithWarning": []
+  },
+  "ci": [
+    {
+      "selector": "nixtest-root-git-mcp-signing",
+      "inventory": ".github/ci-root-checks.json",
+      "job": "flake-check",
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "companions": [
+        "nixtest-eval-root-git-mcp-signing"
+      ],
+      "routing": "nixtest-root-git-mcp-signing is a Darwin root selector in .github/ci-root-checks.json; scope-matrix plans it in full and scoped modes and the required flake-check job builds it; its declared companion app nixtest-eval-root-git-mcp-signing runs in the same job, and a missing or nonzero app fails Required result",
+      "observed": "not re-run in this environment: the selector evaluation exceeded the local 60 s budget, so the recorded focused check (5/5 suite cases) and the recorded live companion run (23 observations, exit 0) stand; x86_64-darwin stays blocked and aarch64-linux stays excluded"
+    }
   ]
 }

@@ -62,7 +62,7 @@
   - _Boundary: Root LiteLLM and Fly coverage records_
   - _Depends: 1.3_
 
-- [ ] 2.5 (P) Reconcile Git MCP root parity evidence
+- [x] 2.5 (P) Reconcile Git MCP root parity evidence
   - Compare signer, wire-format, and source-scanner rows with actual companion/check output and retained runtime ordering.
   - Keep blocked cases and expected warning/rejection status distinct.
   - **Observable completion:** every `ported` Git MCP row has a case result and selected CI result linked in its coverage record.
@@ -158,6 +158,7 @@
 ## Implementation Notes
 
 - `tests/flake-layout/flake_scope.test.py` is not wired into a nix check; the real lock gate is `scripts/flake-scope.py matrix` in the `scope-matrix` job, and `scripts/flake-scope.py validate` reports the per-area and Fly-fixture `nixtest` identity.
+- Open baseline case for the task 4 audit: `tests/git-mcp/hm-render.test.js` "fixture-injected signerPackage installs the selected Go signer package" has no row in either Git MCP root record; account for it as retained or out-of-scope when the final inventory is reconciled.
 - The `fly-shell` lane triggers include `checks/integration/root-fly-source.nix`, `tests/nixtest-migration/root/fly-source.nix`, and its fixtures, so a Fly contract-only change runs the ARM Linux Nix check next to the loopback gates.
 - Coverage ledgers carry `ci` (selector → inventory/job/systems/companions) and `platforms` (status + command) evidence; `tests/nixtest-migration/coverage.test.py` validates them and runs in the `scope-matrix` job. Ledgers reconciled so far are listed in its `RECONCILED_RECORDS`.
 - Root selector companions are declared in `.github/ci-root-checks.json` (`companions`) and run inside the required root jobs; the `Required result` job has no checkout, so companion/selector correspondence is enforced by the planner, not by the aggregate.

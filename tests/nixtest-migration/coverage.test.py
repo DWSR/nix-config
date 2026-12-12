@@ -50,6 +50,8 @@ RECONCILED_RECORDS = (
     "flakes/pi/tests/nixtest/coverage.json",
     "tests/nixtest-migration/coverage/root-fabro-darwin.json",
     "tests/nixtest-migration/coverage/root-fly-source.json",
+    "tests/nixtest-migration/coverage/root-git-mcp-signing.json",
+    "tests/nixtest-migration/coverage/root-git-mcp-source.json",
     "tests/nixtest-migration/coverage/root-lima.json",
     "tests/nixtest-migration/coverage/root-litellm-catalog.json",
     "tests/nixtest-migration/coverage/root-litellm-service.json",
@@ -236,10 +238,16 @@ class CoverageLedgerTests(unittest.TestCase):
 
     @staticmethod
     def row_outcome_name(row):
-        """Name a row by its baseline test, plus the subcase when it repeats."""
+        """Name a row by its baseline test, plus the subcase when it repeats.
+
+        Root ledgers record the subcase beside ``baselineCase``; a ledger may
+        also nest it inside ``baselineCase``. Read both so a repeated test name
+        always stays distinct.
+        """
         case = row.get("baselineCase") or {}
         name = case.get("test")
-        subcase = case.get("baselineSubcase") or case.get("subcase")
+        subcase = (case.get("baselineSubcase") or case.get("subcase")
+                   or row.get("baselineSubcase") or row.get("subcase"))
         return f"{name}: {subcase}" if subcase else name
 
     def test_declared_outcomes_account_for_every_ported_row(self):
