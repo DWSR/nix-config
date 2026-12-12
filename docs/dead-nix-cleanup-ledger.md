@@ -17,8 +17,8 @@ and both Darwin iii-engine releases are covered by
 
 | Removed file | Former consumer | Test disposition / reachability evidence |
 |---|---|---|
-| `home-manager/common/cavemem.nix` | Both host Home Manager defaults imported the module. | `backend-selection.test.js` removed; host/matrix and module-render tests now cover AgentMemory-only host imports. |
-| `home-manager/common/opencode-plugins/cavemem.js` | The retired module installed the capture plugin. | Backend-selection removed; matrix and host-render tests assert the AgentMemory capture plugin. |
+| `home-manager/common/cavemem.nix` | Both host Home Manager defaults imported the module. | `backend-selection.test.js` removed; the retained module-render, mcp-runtime, and activation-secret suites now cover AgentMemory-only host imports. |
+| `home-manager/common/opencode-plugins/cavemem.js` | The retired module installed the capture plugin. | Backend-selection removed; the retained plugin-contract and capture-smoke suites assert the AgentMemory capture plugin. |
 | `home-manager/common/agents-cavemem.md` | `opencode.nix` read it in the retired selector branch. | `instructions-contract.test.js` now checks only the live AgentMemory/global fragments. |
 | `scripts/cavemem-smoke-test.nix` | The retired module put this command in `home.packages`. | Backend-selection's smoke-package assertions removed; host/package tests cover retained binaries. |
 | `overlays/cavemem-14-hook-payload-shape.patch` | `mcp-servers.nix` applied it only to `pkgs.cavemem`. | The Cavemem smoke command and backend-selection test were removed. |
@@ -31,7 +31,7 @@ and both Darwin iii-engine releases are covered by
 | `overlays/cavemem-importer-deps/package-lock.json` | `importNpmLock` supplied better-sqlite3 and js-yaml for those importers. | Replaced by the js-yaml/argparse-only Obsidian lock; its package builds and import tests pass. |
 | `tests/agentmemory-opencode/import-cavemem.test.js` | `tests/agentmemory-opencode/index.js` ran the retired one-shot importer suite. | Removed from the runner; `import-obsidian.test.js` remains and covers the installed command. |
 | `tests/agentmemory-opencode/fixtures/cavemem-import-fixture.js` | Used only by `import-cavemem.test.js`. | Removed with its sole test consumer. |
-| `tests/agentmemory-opencode/backend-selection.test.js` | `index.js` exercised the retired backend selector and rollback mode. | Removed from the runner; matrix, host-render and preflight tests cover the sole AgentMemory path. |
+| `tests/agentmemory-opencode/backend-selection.test.js` | `index.js` exercised the retired backend selector and rollback mode. | Removed from the runner; the retained module-render, mcp-runtime, and preflight suites cover the sole AgentMemory path. |
 | `tests/session-compaction/cavemem-context-source.test.ts` | Tested the removed `fetchCavememContext` subprocess. | Removed; automatic/manual and threshold tests still cover native compaction. |
 | `tests/session-compaction/integration/augmentation-disabled.test.ts` | `index.js` ran the removed augmentation hook's disabled branch. | Replaced in the feature runner by native automatic and manual integration flows. |
 | `flakes/opencode/tests/opencode-nono-audit/fixtures/cavemem-data.db` | Optional `--cavemem-db` source tests and `make-fixtures.js` generation. | Fixture generation and optional-source assertions removed; audit-sources, capabilities, CLI, and end-to-end tests retain session-only coverage. |

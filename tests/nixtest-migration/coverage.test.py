@@ -66,6 +66,12 @@ RECONCILED_RECORDS = (
     "tests/nixtest-migration/coverage/root-pi.json",
     "tests/nixtest-migration/coverage/root-rtk.json",
 )
+# Integration records carry a single reviewed state instead of per-case rows;
+# they are audited for presence but have no rows, `ci`, or `platforms` block.
+STATE_ONLY_RECORDS = (
+    "tests/nixtest-migration/coverage/root-selectors.json",
+)
+AUDITED_RECORDS = RECONCILED_RECORDS + STATE_ONLY_RECORDS
 # A row-level blocker is evidence about the replacement check itself. Platform
 # keys (`aarch64-…`, `x86_64-…`) record what happened on other runners and
 # `negativeCase` names the intended rejection, so both stay out of the scan.
@@ -281,6 +287,33 @@ class CoverageLedgerTests(unittest.TestCase):
                                  "outcome names unknown rows")
                 self.assertEqual(outcomes["positiveControl"] + len(listed), len(names),
                                  "outcomes do not account for every ported row")
+
+    def test_every_ledger_is_audited_and_totals_reconcile(self):
+        """The final inventory: one audited record per ledger, every row counted."""
+        self.assertEqual(sorted(self.ledgers), sorted(AUDITED_RECORDS))
+        for path, (_, record) in self.ledgers.items():
+            rows = record.get("rows")
+            with self.subTest(path=path):
+                if rows is None:
+                    self.assertIn(path, STATE_ONLY_RECORDS)
+                    self.assertTrue(record.get("state"))
+                    continue
+                states = [row.get("state") for row in rows]
+                self.assertEqual(set(states) - STATES, set())
+                counts = {state: states.count(state) for state in STATES}
+                self.assertEqual(sum(counts.values()), len(rows),
+                                 "every row carries exactly one state")
+                # A reconciled row-bearing record names its routing and its
+                # per-platform status, so a pass cannot hide a blocked lane.
+                self.assertTrue(record.get("ci"), "missing ci routing")
+                self.assertTrue(record.get("platforms"), "missing platform status")
+                outcomes = record.get("outcomes")
+                if outcomes is not None:
+                    listed = (len(outcomes["intendedNegative"])
+                              + len(outcomes["successWithWarning"]))
+                    self.assertEqual(outcomes["positiveControl"] + listed,
+                                     counts["ported"],
+                                     "outcomes do not total the ported rows")
 
     def test_the_removed_omlx_owner_has_no_directory_and_no_rows(self):
         # oMLX was deleted from the repository; the mcp ledger records that as a

@@ -19,9 +19,9 @@
       "owner": "root",
       "baselineCase": {
         "file": "tests/ast-grep-mcp/hm-render.test.js",
-        "test": "ast-grep-mcp package exposes metadata, built executable output, and help smoke path"
+        "test": "ast-grep-mcp package exposes metadata, built executable output, and help smoke path",
+        "baselineSubcase": "the declared package identity and pinned source (pname, version, name, metadata, pinned source, and derivation identity); the executable, lib/main.py, and --help smoke assertions stay in the retained runtime row"
       },
-      "baselineSubcase": "package pname, version, name, metadata, pinned source, and derivation identity as pure Nix values",
       "subject": "the ast-grep-mcp package selected by the actual root overlay chain",
       "fixture": "none (actual root package selection)",
       "gate": "checks.<system>.nixtest-root-ast-grep runs the pinned Nixtest CLI over the root/ast-grep selector and reads pure Nix package name/version/meta, pinned source revision/url/hash, and derivation paths; it does not build the derivation, read built output, or execute the binary",
@@ -51,9 +51,9 @@
       "owner": "root",
       "baselineCase": {
         "file": "tests/ast-grep-mcp/hm-render.test.js",
-        "test": "ast-grep-mcp package exposes metadata, built executable output, and help smoke path"
+        "test": "ast-grep-mcp package exposes metadata, built executable output, and help smoke path",
+        "baselineSubcase": "built executable output and --help smoke path"
       },
-      "baselineSubcase": "built executable output and --help smoke path",
       "subject": "the built ast-grep-mcp derivation output and its bin/ast-grep-mcp executable",
       "fixture": "none (actual package build)",
       "gate": "retained in the existing checks.<system>.ast-grep-mcp runtime suite; the focused root/ast-grep check does not build the derivation, read lib/ast-grep-mcp/main.py, or execute --help",
@@ -144,9 +144,9 @@
       "owner": "root",
       "baselineCase": {
         "file": "tests/ast-grep-mcp/hm-render.test.js",
-        "test": "ast-grep-mcp package exposes metadata, built executable output, and help smoke path"
+        "test": "ast-grep-mcp package exposes metadata, built executable output, and help smoke path",
+        "baselineSubcase": "migration-added contract coverage (not a baseline subcase): the root selector wiring and package overlay delegation; the executable, lib/main.py, and --help smoke assertions stay in the retained runtime row"
       },
-      "baselineSubcase": "the legacy root ast-grep-mcp check selector wiring and package overlay delegation",
       "subject": "flake/outputs.nix ast-grep-mcp check binding, overlays/default.nix MCP overlay delegation, and flakes/mcp/pkgs/mcp-servers.nix ast-grep-mcp declaration (actual repository source)",
       "fixture": "none (actual repository source)",
       "gate": "checks.<system>.nixtest-root-ast-grep reads the actual composition, overlay, and package sources and asserts the declarative selector wiring and pinned package declaration; it does not evaluate or build the legacy check, run Node, or execute the package",
