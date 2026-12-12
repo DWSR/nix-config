@@ -1903,17 +1903,23 @@ class WorkflowContractTests(unittest.TestCase):
         complete, _ = self.shell.run(script, env)
         self.assertEqual(complete.returncode, 0, complete.stderr)
 
-    def test_fly_shell_lane_builds_the_fly_nix_contract(self):
-        # A contract or fixture change must select the lane, so the native ARM
-        # Linux job builds the Nix check next to the loopback gates.
+    def test_fly_shell_lane_runs_the_runtime_gates(self):
+        # A contract or fixture change must select the lane for the loopback and
+        # credential gates. The migrated Nix contract is a Darwin root selector,
+        # so the planner routes it to the root job; the lane must not build it,
+        # because the root check forces the pinned `nixtest` flake input and
+        # nix on aarch64-linux crashes while unpacking that gitlab source.
         lane = load(ROOT_CHECKS)["lanes"]["fly-shell"]["triggers"]
         for path in ("flakes/fly/**", "tests/fly-app/**",
                      "checks/integration/root-fly-source.nix",
                      "tests/nixtest-migration/root/fly-source.nix"):
             self.assertIn(path, lane)
+        self.assertEqual(
+            load(ROOT_CHECKS)["selectors"]["nixtest-root-fly-source"]["system"],
+            "aarch64-darwin")
         shell = self.text.split("\n  fly-shell:\n", 1)[1]
         shell = shell.split("\n  lockfile-hashes:\n", 1)[0]
-        self.assertIn(
+        self.assertNotIn(
             "nix build --no-link '.#checks.aarch64-linux.nixtest-root-fly-source'",
             shell)
         for retained in (

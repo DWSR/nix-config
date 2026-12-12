@@ -1017,10 +1017,11 @@ jobs:
           export FLY_APP_PUBLISH_NIX="$FLY_APP_PUBLISH_SCRIPT"
           export FLY_APP_RECONCILE_NIX="$FLY_APP_RECONCILE_SCRIPT"
           nix build --no-link 'path:.?dir=flakes/fly#packages.aarch64-linux.fly-app-deploy'
-          # The migrated Fly Nix contract executes on this native lane too, so a
-          # fixture or source change is protected by the contract check and by
-          # the loopback deployment gates below.
-          nix build --no-link '.#checks.aarch64-linux.nixtest-root-fly-source'
+          # The migrated Fly Nix contract stays a Darwin root selector: the
+          # planner routes `nixtest-root-fly-source` to the root job, and this
+          # lane does not build it because the root check forces the pinned
+          # `nixtest` gitlab input, which nix on aarch64-linux crashes while
+          # unpacking. The contract is text-only, so the Darwin build covers it.
           # Exercise the root generator and every real deploy-* app program,
           # not only the stub harness, so fly-apps/ changes cover production
           # declarations.

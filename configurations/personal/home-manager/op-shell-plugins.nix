@@ -24,11 +24,15 @@ let
     lib.readFile "${
       # get the list of supported plugin executable names
       pkgs.runCommand "op-plugin-list" { }
-        # 1Password CLI tries to create the config directory automatically, so set a temp XDG_CONFIG_HOME
-        # since we don't actually need it for this
-        "mkdir $out && XDG_CONFIG_HOME=$out ${
-          if cfg.package != null then cfg.package else pkgs._1password-cli
-        }/bin/op plugin list | cut -d ' ' -f1 | tail -n +2 > $out/plugins.txt"
+        # 1Password CLI starts its daemon under XDG_CONFIG_HOME and leaves
+        # `op/op-daemon.sock` there, so the config home is a throwaway directory:
+        # a socket inside `$out` cannot be copied into the store.
+        ''
+          export XDG_CONFIG_HOME=$(mktemp -d)
+          mkdir $out
+          ${if cfg.package != null then cfg.package else pkgs._1password-cli}/bin/op \
+            plugin list | cut -d ' ' -f1 | tail -n +2 > $out/plugins.txt
+        ''
     }/plugins.txt"
   );
   getExeName =

@@ -885,26 +885,6 @@
       }
     }
   ],
-  "platforms": {
-    "aarch64-darwin": {
-      "runner": "macos-latest",
-      "job": "flake-check",
-      "status": "selected",
-      "routing": "the root catalog routes nixtest-root-linux-builder to the Darwin job; flake-check builds it in full and scoped plans; its declared companion apps nixtest-eval-root-linux-builder-pin and nixtest-eval-root-linux-builder-readme run in the same job, and a missing or nonzero app fails Required result"
-    },
-    "aarch64-linux": {
-      "runner": "ubuntu-24.04-arm",
-      "job": "flake-check-linux",
-      "status": "excluded",
-      "routing": "aarch64-linux publishes nixtest-root-linux-builder in the baseline inventory, but the root catalog routes the selector to the Darwin job only and the Linux selector list does not include it, so no Linux row builds it and it is never counted as a pass",
-      "command": "nix build --no-link '.#checks.aarch64-linux.nixtest-root-linux-builder'"
-    },
-    "x86_64-darwin": {
-      "status": "blocked",
-      "command": "nix build --no-link '.#checks.x86_64-darwin.nixtest-root-linux-builder'",
-      "note": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); CI has no x86_64-darwin lane, so the platform is never reported as passed"
-    }
-  },
   "outcomes": {
     "positiveControl": 16,
     "intendedNegative": [
@@ -924,20 +904,9 @@
     ],
     "successWithWarning": []
   },
-  "ci": [
-    {
-      "selector": "nixtest-root-linux-builder",
-      "inventory": ".github/ci-root-checks.json",
-      "job": "flake-check",
-      "systems": [
-        "aarch64-darwin"
-      ],
-      "companions": [
-        "nixtest-eval-root-linux-builder-pin",
-        "nixtest-eval-root-linux-builder-readme"
-      ],
-      "routing": "nixtest-root-linux-builder is a Darwin root selector in .github/ci-root-checks.json; scope-matrix plans it in full and scoped modes, the required flake-check job builds it; its declared companion apps nixtest-eval-root-linux-builder-pin and nixtest-eval-root-linux-builder-readme run in the same job, and a missing or nonzero app fails Required result. This record owns nixtest-eval-root-linux-builder-readme; the same selector also declares nixtest-eval-root-linux-builder-pin (owned by the sibling root-linux-builder-pin record)",
-      "observed": "drvPath evaluated on aarch64-darwin and aarch64-linux in this environment; x86_64-darwin evaluation fails at the dropped-support pin; the recorded focused run is the upstream execution; the companion apps were not re-run in this environment (an app run exceeded the local time budget), so their recorded app runs stand"
-    }
-  ]
+  "retirement": {
+    "check": "nixtest-root-linux-builder",
+    "removedBy": "bde7099c",
+    "reason": "the linux-builder NixOS guest was removed, and with it the nixosConfigurations.linux-builder output, this root check, its readme/pin companion apps, and tests/linux-nix-remote-builder; the guest the rows assert no longer exists, so no live selector replaces it and only the builders area modules the replacement host reuses remain"
+  }
 }

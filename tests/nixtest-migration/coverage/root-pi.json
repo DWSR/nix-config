@@ -53,7 +53,7 @@
         "file": "tests/agentmemory-opencode/cutover-contract.test.js",
         "test": "OpenCode and Pi rendered startup contracts keep the shortened preflight and AgentMemory gate"
       },
-      "baselineSubcase": "added disablement coverage: the real Pi module with programs.pi.coding-agent.enable = false, evaluated through the same personal host extension",
+      "baselineSubcase": "new-contract coverage added during migration (not a baseline subcase): the real Pi module with programs.pi.coding-agent.enable = false, evaluated through the same personal host extension; the named baseline test only asserts the enabled host",
       "subject": "darwinConfigurations.\"Brandons-MacBook-Pro\" extended with home-manager.users.brandonmcnama.programs.pi.coding-agent.enable = false (actual Pi module, disabled)",
       "fixture": "none (actual personal host extended with the disabled Pi option; no synthetic module substitute)",
       "gate": "checks.aarch64-darwin.nixtest-root-pi evaluates the disabled host variant through the same pinned Nixtest CLI; it does not build the Pi package, render a wrapper, activate the host, or read a secret value",

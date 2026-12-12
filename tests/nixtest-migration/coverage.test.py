@@ -18,8 +18,10 @@ selectors. This suite keeps that mapping honest and offline:
   passes (retained rows keep their runtime disposition instead).
 
 The ``ci`` list is required for the ledgers named in ``RECONCILED_RECORDS``.
-Later cutover tasks extend that tuple as they reconcile their owners; the final
-audit task requires it for every owner.
+A record whose replacement selector was retired with its subject (the removed
+guest VMs) declares ``retirement`` instead, keeping the rows and naming no
+live selector. Later cutover tasks extend that tuple as they reconcile their
+owners; the final audit task requires it for every owner.
 """
 
 import glob
@@ -66,6 +68,23 @@ RECONCILED_RECORDS = (
     "tests/nixtest-migration/coverage/root-pi.json",
     "tests/nixtest-migration/coverage/root-rtk.json",
 )
+# The linux-builder, mac-builder, and fabro-vm guest VMs were removed from the
+# repository after these root owners were reconciled, retiring their checks. The
+# rows keep the retired-check provenance and the record names the retirement
+# instead of `ci`/`platforms`, which would name a selector that no longer exists.
+RETIRED_RECORDS = (
+    "tests/nixtest-migration/coverage/root-fabro-darwin.json",
+    "tests/nixtest-migration/coverage/root-litellm-service.json",
+    "tests/nixtest-migration/coverage/root-linux-builder.json",
+    "tests/nixtest-migration/coverage/root-linux-builder-pin.json",
+    "tests/nixtest-migration/coverage/root-mac-builder.json",
+)
+# Integration records carry a single reviewed state instead of per-case rows;
+# they are audited for presence but have no rows, `ci`, or `platforms` block.
+STATE_ONLY_RECORDS = (
+    "tests/nixtest-migration/coverage/root-selectors.json",
+)
+AUDITED_RECORDS = RECONCILED_RECORDS + STATE_ONLY_RECORDS
 # A row-level blocker is evidence about the replacement check itself. Platform
 # keys (`aarch64-…`, `x86_64-…`) record what happened on other runners and
 # `negativeCase` names the intended rejection, so both stay out of the scan.
@@ -189,11 +208,18 @@ class CoverageLedgerTests(unittest.TestCase):
                         if declared:
                             self.assertIn(system, declared)
 
+    @staticmethod
+    def retirement(record):
+        """Return the retirement evidence for a record whose check was removed."""
+        return record.get("retirement") or {}
+
     def test_reconciled_ledgers_link_every_ported_row_to_a_live_selector(self):
         for path in RECONCILED_RECORDS:
             with self.subTest(path=path):
                 self.assertIn(path, self.ledgers, "reconciled ledger is missing")
                 _, record = self.ledgers[path]
+                if self.retirement(record):
+                    continue
                 declared = {entry["selector"] for entry in record.get("ci") or []}
                 linked = {row["replacement"]["check"]
                           for row in record.get("rows", []) if row.get("state") == "ported"}
@@ -204,6 +230,8 @@ class CoverageLedgerTests(unittest.TestCase):
     def test_reconciled_platforms_record_a_status_and_an_exclusion_detail(self):
         for path in RECONCILED_RECORDS:
             _, record = self.ledgers[path]
+            if self.retirement(record):
+                continue
             owner = record["owner"]
             declared = self.area_manifest_systems(owner)
             platforms = record.get("platforms")
@@ -281,6 +309,54 @@ class CoverageLedgerTests(unittest.TestCase):
                                  "outcome names unknown rows")
                 self.assertEqual(outcomes["positiveControl"] + len(listed), len(names),
                                  "outcomes do not account for every ported row")
+
+    def test_every_ledger_is_audited_and_totals_reconcile(self):
+        """The final inventory: one audited record per ledger, every row counted."""
+        self.assertEqual(sorted(self.ledgers), sorted(AUDITED_RECORDS))
+        for path, (_, record) in self.ledgers.items():
+            rows = record.get("rows")
+            with self.subTest(path=path):
+                if rows is None:
+                    self.assertIn(path, STATE_ONLY_RECORDS)
+                    self.assertTrue(record.get("state"))
+                    continue
+                states = [row.get("state") for row in rows]
+                self.assertEqual(set(states) - STATES, set())
+                counts = {state: states.count(state) for state in STATES}
+                self.assertEqual(sum(counts.values()), len(rows),
+                                 "every row carries exactly one state")
+                # A reconciled row-bearing record names its routing and its
+                # per-platform status, so a pass cannot hide a blocked lane.
+                if not self.retirement(record):
+                    self.assertTrue(record.get("ci"), "missing ci routing")
+                    self.assertTrue(record.get("platforms"),
+                                    "missing platform status")
+                outcomes = record.get("outcomes")
+                if outcomes is not None:
+                    listed = (len(outcomes["intendedNegative"])
+                              + len(outcomes["successWithWarning"]))
+                    self.assertEqual(outcomes["positiveControl"] + listed,
+                                     counts["ported"],
+                                     "outcomes do not total the ported rows")
+
+    def test_retired_records_name_a_retired_selector_and_no_live_routing(self):
+        # The guest VMs are gone, so the records keep their rows as provenance
+        # and name the retirement instead of a selector the inventory lacks.
+        retired = {path for path, (_, record) in self.ledgers.items()
+                   if self.retirement(record)}
+        self.assertEqual(retired, set(RETIRED_RECORDS))
+        for path in RETIRED_RECORDS:
+            _, record = self.ledgers[path]
+            evidence = self.retirement(record)
+            with self.subTest(path=path):
+                self.assertRegex(evidence.get("removedBy") or "",
+                                 r"^[0-9a-f]{7,40}$")
+                self.assertTrue(evidence.get("reason"))
+                self.assertEqual(evidence.get("check"), record.get("check"))
+                self.assertNotIn(record.get("check"), self.root_selectors)
+                self.assertNotIn("ci", record, "a retired record names live routing")
+                self.assertNotIn("platforms", record,
+                                 "a retired record names live routing")
 
     def test_the_removed_omlx_owner_has_no_directory_and_no_rows(self):
         # oMLX was deleted from the repository; the mcp ledger records that as a
