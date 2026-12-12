@@ -778,7 +778,9 @@ jobs:
         uses: actions/checkout@v7.0.1
 
       - name: Run CI dispatch and matrix tests
-        run: python3 tests/ci-workflow/ci.test.py
+        run: |
+          python3 tests/ci-workflow/ci.test.py
+          python3 tests/nixtest-migration/coverage.test.py
 
       - name: Derive area matrix
         id: matrix
