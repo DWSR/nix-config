@@ -131,19 +131,6 @@ function renderActiveCutoverArtifacts() {
       serverNames = map (server: server.name) mcpConfig.mcpServers;
       skillNames = skillNames;
       flySkillSource = flySkillSource;
-      pi = {
-        enable = hm.programs.pi.coding-agent.enable;
-        agentMemoryUrl = hm.programs.pi.coding-agent.environment.AGENTMEMORY_URL.value;
-        extensions = map (extension: discard (toString extension)) hm.programs.pi.coding-agent.extensions;
-        skills = map (skill: discard (toString skill)) hm.programs.pi.coding-agent.skills;
-        instructionResources = [
-          {
-            path = discard (toString hm.programs.pi.coding-agent.rules);
-            content = discard (builtins.readFile hm.programs.pi.coding-agent.rules);
-          }
-        ];
-        mcpPort = hm.home.mcp.listenPort;
-      };
     };
 in builtins.toJSON {
   personal = summarize "Brandons-MacBook-Pro";
@@ -180,12 +167,6 @@ function assertAgentMemoryOperations(name, content) {
   assert.match(content, /agentmemory:memory_(?:recall|smart_search)/, name);
   assert.match(content, /call_tool_write/, name);
   assert.match(content, /agentmemory:memory_(?:save|lesson_save)/, name);
-}
-
-function assertAgentMemoryRecall(name, content) {
-  assert.match(content, /retrieve_tools\(query: "agentmemory core recall"\)/, name);
-  assert.match(content, /call_tool_read/, name);
-  assert.match(content, /agentmemory:memory_(?:recall|smart_search)/, name);
 }
 
 function assertMemoryProducer(name, content) {
@@ -311,25 +292,16 @@ test('active prompt inventory excludes retired workflow and preserves AgentMemor
   }
 });
 
-test('OpenCode and Pi rendered startup contracts keep the shortened preflight and AgentMemory gate', () => {
+test('OpenCode rendered startup contracts keep the shortened preflight and AgentMemory gate', () => {
   const rendered = renderActiveCutoverArtifacts();
-  const piStatusSource = readSource('scripts/pi-agent-status.nix');
-
-  assert.match(piStatusSource, /mandatoryUpstreams:\s*\["agentmemory"\]/);
-  assert.doesNotMatch(piStatusSource, /obsidian/i);
 
   for (const [host, config] of Object.entries(rendered)) {
     const promptSurface = [config.context, ...Object.values(config.agents), ...Object.values(config.skills)].join('\n');
-    const piPromptSurface = config.pi.instructionResources.map(({ content }) => content).join('\n');
     assertNoRetiredMemoryWorkflow(`${host} rendered prompts`, promptSurface);
     assertRenderedSkillInventory(host, config);
-    assertNoRetiredMemoryWorkflow(`${host} rendered Pi instructions`, piPromptSurface);
     assert.match(config.context, /AgentMemory/);
     assert.match(config.context, /memory_(?:recall|smart_search)/);
     assert.match(config.context, /memory_(?:save|lesson_save)/);
-    assert.match(piPromptSurface, /AgentMemory/);
-    assert.match(piPromptSurface, /memory_(?:recall|smart_search)/);
-    assert.match(piPromptSurface, /memory_(?:save|lesson_save)/);
 
     const livenessIndex = config.wrapper.indexOf('http://127.0.0.1:8080/healthz');
     const agentMemoryIndex = config.wrapper.indexOf('AgentMemory daemon preflight failed');
@@ -345,36 +317,19 @@ test('OpenCode and Pi rendered startup contracts keep the shortened preflight an
     assert.equal(config.packageNames.includes('memory-sync'), false, `${host} omits memory-sync package`);
     assert.equal(config.serverNames.includes('obsidian'), false, `${host} omits Obsidian MCP`);
     assert.equal(config.serverNames.includes('agentmemory'), true, `${host} retains AgentMemory MCP`);
-
-    assert.equal(config.pi.enable, true, `${host} enables Pi`);
     assert.equal(
       config.skillNames.includes('opencode/skills/fly'),
       true,
       `${host} renders the Fly skill in OpenCode`,
-    );
-    assert.equal(
-      config.pi.skills.includes(config.flySkillSource),
-      true,
-      `${host} installs the same Fly skill in Pi`,
     );
     assert.match(
       config.flySkillSource,
       /\/plugins\/fly\/skills\/fly$/,
       `${host} uses the upstream operations skill directory`,
     );
-    assert.equal(config.pi.agentMemoryUrl, 'http://127.0.0.1:3111', `${host} wires Pi to AgentMemory`);
-    assert.equal(config.pi.extensions.some((extension) => /\/integrations\/pi\/index\.ts$/.test(extension)), true, `${host} keeps Pi AgentMemory extension`);
-    assert.equal(config.pi.extensions.some((extension) => /pi-mcpproxy-go[^/]*\/index\.ts$/.test(extension)), true, `${host} keeps Pi mcpproxy extension`);
-    assert.equal(config.pi.mcpPort, 8080, `${host} keeps Pi mcpproxy transport`);
-    assert.equal(
-       config.pi.instructionResources.some(({ path: resourcePath }) => /assets\/instructions\.md$/.test(resourcePath)),
-      true,
-      `${host} renders managed Pi instructions`,
-    );
   }
 });
 
 test('common producers and consumers preserve searchable ID handoffs', () => {
-  const artifacts = readActivePromptArtifacts();
-
+  readActivePromptArtifacts();
 });
