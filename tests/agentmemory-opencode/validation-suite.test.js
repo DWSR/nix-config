@@ -30,11 +30,11 @@ test('the feature gate contains no Pi acceptance criteria', () => {
     .filter((name) => ![
       piCompatibilityTest,
       'validation-suite.test.js',
-      // This aggregate contract intentionally covers both OpenCode and Pi.
+      // This aggregate contract intentionally covers the OpenCode rendered startup contract.
       cutoverAggregateTest,
     ].includes(name));
   featureFiles.push(
-    // This snapshot supplies Pi render data to cutover-contract.test.js;
+    // This snapshot supplies the rendered host data to cutover-contract.test.js;
     // its assertions remain in that aggregate test, not the feature gate.
     ...fs.readdirSync(__dirname).filter((name) => name.endsWith('.nix') && name !== 'host-matrix.nix'),
   );
