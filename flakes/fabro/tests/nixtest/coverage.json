@@ -668,5 +668,40 @@
       "state": "retained",
       "reason": "Operator reconciler process behavior against a stubbed tailscale CLI and status file: the assertions cover subprocess exit status, emitted `tailscale up` argv, and stderr, not declarative Nix metadata."
     }
+  ],
+  "platforms": {
+    "aarch64-linux": {
+      "runner": "ubuntu-24.04-arm",
+      "job": "area-checks",
+      "status": "selected",
+      "routing": "AREA_CHECKS row for fabro; the reviewed policy omits the Darwin system row, so the aarch64-linux row runs nixtest-fabro-service and its evaluator app"
+    },
+    "aarch64-darwin": {
+      "runner": "macos-latest",
+      "job": "area-checks",
+      "status": "excluded",
+      "routing": "the reviewed policy omits the fabro Darwin row; root fabro-service and fabro-tailscale-reconcile selectors keep the composed Darwin coverage",
+      "command": "nix build --no-link 'path:.?dir=flakes/fabro#checks.aarch64-darwin.nixtest-fabro-service'"
+    },
+    "x86_64-darwin": {
+      "status": "blocked",
+      "command": "nix build --no-link 'path:.?dir=flakes/fabro#checks.x86_64-darwin.nixtest-fabro-service'",
+      "note": "blocked by the area nixpkgs 26.11 pin, which dropped x86_64-darwin; evaluation fails at the unsupported-system check and CI has no x86_64-darwin lane, so the system is never reported as passed"
+    }
+  },
+  "ci": [
+    {
+      "selector": "nixtest-fabro-service",
+      "inventory": ".github/workflows/ci.yml (AREA_CHECKS)",
+      "job": "area-checks",
+      "systems": [
+        "aarch64-linux"
+      ],
+      "companions": [
+        "nixtest-eval-fabro-service"
+      ],
+      "routing": "planned by scope-matrix for the aarch64-linux fabro row; the evaluator app runs on the same row and a nonzero app exit fails the job",
+      "observed": "drvPath evaluated on aarch64-darwin and aarch64-linux; x86_64-darwin evaluation fails at the dropped-support pin (recorded blocked); focused execution is the recorded upstream run"
+    }
   ]
 }

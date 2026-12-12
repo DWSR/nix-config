@@ -527,5 +527,40 @@
       "state": "retained",
       "reason": "Lua process/runtime behavior in the existing check gate"
     }
+  ],
+  "platforms": {
+    "aarch64-linux": {
+      "runner": "ubuntu-24.04-arm",
+      "job": "area-checks",
+      "status": "selected",
+      "routing": "AREA_CHECKS row for macos-desktop; the host-free keybindings contract runs on the aarch64-linux row, and its evaluator app runs on whichever macOS Desktop row the plan emits"
+    },
+    "aarch64-darwin": {
+      "runner": "macos-latest",
+      "job": "area-checks",
+      "status": "excluded",
+      "routing": "the reviewed policy omits nixtest-hammerspoon-keybindings from the Darwin row and routes it to the native Linux row; the Darwin bundle, annotation, semantic, and host-wiring checks stay",
+      "command": "nix build --no-link 'path:.?dir=flakes/macos-desktop#checks.aarch64-darwin.nixtest-hammerspoon-keybindings'"
+    },
+    "x86_64-darwin": {
+      "status": "blocked",
+      "command": "nix build --no-link 'path:.?dir=flakes/macos-desktop#checks.x86_64-darwin.nixtest-hammerspoon-keybindings'",
+      "note": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin; evaluation fails at the unsupported-system check and CI has no x86_64-darwin lane, so the system is never reported as passed"
+    }
+  },
+  "ci": [
+    {
+      "selector": "nixtest-hammerspoon-keybindings",
+      "inventory": ".github/workflows/ci.yml (AREA_CHECKS)",
+      "job": "area-checks",
+      "systems": [
+        "aarch64-linux"
+      ],
+      "companions": [
+        "nixtest-eval-hammerspoon-keybindings"
+      ],
+      "routing": "planned by scope-matrix for the aarch64-linux macos-desktop row (the reviewed policy omits the focused check from the Darwin row); the malformed-fixture diagnostic app runs on whichever macOS Desktop row the plan emits and a nonzero app exit fails the job",
+      "observed": "drvPath evaluated on aarch64-darwin and aarch64-linux; x86_64-darwin evaluation fails at the dropped-support pin (recorded blocked); focused execution is the recorded upstream run"
+    }
   ]
 }

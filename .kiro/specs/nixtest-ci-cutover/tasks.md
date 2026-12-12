@@ -30,7 +30,7 @@
 
 ## 2. Reconcile executed parity evidence
 
-- [ ] 2.1 (P) Reconcile module-area parity evidence
+- [x] 2.1 (P) Reconcile module-area parity evidence
   - Compare builders, Fabro, Fabro VM, Home Base, and macOS Desktop ledger rows with focused output and selected native CI results.
   - Keep any row without matching expected output/diagnostic evidence as `retained`, `blocked`, or `excluded`.
   - **Observable completion:** each module-area row is marked `ported` only with a passing valid control and intended negative result on its applicable runner.
@@ -158,4 +158,5 @@
 ## Implementation Notes
 
 - `tests/flake-layout/flake_scope.test.py` is not wired into a nix check; the real lock gate is `scripts/flake-scope.py matrix` in the `scope-matrix` job, and `scripts/flake-scope.py validate` reports the per-area and Fly-fixture `nixtest` identity.
+- Coverage ledgers carry `ci` (selector → inventory/job/systems/companions) and `platforms` (status + command) evidence; `tests/nixtest-migration/coverage.test.py` validates them and runs in the `scope-matrix` job. Ledgers reconciled so far are listed in its `RECONCILED_RECORDS`.
 - Root selector companions are declared in `.github/ci-root-checks.json` (`companions`) and run inside the required root jobs; the `Required result` job has no checkout, so companion/selector correspondence is enforced by the planner, not by the aggregate.

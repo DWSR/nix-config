@@ -114,7 +114,11 @@
       "evidence": {
         "check": "nixtest-builder-roles",
         "result": "focused check built on aarch64-darwin",
-        "linux": "focused check built on aarch64-linux"
+        "linux": "focused check built on aarch64-linux",
+        "negativeCase": {
+          "case": "mac builder cache policy rejects private caches, wrong systems, and extra platforms",
+          "source": "flakes/builders/tests/nixtest/builder-roles.nix"
+        }
       }
     },
     {
@@ -230,7 +234,11 @@
       "evidence": {
         "check": "nixtest-lima-vm",
         "result": "focused check built on aarch64-darwin",
-        "linux": "focused check built on aarch64-linux"
+        "linux": "focused check built on aarch64-linux",
+        "negativeCase": {
+          "case": "builder guest identity cannot drift from its dedicated instance",
+          "source": "flakes/builders/tests/nixtest/lima-vm.nix"
+        }
       }
     },
     {
@@ -448,7 +456,11 @@
       "state": "ported",
       "evidence": {
         "check": "nixtest-lima-vm",
-        "result": "focused check built on aarch64-linux"
+        "result": "focused check built on aarch64-linux",
+        "negativeCase": {
+          "case": "enabling virtualisation.limaVM on a non-Darwin host fails the platform gate",
+          "source": "flakes/builders/tests/nixtest/lima-vm.nix"
+        }
       }
     },
     {
@@ -475,7 +487,11 @@
       "state": "ported",
       "evidence": {
         "check": "nixtest-lima-vm",
-        "result": "focused check built on aarch64-darwin"
+        "result": "focused check built on aarch64-darwin",
+        "negativeCase": {
+          "case": "invalid instance names fail the eval loudly",
+          "source": "flakes/builders/tests/nixtest/lima-vm.nix"
+        }
       }
     },
     {
@@ -610,7 +626,11 @@
       "state": "ported",
       "evidence": {
         "check": "nixtest-lima-vm",
-        "result": "focused check built on aarch64-darwin"
+        "result": "focused check built on aarch64-darwin",
+        "negativeCase": {
+          "case": "invalid hostnames fail the eval loudly",
+          "source": "flakes/builders/tests/nixtest/lima-vm.nix"
+        }
       }
     },
     {
@@ -691,8 +711,52 @@
       "state": "ported",
       "evidence": {
         "check": "nixtest-lima-vm",
-        "result": "focused check built on aarch64-darwin"
+        "result": "focused check built on aarch64-darwin",
+        "negativeCase": {
+          "case": "non-native image arch under the VZ driver fails the eval",
+          "source": "flakes/builders/tests/nixtest/lima-vm.nix"
+        }
       }
+    }
+  ],
+  "platforms": {
+    "aarch64-darwin": {
+      "runner": "macos-latest",
+      "job": "area-checks",
+      "status": "selected",
+      "routing": "AREA_CHECKS row for builders; the reviewed policy omits the builder-roles-fixture and lima-vm-fixture runtime checks on Darwin but keeps both nixtest checks"
+    },
+    "aarch64-linux": {
+      "runner": "ubuntu-24.04-arm",
+      "job": "area-checks",
+      "status": "selected",
+      "routing": "AREA_CHECKS row for builders; every builders check runs natively"
+    }
+  },
+  "ci": [
+    {
+      "selector": "nixtest-builder-roles",
+      "inventory": ".github/workflows/ci.yml (AREA_CHECKS)",
+      "job": "area-checks",
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "companions": [],
+      "routing": "planned by scope-matrix for the builders rows; required through Required result",
+      "observed": "drvPath evaluated on aarch64-darwin and aarch64-linux in this environment; focused execution is the recorded upstream run (the area check is not cached locally, so no new build was performed)"
+    },
+    {
+      "selector": "nixtest-lima-vm",
+      "inventory": ".github/workflows/ci.yml (AREA_CHECKS)",
+      "job": "area-checks",
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux"
+      ],
+      "companions": [],
+      "routing": "planned by scope-matrix for the builders rows; required through Required result",
+      "observed": "drvPath evaluation exceeded the local time budget on aarch64-darwin and aarch64-linux; the recorded upstream focused run on both systems stands and no new execution is claimed here"
     }
   ]
 }
