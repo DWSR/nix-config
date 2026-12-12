@@ -4,7 +4,7 @@
 #
 # The check imports the actual `flakes/litellm/catalog.nix` evaluator with the
 # locked nixpkgs `lib` and runs the positive control cases through the root
-# Nixtest case module. The small fixture tables mirror the legacy
+# Nixtest case module. The small fixture tables mirror the retired legacy
 # `tests/litellm-routing/catalog.test.js` shape; the real catalog remains the
 # production projection. Negative fixtures are evaluated by the lazy
 # companion app `nixtest-eval-root-litellm-catalog`, which is deliberately not
