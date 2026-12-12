@@ -43,7 +43,6 @@ updates:
       - /tests/fabro-darwin-builds
       - /flakes/fabro-vm/tests/sandbox
       - /flakes/fabro/tests/fabro-tailscale
-      - /tests/lima-vm
       - /tests/litellm-routing
       - /tests/litellm-service
       - /tests/mac-nix-remote-builder

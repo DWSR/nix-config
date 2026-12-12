@@ -20,7 +20,6 @@
       "triggers": [
         "flakes/builders/**",
         "checks/integration/lima.nix",
-        "tests/lima-vm/**",
         "configurations/personal/**",
         "home-manager/common/default.nix"
       ]
@@ -392,7 +391,7 @@
       "lane": "root",
       "owner": "checks/integration/root-personal-tailscale.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flake.lock", "flake/**", "checks/integration/root-personal-tailscale.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/**", "tests/personal-tailscale-service/**", "flakes/home-base/**", "home-manager/**", "configurations/personal/**"]
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-personal-tailscale.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/**", "flakes/home-base/**", "home-manager/**", "configurations/personal/**"]
     },
     "nixtest-root-pi": {
       "lane": "root",
@@ -480,12 +479,6 @@
       "lane": "excluded",
       "owner": "flakes/opencode",
       "reason": "Cold OpenCode builds exceed the flake-check runner budget."
-    },
-    "personal-tailscale-service": {
-      "lane": "root",
-      "owner": "flake/outputs.nix",
-      "system": "aarch64-darwin",
-      "triggers": ["flakes/home-base/**", "tests/personal-tailscale-service/**"]
     },
     "pre-commit-check": {
       "lane": "excluded",
