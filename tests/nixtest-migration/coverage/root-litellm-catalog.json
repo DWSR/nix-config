@@ -609,5 +609,59 @@
         "x86_64-darwin": "blocked by the shared nixpkgs 26.11 pin before any check selection (pre-existing); not built or reported as passed"
       }
     }
+  ],
+  "platforms": {
+    "aarch64-darwin": {
+      "runner": "macos-latest",
+      "job": "flake-check",
+      "status": "selected",
+      "routing": "the root catalog routes nixtest-root-litellm-catalog to the Darwin job; flake-check builds it in full and scoped plans; its declared companion app nixtest-eval-root-litellm-catalog runs in the same job, and a missing or nonzero app fails Required result"
+    },
+    "aarch64-linux": {
+      "runner": "ubuntu-24.04-arm",
+      "job": "flake-check-linux",
+      "status": "excluded",
+      "routing": "aarch64-linux publishes nixtest-root-litellm-catalog in the baseline inventory, but the root catalog routes the selector to the Darwin job only and the Linux selector list does not include it, so no Linux row builds it and it is never counted as a pass",
+      "command": "nix build --no-link '.#checks.aarch64-linux.nixtest-root-litellm-catalog'"
+    },
+    "x86_64-darwin": {
+      "status": "blocked",
+      "command": "nix build --no-link '.#checks.x86_64-darwin.nixtest-root-litellm-catalog'",
+      "note": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin (evaluation re-confirmed: it fails at the unsupported-system check); CI has no x86_64-darwin lane, so the platform is never reported as passed"
+    }
+  },
+  "outcomes": {
+    "positiveControl": 6,
+    "intendedNegative": [
+      "disagreeing mode fails naming both deployments and the field",
+      "disagreeing requestDefaults fails naming both deployments and the field",
+      "disagreeing limits.contextTokens fails naming both deployments and the field",
+      "disagreeing limits.maxOutputTokens fails naming both deployments and the field",
+      "a deployment missing limits.contextTokens names the deployment and the field",
+      "a deployment missing mode names the deployment and the field",
+      "a non-positive order names the deployment",
+      "an empty group names the logical model",
+      "an unknown provider names the deployment and the provider",
+      "a logical id containing a slash names the id and the token",
+      "a logical id containing a provider token names the id and the token",
+      "a duplicate deployment id names the logical model and the duplicate",
+      "an invalid default model names the model"
+    ],
+    "successWithWarning": []
+  },
+  "ci": [
+    {
+      "selector": "nixtest-root-litellm-catalog",
+      "inventory": ".github/ci-root-checks.json",
+      "job": "flake-check",
+      "systems": [
+        "aarch64-darwin"
+      ],
+      "companions": [
+        "nixtest-eval-root-litellm-catalog"
+      ],
+      "routing": "nixtest-root-litellm-catalog is a Darwin root selector in .github/ci-root-checks.json; scope-matrix plans it in full and scoped modes, the required flake-check job builds it; its declared companion app nixtest-eval-root-litellm-catalog runs in the same job, and a missing or nonzero app fails Required result",
+      "observed": "drvPath evaluated on aarch64-darwin and aarch64-linux in this environment; the recorded focused check and companion app runs are the upstream executions, and the companion app was not re-run here, so its recorded runs stand; x86_64-darwin was not evaluated here (blocked by the shared pin and recorded in platforms)"
+    }
   ]
 }
