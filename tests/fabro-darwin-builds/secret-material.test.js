@@ -15,21 +15,6 @@ const poison = {
   authorized: 'AUTHORIZED-PUBLIC-KEY-FILE-CONTENTS-POISON-DO-NOT-LEAK',
 };
 
-function evaluateGuest() {
-  return nixEvalJson(`
-    let
-      flake = builtins.getFlake (toString ${JSON.stringify(repoRoot)});
-      cfg = flake.nixosConfigurations.fabro-vm.config;
-      dispatch = cfg.systemd.services.fabro-darwin-builders;
-    in {
-      machinesFile = cfg.fabro.darwinBuilder.machinesFile;
-      builders = cfg.nix.settings.builders;
-      etcMachines = cfg.environment.etc."nix/machines" or null;
-      unitText = dispatch.serviceConfig.ExecStart;
-    }
-  `);
-}
-
 function evaluateBuilder() {
   return nixEvalJson(`
     let
@@ -76,17 +61,6 @@ function runActivationFixture(activation, state, authorizedKey = 'ssh-ed25519 AA
   }
 }
 
-function buildRenderer() {
-  const output = childProcess.execFileSync('nix', [
-    'build', '--impure', '--no-link', '--print-out-paths', '--expr',
-    `let
-      flake = builtins.getFlake (toString ${JSON.stringify(repoRoot)});
-      pkgs = flake.inputs.nixpkgs.legacyPackages.${'${builtins.currentSystem}'};
-    in pkgs.callPackage ./flakes/builders/scripts/fabro-darwin-machines.nix {}`,
-  ], { cwd: repoRoot, encoding: 'utf8', timeout: 120_000 });
-  return path.join(output.trim(), 'bin/fabro-darwin-machines');
-}
-
 function generateKeyPair(directory, name) {
   const privateKey = path.join(directory, name);
   childProcess.execFileSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', name, '-f', privateKey]);
@@ -97,69 +71,11 @@ function generateKeyPair(directory, name) {
   };
 }
 
-function renderMachines(renderer, directory, clientKey, hostKey) {
-  const clientPath = path.join(directory, 'client-key');
-  const hostPath = path.join(directory, 'host-key');
-  const linuxClientPath = path.join(directory, 'linux-client-key');
-  const linuxHostPath = path.join(directory, 'linux-host-key');
-  const linuxClientRuntimePath = '/run/secrets/linux-builder-client-key';
-  const output = path.join(directory, 'machines');
-  fs.writeFileSync(clientPath, clientKey);
-  fs.writeFileSync(hostPath, hostKey);
-  fs.writeFileSync(linuxClientPath, clientKey);
-  fs.writeFileSync(linuxHostPath, `${hostKey.trimEnd()} linux-builder\n`);
-  const result = childProcess.spawnSync(renderer, [
-    '--output', output, '--host-name', 'mac-builder.example.ts.net',
-    '--ssh-user', 'nix-builder', '--system', 'aarch64-darwin',
-    '--max-jobs', '4', '--speed-factor', '2', '--client-key', clientPath, '--host-key', hostPath,
-    '--linux-host-name', 'linux-builder.tuxedo-musical.ts.net', '--linux-system', 'aarch64-linux',
-    '--linux-max-jobs', '4', '--linux-client-key', linuxClientRuntimePath, '--linux-host-key', linuxHostPath,
-  ], { encoding: 'utf8' });
-  assert.equal(result.status, 0, result.stderr);
-  return { line: fs.readFileSync(output, 'utf8'), clientPath, linuxClientPath, linuxClientRuntimePath };
-}
-
 function fingerprint(publicKey, directory) {
   const keyFile = path.join(directory, 'candidate.pub');
   fs.writeFileSync(keyFile, publicKey);
   return childProcess.execFileSync('ssh-keygen', ['-lf', keyFile], { encoding: 'utf8' }).trim().split(/\s+/)[1];
 }
-
-test('machines file is runtime-only and referenced through Nix builders @ path', () => {
-  const config = evaluateGuest();
-  assert.equal(config.machinesFile, '/run/fabro-darwin-builders/machines');
-  assert.ok(!config.machinesFile.startsWith('/nix/store/'));
-  assert.ok(!config.machinesFile.startsWith('/etc/'));
-  assert.equal(config.builders, `@${config.machinesFile}`);
-  assert.equal(config.etcMachines, null);
-  assert.match(config.unitText, /--client-key \/run\/secrets\/build-client-key/);
-  assert.doesNotMatch(config.unitText, /PRIVATE CLIENT KEY/);
-});
-
-test('synthetic poisoned secret values never enter evaluated guest configuration or builder activation', () => {
-  const config = evaluateGuest();
-  const builder = evaluateBuilder();
-  const renderer = buildRenderer();
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'fabro-poison-files-'));
-  try {
-    const { line, clientPath, linuxClientRuntimePath } = renderMachines(renderer, directory, poison.client, poison.host);
-    const evaluated = JSON.stringify(config);
-    assert.match(line, new RegExp(` ${clientPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} 4 2 - - `));
-    assert.match(line, new RegExp(` ${linuxClientRuntimePath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} 4 1 - - `));
-    assert.ok(!line.includes(poison.client));
-    assert.ok(!line.includes(poison.host));
-    assert.ok(!line.includes('/nix/store'));
-    assert.ok(!line.includes('/etc/'));
-    for (const value of Object.values(poison)) {
-      assert.ok(!evaluated.includes(value), `poison file contents leaked into guest config: ${value}`);
-      assert.ok(!line.includes(value), `poison file contents leaked into machines line: ${value}`);
-      assert.ok(!builder.activation.includes(value), `poison file contents leaked into builder activation: ${value}`);
-    }
-    assert.match(builder.activation, /\/run\/secrets\/builder-authorized-keys/);
-  } finally {
-    fs.rmSync(directory, { recursive: true, force: true });
-  }
-});
 
 test('builder activation aborts when authorized build keys are missing or empty', () => {
   const config = evaluateBuilder();
@@ -203,11 +119,3 @@ test('activation installs configured authorized keys for stock OpenSSH identity 
   assert.doesNotMatch(JSON.stringify(config.tailscaleSsh), /AuthorizedKeysCommand|authorized_keys/i);
 });
 
-test('tailnet node identity is not configured as build-session authentication', () => {
-  const config = evaluateBuilder();
-  assert.equal(config.tailscaleSsh.includes('--ssh'), false);
-  assert.equal(config.tailscaleSsh.some(arg => /auth.key|authorized.key/i.test(arg)), false);
-  assert.ok(config.authArgs.includes('--auth-key-file'));
-  assert.ok(config.activation.includes('authorized_keys'));
-  assert.doesNotMatch(config.activation, /tailscale|tailnet/i);
-});

@@ -59,9 +59,8 @@ runtime itself is host-native and also published as
 `fly-app-generator` check for the macOS root job.
 
 The `nixtest-lima-vm` check covers `limaVM` and `limaLinuxBuilder`; the
-mac-guest render proof stays in root `mac-nix-remote-builder`
-(`tests/mac-nix-remote-builder/personal-guest-render.test.js`), not
-`lima-vm-service`, which only records `macGuestPackage.drvPath`.
+mac-guest render proof stays in root `nixtest-root-lima`; the deployed
+`mac-nix-remote-builder` suite keeps the deploy path.
 `nixtest-builder-roles` renders the Linux builder role with neutral values,
 checks the mac builder public-cache policy's negative assertions, and evaluates
 the portable operator packages without credentials.
@@ -294,7 +293,7 @@ package provenance check.
 
 The Home Base area keeps its Darwin declaration and all seven selectors, but the
 policy omits its standalone Darwin row because root `git-clone-isolation-host`
-and `personal-tailscale-service` cover the personal-host wiring, while the
+and `nixtest-root-personal-tailscale` cover the personal-host wiring, while the
 `aarch64-linux` area row runs the portable Git suite, the shell renderer, and the
 `nixtest-tailscale-serve` and `nixtest-git-clone-isolation` checks natively.
 
@@ -393,7 +392,7 @@ edit therefore runs no desktop Darwin row.
   service, and the `aarch64-linux` area row runs all five checks natively.
 - `home-base`'s standalone `aarch64-darwin` row is omitted by
   `.github/ci-area-policy.json`; root `git-clone-isolation-host` and
-  `personal-tailscale-service` cover the personal-host wiring, and the
+  `nixtest-root-personal-tailscale` cover the personal-host wiring, and the
   `aarch64-linux` area row runs all seven portable selectors natively.
 - `nixvim`'s standalone `aarch64-darwin` row is omitted by
   `.github/ci-area-policy.json`; root `nixvim-config`, `nixvim-integration`,

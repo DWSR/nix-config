@@ -1124,24 +1124,6 @@ in
         # Task 12 moved the root-only repository checks to
         # `checks/repo.nix`; the remaining inline block stays root-owned.
         /*nixfmt:disable*/
-      personal-tailscale-service =
-        pkgs.runCommand "personal-tailscale-service"
-          {
-            nativeBuildInputs = [
-              pkgs.nix
-              pkgs.nodejs
-            ];
-          }
-          ''
-            export HOME=$(mktemp -d)
-            export NIX_CONFIG="experimental-features = nix-command flakes"
-            cp -R ${../.} source
-            chmod -R u+w source
-            cd source
-            node --test tests/personal-tailscale-service/personal-host.test.js
-            touch $out
-          '';
-
       # The Git isolation module moved to the home-base area, so its
       # standalone suite renders an area-local fixture. This root check
       # keeps the original production-wiring assertion against the actual
@@ -1175,74 +1157,6 @@ in
         pkgs.runCommand "git-clone-isolation-host" { inherit report; } ''
           printf '%s\n' "$report" > $out
         '';
-
-      # Personal-host Lima wiring and mount-tag assertions (task 29).
-      lima-vm-service =
-        let
-          hmConfig =
-            self.darwinConfigurations."Brandons-MacBook-Pro".config.home-manager.users.brandonmcnama;
-          lima = hmConfig.virtualisation.limaVM;
-          builder = hmConfig.virtualisation.limaLinuxBuilder;
-          macGuest = hmConfig.virtualisation.limaMacGuest;
-          agentName = "lima-${lima.name}";
-          agent =
-            if builtins.hasAttr agentName hmConfig.launchd.agents then
-              hmConfig.launchd.agents.${agentName}
-            else
-              null;
-          render = pkgs.writeText "lima-vm-service-render.json" (
-            builtins.toJSON {
-              macGuestPackage.drvPath = builtins.unsafeDiscardStringContext macGuest.package.drvPath;
-              deployNotNull = lima._deploy != null;
-              supervisorNotNull = lima._supervisor != null;
-              builder = {
-                inherit (builder)
-                  enable
-                  name
-                  guestSystem
-                  cpus
-                  memory
-                  disk
-                  ;
-                packageName = builder.package.name;
-                packageDrvPath = builtins.unsafeDiscardStringContext builder.package.drvPath;
-              };
-              fabro = {
-                inherit (lima)
-                  enable
-                  name
-                  hostname
-                  guestSystem
-                  cpus
-                  memory
-                  disk
-                  mounts
-                  _mountTags
-                  ;
-                packageName = lima.package.name;
-                packageDrvPath = builtins.unsafeDiscardStringContext lima.package.drvPath;
-                agent =
-                  if agent == null then
-                    null
-                  else
-                    {
-                      label = agent.config.Label;
-                      programArgument = builtins.unsafeDiscardStringContext "${builtins.head agent.config.ProgramArguments}";
-                      limaHome = agent.config.EnvironmentVariables.LIMA_HOME;
-                    };
-              };
-            }
-          );
-        in
-        pkgs.runCommand "lima-vm-service"
-          {
-            nativeBuildInputs = [ pkgs.nodejs ];
-            LIMA_PERSONAL_RENDER = render;
-          }
-          ''
-            node --test ${../tests/lima-vm}/personal-host.test.js
-            touch $out
-          '';
 
       mac-nix-remote-builder =
         pkgs.runCommand "mac-nix-remote-builder"
