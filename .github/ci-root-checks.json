@@ -314,12 +314,6 @@
       "system": "aarch64-darwin",
       "triggers": ["flakes/sdd/**", "scripts/kiro-spec/**", "home-manager/common/default.nix", "configurations/fabro-vm/**", "configurations/personal/**", "tests/kiro-spec*/**"]
     },
-    "lima-vm-service": {
-      "lane": "root",
-      "owner": "flake/outputs.nix",
-      "system": "aarch64-darwin",
-      "triggers": ["flakes/builders/**", "checks/integration/lima.nix", "tests/lima-vm/**", "configurations/personal/**", "home-manager/common/default.nix"]
-    },
     "litellm-affinity-bridge": {
       "lane": "root",
       "owner": "flake/outputs.nix",
@@ -336,12 +330,12 @@
       "lane": "root",
       "owner": "checks/integration/builders.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flakes/builders/**", "checks/integration/builders.nix", "tests/mac-nix-remote-builder/**"]
+      "triggers": ["flakes/builders/**", "tests/mac-nix-remote-builder/**"]
     },
     "nixtest-conformance": {
       "lane": "root",
       "owner": "checks/nixtest-conformance.nix",
-      "triggers": ["flake.lock", "flake/outputs.nix", "checks/lib/nixtest.nix", "checks/lib/nixtest-observe.py", "checks/lib/nixtest-root.nix", "checks/lib/nixtest-root-probe.py", "checks/lib/nixtest-root-readme.py", "checks/lib/nixtest-root-readme.nix", "checks/lib/nixtest-root-pin.py", "checks/lib/nixtest-root-pin.nix", "checks/lib/nixtest-root-litellm-catalog.py", "checks/lib/nixtest-root-litellm-catalog.nix", "checks/lib/nixtest-root-litellm-service.py", "checks/lib/nixtest-root-litellm-service.nix", "checks/lib/nixtest-root-git-mcp-signing.py", "checks/lib/nixtest-root-git-mcp-signing.nix", "checks/lib/nixtest-root-git-mcp-source.py", "checks/nixtest-conformance.nix", "tests/nixtest-migration/**", "tests/nixtest-migration/root/litellm-service-app.test.py", "tests/nixtest-migration/root/fixtures/litellm-service/**", "tests/nixtest-migration/root/git-mcp-signing-app.test.py", "tests/nixtest-migration/root/fixtures/git-mcp-signing/**", "tests/git-mcp/**", "tests/litellm-routing/**", "tests/litellm-service/**"]
+      "triggers": ["flake.lock", "flake/outputs.nix", "checks/lib/nixtest.nix", "checks/lib/nixtest-observe.py", "checks/lib/nixtest-root.nix", "checks/lib/nixtest-root-probe.py", "checks/lib/nixtest-root-litellm-catalog.py", "checks/lib/nixtest-root-litellm-catalog.nix", "checks/lib/nixtest-root-litellm-service.py", "checks/lib/nixtest-root-litellm-service.nix", "checks/lib/nixtest-root-git-mcp-signing.py", "checks/lib/nixtest-root-git-mcp-signing.nix", "checks/lib/nixtest-root-git-mcp-source.py", "checks/nixtest-conformance.nix", "tests/nixtest-migration/**", "tests/nixtest-migration/root/litellm-service-app.test.py", "tests/nixtest-migration/root/fixtures/litellm-service/**", "tests/nixtest-migration/root/git-mcp-signing-app.test.py", "tests/nixtest-migration/root/fixtures/git-mcp-signing/**", "tests/git-mcp/**", "tests/litellm-routing/**", "tests/litellm-service/**"]
     },
     "nixtest-root-agentmemory-matrix": {
       "lane": "root",
@@ -360,12 +354,6 @@
       "owner": "checks/integration/root-litellm-catalog.nix",
       "system": "aarch64-darwin",
       "triggers": ["flake.lock", "flake/**", "checks/integration/root-litellm-catalog.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/litellm-catalog.nix", "tests/nixtest-migration/root/litellm-catalog-app.test.py", "tests/nixtest-migration/root/fixtures/litellm-catalog/**", "flakes/litellm/**", "tests/litellm-routing/**"]
-    },
-    "nixtest-root-linux-builder": {
-      "lane": "root",
-      "owner": "checks/integration/root-linux-builder.nix",
-      "system": "aarch64-darwin",
-      "triggers": ["flake.lock", "checks/integration/root-linux-builder.nix", "checks/lib/nixtest*", "flakes/builders/**", "tests/nixtest-migration/root/**", "tests/linux-nix-remote-builder/**", "configurations/linux-builder/**", "configurations/personal/**", ".kiro/specs/create-a-linux-nix-remote-builder-instance/design.md", "secrets/README.md", "secrets/linux-builder.yaml", "secrets/Brandons-MacBook-Pro.yaml"]
     },
     "nixtest-root-fly-source": {
       "lane": "root",
@@ -407,7 +395,7 @@
       "lane": "root",
       "owner": "checks/integration/root-mac-builder.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flake.lock", "flake/**", "checks/integration/root-mac-builder.nix", "checks/integration/builders.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/**", "tests/mac-nix-remote-builder/**", "tests/fabro-darwin-builds/**", "configurations/mac-builder/**", "flakes/builders/**", "home-manager/**", "secrets/mac-builder.yaml"]
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-mac-builder.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/**", "tests/mac-nix-remote-builder/**", "tests/fabro-darwin-builds/**", "configurations/mac-builder/**", "flakes/builders/**", "home-manager/**", "secrets/mac-builder.yaml"]
     },
     "nixtest-root-personal-tailscale": {
       "lane": "root",

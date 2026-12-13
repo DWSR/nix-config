@@ -86,12 +86,6 @@ in
         inherit (inputs) nixtest;
         inherit (import ../tests/nixtest-migration/root/families.nix) cases companions;
       };
-      rootReadme = import ../checks/lib/nixtest-root-readme.nix {
-        inherit pkgs;
-      };
-      rootPin = import ../checks/lib/nixtest-root-pin.nix {
-        inherit pkgs;
-      };
       rootLitellmCatalog = import ../checks/lib/nixtest-root-litellm-catalog.nix {
         inherit pkgs;
       };
@@ -106,14 +100,6 @@ in
       nixtest-eval-root-registration = {
         type = "app";
         program = "${rootNixtest.apps.registration}";
-      };
-      nixtest-eval-root-linux-builder-readme = {
-        type = "app";
-        program = "${rootReadme}";
-      };
-      nixtest-eval-root-linux-builder-pin = {
-        type = "app";
-        program = "${rootPin}";
       };
       nixtest-eval-root-litellm-catalog = {
         type = "app";
@@ -268,11 +254,6 @@ in
 
       deskflowIntegration = import ../checks/integration/deskflow.nix {
         inherit pkgs;
-      };
-
-      rootLinuxBuilderIntegration = import ../checks/integration/root-linux-builder.nix {
-        inherit pkgs;
-        inherit (inputs) nixtest;
       };
 
       rootMacBuilderIntegration = import ../checks/integration/root-mac-builder.nix {
@@ -1119,41 +1100,6 @@ in
           printf '%s\n' "$report" > $out
         '';
 
-      # Personal-host Lima wiring and mount-tag assertions (task 29).
-      lima-vm-service =
-        let
-          hmConfig =
-            self.darwinConfigurations."Brandons-MacBook-Pro".config.home-manager.users.brandonmcnama;
-          builder = hmConfig.virtualisation.limaLinuxBuilder;
-          macGuest = hmConfig.virtualisation.limaMacGuest;
-          render = pkgs.writeText "lima-vm-service-render.json" (
-            builtins.toJSON {
-              macGuestPackage.drvPath = builtins.unsafeDiscardStringContext macGuest.package.drvPath;
-              builder = {
-                inherit (builder)
-                  enable
-                  name
-                  guestSystem
-                  cpus
-                  memory
-                  disk
-                  ;
-                packageName = builder.package.name;
-                packageDrvPath = builtins.unsafeDiscardStringContext builder.package.drvPath;
-              };
-            }
-          );
-        in
-        pkgs.runCommand "lima-vm-service"
-          {
-            nativeBuildInputs = [ pkgs.nodejs ];
-            LIMA_PERSONAL_RENDER = render;
-          }
-          ''
-            node --test ${../tests/lima-vm}/personal-host.test.js
-            touch $out
-          '';
-
       mac-nix-remote-builder =
         pkgs.runCommand "mac-nix-remote-builder"
           {
@@ -1171,40 +1117,6 @@ in
             node --test tests/mac-nix-remote-builder/
             touch $out
           '';
-
-      # Focused root Nixtest Linux builder contract (spec
-      # nixtest-root-contracts, task 2.1). It reads the live Linux builder and
-      # personal subjects plus the fixed host extensions and runs the named
-      # Nixtest cases without the Node runtime suite. The documented
-      # sync-expression evaluation is the lazy companion app
-      # `nixtest-eval-root-linux-builder-readme`.
-      nixtest-root-linux-builder =
-        let
-          builderHost = self.nixosConfigurations.linux-builder;
-          personalHost = self.darwinConfigurations."Brandons-MacBook-Pro";
-          personalPinModule = {
-            nix-config.linuxBuilder.hostKeyPin = ../tests/linux-nix-remote-builder/fixtures/ssh_host_ed25519_key.pub;
-          };
-          extend =
-            host: module:
-            (host.extendModules {
-              modules = [ module ];
-            }).config;
-        in
-        rootLinuxBuilderIntegration {
-          builder = builderHost.config;
-          personal = (personalHost.extendModules { modules = [ personalPinModule ]; }).config;
-          withBuilderFixture = extend builderHost;
-          withPersonalFixture =
-            module:
-            (personalHost.extendModules {
-              modules = [
-                personalPinModule
-                module
-              ];
-            }).config;
-          src = ../.;
-        };
 
       # Focused root Nixtest Mac-builder contract (spec
       # nixtest-root-contracts, task 2.2). It reads the actual mac-builder
@@ -2588,21 +2500,10 @@ in
   # Host configurations. `Brandons-MacBook-Pro` runs nix-darwin. The fabro
   # software-factory host and the two remote builders are the next physical
   # machines: their reusable modules live in configurations/ and flakes/,
-  # and their flake outputs appear here once the hardware does.
-  nixosConfigurations.linux-builder = inputs.nixpkgs.lib.nixosSystem {
-    system = "aarch64-linux";
-    modules = [
-      # This builder does not import the common overlay chain; apply the
-      # Tailscale pin directly (overlays/tailscale.nix).
-      { nixpkgs.overlays = [ outputs.overlays.tailscale ]; }
-      # Preserve Lima's guest initialization and guest-agent services when
-      # this system replaces the base nixos-lima image configuration.
-      inputs.nixos-lima.nixosModules.lima
-      inputs.sops-nix.nixosModules.default
-      ../configurations/linux-builder
-    ];
-    specialArgs = { inherit inputs; };
-  };
+  # and their flake outputs appear here once the hardware does. The empty
+  # attribute set keeps the output name present for the root inventory
+  # readers (`checks/integration/sops-*.nix`, the flake-layout baseline).
+  nixosConfigurations = { };
 
   # Per-app Fly deployment runtime (spec nix-module-for-fly-io-app).
   # `lib.mkFlyApps` wraps this package as one `deploy-<app>` flake app per

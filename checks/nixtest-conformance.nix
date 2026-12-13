@@ -111,8 +111,6 @@ pkgs.runCommand "nixtest-conformance"
     NIXTEST_ROOT_FAMILIES = "${../tests/nixtest-migration/root}/families.nix";
     NIXTEST_ROOT_FIXTURES = "${../tests/nixtest-migration/root}/fixtures";
     NIXTEST_ROOT_PROBE_APP = "${./lib}/nixtest-root-probe.py";
-    NIXTEST_ROOT_README_APP = "${./lib}/nixtest-root-readme.py";
-    NIXTEST_ROOT_PIN_APP = "${./lib}/nixtest-root-pin.py";
     NIXTEST_ROOT_LITELLM_CATALOG_APP = "${./lib}/nixtest-root-litellm-catalog.py";
     NIXTEST_ROOT_LITELLM_CATALOG_FIXTURES = "${../tests/nixtest-migration/root}/fixtures/litellm-catalog";
     NIXTEST_ROOT_LITELLM_CATALOG_BASELINE = "${../tests/litellm-routing}/catalog.test.js";
@@ -148,8 +146,6 @@ pkgs.runCommand "nixtest-conformance"
     python3 ${conformanceDir}/observe.test.py
     python3 ${../tests/nixtest-migration/root}/root-conformance.test.py
     python3 ${../tests/nixtest-migration/root}/probe-app.test.py
-    python3 ${../tests/nixtest-migration/root}/readme-app.test.py
-    python3 ${../tests/nixtest-migration/root}/pin-app.test.py
     python3 ${../tests/nixtest-migration/root}/litellm-catalog-app.test.py
     python3 ${../tests/nixtest-migration/root}/litellm-service-app.test.py
     python3 ${../tests/nixtest-migration/root}/git-mcp-signing-app.test.py
