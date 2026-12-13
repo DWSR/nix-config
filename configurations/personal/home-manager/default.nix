@@ -191,61 +191,6 @@ in
     bearerReference = "agentmemory-bearer";
   };
 
-  # macOS Lima guest that serves as the aarch64-darwin builder. Its own module,
-  # options, supervisor, and launchd agents.
-  virtualisation.limaMacGuest = {
-    enable = true;
-    package = pkgs.stdenv.mkDerivation {
-      pname = "lima";
-      version = "2.3.0-beta.1";
-      src = pkgs.fetchurl {
-        url = "https://github.com/lima-vm/lima/releases/download/v2.3.0-beta.1/lima-2.3.0-beta.1-Darwin-arm64.tar.gz";
-        sha256 = "sha256-qh+m8a/5ff0AJiDwi3ac4n4K6K+8h2YDVeCvYt+fcjw=";
-      };
-      sourceRoot = ".";
-      installPhase = ''
-                mkdir -p $out
-                cp -r ./* $out/
-                cat > $out/lima.entitlements <<'ENTITLEMENTS'
-        <?xml version="1.0" encoding="UTF-8"?>
-        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-        <plist version="1.0">
-        <dict>
-          <key>com.apple.security.virtualization</key>
-          <true/>
-        </dict>
-        </plist>
-        ENTITLEMENTS
-      '';
-      postFixup = ''
-        /usr/bin/codesign --force --sign - --entitlements $out/lima.entitlements $out/bin/limactl
-        /usr/bin/codesign --verify --deep --strict $out/bin/limactl
-        /usr/bin/codesign -d --entitlements :- $out/bin/limactl 2>&1 \
-          | ${pkgs.gnugrep}/bin/grep -Fq '<key>com.apple.security.virtualization</key>'
-      '';
-    };
-    name = "mac-builder";
-    image = {
-      location = "https://updates.cdn-apple.com/2026FallFCS/59241290-5d51-4ca8-9df4-31624b9a4eac/UniversalMac_27.0.1_26A434_Restore.ipsw";
-      digest = "sha256:2f016638293c3e641b8b25391a76fbc16563b3711915a5551cf8aa0f5598a5c1";
-      arch = "aarch64";
-    };
-    cpus = 4;
-    memory = "8GiB";
-    disk = "128GiB";
-    suppressFirstLoginSetup = true;
-    forward = {
-      enable = true;
-      bindAddress = "0.0.0.0";
-      port = 2222;
-    };
-    deploy = {
-      enable = true;
-      hostName = "mac-builder";
-      ageKeySecretRef = "op://Private/sops-age-key-mac-builder";
-    };
-  };
-
   # Rex installs the `rex` CLI, the xterm-rex terminfo entry, the ssh guard
   # (programs.ssh is enabled by the home-base ssh module), the agent skill stub
   # at ~/.agents/skills/rex, and the macOS app bundle. `services.rex` stays off

@@ -1122,14 +1122,12 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
 
     def test_baseline_records_representative_host_and_root_consumers(self):
         hosts = self.baseline["hosts"]
-        for name in ("Brandons-MacBook-Pro", "mac-builder"):
-            self.assertIn(name, hosts["darwinConfigurations"])
-        # The three VM guests are gone and their physical replacements are not
-        # instantiated yet, so the baseline records no NixOS host.
+        # The Mac is the only instantiated host: the three VM guests are gone
+        # and their physical replacements are not instantiated yet.
+        self.assertEqual(hosts["darwinConfigurations"], ["Brandons-MacBook-Pro"])
         self.assertEqual(hosts["nixosConfigurations"], [])
         checks = self.baseline["selectors"]["checks"]
         for name in (
-            "mac-nix-remote-builder",
             "fly-app-generator",
             "fly-app-deploy",
         ):
@@ -1139,7 +1137,7 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
         self.assertIn("fly-app-deploy", self.baseline["selectors"]["packages"]["aarch64-linux"])
         for needle in (
             "Brandons-MacBook-Pro",
-            "darwinConfigurations.mac-builder",
+            "darwinConfigurations.Brandons-MacBook-Pro",
             "fly-app-generator",
             "deploy-moodist",
         ):

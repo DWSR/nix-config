@@ -1,19 +1,19 @@
 # Focused root Lima contract check (spec nixtest-root-contracts, task 2.2;
 # Requirements 1.1-1.4, 2.1-2.4, 3.1-3.3, 4.1-4.4, 5.1-5.4).
 #
-# The check evaluates the actual personal Home Manager Lima projections plus
-# the standalone Mac-guest fixture that the baseline renders from the locked
-# `home-manager`/`nixpkgs` inputs and the real `lima-mac-guest.nix` module. It
-# never starts or stops Lima and never runs a service command. The check runs
-# the pinned Nixtest CLI and writes an output derivation so `.drvPath`
-# evaluation and real execution stay distinct.
+# The check evaluates the standalone Mac-guest fixture that the baseline renders
+# from the locked `home-manager`/`nixpkgs` inputs and the real
+# `lima-mac-guest.nix` module. The personal host no longer instantiates a Lima
+# guest, so the module is rendered directly. It never starts or stops Lima and
+# never runs a service command. The check runs the pinned Nixtest CLI and writes
+# an output derivation so `.drvPath` evaluation and real execution stay
+# distinct.
 {
   pkgs,
   nixtest,
   lib ? pkgs.lib,
 }:
 {
-  personal,
   homeManager,
   nixpkgs,
   unstableOverlay,
@@ -59,7 +59,6 @@ let
     modules = [ ../../tests/nixtest-migration/root/lima.nix ];
     args = {
       inherit
-        personal
         disabledGuest
         enabledGuest
         guestSystem

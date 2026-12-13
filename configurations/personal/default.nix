@@ -16,14 +16,6 @@
   sops = {
     defaultSopsFile = ../../secrets/Brandons-MacBook-Pro.yaml;
 
-    # The nix-daemon runs as root and needs this key for remote Darwin builds.
-    # Keep the decrypted SSH identity root-only and outside the Nix store.
-    secrets.mac-builder-ssh-private-key = {
-      key = "mac-builder-ssh-private-key";
-      owner = "root";
-      mode = "0400";
-    };
-
     # Deskflow server TLS identity (cert + private key, PEM). Decrypted to an
     # owner-only path under /run/secrets and referenced by path from the
     # personal host's home.deskflow.tls.certificateFile -- the key never enters

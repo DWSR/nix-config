@@ -326,12 +326,6 @@
       "system": "aarch64-darwin",
       "triggers": ["flakes/litellm/**", "tests/litellm-service/**", "configurations/fabro-vm/**", "configurations/personal/**", "home-manager/**"]
     },
-    "mac-nix-remote-builder": {
-      "lane": "root",
-      "owner": "checks/integration/builders.nix",
-      "system": "aarch64-darwin",
-      "triggers": ["flakes/builders/**", "tests/mac-nix-remote-builder/**"]
-    },
     "nixtest-conformance": {
       "lane": "root",
       "owner": "checks/nixtest-conformance.nix",
@@ -389,13 +383,7 @@
       "lane": "root",
       "owner": "checks/integration/root-lima.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flake.lock", "flake/**", "checks/integration/root-lima.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/**", "tests/mac-nix-remote-builder/**", "tests/lima-vm/**", "flakes/builders/**", "home-manager/**", "configurations/personal/**", "secrets/Brandons-MacBook-Pro.yaml"]
-    },
-    "nixtest-root-mac-builder": {
-      "lane": "root",
-      "owner": "checks/integration/root-mac-builder.nix",
-      "system": "aarch64-darwin",
-      "triggers": ["flake.lock", "flake/**", "checks/integration/root-mac-builder.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/**", "tests/mac-nix-remote-builder/**", "tests/fabro-darwin-builds/**", "configurations/mac-builder/**", "flakes/builders/**", "home-manager/**", "secrets/mac-builder.yaml"]
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-lima.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/**", "tests/lima-vm/**", "flakes/builders/**", "home-manager/**", "configurations/personal/**", "secrets/Brandons-MacBook-Pro.yaml"]
     },
     "nixtest-root-personal-tailscale": {
       "lane": "root",

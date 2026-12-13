@@ -129,12 +129,6 @@ in
         type = "app";
         program = "${mcpPackages.mcp-verify-secrets}/bin/mcp-verify-secrets";
       };
-      mac-builder-sync-from-1password = {
-        type = "app";
-        program = "${
-          inputs.area-builders.packages.${system}.mac-builder-sync-from-1password
-        }/bin/mac-builder-sync-from-1password";
-      };
       git-mcp-secure-enclave-acceptance = {
         type = "app";
         program = "${mcpPackages.git-mcp-secure-enclave-acceptance}/bin/git-mcp-secure-enclave-acceptance";
@@ -174,28 +168,6 @@ in
             "${
               pkgs.callPackage inputs.area-opencode.lib.mkOpencodeNonoValidate { }
             }/bin/opencode-nono-validate";
-      };
-      mac-builder-deploy = {
-        type = "app";
-        program = "${inputs.area-builders.packages.${system}.mac-builder-deploy}/bin/mac-builder-deploy";
-      };
-      mac-builder-readiness = {
-        type = "app";
-        program = "${
-          inputs.area-builders.packages.${system}.mac-builder-readiness
-        }/bin/mac-builder-readiness";
-      };
-      fabro-darwin-live-validate = {
-        type = "app";
-        program = "${
-          pkgs.callPackage ../scripts/fabro-darwin-live-validate.nix { }
-        }/bin/fabro-darwin-live-validate";
-      };
-      fabro-darwin-live-failure-validate = {
-        type = "app";
-        program = "${
-          pkgs.callPackage ../scripts/fabro-darwin-live-failure-validate.nix { }
-        }/bin/fabro-darwin-live-failure-validate";
       };
     }
     # Declared Fly apps (spec nix-module-for-fly-io-app): each entry in
@@ -254,11 +226,6 @@ in
 
       deskflowIntegration = import ../checks/integration/deskflow.nix {
         inherit pkgs;
-      };
-
-      rootMacBuilderIntegration = import ../checks/integration/root-mac-builder.nix {
-        inherit pkgs;
-        inherit (inputs) nixtest;
       };
 
       rootLimaIntegration = import ../checks/integration/root-lima.nix {
@@ -1100,54 +1067,13 @@ in
           printf '%s\n' "$report" > $out
         '';
 
-      mac-nix-remote-builder =
-        pkgs.runCommand "mac-nix-remote-builder"
-          {
-            nativeBuildInputs = [
-              pkgs.nix
-              pkgs.nodejs
-            ];
-          }
-          ''
-            export HOME=$(mktemp -d)
-            export NIX_CONFIG="experimental-features = nix-command flakes"
-            cp -R ${../.} source
-            chmod -R u+w source
-            cd source
-            node --test tests/mac-nix-remote-builder/
-            touch $out
-          '';
-
-      # Focused root Nixtest Mac-builder contract (spec
-      # nixtest-root-contracts, task 2.2). It reads the actual mac-builder
-      # host and the actual personal Home Manager projection; the cache
-      # negative fixtures extend the same host instead of a synthetic one.
-      nixtest-root-mac-builder =
-        let
-          builderHost = self.darwinConfigurations.mac-builder;
-          personalHost = self.darwinConfigurations."Brandons-MacBook-Pro";
-        in
-        rootMacBuilderIntegration {
-          builder = builderHost.config;
-          withBuilderFixture =
-            module:
-            (builderHost.extendModules {
-              modules = [ module ];
-            }).config;
-          personal = personalHost.config.home-manager.users.brandonmcnama;
-          src = ../.;
-        };
-
       # Focused root Nixtest Lima contract (spec nixtest-root-contracts, task
-      # 2.2). The personal subject is the actual Home Manager configuration;
-      # the disabled/enabled Mac-guest fixtures use the locked home-manager
-      # and nixpkgs inputs plus the real lima-mac-guest module.
+      # 2.2). The disabled/enabled Mac-guest fixtures use the locked
+      # home-manager and nixpkgs inputs plus the real lima-mac-guest module; the
+      # personal host instantiates no Lima guest, so the module is rendered
+      # standalone.
       nixtest-root-lima =
-        let
-          personalHost = self.darwinConfigurations."Brandons-MacBook-Pro";
-        in
         rootLimaIntegration {
-          personal = personalHost.config.home-manager.users.brandonmcnama;
           homeManager = inputs.home-manager;
           inherit (inputs) nixpkgs;
           unstableOverlay = outputs.overlays.unstable-packages;
@@ -1381,8 +1307,6 @@ in
                   builtins.attrNames host.environment.etc
                 );
                 nixSettings = {
-                  builders = builtins.substring 0 1 host.nix.settings.builders;
-                  buildersUseSubstitutes = host.nix.settings.builders-use-substitutes;
                   buildUsersGroup = host.nix.settings.build-users-group;
                   experimentalFeatures = host.nix.settings.experimental-features;
                   extraSubstituters = host.nix.settings.extra-substituters;
@@ -2223,8 +2147,8 @@ in
       # requirements 1.1, 1.3; design "Testing Strategy → Packaging and Nix
       # Checks"). Every host that imports the common Home Manager tree must
       # carry a `kiro-spec` package whose pname and version match the overlay
-      # crate. Hosts without a Home Manager import (mac-builder, the build
-      # machine) are named exclusions in the report, never silent passes. Each
+      # crate. Hosts without a Home Manager import are named exclusions in the
+      # report, never silent passes. Each
       # assertion runs at eval time with the host/user name in the message, so
       # `nix eval .#checks.aarch64-darwin.kiro-spec-wiring.drvPath` fails too.
       kiro-spec-wiring =
@@ -2531,20 +2455,6 @@ in
 
       modules = [
         ../configurations/personal
-      ];
-    };
-
-    "mac-builder" = inputs.darwin.lib.darwinSystem {
-      specialArgs = {
-        inherit inputs outputs;
-        username = "nix-builder";
-      };
-
-      modules = [
-        # mac-builder does not import configurations/common-darwin, so
-        # apply the Tailscale pin directly (overlays/tailscale.nix).
-        { nixpkgs.overlays = [ outputs.overlays.tailscale ]; }
-        ../configurations/mac-builder
       ];
     };
   };
