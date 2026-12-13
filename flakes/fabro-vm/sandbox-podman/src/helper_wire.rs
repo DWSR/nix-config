@@ -58,11 +58,16 @@ pub struct ExecRequest {
 }
 
 /// Terminal status of a workload, framed separately from its streams. Any
-/// exit value is a normal status, including 125-127.
+/// exit value is a normal status, including 125-127; `timed_out` marks a child
+/// the helper terminated at the request's deadline, and the truncation flags
+/// report a stream that hit the capture budget.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExecResponse {
     pub exit_code: i32,
     pub duration_ms: u64,
+    pub timed_out: bool,
+    pub stdout_truncated: bool,
+    pub stderr_truncated: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

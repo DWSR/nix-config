@@ -43,6 +43,9 @@ fn helper_wire_round_trips_typed_messages_and_data_chunks() {
         Response::Exec(ExecResponse {
             exit_code: 7,
             duration_ms: 12,
+            timed_out: false,
+            stdout_truncated: false,
+            stderr_truncated: true,
         }),
         Response::File(FileResponse::Written { bytes_written: 3 }),
         Response::File(FileResponse::Grep {
