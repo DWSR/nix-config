@@ -26,7 +26,7 @@ Use the [file structure plan](design.md#file-structure-plan) for task ownership.
   - _Blocked: written and evaluation-verified only; the configured `aarch64-linux` builder rejects the `nixos-test` feature and has no `/dev/kvm`, so the fixture's real-runtime assertions (rootless canary, preload digest, `S301`) have never executed._
 
 - [ ] 2. Build the contract, policy, and session control plane
-- [ ] 2.1 Define the pinned ephemeral wire and error types
+- [x] 2.1 Define the pinned ephemeral wire and error types
   - Implement request and result shapes, discovery metadata, defaults, and sandbox error envelopes from the pinned schema.
   - Independent contract fixtures check the 16 operation IDs, argument alternatives, and success and error serialization.
   - _Boundary: Adapter wire types_
