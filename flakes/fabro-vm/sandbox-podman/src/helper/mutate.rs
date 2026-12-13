@@ -18,7 +18,7 @@ use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd};
 
 /// The permission bits a caller may set: the contract's `mode` is an ordinary
 /// octal mode, so the set-id and sticky bits are dropped.
-const MODE_BITS: u32 = 0o777;
+pub(super) const MODE_BITS: u32 = 0o777;
 
 /// Mode of a directory `mkdir -p` creates as an intermediate, matching the
 /// shell's own default.

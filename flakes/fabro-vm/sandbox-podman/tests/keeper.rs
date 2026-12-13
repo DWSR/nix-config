@@ -1,5 +1,5 @@
 use sandbox_podman::helper_wire::{
-    FileRequest, KeeperRequest, KeeperResponse, PROTOCOL_VERSION, Request, Response, WireError,
+    FileRequest, KeeperRequest, KeeperResponse, PROTOCOL_VERSION, Request, Response,
     read_response, write_request,
 };
 use std::process::{Command, Stdio};
@@ -34,26 +34,26 @@ fn keeper_answers_a_probe_then_exits_cleanly_on_eof() {
 }
 
 #[test]
-fn keeper_refuses_an_unimplemented_operation_without_dying() {
+fn keeper_refuses_a_failed_file_request_without_dying() {
     let mut helper = start_keeper();
     let mut stdin = helper.stdin.take().unwrap();
-    // A workspace read, whose own task has not landed yet. It declares no
-    // payload before its task exists, so refusing it cannot desynchronize the
-    // frame stream.
-    let unsupported = Request::File(FileRequest::Read {
-        path: "/workspace/file".into(),
+    // A read of a path that cannot exist. A refused read emits no bytes, so
+    // whichever category the host answers with, the reply is one frame and the
+    // stream stays aligned for the probe that follows.
+    let refused = Request::File(FileRequest::Read {
+        path: "/workspace/sandbox-podman-absent".into(),
     });
-    write_request(&mut stdin, &unsupported).unwrap();
+    write_request(&mut stdin, &refused).unwrap();
     write_request(&mut stdin, &Request::Keeper(KeeperRequest::Probe)).unwrap();
     drop(stdin);
 
     let output = helper.wait_with_output().unwrap();
     assert!(output.status.success(), "{}", output.status);
     let mut reply = output.stdout.as_slice();
-    assert_eq!(
+    assert!(matches!(
         read_response(&mut reply).unwrap(),
-        Response::Error(WireError::Unsupported)
-    );
+        Response::Error(_)
+    ));
     assert_eq!(
         read_response(&mut reply).unwrap(),
         Response::Keeper(KeeperResponse {
