@@ -1124,8 +1124,9 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
         hosts = self.baseline["hosts"]
         for name in ("Brandons-MacBook-Pro", "mac-builder"):
             self.assertIn(name, hosts["darwinConfigurations"])
-        for name in ("linux-builder",):
-            self.assertIn(name, hosts["nixosConfigurations"])
+        # The three VM guests are gone and their physical replacements are not
+        # instantiated yet, so the baseline records no NixOS host.
+        self.assertEqual(hosts["nixosConfigurations"], [])
         checks = self.baseline["selectors"]["checks"]
         for name in (
             "mac-nix-remote-builder",
@@ -1139,7 +1140,6 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
         for needle in (
             "Brandons-MacBook-Pro",
             "darwinConfigurations.mac-builder",
-            "nixosConfigurations.linux-builder",
             "fly-app-generator",
             "deploy-moodist",
         ):

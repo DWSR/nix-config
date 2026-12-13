@@ -191,14 +191,6 @@ in
     bearerReference = "agentmemory-bearer";
   };
 
-  virtualisation.limaLinuxBuilder = {
-    enable = true;
-    package = config.virtualisation.limaMacGuest.package;
-    cpus = 4;
-    memory = "8GiB";
-    disk = "128GiB";
-  };
-
   # macOS Lima guest that serves as the aarch64-darwin builder. Its own module,
   # options, supervisor, and launchd agents.
   virtualisation.limaMacGuest = {

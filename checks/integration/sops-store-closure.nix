@@ -14,39 +14,8 @@ let
     lib.mapAttrsToList (name: config: mkHost "nixos" name config) self.nixosConfigurations
     ++ lib.mapAttrsToList (name: config: mkHost "darwin" name config) self.darwinConfigurations;
 
-  linuxBuilderSecretStore = ../../secrets/linux-builder.yaml;
   macBuilderSecretStore = ../../secrets/mac-builder.yaml;
 
-  preStartWith = value: ''
-    secret_file=${lib.escapeShellArg value}
-    if [ ! -s "$secret_file" ]; then
-      echo "fixture: required encrypted SOPS store is missing or empty at $secret_file" >&2
-      exit 1
-    fi
-    if [ ! -s /var/lib/sops-nix/key.txt ]; then
-      echo "fixture: required SOPS age key is missing at /var/lib/sops-nix/key.txt" >&2
-      exit 1
-    fi
-  '';
-
-  linuxBuilderRed = self.nixosConfigurations.linux-builder.extendModules {
-    modules = [
-      {
-        systemd.services.sops-install-secrets.preStart = lib.mkForce (
-          preStartWith (toString linuxBuilderSecretStore)
-        );
-      }
-    ];
-  };
-  linuxBuilderGreen = self.nixosConfigurations.linux-builder.extendModules {
-    modules = [
-      {
-        systemd.services.sops-install-secrets.preStart = lib.mkForce (
-          preStartWith "${linuxBuilderSecretStore}"
-        );
-      }
-    ];
-  };
   macBuilderActivation = withContext: manifest: ''
     ${manifest}
     echo "unrelated contextual reference: ${pkgs.hello}"
@@ -76,12 +45,6 @@ let
     ];
   };
   realInventory = inventory.mkInventory { hosts = realHosts; };
-  nixosRedInventory = inventory.mkInventory {
-    hosts = [ (mkHost "nixos" "linux-builder-toString" linuxBuilderRed) ];
-  };
-  nixosGreenInventory = inventory.mkInventory {
-    hosts = [ (mkHost "nixos" "linux-builder-fixed" linuxBuilderGreen) ];
-  };
   darwinRedInventory = inventory.mkInventory {
     hosts = [ (mkHost "darwin" "mac-builder-without-context" macBuilderRed) ];
   };
@@ -96,8 +59,6 @@ pkgs.runCommand "sops-store-closure"
   {
     nativeBuildInputs = [ pkgs.python3 ];
     realInventory = inventoryFile "real" realInventory;
-    nixosRedInventory = inventoryFile "nixos-red" nixosRedInventory;
-    nixosGreenInventory = inventoryFile "nixos-green" nixosGreenInventory;
     darwinRedInventory = inventoryFile "darwin-red" darwinRedInventory;
     darwinGreenInventory = inventoryFile "darwin-green" darwinGreenInventory;
   }
@@ -108,16 +69,6 @@ pkgs.runCommand "sops-store-closure"
     python3 tests/scanner_test.py
     python3 tests/check.py \
       --inventory "$realInventory" \
-      --expect pass
-    python3 tests/check.py \
-      --inventory "$nixosRedInventory" \
-      --expect fail \
-      --host linux-builder-toString \
-      --field systemd.services.sops-install-secrets.preStart \
-      --kind ciphertext \
-      --path-suffix /secrets/linux-builder.yaml
-    python3 tests/check.py \
-      --inventory "$nixosGreenInventory" \
       --expect pass
     python3 tests/check.py \
       --inventory "$darwinRedInventory" \

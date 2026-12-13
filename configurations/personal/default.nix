@@ -24,18 +24,6 @@
       mode = "0400";
     };
 
-    # Dedicated personal-host key for the NixOS Linux builder. It has its own
-    # encrypted store and root-only runtime file so the nix-daemon can
-    # authenticate to linux-builder without widening the mac-builder identity.
-    # Only the runtime path enters the generated machine record; the value is
-    # provisioned by the operator (see the design's Operator Provisioning
-    # section and flakes/builders/scripts/linux-builder-sync-from-1password.nix).
-    secrets.linux-builder-client-key = {
-      key = "linux-builder-client-key";
-      owner = "root";
-      mode = "0400";
-    };
-
     # Deskflow server TLS identity (cert + private key, PEM). Decrypted to an
     # owner-only path under /run/secrets and referenced by path from the
     # personal host's home.deskflow.tls.certificateFile -- the key never enters

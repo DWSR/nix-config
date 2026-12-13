@@ -433,18 +433,17 @@ edit therefore runs no desktop Darwin row.
 ### Representative host and root consumers
 
 The baseline inventory records the personal host
-(`darwinConfigurations.Brandons-MacBook-Pro`), both builders
-(`darwinConfigurations.mac-builder` and `nixosConfigurations.linux-builder`),
-and the Fly root selectors (`fly-app-generator`, `fly-app-image`,
-`fly-app-module`, `fly-app-deploy`, `deploy-moodist`). The Fly deploy host
-and image target are distinct: `packages.aarch64-darwin.fly-app-deploy` and
-`checks.aarch64-darwin.fly-app-generator` run natively, while derivation-backed
-images remain `aarch64-linux` artifacts. Resolve them with:
+(`darwinConfigurations.Brandons-MacBook-Pro`), the mac builder
+(`darwinConfigurations.mac-builder`), and the Fly root selectors
+(`fly-app-generator`, `fly-app-image`, `fly-app-module`, `fly-app-deploy`,
+`deploy-moodist`). The Fly deploy host and image target are distinct:
+`packages.aarch64-darwin.fly-app-deploy` and its generator check
+(`checks.aarch64-darwin.fly-app-generator`) run natively, while
+derivation-backed images remain `aarch64-linux` artifacts. Resolve them with:
 
 ```sh
 nix eval --raw --no-write-lock-file 'path:.#darwinConfigurations.Brandons-MacBook-Pro.config.system.build.toplevel.drvPath'
 nix eval --raw --no-write-lock-file 'path:.#darwinConfigurations.mac-builder.config.system.build.toplevel.drvPath'
-nix eval --raw --no-write-lock-file 'path:.#nixosConfigurations.linux-builder.config.system.build.toplevel.drvPath'
 nix eval --raw --no-write-lock-file 'path:.#checks.aarch64-darwin.fly-app-generator.drvPath'
 nix eval --raw --no-write-lock-file 'path:.#packages.aarch64-darwin.fly-app-deploy.drvPath'
 nix eval --raw --no-write-lock-file 'path:.#apps.aarch64-darwin.deploy-moodist.program'

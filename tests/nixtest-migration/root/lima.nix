@@ -58,10 +58,7 @@ let
   };
 
   personalMacGuest = personal.virtualisation.limaMacGuest;
-  personalBuilder = personal.virtualisation.limaLinuxBuilder;
   personalMacGuestYaml = builtins.readFile personalMacGuest._configYaml;
-
-  packageDrv = package: builtins.unsafeDiscardStringContext package.drvPath;
 in
 {
   suites."root/lima".tests = [
@@ -189,38 +186,6 @@ in
           && search "[[:space:]]*proto: ?['\"]?any['\"]?" personalMacGuestYaml
           && search "[[:space:]]*ignore: ?true" personalMacGuestYaml
           && !(search "containerd:" personalMacGuestYaml);
-      };
-    }
-    {
-      name = "personal host enables builder resources";
-      type = "unit";
-      expected = {
-        deployNotNull = true;
-        builder = {
-          enable = true;
-          name = "linux-builder";
-          guestSystem = "linux-builder";
-          cpus = 4;
-          memory = "8GiB";
-          disk = "128GiB";
-          packageName = "lima-2.3.0-beta.1";
-          packageMatchesMacGuest = true;
-        };
-      };
-      actual = {
-        deployNotNull = personalBuilder._deploy != null;
-        builder = {
-          inherit (personalBuilder)
-            enable
-            name
-            guestSystem
-            cpus
-            memory
-            disk
-            ;
-          packageName = personalBuilder.package.name;
-          packageMatchesMacGuest = packageDrv personalBuilder.package == packageDrv personalMacGuest.package;
-        };
       };
     }
   ];
