@@ -74,7 +74,7 @@ Use the [file structure plan](design.md#file-structure-plan) for task ownership.
   - _Depends: 1.2_
   - _Requirements: 3.1, 3.3, 5.4_
 
-- [ ] 3.2 (P) Anchor workspace lookup and metadata inside the guest
+- [x] 3.2 (P) Anchor workspace lookup and metadata inside the guest
   - Resolve paths against the workspace descriptor and add listing and stat behavior without following symlink targets.
   - Tests show valid metadata and rejection of workspace escape, mount crossing, and invalid paths.
   - _Boundary: Guest workspace path and metadata helper_
@@ -171,3 +171,4 @@ Use the [file structure plan](design.md#file-structure-plan) for task ownership.
 - Sandbox handles are minted as `sbx-<counter:016x>`, not UUIDs (design `System Flows` says "opaque UUID"): a UUID crate would be a new dependency for an id the contract only requires to be opaque, `list` discloses every handle, and the Boundary Context already says handles are not credentials.
 - Retirement quota accounting: a draining operation keeps its stream permit until its guard releases it, because refunding the permit when the handle retires lets a retiring session over-admit against the four-permit budget during the Requirement 3.5 timeout window. `Sessions::expire` skips quarantined records, so the adapter's tick must call both `expire` and `retire`/`reconcile` for a quarantined handle to reach `Reclaimed`; the bounded cleanup backoff belongs to task 4.1's tick.
 - The helper's exec env is the image/container baseline (its inherited environment, per `image.nix`) overlaid by the request env; it must never be cleared or assigned to the helper process, and the request env already carries the session env composed by the adapter. Task 4.2 must map an exec *setup* failure (missing binary, `EACCES`, bad workdir), which currently surfaces as a helper `io::Error` and therefore as `S300` plus session retirement, to a contract-visible error instead of destroying the session. Tasks 3.3-3.5 must replace the keeper's payload-free `Unsupported` arm for `FileRequest::Write`/`Read`, because answering before consuming the declared bytes desynchronizes the frame stream the same way an empty `argv` did.
+- The `RESOLVE_NO_XDEV` mount-crossing rejection in `src/helper/workspace.rs` is source-verified only: creating a real nested mount inside the workspace needs `CAP_SYS_ADMIN`, so the workspace test proves the sibling case (a symlinked directory onto another mount is refused) and the nested-mount assertion stays with task 5.2's workspace-separation probe.
