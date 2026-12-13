@@ -455,6 +455,19 @@
     # with them.
     nixpkgs-image.url = "github:NixOS/nixpkgs/7c8764b7c7b09b34f632464276218ef9090eaa11";
 
+    # Personal host's Linux builder (replaces the removed linux-builder and
+    # mac-builder VM machine records). The darwin module boots one
+    # Virtualization.framework guest and registers it through Nix's
+    # `external-builders` protocol, so this host needs Nix >= 2.32 (it runs
+    # the pinned 2.36 engine). Its nixpkgs deliberately does NOT follow the
+    # root: the macOS host binary builds against `apple-sdk_14`, which the
+    # builder's own nixpkgs 25.05 branch carries and the root 26.11 pin has
+    # dropped. Upstream's README also warns that adding the follows edge
+    # before activation breaks the cached guest image bootstrap.
+    nix-linux-builder = {
+      url = "github:input-output-hk/nix-linux-builder";
+    };
+
   };
 
   outputs =
