@@ -723,9 +723,9 @@ class InventoryCrossCheckTests(unittest.TestCase):
             else:
                 self.assertTrue(entry["reason"], name)
                 self.assertTrue(pattern.match(name), name)
-        self.assertEqual(len(root), 73)
+        self.assertEqual(len(root), 71)
         self.assertEqual(sum(1 for system in root.values()
-                             if system == "aarch64-darwin"), 67)
+                             if system == "aarch64-darwin"), 65)
         self.assertEqual(sum(1 for system in root.values()
                              if system == "aarch64-linux"), 6)
         self.assertIn("dependency-cooldown", root)
@@ -745,7 +745,6 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(root["nixtest-root-pi"], "aarch64-darwin")
         self.assertEqual(root["nixtest-root-rtk"], "aarch64-darwin")
         for name in (
-            "nixtest-root-mac-builder",
             "nixtest-root-personal-tailscale",
             "nixtest-root-lima",
         ):
@@ -2015,7 +2014,7 @@ class PlanTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(plan["rowCount"], 23, path)
             self.assertEqual(plan["rootMode"], "full", path)
-            self.assertEqual(len(plan["rootSelectors"]), 67, path)
+            self.assertEqual(len(plan["rootSelectors"]), 65, path)
             self.assertEqual(len(plan["rootSelectorsLinux"]), 6, path)
             self.assertIn("nixtest-root-rtk", plan["rootSelectors"], path)
             self.assertIn("nixtest-root-fly-source", plan["rootSelectors"], path)

@@ -3,24 +3,11 @@
   outputs,
   config,
   lib,
-  pkgs,
   username,
   ...
 }:
 let
   compat = import ../../flake/compat.nix;
-
-  # The Darwin machine record keeps mac-builder's sshd host key pinned as the
-  # base64 of a known_hosts entry (`ssh-ed25519 AAAA...`), so the root
-  # nix-daemon verifies the builder instead of consulting the missing
-  # /var/root/.ssh/known_hosts. It is referenced from `nix.settings.builders`
-  # through `@` so the SOPS runtime key path is not emitted as a
-  # world-readable literal setting.
-  darwinBuilderRecord = "ssh-ng://nix-builder@mac-builder.tuxedo-musical.ts.net aarch64-darwin ${config.sops.secrets.mac-builder-ssh-private-key.path} 8 1 - - c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSU1XOEpoU2lLaXA3aVlHc3AyY08zVTBJTmNYeTliZkNRU0lPVEdvejRPcUkK";
-
-  buildersFile = pkgs.writeText "nix-builders" ''
-    ${darwinBuilderRecord}
-  '';
 in
 {
   imports = [
@@ -40,18 +27,6 @@ in
     description = "Absolute path to the nix-config repository checkout on this machine";
   };
 
-  options.nix-config.linuxBuilder = {
-    buildersFile = lib.mkOption {
-      type = lib.types.package;
-      readOnly = true;
-      description = ''
-        Generated Nix builders file containing the remaining Darwin record.
-        Referenced from `nix.settings.builders` via `@` so the client key stays
-        a runtime SOPS path.
-      '';
-    };
-  };
-
   config = {
 
     # Disable nix-darwin's documentation module. It defaults to enabled, which
@@ -63,8 +38,6 @@ in
     # `darwin-help`, the rendered HTML manual, or the bundled man/info pages
     # (man pages from packages and `nix-index`'s `command-not-found` are sufficient).
     documentation.enable = false;
-
-    nix-config.linuxBuilder.buildersFile = buildersFile;
 
     nix = {
       nixPath = [ "/etc/nix/path" ];
@@ -91,12 +64,10 @@ in
         # it explicitly here documents intent. Saves wall-time on fresh
         # `darwin-rebuild switch` when many derivations are pulled from
         max-substitution-jobs = 32;
-        max-jobs = 0;
-        # The machine record lives in a generated file referenced through `@`
-        # so the SOPS runtime client-key path is not emitted as a world-readable
-        # literal setting.
-        builders = lib.mkForce "@${buildersFile}";
-        builders-use-substitutes = true;
+        # No remote builder is configured: the mac-builder guest is gone and its
+        # physical replacement is not instantiated yet, so the Mac builds its
+        # own Darwin derivations. "auto" keeps one job per host core.
+        max-jobs = "auto";
         # Append nix-community via extra-* so the nix-darwin defaults
         # (cache.nixos.org + its public key) aren't re-declared and duplicated
         # in the rendered /etc/nix/nix.conf.

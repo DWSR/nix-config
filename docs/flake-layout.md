@@ -58,8 +58,10 @@ runtime itself is host-native and also published as
 `packages.aarch64-darwin.fly-app-deploy`; root exposes the Darwin
 `fly-app-generator` check for the macOS root job.
 
-The `lima-vm-fixture` covers `limaVM` and `limaLinuxBuilder`; the mac-guest
-render proof stays in root `mac-nix-remote-builder` (`tests/mac-nix-remote-builder/personal-guest-render.test.js`), not `lima-vm-service`, which only records `macGuestPackage.drvPath`.
+The `lima-vm-fixture` covers `limaVM` and `limaLinuxBuilder` from the area
+modules. The host-side Lima instances those modules configured are gone
+(their physical replacements are not instantiated yet), so root publishes no
+mac-guest render check.
 The `builder-roles-fixture` renders the Linux builder role with neutral
 values, checks the mac builder public-cache policy's negative assertions, and
 evaluates the portable operator packages without credentials.
@@ -433,17 +435,18 @@ edit therefore runs no desktop Darwin row.
 ### Representative host and root consumers
 
 The baseline inventory records the personal host
-(`darwinConfigurations.Brandons-MacBook-Pro`), the mac builder
-(`darwinConfigurations.mac-builder`), and the Fly root selectors
+(`darwinConfigurations.Brandons-MacBook-Pro`) and the Fly root selectors
 (`fly-app-generator`, `fly-app-image`, `fly-app-module`, `fly-app-deploy`,
-`deploy-moodist`). The Fly deploy host and image target are distinct:
+`deploy-moodist`). It is the only instantiated host: the three VM guests are
+gone, their physical replacements are not instantiated yet, and the Mac builds
+its own Darwin derivations locally (`max-jobs = "auto"`, no `builders`
+record). The Fly deploy host and image target are distinct:
 `packages.aarch64-darwin.fly-app-deploy` and its generator check
 (`checks.aarch64-darwin.fly-app-generator`) run natively, while
 derivation-backed images remain `aarch64-linux` artifacts. Resolve them with:
 
 ```sh
 nix eval --raw --no-write-lock-file 'path:.#darwinConfigurations.Brandons-MacBook-Pro.config.system.build.toplevel.drvPath'
-nix eval --raw --no-write-lock-file 'path:.#darwinConfigurations.mac-builder.config.system.build.toplevel.drvPath'
 nix eval --raw --no-write-lock-file 'path:.#checks.aarch64-darwin.fly-app-generator.drvPath'
 nix eval --raw --no-write-lock-file 'path:.#packages.aarch64-darwin.fly-app-deploy.drvPath'
 nix eval --raw --no-write-lock-file 'path:.#apps.aarch64-darwin.deploy-moodist.program'
@@ -454,8 +457,10 @@ nix eval --raw --no-write-lock-file 'path:.#apps.aarch64-linux.deploy-moodist.pr
 
 An existing-image Fly deployment such as `deploy-moodist` needs no Linux build
 on the Darwin host. Realising a derivation-backed image from a Darwin-only
-runner still needs the configured ARM Linux builder (or another
-`aarch64-linux` target); the native builds remain the named blockers above.
+runner still needs an `aarch64-linux` target, and the Mac has no builder
+configured until its replacement hardware (or the stack-top
+`nix-linux-builder` module) lands; the native builds remain the named blockers
+above.
 
 ### AgentMemory matrix status
 
@@ -495,8 +500,8 @@ operator-provided PASS evidence; no raw logs are committed to the repository.
 
 `flake = false` keeps the source out of the common-darwin registry
 (`lib.isType "flake"` filter) and `/etc/nix/path`; the evaluated registry alias
-list is unchanged. `mac-builder` still evaluates `nix-2.34.9+1` and the Fabro
-guest `nix-2.34.9`.
+list is unchanged. The Mac is the only host that pins an engine, so it is the
+only one the stock source reaches.
 
 `tests/fly-app/fixture/flake.lock` carries the new edge under its `repo` input.
 The targeted `nix flake lock --update-input repo` also aligned its stale `repo`

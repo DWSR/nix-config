@@ -1,14 +1,13 @@
 # Root-owned Lima Nixtest cases (spec nixtest-root-contracts, task 2.2;
 # Requirements 1.1-1.4, 2.1-2.4, 3.1-3.3, 4.1-4.4, 5.1-5.4).
 #
-# The subjects are the actual personal Home Manager Lima projections and the
-# standalone Mac-guest fixture the baseline renders from the locked
-# home-manager/nixpkgs inputs and the real lima-mac-guest module. The standalone
-# disabled/enabled configurations stay distinct from the actual personal host
-# cases. No Lima instance is started or stopped and no service command runs.
+# The subject is the standalone Mac-guest fixture the baseline renders from the
+# locked home-manager/nixpkgs inputs and the real lima-mac-guest module. The
+# personal host no longer instantiates a Lima guest, so these cases render the
+# module directly instead of reading the host projection. No Lima instance is
+# started or stopped and no service command runs.
 {
   lib,
-  personal,
   disabledGuest,
   enabledGuest,
   ...
@@ -56,9 +55,6 @@ let
       else
         null;
   };
-
-  personalMacGuest = personal.virtualisation.limaMacGuest;
-  personalMacGuestYaml = builtins.readFile personalMacGuest._configYaml;
 in
 {
   suites."root/lima".tests = [
@@ -162,30 +158,6 @@ in
           search "(^| )-N( |$)" macGuestForwardText;
         "the forward exposes the guest SSH port" =
           search "-L [^[:space:]]*:2222:127\\.0\\.0\\.1:22" macGuestForwardText;
-      };
-    }
-    {
-      name = "personal host enables the Mac guest";
-      type = "assertions";
-      assertions = {
-        "the personal Mac guest is enabled under the baseline name" =
-          personalMacGuest.enable && personalMacGuest.name == "mac-builder";
-        "the personal host registers both Mac guest agents" =
-          personal.launchd.agents ? lima-mac-builder
-          && personal.launchd.agents ? lima-mac-builder-forward
-          && personal.launchd.agents.lima-mac-builder.config.Label == "dev.dwsr.lima-mac-builder"
-          &&
-            personal.launchd.agents.lima-mac-builder-forward.config.Label
-            == "dev.dwsr.lima-mac-builder-forward";
-        "the personal Mac guest YAML keeps the Darwin contract" =
-          search "os: ?Darwin" personalMacGuestYaml
-          && search "vmType: ?['\"]?vz['\"]?" personalMacGuestYaml
-          && search "suppressFirstLoginSetup: ?true" personalMacGuestYaml
-          && hasInfix "mounts: []" personalMacGuestYaml
-          && search "[[:space:]]*guestIPMustBeZero: ?false" personalMacGuestYaml
-          && search "[[:space:]]*proto: ?['\"]?any['\"]?" personalMacGuestYaml
-          && search "[[:space:]]*ignore: ?true" personalMacGuestYaml
-          && !(search "containerd:" personalMacGuestYaml);
       };
     }
   ];
