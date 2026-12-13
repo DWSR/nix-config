@@ -89,7 +89,7 @@ impl Workspace {
 
     /// Validate one guest path and return it relative to the root, where an
     /// empty result is the root itself. Every rejection is `InvalidPath`.
-    fn relative<'a>(&self, path: &'a str) -> Result<&'a str, WireError> {
+    pub(super) fn relative<'a>(&self, path: &'a str) -> Result<&'a str, WireError> {
         let rest = path
             .strip_prefix(self.prefix.as_str())
             .ok_or(WireError::InvalidPath)?;
@@ -129,7 +129,7 @@ impl Workspace {
     /// (and any symlink among them) resolves only beneath the root. The root is
     /// reopened rather than duplicated: a duplicate shares the directory offset,
     /// so a second listing would start where the first ended.
-    fn directory(&self, relative: &str) -> Result<OwnedFd, WireError> {
+    pub(super) fn directory(&self, relative: &str) -> Result<OwnedFd, WireError> {
         let relative = if relative.is_empty() { "." } else { relative };
         open_beneath(self.root.as_fd(), &cstring(relative)?)
     }
@@ -154,13 +154,35 @@ impl Workspace {
 /// handle on first use so a session that never touches the workspace never needs
 /// it.
 ///
-/// Only the read-only requests are answered here. Every other operation stays
-/// `Unsupported` until its own task lands, and none of those arms consumes a
-/// payload frame, so the request stream stays aligned for the ones that will.
+/// The read-only lookups and the directory and metadata mutations are answered
+/// here. Every other operation stays `Unsupported` until its own task lands, and
+/// none of those arms consumes a payload frame, so the request stream stays
+/// aligned for the ones that will.
 pub fn dispatch(workspace: &mut Option<Workspace>, request: &FileRequest) -> Response {
     let outcome = match request {
         FileRequest::Ls { path } => attached(workspace).and_then(|opened| opened.ls(path)),
         FileRequest::Stat { path } => attached(workspace).and_then(|opened| opened.stat(path)),
+        FileRequest::Mkdir {
+            path,
+            mode,
+            parents,
+        } => attached(workspace).and_then(|opened| opened.mkdir(path, *mode, *parents)),
+        FileRequest::Rm { path, recursive } => {
+            attached(workspace).and_then(|opened| opened.rm(path, *recursive))
+        }
+        FileRequest::Chmod {
+            path,
+            mode,
+            uid,
+            gid,
+            recursive,
+        } => attached(workspace)
+            .and_then(|opened| opened.chmod(path, *mode, *uid, *gid, *recursive)),
+        FileRequest::Mv {
+            src,
+            dst,
+            overwrite,
+        } => attached(workspace).and_then(|opened| opened.mv(src, dst, *overwrite)),
         _ => return Response::Error(WireError::Unsupported),
     };
     match outcome {
@@ -179,7 +201,7 @@ fn attached(workspace: &mut Option<Workspace>) -> Result<&Workspace, WireError> 
     workspace.as_ref().ok_or(WireError::Io)
 }
 
-fn cstring(name: &str) -> Result<CString, WireError> {
+pub(super) fn cstring(name: &str) -> Result<CString, WireError> {
     CString::new(name).map_err(|_| WireError::InvalidPath)
 }
 
@@ -195,7 +217,7 @@ struct Dirent64 {
 }
 
 /// The names in `directory`, without `.` and `..`.
-fn names(directory: BorrowedFd) -> Result<Vec<String>, WireError> {
+pub(super) fn names(directory: BorrowedFd) -> Result<Vec<String>, WireError> {
     let mut buffer = vec![0u8; DENTS_LIMIT];
     let mut names = Vec::new();
     loop {
@@ -247,7 +269,7 @@ fn names(directory: BorrowedFd) -> Result<Vec<String>, WireError> {
 
 /// Describe one name relative to an already-open directory, never following a
 /// final symlink.
-fn describe(directory: BorrowedFd, name: &CStr) -> Result<libc::stat, WireError> {
+pub(super) fn describe(directory: BorrowedFd, name: &CStr) -> Result<libc::stat, WireError> {
     let mut stat = MaybeUninit::<libc::stat>::uninit();
     // SAFETY: `fstatat` reads the NUL-terminated name and writes one `stat`
     // into a pointer valid for exactly that.
@@ -270,12 +292,26 @@ fn describe(directory: BorrowedFd, name: &CStr) -> Result<libc::stat, WireError>
 /// controls. Only directories are ever opened: `O_DIRECTORY` is refused for any
 /// other file kind before that file's `open`, so a named pipe cannot block here.
 fn open_beneath(directory: BorrowedFd, name: &CStr) -> Result<OwnedFd, WireError> {
+    resolve(directory, name, 0)
+}
+
+/// As [`open_beneath`], but a final symlink is a resolution failure (`ELOOP`)
+/// rather than followed. Mutations resolve their parent directory this way, so
+/// no component of a submitted path can be redirected by a link.
+pub(super) fn open_beneath_nofollow(
+    directory: BorrowedFd,
+    name: &CStr,
+) -> Result<OwnedFd, WireError> {
+    resolve(directory, name, libc::O_NOFOLLOW)
+}
+
+fn resolve(directory: BorrowedFd, name: &CStr, extra: c_int) -> Result<OwnedFd, WireError> {
     // `open_how` is non-exhaustive and has no `Default`, so it is zeroed --
     // which is the kernel's own "no options" value for every field -- and then
     // filled in.
     // SAFETY: `open_how` is three plain integers, so all-zero bits are valid.
     let mut how = unsafe { MaybeUninit::<libc::open_how>::zeroed().assume_init() };
-    how.flags = (libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC) as u64;
+    how.flags = (libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC | extra) as u64;
     how.resolve = libc::RESOLVE_BENEATH | libc::RESOLVE_NO_MAGICLINKS | libc::RESOLVE_NO_XDEV;
     // SAFETY: the syscall reads a NUL-terminated name and one `open_how` of the
     // size passed, and returns a new descriptor or a negative errno.
@@ -309,7 +345,7 @@ fn entry(name: String, metadata: &libc::stat) -> Entry {
 }
 
 /// The contract's entry kind for one `st_mode`.
-fn kind(mode: libc::mode_t) -> EntryKind {
+pub(super) fn kind(mode: libc::mode_t) -> EntryKind {
     match mode & libc::S_IFMT {
         libc::S_IFREG => EntryKind::File,
         libc::S_IFDIR => EntryKind::Directory,
@@ -320,10 +356,12 @@ fn kind(mode: libc::mode_t) -> EntryKind {
 
 /// Map one kernel error onto its wire category, without reporting what produced
 /// it.
-fn classify(error: io::Error) -> WireError {
+pub(super) fn classify(error: io::Error) -> WireError {
     match error.raw_os_error() {
         Some(libc::ENOENT) => WireError::NotFound,
         Some(libc::ENOTDIR) => WireError::NotDirectory,
+        Some(libc::EEXIST) => WireError::AlreadyExists,
+        Some(libc::ENOTEMPTY) => WireError::DirectoryNotEmpty,
         Some(libc::EACCES | libc::EPERM) => WireError::PermissionDenied,
         // `EXDEV` is the kernel refusing to resolve above the descriptor or
         // across a mount, `ELOOP` a magic link or a link loop, and `EAGAIN` a

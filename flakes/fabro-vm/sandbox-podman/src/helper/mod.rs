@@ -3,6 +3,10 @@
 
 pub mod exec;
 pub mod keeper;
+/// Directory and metadata mutations on the workspace handle, in their own
+/// module so the lookup seam stays readable.
+#[cfg(target_os = "linux")]
+mod mutate;
 #[cfg(target_os = "linux")]
 pub mod workspace;
 
