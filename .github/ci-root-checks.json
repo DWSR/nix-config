@@ -39,9 +39,7 @@
     "fly-app-deploy": "the fly-shell lane builds the Fly app deploy program on aarch64-linux",
     "fly-app-generator": "the fly-shell lane evaluates the Fly app generator on aarch64-linux",
     "fly-app-image": "the fly-shell lane builds the Fly app image on aarch64-linux",
-    "fly-app-module": "the fly-shell lane builds the Fly app module on aarch64-linux",
-    "litellm-db-init": "the LiteLLM area checks cover the package; this root output is outside the current build gate",
-    "postgres-scratch": "the LiteLLM area checks cover PostgreSQL; this root output is outside the current build gate"
+    "fly-app-module": "the fly-shell lane builds the Fly app module on aarch64-linux"
   },
   "selectors": {
     "aarch64-linux-devshell": {
@@ -79,23 +77,11 @@
       "system": "aarch64-darwin",
       "triggers": ["flakes/macos-desktop/**", "tests/deskflow/**"]
     },
-    "fabro-darwin-builds": {
-      "lane": "root",
-      "owner": "checks/integration/builders.nix",
-      "system": "aarch64-darwin",
-      "triggers": ["flakes/builders/**", "checks/integration/builders.nix", "tests/fabro-darwin-builds/**", "configurations/fabro-vm/**", "configurations/mac-builder/**"]
-    },
     "fabro-sandbox-pinned": {
       "lane": "root",
       "owner": "flakes/fabro-vm/scripts/fabro-sandbox-pinned.nix",
       "system": "aarch64-linux",
       "triggers": ["flakes/fabro-vm/**"]
-    },
-    "fabro-sandbox-tests": {
-      "lane": "root",
-      "owner": "flakes/fabro-vm/tests/sandbox",
-      "system": "aarch64-linux",
-      "triggers": ["flakes/fabro-vm/**", "configurations/fabro-vm/**"]
     },
     "fabro-service": {
       "lane": "root",
@@ -114,12 +100,6 @@
       "owner": "checks/repo.nix",
       "system": "aarch64-linux",
       "triggers": ["checks/repo.nix", "tests/fabro-workflows/**", "tests/oneshot-workflow.test.py", ".fabro/**"]
-    },
-    "fabro-vm-guest-eval": {
-      "lane": "root",
-      "owner": "checks/integration/fabro-vm",
-      "system": "aarch64-darwin",
-      "triggers": ["flakes/fabro-vm/**", "flakes/litellm/**", "flakes/sdd/**", "flakes/builders/**", "checks/integration/fabro-vm/**", "configurations/fabro-vm/**"]
     },
     "fabro-workflows-validate": {
       "lane": "excluded",
@@ -334,34 +314,17 @@
       "system": "aarch64-darwin",
       "triggers": ["flakes/sdd/**", "scripts/kiro-spec/**", "home-manager/common/default.nix", "configurations/fabro-vm/**", "configurations/personal/**", "tests/kiro-spec*/**"]
     },
-    "lima-vm-config-validate": {
-      "lane": "lima-config",
-      "owner": "checks/integration/lima.nix",
-      "reason": "limactl refuses to run as root; the dedicated non-root lima-config lane covers this check."
-    },
     "lima-vm-service": {
       "lane": "root",
       "owner": "flake/outputs.nix",
       "system": "aarch64-darwin",
       "triggers": ["flakes/builders/**", "checks/integration/lima.nix", "tests/lima-vm/**", "configurations/personal/**", "home-manager/common/default.nix"]
     },
-    "linux-nix-remote-builder": {
-      "lane": "root",
-      "owner": "checks/integration/builders.nix",
-      "system": "aarch64-darwin",
-      "triggers": ["flakes/builders/**", "checks/integration/builders.nix", "tests/linux-nix-remote-builder/**", "configurations/fabro-vm/**", "configurations/linux-builder/**"]
-    },
     "litellm-affinity-bridge": {
       "lane": "root",
       "owner": "flake/outputs.nix",
       "system": "aarch64-linux",
       "triggers": ["flakes/litellm/**", "configurations/fabro-vm/**"]
-    },
-    "litellm-routing": {
-      "lane": "root",
-      "owner": "flake/outputs.nix",
-      "system": "aarch64-linux",
-      "triggers": ["flakes/litellm/**", "tests/litellm-routing/**", "configurations/fabro-vm/**"]
     },
     "litellm-service": {
       "lane": "root",
@@ -398,23 +361,11 @@
       "system": "aarch64-darwin",
       "triggers": ["flake.lock", "flake/**", "checks/integration/root-litellm-catalog.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/litellm-catalog.nix", "tests/nixtest-migration/root/litellm-catalog-app.test.py", "tests/nixtest-migration/root/fixtures/litellm-catalog/**", "flakes/litellm/**", "tests/litellm-routing/**"]
     },
-    "nixtest-root-litellm-service": {
-      "lane": "root",
-      "owner": "checks/integration/root-litellm-service.nix",
-      "system": "aarch64-darwin",
-      "triggers": ["flake.lock", "flake/**", "checks/integration/root-litellm-service.nix", "checks/integration/fabro-vm/litellm.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/litellm-service.nix", "tests/nixtest-migration/root/litellm-service-app.test.py", "tests/nixtest-migration/root/fixtures/litellm-service/**", "flakes/litellm/**", "tests/litellm-service/**", "configurations/fabro-vm/**", "home-manager/**"]
-    },
     "nixtest-root-linux-builder": {
       "lane": "root",
       "owner": "checks/integration/root-linux-builder.nix",
       "system": "aarch64-darwin",
       "triggers": ["flake.lock", "checks/integration/root-linux-builder.nix", "checks/lib/nixtest*", "flakes/builders/**", "tests/nixtest-migration/root/**", "tests/linux-nix-remote-builder/**", "configurations/linux-builder/**", "configurations/personal/**", ".kiro/specs/create-a-linux-nix-remote-builder-instance/design.md", "secrets/README.md", "secrets/linux-builder.yaml", "secrets/Brandons-MacBook-Pro.yaml"]
-    },
-    "nixtest-root-fabro-darwin": {
-      "lane": "root",
-      "owner": "checks/integration/root-fabro-darwin.nix",
-      "system": "aarch64-darwin",
-      "triggers": ["flake.lock", "flake/**", "checks/integration/root-fabro-darwin.nix", "checks/integration/builders.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/**", "tests/fabro-darwin-builds/**", "configurations/fabro-vm/**", "configurations/mac-builder/**", "flakes/builders/**", "flakes/fabro-vm/**", "scripts/fabro-darwin-live-validate.nix", "secrets/fabro-vm.yaml"]
     },
     "nixtest-root-fly-source": {
       "lane": "root",

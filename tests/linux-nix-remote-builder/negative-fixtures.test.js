@@ -39,28 +39,6 @@ function evaluateBuilderHost(extraModules = []) {
   `);
 }
 
-function evaluateFabro(extraModules = []) {
-  return nixEvalJson(`
-    let
-      flake = builtins.getFlake (toString ${nixString(repoRoot)});
-      cfg = (flake.nixosConfigurations.fabro-vm.extendModules {
-        modules = [ ${extraModules.join('\n')} ];
-      }).config;
-    in
-    {
-      machine = cfg.fabro.darwinBuilder.machine;
-      linuxMachine = cfg.fabro.darwinBuilder.linuxMachine;
-      clientKeyPath = cfg.fabro.darwinBuilder.clientKeyPath;
-      hostKeyPath = cfg.fabro.darwinBuilder.hostKeyPath;
-      linuxClientKeyPath = cfg.fabro.darwinBuilder.linuxClientKeyPath;
-      maxJobs = cfg.nix.settings.max-jobs;
-      distributedBuilds = cfg.nix.distributedBuilds;
-      builders = cfg.nix.settings.builders;
-      buildersUseSubstitutes = cfg.nix.settings.builders-use-substitutes;
-    }
-  `);
-}
-
 function evaluatePersonalHost(extraModules = []) {
   return nixEvalJson(`
     let
@@ -107,58 +85,6 @@ function assertVmResources(builder) {
   assert.equal(builder.cpus, 4, 'the Linux builder VM must allocate 4 CPUs (Requirements 2.1, 5.2)');
   assert.equal(builder.memory, '8GiB', 'the Linux builder VM must allocate 8 GiB (Requirements 2.2, 5.2)');
   assert.equal(builder.disk, '128GiB', 'the Linux builder VM must allocate 128 GiB (Requirements 2.3, 5.2)');
-}
-
-function assertFabroLinuxDispatch(config) {
-  assert.equal(
-    config.linuxMachine.hostName,
-    'linux-builder.tuxedo-musical.ts.net',
-    'Fabro must dispatch aarch64-linux builds to the Linux builder (Requirement 3.1)',
-  );
-  assert.equal(
-    config.linuxMachine.system,
-    linuxSystem,
-    'the Fabro Linux machine entry must support only aarch64-linux (Requirements 1.2, 3.1)',
-  );
-  assert.equal(config.linuxMachine.maxJobs, 4, 'the Fabro Linux entry must allow four remote jobs (Requirement 3.1)');
-  assert.equal(
-    config.linuxClientKeyPath,
-    linuxClientKeyPath,
-    'the Fabro Linux entry must reference the dedicated runtime client key (Requirement 3.1)',
-  );
-  assert.equal(
-    config.builders,
-    '@/run/fabro-darwin-builders/machines',
-    'Fabro must read the combined runtime machines file (Requirement 3.1)',
-  );
-}
-
-function assertFabroNoLocalBuildPolicy(config) {
-  assert.equal(
-    config.maxJobs,
-    0,
-    'Fabro must set max-jobs = 0 so builds never fall back to local jobs (Requirements 4.1, 4.2, 5.4)',
-  );
-  assert.equal(config.distributedBuilds, true, 'Fabro must retain distributed builds (Requirement 4.3)');
-  assert.equal(
-    config.buildersUseSubstitutes,
-    true,
-    'Fabro must retain builder substitutes (Requirement 4.3)',
-  );
-}
-
-function assertDarwinDispatchUnchanged(machine) {
-  assert.deepEqual(
-    machine,
-    {
-      hostName: 'mac-builder.tuxedo-musical.ts.net',
-      sshUser: 'nix-builder',
-      system: 'aarch64-darwin',
-      maxJobs: 4,
-      speedFactor: 2,
-    },
-    'the existing Fabro Darwin machine entry must remain unchanged (Requirement 3.3)',
-  );
 }
 
 function personalRecords(config) {
@@ -212,11 +138,6 @@ test('the unmodified builder, VM, and client wiring passes every combined invari
   assertPersonalDarwinDispatchUnchanged(personal);
   assertPersonalLinuxDispatch(personal);
   assertPersonalNoLocalBuildPolicy(personal);
-
-  const fabro = evaluateFabro();
-  assertFabroLinuxDispatch(fabro);
-  assertFabroNoLocalBuildPolicy(fabro);
-  assertDarwinDispatchUnchanged(fabro.machine);
 });
 
 test('a wrong builder platform fails the builder-capability check', () => {
@@ -251,41 +172,6 @@ for (const [name, argument, expected] of [
     assertPersonalLinuxDispatch(personal);
   });
 }
-
-test('a Fabro Linux route on an unsupported system fails the dispatch check', () => {
-  const fabro = evaluateFabro([
-    fixtureModule('fabro-client-dispatch', 'system = "aarch64-darwin";'),
-  ]);
-
-  assert.equal(fabro.linuxMachine.system, 'aarch64-darwin', 'the fixture must really change the Linux system');
-  assert.throws(() => assertFabroLinuxDispatch(fabro), /only aarch64-linux/);
-  // The existing Darwin path stays independently asserted.
-  assertDarwinDispatchUnchanged(fabro.machine);
-  assertFabroNoLocalBuildPolicy(fabro);
-});
-
-test('a Fabro Linux client key outside the runtime path fails the dispatch check', () => {
-  const fabro = evaluateFabro([
-    fixtureModule('fabro-client-dispatch', 'clientKeyPath = "/tmp/linux-builder-client-key";'),
-  ]);
-
-  assert.equal(
-    fabro.linuxClientKeyPath,
-    '/tmp/linux-builder-client-key',
-    'the fixture must really change the Linux client key path',
-  );
-  assert.throws(() => assertFabroLinuxDispatch(fabro), /dedicated runtime client key/);
-  assertDarwinDispatchUnchanged(fabro.machine);
-});
-
-test('a nonzero Fabro local job limit fails the no-local-build policy check', () => {
-  const fabro = evaluateFabro([fixtureModule('fabro-policy', 'maxJobs = 2;')]);
-
-  assert.equal(fabro.maxJobs, 2, 'the fixture must really change max-jobs');
-  assert.throws(() => assertFabroNoLocalBuildPolicy(fabro), /max-jobs = 0/);
-  assertFabroLinuxDispatch(fabro);
-  assertDarwinDispatchUnchanged(fabro.machine);
-});
 
 test('a personal Linux route on an unsupported system fails the dispatch check', () => {
   const personal = evaluatePersonalHost([

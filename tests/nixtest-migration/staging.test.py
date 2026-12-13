@@ -112,6 +112,45 @@ def load_module():
     return module
 
 
+def prewarm_expression(repo):
+    """Nix expression for the deployment prewarm source list.
+
+    Evaluates the fabro-vm area's recursive input walk against the repository's
+    own input graph, which is the list the deployment target roots in its
+    store. Reading it here keeps the proof independent of any host output.
+    """
+    return (
+        f'let root = builtins.getFlake "path:{repo}"; '
+        f"in (import {repo}/flakes/fabro-vm/scripts/fabro-flake-inputs.nix) "
+        "{ inputs = root.inputs; rootOutPath = root.outPath; }"
+    )
+
+
+def host_expression(repo):
+    """Nix expression for a NixOS host drvPath built from the retained module.
+
+    The proof needs a full NixOS system evaluation that resolves offline from
+    the deployment prewarm alone. It must not depend on which hosts the flake
+    instantiates: the builder guest instantiations are being removed, and the
+    personal Darwin host pulls import-from-derivation through its desktop
+    modules, which cannot build in a diverted store. Evaluating the retained
+    `configurations/linux-builder` module against the flake's own locked
+    inputs keeps the same subject under test -- a real NixOS host derivation --
+    while staying evaluable on both runners.
+    """
+    return (
+        f'let flake = builtins.getFlake "path:{repo}"; inputs = flake.inputs; '
+        "in (inputs.nixpkgs.lib.nixosSystem {"
+        ' system = "aarch64-linux";'
+        " specialArgs = { inherit inputs; };"
+        " modules = ["
+        " inputs.nixos-lima.nixosModules.lima"
+        " inputs.sops-nix.nixosModules.default"
+        f' "{repo}/configurations/linux-builder"'
+        " ]; }).config.system.build.toplevel.drvPath"
+    )
+
+
 def write_lock(path, identity, node_name="nixtest"):
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
@@ -663,7 +702,7 @@ class RealStagingTests(unittest.TestCase):
 
     ``setUpClass`` reads the task 2.3 deployment prewarm source list from the
     connected store and copies only those sources into a chroot store. The
-    locked Nixtest source is not copied. The metadata and fabro-vm host
+    locked Nixtest source is not copied. The metadata and retained NixOS host
     drvPath evaluations run in that store with a cold fetcher cache and
     network denied (``sandbox-exec`` on Darwin, ``unshare -n`` on Linux; a
     cold cache plus ``--offline`` and fetch assertions otherwise). The
@@ -703,19 +742,22 @@ class RealStagingTests(unittest.TestCase):
                 cls.nix,
                 "eval",
                 "--json",
+                "--impure",
                 "--no-write-lock-file",
-                "path:%s#nixosConfigurations.fabro-vm._module.specialArgs.flakeInputSources"
-                % REPO,
+                "--expr",
+                prewarm_expression(REPO),
             ],
             capture_output=True,
             text=True,
             timeout=3600,
         )
         if prewarm.returncode != 0:
-            raise AssertionError("cannot read flakeInputSources: %s" % prewarm.stderr)
+            raise AssertionError(
+                f"cannot read the deployment prewarm sources: {prewarm.stderr}"
+            )
         cls.deployment_sources = json.loads(prewarm.stdout)
         if not isinstance(cls.deployment_sources, list) or not cls.deployment_sources:
-            raise AssertionError("flakeInputSources is empty")
+            raise AssertionError("the deployment prewarm sources are empty")
 
         nixtest_out = subprocess.run(
             [
@@ -821,10 +863,11 @@ class RealStagingTests(unittest.TestCase):
             [
                 "eval",
                 "--offline",
+                "--impure",
                 "--raw",
                 "--no-write-lock-file",
-                "path:%s#nixosConfigurations.fabro-vm.config.system.build.toplevel.drvPath"
-                % REPO,
+                "--expr",
+                host_expression(REPO),
             ],
             timeout=7200,
         )
@@ -835,7 +878,7 @@ class RealStagingTests(unittest.TestCase):
         self.assertFalse(self.isolated.path_exists(self.nixtest_source))
         self.assertIn(host, ("aarch64", "x86_64"))
         print(
-            "prewarm-only offline metadata and fabro-vm drvPath passed; "
+            "prewarm-only offline metadata and NixOS host drvPath passed; "
             "Nixtest source absent: %s" % self.nixtest_source
         )
 
@@ -1012,9 +1055,10 @@ class RealStagingTests(unittest.TestCase):
             [
                 "eval",
                 "--json",
+                "--impure",
                 "--no-write-lock-file",
-                "path:%s#nixosConfigurations.fabro-vm._module.specialArgs.flakeInputSources"
-                % REPO,
+                "--expr",
+                prewarm_expression(REPO),
             ]
         )
         self.assertEqual(prewarm.returncode, 0, prewarm.stderr)

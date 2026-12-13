@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { nixEvalJson, repoRoot } = require('./helpers');
+const { repoRoot } = require('./helpers');
 
 const script = path.join(__dirname, '../../flakes/builders/scripts/fabro-darwin-build-smoke.nix');
 
@@ -28,18 +28,6 @@ function runPackage(args, env = {}) {
   });
   return shellEnv;
 }
-
-test('disabled Darwin builder omits smoke command from guest packages', () => {
-  const result = nixEvalJson(`
-    let
-      flake = builtins.getFlake (toString ${repoRoot});
-      vm = flake.nixosConfigurations.fabro-vm.extendModules {
-        modules = [ ({ lib, ... }: { fabro.darwinBuilder.enable = lib.mkForce false; }) ];
-      };
-    in builtins.map (p: p.name) vm.config.environment.systemPackages
-  `);
-  assert.ok(!result.includes('fabro-darwin-build-smoke'));
-});
 
 test('successful smoke run validates preflight, invokes podman, and reports store path', t => {
   const dir = fixture(t);
@@ -110,14 +98,3 @@ test('preflight reports missing secret path and fails without invoking podman', 
   assert.match(result.stderr, /FAILED: Step 1/);
 });
 
-test('enabled guest packages include smoke command', () => {
-  const result = nixEvalJson(`
-    let
-      flake = builtins.getFlake (toString ${repoRoot});
-      vm = flake.nixosConfigurations.fabro-vm.extendModules {
-        modules = [ ({ lib, ... }: { fabro.darwinBuilder.enable = lib.mkForce true; }) ];
-      };
-    in builtins.map (p: p.name) vm.config.environment.systemPackages
-  `);
-  assert.ok(result.includes('fabro-darwin-build-smoke'));
-});

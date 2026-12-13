@@ -199,42 +199,8 @@ in
     disk = "128GiB";
   };
 
-  # NixOS Lima VM that hosts fabro. The launchd agent (dev.dwsr.lima-fabro)
-  # keeps the instance up via limactl hostagent commands; the guest boots
-  # the pinned upstream nixos-lima release image until a Linux builder
-  # exists for the flake's own packages.aarch64-linux.fabro-vm-image. The
-  # hostname provision makes the guest targetable as "fabro" and
-  # guestSystem points lima-vm-deploy (no repo clone inside the guest) at
-  # the flake's fabro-vm NixOS configuration.
-  virtualisation.limaVM = {
-    enable = true;
-    package = config.virtualisation.limaMacGuest.package;
-    hostname = "fabro";
-    guestSystem = "fabro-vm";
-
-    # The fabro server's state lives ON THE MAC: /var/lib/fabro in the
-    # guest is this writable virtiofs share, so the fabro home and
-    # storage subdirectories the guest service writes (home/, storage/)
-    # are host files that survive VM recreation and get covered by the
-    # usual backups of ~/.local. VZ maps the whole share to the Lima
-    # cidata user (brandonmcnama), so the guest's fabro service runs as
-    # that identity (flakes/fabro-vm/fabro.nix). CLI-era files
-    # at the top level of ~/.local/state/fabro stay CLI-owned; the guest
-    # owns only the home/ and storage/ subdirectories. Applies at
-    # (re)create of the instance — the running instance's lima.yaml is
-    # edited in place for live application.
-    mounts = [
-      {
-        location = "~/.local/state/fabro";
-        mountPoint = "/var/lib/fabro";
-        writable = true;
-      }
-    ];
-  };
-
-  # macOS Lima guest that serves as the aarch64-darwin builder. Independent of
-  # the fabro NixOS instance above (5.7): its own module, options, supervisor,
-  # and launchd agents.
+  # macOS Lima guest that serves as the aarch64-darwin builder. Its own module,
+  # options, supervisor, and launchd agents.
   virtualisation.limaMacGuest = {
     enable = true;
     package = pkgs.stdenv.mkDerivation {

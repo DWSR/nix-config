@@ -1124,36 +1124,24 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
         hosts = self.baseline["hosts"]
         for name in ("Brandons-MacBook-Pro", "mac-builder"):
             self.assertIn(name, hosts["darwinConfigurations"])
-        for name in ("fabro-vm", "linux-builder"):
+        for name in ("linux-builder",):
             self.assertIn(name, hosts["nixosConfigurations"])
         checks = self.baseline["selectors"]["checks"]
         for name in (
-            "fabro-vm-guest-eval",
-            "linux-nix-remote-builder",
             "mac-nix-remote-builder",
-            "fabro-darwin-builds",
             "fly-app-generator",
             "fly-app-deploy",
         ):
             with self.subTest(check=name):
                 self.assertTrue(any(name in names for names in checks.values()), name)
         self.assertIn("deploy-moodist", self.baseline["selectors"]["apps"]["aarch64-linux"])
-        for name in (
-            "fabro-vm-image",
-            "fabro-sandbox-image",
-            "fabro-sandbox-image-digest",
-            "fabro-sandbox-smoke",
-            "fabro-sandbox-verify",
-        ):
-            self.assertIn(name, self.baseline["selectors"]["packages"]["aarch64-linux"])
+        self.assertIn("fly-app-deploy", self.baseline["selectors"]["packages"]["aarch64-linux"])
         for needle in (
             "Brandons-MacBook-Pro",
-            "nixosConfigurations.fabro-vm",
             "darwinConfigurations.mac-builder",
             "nixosConfigurations.linux-builder",
             "fly-app-generator",
             "deploy-moodist",
-            "fabro-vm-image",
         ):
             self.assertIn(needle, self.docs)
 

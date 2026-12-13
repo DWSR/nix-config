@@ -723,17 +723,15 @@ class InventoryCrossCheckTests(unittest.TestCase):
             else:
                 self.assertTrue(entry["reason"], name)
                 self.assertTrue(pattern.match(name), name)
-        self.assertEqual(len(root), 82)
+        self.assertEqual(len(root), 75)
         self.assertEqual(sum(1 for system in root.values()
-                             if system == "aarch64-darwin"), 74)
+                             if system == "aarch64-darwin"), 69)
         self.assertEqual(sum(1 for system in root.values()
-                             if system == "aarch64-linux"), 8)
+                             if system == "aarch64-linux"), 6)
         self.assertIn("dependency-cooldown", root)
         self.assertEqual(root["dependency-cooldown"], "aarch64-linux")
         self.assertEqual(root["nixvim-config"], "aarch64-darwin")
         self.assertIn("fly-app-generator", inventory["linuxIgnored"])
-        self.assertIn("litellm-db-init", inventory["linuxIgnored"])
-        self.assertIn("postgres-scratch", inventory["linuxIgnored"])
         self.assertIn("sqlite-backup-verify-wiring", root)
         self.assertIn("nixvim-config", root)
         self.assertIn("nixtest-root-linux-builder", root)
@@ -746,13 +744,11 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(root["nixtest-root-litellm-catalog"], "aarch64-darwin")
         self.assertEqual(root["nixtest-root-git-mcp-signing"], "aarch64-darwin")
         self.assertEqual(root["nixtest-root-git-mcp-source"], "aarch64-darwin")
-        self.assertEqual(root["nixtest-root-litellm-service"], "aarch64-darwin")
         self.assertEqual(root["nixtest-root-pi"], "aarch64-darwin")
         self.assertEqual(root["nixtest-root-rtk"], "aarch64-darwin")
         for name in (
             "nixtest-root-mac-builder",
             "nixtest-root-personal-tailscale",
-            "nixtest-root-fabro-darwin",
             "nixtest-root-lima",
         ):
             with self.subTest(check=name):
@@ -2021,8 +2017,8 @@ class PlanTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(plan["rowCount"], 23, path)
             self.assertEqual(plan["rootMode"], "full", path)
-            self.assertEqual(len(plan["rootSelectors"]), 74, path)
-            self.assertEqual(len(plan["rootSelectorsLinux"]), 8, path)
+            self.assertEqual(len(plan["rootSelectors"]), 69, path)
+            self.assertEqual(len(plan["rootSelectorsLinux"]), 6, path)
             self.assertIn("nixtest-root-rtk", plan["rootSelectors"], path)
             self.assertIn("nixtest-root-fly-source", plan["rootSelectors"], path)
             self.assertIn("nixtest-root-gh-stack", plan["rootSelectors"], path)

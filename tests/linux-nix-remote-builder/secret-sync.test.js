@@ -387,42 +387,6 @@ test('personal builder client keys use the single root-only host store', () => {
   assert.equal(config.darwinPath, '/run/secrets/mac-builder-ssh-private-key');
 });
 
-test('Fabro sync manifest includes the distinct Linux client key', () => {
-  const config = nixEvalJson(`
-    let
-      flake = builtins.getFlake (toString ${JSON.stringify(repoRoot)});
-      cfg = flake.nixosConfigurations.fabro-vm.config;
-      linux = cfg.sops.secrets."linux-builder-client-key";
-    in {
-      manifest = cfg.fabro.onePasswordSecrets;
-      linux = {
-        path = linux.path;
-        mode = linux.mode;
-        owner = linux.owner;
-      };
-    }
-  `);
-
-  assert.equal(
-    config.manifest['linux-builder-client-key'],
-    'op://Infrastructure/Fabro nix remote builder key/private key?ssh-format=openssh',
-  );
-  assert.equal(config.manifest['build-client-key'], 'op://Infrastructure/Fabro nix remote builder key/private key?ssh-format=openssh');
-  assert.deepEqual(config.linux, {
-    path: '/run/secrets/linux-builder-client-key',
-    mode: '0400',
-    owner: 'root',
-  });
-
-  const sync = sourceText('flakes/fabro/scripts/fabro-sync-from-1password.nix');
-  assert.match(sync, /ssh-format=openssh/);
-  assert.match(sync, /linux-builder-client-key/);
-  assert.match(sync, /ssh-keygen -y -f/);
-  assert.doesNotMatch(sync, /age-keygen -o/);
-  assert.doesNotMatch(sync, /ssh-keygen -t/);
-  assert.doesNotMatch(sync, /op item create/);
-});
-
 test('builder sync encrypts fixture values to the operator recipient and personal store', (t) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'linux-builder-sync-'));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
