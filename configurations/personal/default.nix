@@ -9,6 +9,11 @@
   imports = [
     ../common-darwin
     inputs.area-mcp.darwinModules.mcp-sops-bridge
+    # Replaces the removed linux-builder and mac-builder VMs as this host's
+    # Linux builder: one Virtualization.framework guest registered through
+    # Nix's `external-builders` protocol (the host already runs the pinned
+    # 2.36 engine, past the 2.32 minimum).
+    inputs.nix-linux-builder.darwinModules.default
   ];
 
   nix-config.repoPath = "/Users/${username}/repos/github.com/DWSR/nix-config";
@@ -43,6 +48,26 @@
   # pkgs.
   nix.package =
     (import inputs.nix-stock { system = pkgs.stdenv.hostPlatform.system; }).nixVersions.nix_2_36;
+
+  services.nix-linux-builder = {
+    enable = true;
+    # aarch64-linux builds natively; x86_64-linux builds through the
+    # Rosetta translator the module shares into the guest.
+    systems = [
+      "aarch64-linux"
+      "x86_64-linux"
+    ];
+    # A hung guest build fails after ten minutes instead of pinning the
+    # builder forever.
+    timeout = 600;
+    # Bytes, not MiB: the module passes this straight to
+    # `--memory-size <bytes>`, whose own default is 8 GiB.
+    memorySize = 8589934592;
+    # cpuCount stays unset so the module passes the host's CPU count.
+    # usePrebuilt keeps its default: the guest kernel and initrd come from
+    # the upstream release assets, so no aarch64-linux builder is needed to
+    # bootstrap this one.
+  };
 
   nix.gc.interval = lib.mkForce {
     Hour = 3;

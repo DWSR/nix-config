@@ -456,11 +456,12 @@ nix eval --raw --no-write-lock-file 'path:.#apps.aarch64-linux.deploy-moodist.pr
 ```
 
 An existing-image Fly deployment such as `deploy-moodist` needs no Linux build
-on the Darwin host. Realising a derivation-backed image from a Darwin-only
-runner still needs an `aarch64-linux` target, and the Mac has no builder
-configured until its replacement hardware (or the stack-top
-`nix-linux-builder` module) lands; the native builds remain the named blockers
-above.
+on the Darwin host. Realising a derivation-backed image from the Mac now goes
+through the host's `nix-linux-builder` external builder, a
+Virtualization.framework guest registered for both `aarch64-linux` and
+`x86_64-linux` (Rosetta), so the Mac no longer depends on a remote
+`aarch64-linux` machine record; the native builds remain the named blockers
+above for CI runners that carry no such builder.
 
 ### AgentMemory matrix status
 
