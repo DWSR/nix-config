@@ -46,32 +46,6 @@ let
     }
   );
 
-  # Source store paths of every flake input, walked recursively so
-  # transitive inputs that do NOT follow one of the root's inputs are
-  # included too (fenix's rust-analyzer-src, nix-snapshotter's
-  # flake-parts/globset, homebrew's brew-src, ...). The fabro guest roots
-  # this closure in its store (flakes/fabro-vm/sandbox.nix) so its sandbox
-  # containers, which bind-mount the guest `/nix/store`, resolve
-  # `nix flake metadata` / `nix flake check --no-build` inputs offline
-  # instead of re-fetching the pinned archives from GitHub. Local area
-  # inputs are traversed for their external dependencies but their
-  # checkout-derived sources are excluded; `self.outPath` identifies them.
-  # The exact test-only `nixtest` input and its child graph are skipped by
-  # name, while sibling and unrelated sources stay in the prewarm.
-  # The walk is part of the fabro-vm area's sandbox/prewarm surface; root
-  # supplies its own input graph and checkout path.
-  flakeInputSources = (import "${inputs.area-fabro-vm}/scripts/fabro-flake-inputs.nix") {
-    inputs = builtins.removeAttrs inputs [ "self" ];
-    rootOutPath = self.outPath;
-  };
-
-  # The published sandbox artifacts and the shared real-guest/area fixture
-  # subject use the area's constructors, so the archive/digest identity
-  # contract and the smoke/verify executables have one implementation.
-  sandboxArtifacts = inputs.area-fabro-vm.lib.mkSandboxArtifacts {
-    pkgs = self.nixosConfigurations.fabro-vm.pkgs;
-    config = self.nixosConfigurations.fabro-vm.config;
-  };
 in
 {
   formatter = forAllSystems (system: treefmtEval.${system}.config.build.wrapper);
@@ -168,15 +142,6 @@ in
       mcp-verify-secrets = {
         type = "app";
         program = "${mcpPackages.mcp-verify-secrets}/bin/mcp-verify-secrets";
-      };
-      # fabro store sync (secrets/fabro-vm.yaml); see
-      # flakes/fabro/scripts/fabro-sync-from-1password.nix and
-      # secrets/README.md. Root consumes the area package.
-      fabro-sync-from-1password = {
-        type = "app";
-        program = "${
-          inputs.area-fabro.packages.${system}.fabro-sync-from-1password
-        }/bin/fabro-sync-from-1password";
       };
       mac-builder-sync-from-1password = {
         type = "app";
@@ -305,21 +270,12 @@ in
         inherit pkgs;
       };
 
-      buildersIntegration = import ../checks/integration/builders.nix {
-        inherit pkgs;
-      };
-
       rootLinuxBuilderIntegration = import ../checks/integration/root-linux-builder.nix {
         inherit pkgs;
         inherit (inputs) nixtest;
       };
 
       rootMacBuilderIntegration = import ../checks/integration/root-mac-builder.nix {
-        inherit pkgs;
-        inherit (inputs) nixtest;
-      };
-
-      rootFabroDarwinIntegration = import ../checks/integration/root-fabro-darwin.nix {
         inherit pkgs;
         inherit (inputs) nixtest;
       };
@@ -335,11 +291,6 @@ in
       };
 
       rootLitellmCatalogIntegration = import ../checks/integration/root-litellm-catalog.nix {
-        inherit pkgs;
-        inherit (inputs) nixtest;
-      };
-
-      rootLitellmServiceIntegration = import ../checks/integration/root-litellm-service.nix {
         inherit pkgs;
         inherit (inputs) nixtest;
       };
@@ -389,20 +340,12 @@ in
         inherit (inputs) nixtest;
       };
 
-      limaIntegration = import ../checks/integration/lima.nix {
-        inherit pkgs;
-      };
-
       sqliteBackupVerifyIntegration = import ../checks/integration/sqlite-backup-verify.nix {
         inherit
           pkgs
           inputs
           system
           ;
-      };
-
-      fabroVmIntegration = import ../checks/integration/fabro-vm {
-        inherit pkgs;
       };
 
       opencodeTurnTimestampHosts = [
@@ -1181,20 +1124,11 @@ in
         let
           hmConfig =
             self.darwinConfigurations."Brandons-MacBook-Pro".config.home-manager.users.brandonmcnama;
-          lima = hmConfig.virtualisation.limaVM;
           builder = hmConfig.virtualisation.limaLinuxBuilder;
           macGuest = hmConfig.virtualisation.limaMacGuest;
-          agentName = "lima-${lima.name}";
-          agent =
-            if builtins.hasAttr agentName hmConfig.launchd.agents then
-              hmConfig.launchd.agents.${agentName}
-            else
-              null;
           render = pkgs.writeText "lima-vm-service-render.json" (
             builtins.toJSON {
               macGuestPackage.drvPath = builtins.unsafeDiscardStringContext macGuest.package.drvPath;
-              deployNotNull = lima._deploy != null;
-              supervisorNotNull = lima._supervisor != null;
               builder = {
                 inherit (builder)
                   enable
@@ -1206,30 +1140,6 @@ in
                   ;
                 packageName = builder.package.name;
                 packageDrvPath = builtins.unsafeDiscardStringContext builder.package.drvPath;
-              };
-              fabro = {
-                inherit (lima)
-                  enable
-                  name
-                  hostname
-                  guestSystem
-                  cpus
-                  memory
-                  disk
-                  mounts
-                  _mountTags
-                  ;
-                packageName = lima.package.name;
-                packageDrvPath = builtins.unsafeDiscardStringContext lima.package.drvPath;
-                agent =
-                  if agent == null then
-                    null
-                  else
-                    {
-                      label = agent.config.Label;
-                      programArgument = builtins.unsafeDiscardStringContext "${builtins.head agent.config.ProgramArguments}";
-                      limaHome = agent.config.EnvironmentVariables.LIMA_HOME;
-                    };
               };
             }
           );
@@ -1262,48 +1172,12 @@ in
             touch $out
           '';
 
-      # The combined Linux remote-builder assertions and the Darwin
-      # dispatch check live in the root integration helper; root supplies
-      # the live builder, personal, and guest subjects plus the typed
-      # negative fixtures under tests/linux-nix-remote-builder/.
-      linux-nix-remote-builder =
-        let
-          builderHost = self.nixosConfigurations.linux-builder;
-          personalHost = self.darwinConfigurations."Brandons-MacBook-Pro";
-          guestHost = self.nixosConfigurations.fabro-vm;
-          personalPinModule = {
-            nix-config.linuxBuilder.hostKeyPin = ../tests/linux-nix-remote-builder/fixtures/ssh_host_ed25519_key.pub;
-          };
-          extend =
-            host: module:
-            (host.extendModules {
-              modules = [ module ];
-            }).config;
-          personalConfig = (personalHost.extendModules { modules = [ personalPinModule ]; }).config;
-        in
-        buildersIntegration.mkLinuxNixRemoteBuilder {
-          builder = builderHost.config;
-          personal = personalConfig;
-          fabro = guestHost.config;
-          withBuilderFixture = extend builderHost;
-          withPersonalFixture =
-            module:
-            (personalHost.extendModules {
-              modules = [
-                personalPinModule
-                module
-              ];
-            }).config;
-          withFabroFixture = extend guestHost;
-          src = ../.;
-        };
-
       # Focused root Nixtest Linux builder contract (spec
-      # nixtest-root-contracts, task 2.1). It uses the same live builder and
-      # personal subjects and fixed host extensions as the legacy combined
-      # check, but runs the named Nixtest cases without the Node runtime
-      # suite. The documented sync-expression evaluation is the lazy companion
-      # app `nixtest-eval-root-linux-builder-readme`.
+      # nixtest-root-contracts, task 2.1). It reads the live Linux builder and
+      # personal subjects plus the fixed host extensions and runs the named
+      # Nixtest cases without the Node runtime suite. The documented
+      # sync-expression evaluation is the lazy companion app
+      # `nixtest-eval-root-linux-builder-readme`.
       nixtest-root-linux-builder =
         let
           builderHost = self.nixosConfigurations.linux-builder;
@@ -1352,29 +1226,6 @@ in
           src = ../.;
         };
 
-      # Focused root Nixtest Fabro Darwin contract (spec
-      # nixtest-root-contracts, task 2.2). The guest and builder subjects are
-      # the actual host configurations; the disabled-dispatch fixture extends
-      # the real guest.
-      nixtest-root-fabro-darwin =
-        let
-          guestHost = self.nixosConfigurations.fabro-vm;
-          builderHost = self.darwinConfigurations.mac-builder;
-        in
-        rootFabroDarwinIntegration {
-          guest = guestHost.config;
-          withGuestFixture =
-            module:
-            (guestHost.extendModules {
-              modules = [ module ];
-            }).config;
-          builder = builderHost.config;
-          tailscaleDefaultPackage = builderHost.pkgs.tailscale;
-          macBuilderDeploy = self.apps.aarch64-darwin.mac-builder-deploy.program;
-          macBuilderReadiness = self.apps.aarch64-darwin.mac-builder-readiness.program;
-          src = ../.;
-        };
-
       # Focused root Nixtest Lima contract (spec nixtest-root-contracts, task
       # 2.2). The personal subject is the actual Home Manager configuration;
       # the disabled/enabled Mac-guest fixtures use the locked home-manager
@@ -1418,32 +1269,6 @@ in
         catalogLib = nixpkgs.lib;
       };
 
-      # Focused root Nixtest LiteLLM service render contract (spec
-      # nixtest-root-contracts, task 2.7). The subject is the real
-      # Home Manager module through the locked fixture plus the actual
-      # fabro-vm guest service projection. The fixed negative evaluator
-      # fixtures run through the lazy app
-      # `nixtest-eval-root-litellm-service`.
-      nixtest-root-litellm-service = rootLitellmServiceIntegration {
-        homeManager = inputs.home-manager;
-        inherit (inputs) nixpkgs;
-        fixedPackagesOverlay = outputs.overlays.fixed-packages;
-        litellmModule = ../flakes/litellm/home-manager.nix;
-        root = {
-          inherit (self) darwinConfigurations;
-        };
-        guest = self.nixosConfigurations.fabro-vm.config;
-      };
-
-      fabro-darwin-builds =
-        let
-          guest = self.nixosConfigurations.fabro-vm.config;
-          builderHost = self.darwinConfigurations.mac-builder;
-        in
-        buildersIntegration.mkFabroDarwinBuilds {
-          inherit guest builderHost;
-        };
-
       # The iii/AgentMemory isolation cross-check lives in the root
       # integration helper; root keeps the selector and supplies the
       # overlay chain, nixpkgs input, and host-matrix check set.
@@ -1453,43 +1278,6 @@ in
           inherit (outputs) overlays;
           matrixChecks = self.checks.aarch64-darwin;
         };
-
-      # Eval assertions for the fabro NixOS guest (pure eval over
-      # nixosConfigurations.fabro-vm + trivial runCommand; no Linux
-      # builder needed — building packages.aarch64-linux.fabro-vm-image
-      # does).
-      fabro-vm-guest-eval =
-        let
-          vm = self.nixosConfigurations.fabro-vm.config;
-          # Mount tags computed by the HOST's lima-vm module from its
-          # declared mounts (see {option}`_mountTags`). The persistence
-          # family checks the guest's /var/lib/fabro entry against these.
-          limaMountTags =
-            self.darwinConfigurations."Brandons-MacBook-Pro".config.home-manager.users."brandonmcnama".virtualisation.limaVM._mountTags;
-
-          # Every assertion family lives in checks/integration/fabro-vm/
-          # and `mkGuestAssertions` composes them in the original order.
-          # This selector asserts that aggregate and writes the guest
-          # facts report; the report string below stays byte-identical.
-          guestReport =
-            assert builtins.all (assertion: assertion) (
-              fabroVmIntegration.mkGuestAssertions {
-                guest = vm;
-                guestPkgs = self.nixosConfigurations.fabro-vm.pkgs;
-                hostMountTags = limaMountTags;
-                catalog = inputs.area-litellm.lib.catalog;
-              }
-            );
-            "fabro-vm (aarch64-linux): services.lima=true; openssh=true; podman=true (dockerSocket+dockerCompat; autoPrune hourly -a --volumes → generated podman-prune oneshot+timer reaps leaked sandbox containers/images/volumes); nix store maintenance via the nix-gc and nix-optimise daily timers (GC retains 7 days of generations); litellm+fabro+opencode systemd services with fabro→{litellm,podman.socket} requires+after; sops store secrets/fabro-vm.yaml decrypted to /run/secrets via the guest age key (nine keys; fabro.onePasswordSecrets maps each to its 1Password source and drives fabro-sync-from-1password); fabro consumes sops.templates.\"fabro-env\", litellm LITELLM_MASTER_KEY via sops.templates.\"litellm-env\" (its state store is the shared cluster's litellm database: owner litellm_migrator, a separate litellm_app role with CONNECT/USAGE/table-DML/sequence-USAGE grants and no DDL, the proxy as the fixed litellm account with DynamicUser=false on litellm-db-unstable (LiteLLM 1.108.0) plus the generated Prisma 5.17.0 client, DATABASE_URL host=/run/postgresql with no password, DISABLE_SCHEMA_UPDATE=true, an hourly litellm-chatgpt-token-refresh timer materializing the ChatGPT OAuth token as /var/lib/litellm/openai.env for the Decisions deployment (litellm.service reads it as an optional EnvironmentFile), and the chain postgresql→postgresql-setup→postgres-bootstrap→litellm-db-init→postgres-grants→litellm with /var/lib/litellm/chatgpt re-owned 0700 litellm:litellm), opencode consumes sops.templates.\"opencode-env\" (GITHUB_TOKEN/GH_TOKEN + LITELLM_MASTER_KEY + OPENCODE_SERVER_PASSWORD) and the sops signing key via LoadCredential; opencode runs as a DynamicUser (StateDirectory /var/lib/opencode incl. workspace) with git/gh/nix on PATH; tailscale registered from the sops OAuth secret (tag:fabro, preauthorized, ephemeral) with svc:fabro tcp:443→127.0.0.1:32276, svc:litellm tcp:443→127.0.0.1:4000, and svc:opencode tcp:443→127.0.0.1:4096 advertised after registration; tailscale-reconcile re-runs tailscale up with the sops OAuth key on a two-minute timer whenever the ephemeral node is reaped (Self.Online=false, AuthURL set, or BackendState NeedsLogin/NeedsMachineAuth/Stopped); fabro state lives on the host via the VZ virtiofs share /var/lib/fabro←~/.local/state/fabro (stock kernel provides VIRTIO_FS=m, no kernel override); service runs as the Lima cidata user with ReadWritePaths+RequiresMountsFor; sudo.wheelNeedsPassword=false; mutableUsers=true; fabro-lima-user-manager enables linger and starts the cidata user manager for switch-to-configuration; nix experimental-features=[nix-command flakes]; systemPackages has fabro+litellm; overlays=[fabro unstable-packages custom-packages]; sandbox: fabro.sandboxImage enabled (pinned nix-snapshotter OCI archive + manifest-digest derivation); fabro-sandbox-image-load oneshot embeds the archive+digest store paths (fabro.service after+wants it); fabro-sandbox-image-keep restarting service runs a keeper container from the loaded image (pins it against the hourly prune -af --volumes); fabro-sandbox-env oneshot after+requires fabro.service+loader and consumes sops.templates.\"fabro-env\"; containers.conf mounts /nix/store read-only, the Nix daemon socket, and a /tmp tmpfs for every container; run.environment.id=default; iii engine: ${vm.fabro.iii.package.pname} ${vm.fabro.iii.package.version} installed as iii.service (DynamicUser, read-only rendered config with the single iii-worker-manager entry on loopback 127.0.0.1:49134 and no project worker), supervised by ${vm.fabro.iii.supervisorPackage.pname} (Type=notify/NotifyAccess=main, WatchdogSec ${toString vm.fabro.iii.watchdogSec}s, readiness gate ${toString vm.fabro.iii.readinessTimeoutSec}s on the engine-owned loopback listener, stop timeout ${toString vm.fabro.iii.stopTimeoutSec}s with SIGTERM→SIGKILL escalation); iii software-factory: ${vm.fabro.iiiSoftwareFactory.llmRouterPackage.pname} ${vm.fabro.iiiSoftwareFactory.llmRouterPackage.version} + ${vm.fabro.iiiSoftwareFactory.providerOpenaiPackage.pname} ${vm.fabro.iiiSoftwareFactory.providerOpenaiPackage.version} + ${vm.fabro.iiiSoftwareFactory.statePackage.pname} ${vm.fabro.iiiSoftwareFactory.statePackage.version} + ${vm.fabro.iiiSoftwareFactory.sessionManagerPackage.pname} ${vm.fabro.iiiSoftwareFactory.sessionManagerPackage.version} + ${vm.fabro.iiiSoftwareFactory.queuePackage.pname} ${vm.fabro.iiiSoftwareFactory.queuePackage.version} + ${vm.fabro.iiiSoftwareFactory.contextManagerPackage.pname} ${vm.fabro.iiiSoftwareFactory.contextManagerPackage.version} + ${vm.fabro.iiiSoftwareFactory.harnessPackage.pname} ${vm.fabro.iiiSoftwareFactory.harnessPackage.version} + ${vm.fabro.iiiSoftwareFactory.worktreePackage.pname} ${vm.fabro.iiiSoftwareFactory.worktreePackage.version} + ${vm.fabro.iiiSoftwareFactory.workflowPackage.pname} ${vm.fabro.iiiSoftwareFactory.workflowPackage.version} + ${vm.fabro.iiiSoftwareFactory.cronPackage.pname} ${vm.fabro.iiiSoftwareFactory.cronPackage.version} + ${vm.fabro.iiiSoftwareFactory.githubPackage.pname} ${vm.fabro.iiiSoftwareFactory.githubPackage.version} (gh ${vm.fabro.iiiSoftwareFactory.ghPackage.version}) + ${vm.fabro.iiiSoftwareFactory.idePackage.pname} ${vm.fabro.iiiSoftwareFactory.idePackage.version} + ${vm.fabro.iiiSoftwareFactory.judgePackage.pname} ${vm.fabro.iiiSoftwareFactory.judgePackage.version} + ${vm.fabro.iiiSoftwareFactory.judgeOpenaiPackage.pname} ${vm.fabro.iiiSoftwareFactory.judgeOpenaiPackage.version} + ${vm.fabro.iiiSoftwareFactory.adePackage.pname} ${vm.fabro.iiiSoftwareFactory.adePackage.version} installed as iii-software-factory.service (DynamicUser, state in /var/lib/iii-software-factory incl. the file-backed state worker store, generated software-factory Compose project on ws://127.0.0.1:49134 with the llm-router entry pointed at LiteLLM's http://127.0.0.1:4000/v1/chat/completions, the session-manager entry persisting the conversation transcript under the state directory, the queue entry persisting its builtin file store under the state directory, the harness entry persisting its project file under the state directory, the worktree entry keeping its worktree root under the state directory, the workflow entry driving DAG runs over harness turns through the queue and state workers, the github entry pinning gh and reading its GH_TOKEN credential from sops, the ide entry keeping upstream's shell configuration id and persisting turn history under the state directory, the judge entry defaulting to the judge-openai provider compiled against LiteLLM's http://127.0.0.1:4000/v1/decisions and its gateway-only gpt-6-luna-decisions model, the ade entry serving the console on loopback 127.0.0.1:3113 with its workspace under the state directory, and the master key via sops OPENAI_API_KEY); tailscale-serve advertises svc:iii tcp:443→127.0.0.1:49134 and svc:iii-console tcp:443→127.0.0.1:3113 after the unchanged svc:fabro, svc:litellm, and svc:opencode handlers";
-
-        in
-        pkgs.runCommand "fabro-vm-guest-eval"
-          {
-            inherit guestReport;
-          }
-          ''
-            printf '%s\n' "$guestReport" > "$out"
-          '';
 
       # Pinned-input check for the sandbox image (nix-built-container-for-
       # default-fabro-environmen spec, task 7.1; design "Repository Checks
@@ -1504,82 +1292,6 @@ in
         inherit pkgs;
         lockFile = ../flake.lock;
       };
-
-      # Real-guest sandbox check (nix-built-container-for-default-fabro-
-      # environmen spec, task 7.3; design "Repository Checks → Implementation
-      # Notes" and "Testing Strategy"; requirements 6.1, 6.2). The area now
-      # owns the rules/loader/pin assertion suite; this check builds the
-      # subject report from the actual `fabro-vm` guest and runs those same
-      # assertions against it. The report is evaluated outside the build
-      # sandbox (no nested `builtins.getFlake`), so a regression fails the
-      # check with a named assertion instead of a daemon error.
-      fabro-sandbox-tests =
-        let
-          vm = self.nixosConfigurations.fabro-vm;
-          area = inputs.area-fabro-vm;
-          pinsFor = lockFile: import "${area}/lib/sandbox-pins.nix" { inherit lockFile; };
-          fixtureLock = name: "${area}/tests/sandbox/fixtures/${name}";
-          subject = area.lib.mkSandboxSubject {
-            inherit (vm) pkgs config;
-            pins = {
-              real = pinsFor ../flake.lock;
-              renamed = pinsFor (fixtureLock "flake.lock.renamed");
-              follows = pinsFor (fixtureLock "flake.lock.follows");
-              unpinned = pinsFor (fixtureLock "flake.lock.unpinned");
-              missing = pinsFor (fixtureLock "flake.lock.missing");
-              dangling = pinsFor (fixtureLock "flake.lock.dangling");
-            };
-            prewarm = {
-              sources = flakeInputSources;
-              rootOutPath = self.outPath;
-              nixtestOutPath = builtins.unsafeDiscardStringContext (
-                toString inputs.nixtest.outPath
-              );
-              nixpkgsOutPath = builtins.unsafeDiscardStringContext (
-                toString inputs.nixpkgs.outPath
-              );
-              count = builtins.length flakeInputSources;
-              unique =
-                builtins.length flakeInputSources
-                == builtins.length (pkgs.lib.unique flakeInputSources);
-              containsRoot = builtins.elem self.outPath flakeInputSources;
-            };
-            packages = {
-              image = builtins.unsafeDiscardStringContext (
-                toString self.packages.aarch64-linux.fabro-sandbox-image
-              );
-              imageSystem = self.packages.aarch64-linux.fabro-sandbox-image.system;
-              digest = builtins.unsafeDiscardStringContext (
-                toString self.packages.aarch64-linux.fabro-sandbox-image-digest
-              );
-              digestSystem = self.packages.aarch64-linux.fabro-sandbox-image-digest.system;
-              smoke = builtins.unsafeDiscardStringContext (
-                toString self.packages.aarch64-linux.fabro-sandbox-smoke
-              );
-              smokeSystem = self.packages.aarch64-linux.fabro-sandbox-smoke.system;
-              verify = builtins.unsafeDiscardStringContext (
-                toString self.packages.aarch64-linux.fabro-sandbox-verify
-              );
-              verifySystem = self.packages.aarch64-linux.fabro-sandbox-verify.system;
-              verifyDrvPath = builtins.unsafeDiscardStringContext self.packages.aarch64-linux.fabro-sandbox-verify.drvPath;
-            };
-          };
-          report = pkgs.writeText "fabro-sandbox-subject.json" (builtins.toJSON subject);
-          verify = area.lib.mkSandboxVerifyFixture { inherit pkgs; };
-        in
-        pkgs.runCommand "fabro-sandbox-tests"
-          {
-            nativeBuildInputs = [ pkgs.nodejs ];
-            SANDBOX_REPORT = report;
-            SANDBOX_AREA_ROOT = "${area}";
-            SANDBOX_VERIFY_BIN = "${verify}/bin/fabro-sandbox-verify";
-          }
-          ''
-            cp -R ${area}/tests/sandbox tests
-            chmod -R u+w tests
-            node --test tests/rules.test.js tests/loader.test.js tests/pin.test.js
-            touch $out
-          '';
 
       litellm-service =
         pkgs.runCommand "litellm-service"
@@ -1596,51 +1308,6 @@ in
             chmod -R u+w source
             cd source
             node --test tests/litellm-service/
-            touch $out
-          '';
-
-      litellm-routing =
-        let
-          vm = self.nixosConfigurations.fabro-vm.config;
-          inherit (vm.services.litellm) settings;
-          catalogModule = import ../flakes/litellm/catalog.nix { inherit (nixpkgs) lib; };
-          catalogValue = catalogModule.catalog;
-          sopsPlaceholder = vm.sops.placeholder."opencode-api-key";
-          gateway = builtins.toJSON {
-            inherit settings sopsPlaceholder;
-            catalog = catalogValue;
-            execStart = vm.systemd.services.litellm.serviceConfig.ExecStart;
-            pythonpath = vm.services.litellm.environment.PYTHONPATH;
-            dontWrite = vm.services.litellm.environment.PYTHONDONTWRITEBYTECODE;
-            dynamicUser = vm.systemd.services.litellm.serviceConfig.DynamicUser or null;
-            privateUsers = vm.systemd.services.litellm.serviceConfig.PrivateUsers or null;
-            user = vm.systemd.services.litellm.serviceConfig.User or null;
-            group = vm.systemd.services.litellm.serviceConfig.Group or null;
-            databaseUrl = vm.services.litellm.environment.DATABASE_URL or null;
-            disableSchemaUpdate = vm.services.litellm.environment.DISABLE_SCHEMA_UPDATE or null;
-            queryEngine = vm.services.litellm.environment.PRISMA_QUERY_ENGINE_BINARY or null;
-            requires = vm.systemd.services.litellm.requires;
-            healthGate = vm.systemd.services.litellm.serviceConfig.ExecStartPost;
-          };
-          yaml = (pkgs.formats.yaml { }).generate "config.yaml" settings;
-        in
-        pkgs.runCommand "litellm-routing"
-          {
-            nativeBuildInputs = [
-              pkgs.nix
-              pkgs.nodejs
-            ];
-            LITELLM_ROUTING_GATEWAY = gateway;
-            LITELLM_ROUTING_NIXPKGS = "${nixpkgs.outPath}";
-            LITELLM_ROUTING_YAML = "${yaml}";
-          }
-          ''
-            export HOME=$(mktemp -d)
-            export NIX_CONFIG="experimental-features = nix-command flakes"
-            cp -R ${../.} source
-            chmod -R u+w source
-            cd source
-            node --test tests/litellm-routing/
             touch $out
           '';
 
@@ -2512,15 +2179,6 @@ in
             touch $out
           '';
 
-      # The personal host's rendered Lima YAML is the actual subject; the
-      # root integration helper keeps the limactl proof and its non-root
-      # runtime requirements. The config comes from an aarch64-darwin host
-      # configuration, so the selector stays Darwin-gated.
-      lima-vm-config-validate = limaIntegration.mkLimaVmConfigValidate {
-        limaConfigYaml =
-          self.darwinConfigurations."Brandons-MacBook-Pro".config.home-manager.users.brandonmcnama.virtualisation.limaVM._configYaml;
-      };
-
       # kiro-spec package and corpus proofs (spec
       # rust-based-cli-for-interacting-with-kiro-specs, task 9.4;
       # requirements 11.5, 11.6, 11.8; design "Testing Strategy →
@@ -2648,19 +2306,15 @@ in
             printf 'kiro-spec-corpus: %s specs deterministic and unmodified\n' "$specs" > "$out"
           '';
 
-      # Host and sandbox-image wiring proof (spec
+      # Host wiring proof (spec
       # rust-based-cli-for-interacting-with-kiro-specs, task 9.5;
-      # requirements 1.1, 1.2, 1.3; design "Testing Strategy → Packaging
-      # and Nix Checks"). Every host that imports the common Home Manager
-      # tree must carry a `kiro-spec` package whose pname and version match
-      # the overlay crate, and the fabro-vm sandbox image `contents` must
-      # carry the same linux package, down to the derivation the
-      # `packages.aarch64-linux.kiro-spec` output exposes. Hosts without a
-      # Home Manager import (mac-builder, the build machine) are named
-      # exclusions in the report, never silent passes. Each assertion runs
-      # at eval time with the host/user or image name in the message, so
-      # `nix eval .#checks.aarch64-darwin.kiro-spec-wiring.drvPath` fails
-      # too.
+      # requirements 1.1, 1.3; design "Testing Strategy → Packaging and Nix
+      # Checks"). Every host that imports the common Home Manager tree must
+      # carry a `kiro-spec` package whose pname and version match the overlay
+      # crate. Hosts without a Home Manager import (mac-builder, the build
+      # machine) are named exclusions in the report, never silent passes. Each
+      # assertion runs at eval time with the host/user name in the message, so
+      # `nix eval .#checks.aarch64-darwin.kiro-spec-wiring.drvPath` fails too.
       kiro-spec-wiring =
         let
           expectedPname = pkgs.kiro-spec.pname;
@@ -2692,29 +2346,15 @@ in
             pkgs.lib.concatMapStringsSep "," checkUser userNames;
 
           hostReport = pkgs.lib.concatMapStringsSep "\n" checkHost hmHosts;
-
-          guestContents = self.nixosConfigurations.fabro-vm.config.fabro.sandboxImage.contents;
-          linuxPackage = self.packages.aarch64-linux.kiro-spec;
-          imageMatches = builtins.filter (
-            p: (p.pname or "") == expectedPname && (p.version or "") == expectedVersion
-          ) guestContents;
-
-          imageReport =
-            assert pkgs.lib.assertMsg (imageMatches != [ ])
-              "kiro-spec-wiring: fabro-vm sandbox image contents do not contain ${expectedPname}-${expectedVersion}; the sandbox-image contents entry is missing (Req 1.2).";
-            assert pkgs.lib.assertMsg (builtins.any (p: p.drvPath == linuxPackage.drvPath) imageMatches)
-              "kiro-spec-wiring: fabro-vm sandbox image contents contain ${expectedPname}-${expectedVersion} but not the packaged linux derivation (expected drvPath ${linuxPackage.drvPath}) (Req 1.2).";
-            "fabro-vm image contents=${expectedPname}-${expectedVersion}; drvPath=${builtins.unsafeDiscardStringContext linuxPackage.drvPath}";
         in
         pkgs.runCommand "kiro-spec-wiring"
           {
-            inherit hostReport imageReport;
+            inherit hostReport;
             excludedHosts = pkgs.lib.concatStringsSep " " excludedHosts;
           }
           ''
             printf 'kiro-spec-wiring: hosts=%s\n' "$hostReport" > "$out"
             printf 'kiro-spec-wiring: excluded hosts without a Home Manager import=%s\n' "$excludedHosts" >> "$out"
-            printf 'kiro-spec-wiring: %s\n' "$imageReport" >> "$out"
           '';
         /*nixfmt:enable*/
         };
@@ -2905,57 +2545,6 @@ in
             touch $out
           '';
 
-      # Scratch-cluster contract check (spec
-      # postgres-cluster-on-the-fabro-host-for-litellm-a, task 5.3;
-      # Requirements 2.8, 3.3-3.4, 3.6, 4.6, 4.7, 8.10-8.15). It starts the
-      # guest's own `services.postgresql.finalPackage` (the pinned 18.7
-      # server with pg_textsearch, pgvector, and pg_uuidv7) on a temporary
-      # Unix socket directory and a non-default port, asserts socket-only
-      # reachability plus the extension contract, and applies the guest's
-      # generated `fabro.postgres` bootstrap and grant SQL twice against
-      # the declared fixture identities. Both the server and the SQL come
-      # from `nixosConfigurations.fabro-vm`, so an extension or declaration
-      # that leaves the guest fails here. The check builds on a Linux
-      # builder and stays absent elsewhere, where initdb cannot run.
-      postgres-scratch =
-        let
-          guest = self.nixosConfigurations.fabro-vm.config;
-        in
-        import ../flakes/fabro-vm/tests/postgres-scratch/default.nix {
-          inherit pkgs;
-          postgresql = guest.services.postgresql.finalPackage;
-          bootstrapSql = guest.fabro.postgres.bootstrapSqlFile;
-          objectGrantsSql = guest.fabro.postgres.objectGrantsSqlFile;
-          databaseNames = pkgs.lib.attrNames guest.fabro.postgres.databases;
-          roleNames = pkgs.lib.attrNames guest.fabro.postgres.roles;
-        };
-
-      # Schema-initialization contract check (spec
-      # postgres-cluster-on-the-fabro-host-for-litellm-a, task 5.4;
-      # Requirements 5.6-5.10, 7.4, 7.5, 7.8, 7.12, 8.15). It starts the
-      # same scratch cluster as `postgres-scratch`, creates the guest's
-      # declared `litellm` database and both roles, applies the guest's
-      # generated `fabro.postgres` bootstrap and grant SQL, and runs the
-      # installed `litellm-db-init` script twice. The script and the schema
-      # both come from `nixosConfigurations.fabro-vm`, so a script, schema,
-      # view, or grant change that leaves the guest fails here. The check
-      # builds on a Linux builder and stays absent elsewhere, where initdb
-      # cannot run.
-      litellm-db-init =
-        let
-          guest = self.nixosConfigurations.fabro-vm.config;
-          declaration = guest.fabro.postgres;
-        in
-        import ../flakes/fabro-vm/tests/litellm-db-init/default.nix {
-          inherit pkgs;
-          postgresql = guest.services.postgresql.finalPackage;
-          litellmDbInit = guest.systemd.services.litellm-db-init.serviceConfig.ExecStart;
-          litellmSchema = guest.services.litellm.package.passthru.schemaPath;
-          bootstrapSql = declaration.bootstrapSqlFile;
-          objectGrantsSql = declaration.objectGrantsSqlFile;
-          databaseNames = pkgs.lib.attrNames declaration.databases;
-          roleNames = pkgs.lib.attrNames declaration.roles;
-        };
         /*nixfmt:enable*/
         };
         # Native Fly app coverage on the deploy host. The generator and the
@@ -2996,93 +2585,10 @@ in
 
   overlays = import ../overlays { inherit inputs; };
 
-  # Host configurations. `Brandons-MacBook-Pro` runs nix-darwin; the
-  # fabro host is the NixOS guest of its Lima VM (branch: other top-level
-  # configurations would go here for e.g. a physical fabro box).
-  #
-  # fabro-vm uses the flake's nixpkgs, the stationary `nixpkgs-image`
-  # kernel pin, and nixos-lima's guest module.
-  # aarch64-linux only: the VZ driver requires a native-architecture
-  # guest and the Lima hosts here run Apple Silicon. Evaluable anywhere;
-  # building packages.aarch64-linux.fabro-vm-image needs a Linux
-  # builder. The fabro overlay applies so the guest gets the same
-  # release-binary package the mac had.
-  nixosConfigurations.fabro-vm = inputs.nixpkgs.lib.nixosSystem {
-    system = "aarch64-linux";
-    modules = [
-      inputs.nixos-lima.nixosModules.lima
-      # Encrypted store wiring: configurations/fabro-vm declares
-      # `sops.secrets` from secrets/fabro-vm.yaml (guest owns the
-      # `&host_fabro` recipient; private key at
-      # /var/lib/sops-nix/key.txt in the guest).
-      inputs.sops-nix.nixosModules.default
-      # Reusable OpenCode web-console service; root binds identity,
-      # credentials, catalog, and assets in configurations/fabro-vm/opencode.nix.
-      inputs.area-opencode.nixosModules.opencode-web
-      {
-        # The guest needs the repo's custom packages (opencode-pinned,
-        # cc-sdd-skills, gh-stack's vendored deps) and the
-        # nixpkgs-unstable re-exports on top of the fabro overlay; all
-        # three are lazy, so nothing new is fetched unless referenced.
-        # Mirrors the darwin host's overlay set. The nix-snapshotter
-        # overlay supplies the guest's `pkgs.nix-snapshotter` (the
-        # sandbox image builder), replacing nixpkgs' package whose
-        # `buildImage` passthru is not wired up (see the input comment).
-        nixpkgs.overlays = [
-          outputs.overlays.fabro
-          outputs.overlays.unstable-packages
-          outputs.overlays.custom-packages
-          inputs.nix-snapshotter.overlays.default
-        ];
-      }
-      ../configurations/fabro-vm
-    ];
-    specialArgs = {
-      inherit (inputs) rsync34;
-      # Builders area exports for the guest dispatch renderer/smoke tools.
-      areaBuilders = inputs.area-builders;
-      # Fabro area exports for the guest's Tailscale reconciler package
-      # and the shared Fabro workflow skill copied into OpenCode.
-      areaFabro = inputs.area-fabro;
-      # Fabro VM area modules (Fabro service, Postgres, API bridge, and
-      # iii engine/console/software-factory). Root keeps the deployed
-      # identity, sops, firewall, and host bindings.
-      areaFabroVm = inputs.area-fabro-vm;
-      # OpenCode area assets and reusable guest module.
-      areaOpencode = inputs.area-opencode;
-      # LiteLLM area modules (gateway and database workload) plus the
-      # catalog projections the guest Fabro and OpenCode modules consume.
-      areaLitellm = inputs.area-litellm;
-      litellmFabroCatalog = inputs.area-litellm.lib.catalog.fabro;
-      litellmOpenCodeCatalog = inputs.area-litellm.lib.catalog.openCode;
-      # SDD area exports for the guest OpenCode config: the per-project
-      # cc-sdd bootstrap helper and the shared Kiro prompt assets.
-      areaSdd = inputs.area-sdd;
-      # Every locked flake input source, threaded through so the guest
-      # can root the repository's input closure in its store for the
-      # sandbox prewarm (flakes/fabro-vm/sandbox.nix).
-      inherit flakeInputSources;
-      # The pinned nix-snapshotter flake, threaded through so the guest
-      # modules can reference its `buildImage`/archive derivations
-      # without re-deriving them from nixpkgs (configurations/fabro-vm
-      # imports its overlay above).
-      nixSnapshotter = inputs.nix-snapshotter;
-      # Stationary kernel: imported (overlays-free) from the nixpkgs rev
-      # the booted release image was built from, so the eval's kernel drv
-      # hash equals the one baked into the image. See the boot comment in
-      # flakes/fabro-vm/boot.nix.
-      imageNixpkgs = import inputs.nixpkgs-image { system = "aarch64-linux"; };
-      # Lima virtiofs mount tags, computed by the HOST's lima-vm module
-      # from its declared mounts (see {option}`_mountTags`). The guest's
-      # fileSystems entry for /var/lib/fabro needs the same tag Lima
-      # assigns at share time, or the declared mount stops matching the
-      # share when lima-init re-derives its fstab block. Host config
-      # reference is lazy; the darwin eval does not depend on this guest.
-      limaVirtiofsTags =
-        self.darwinConfigurations."Brandons-MacBook-Pro".config.home-manager.users."brandonmcnama".virtualisation.limaVM._mountTags;
-    };
-  };
-
+  # Host configurations. `Brandons-MacBook-Pro` runs nix-darwin. The fabro
+  # software-factory host and the two remote builders are the next physical
+  # machines: their reusable modules live in configurations/ and flakes/,
+  # and their flake outputs appear here once the hardware does.
   nixosConfigurations.linux-builder = inputs.nixpkgs.lib.nixosSystem {
     system = "aarch64-linux";
     modules = [
@@ -3097,51 +2603,6 @@ in
     ];
     specialArgs = { inherit inputs; };
   };
-
-  # qcow-efi boot image for the fabro Lima VM guest (`system.build.qcow-efi`
-  # on nixosConfigurations.fabro-vm), the same format nixos-lima builds its
-  # release images with. The personal host boots the pinned upstream
-  # RELEASE image by default (flakes/builders/modules/lima-vm.nix `image`
-  # default); switch that module's `image.location` to this output's
-  # `nixos.qcow2` store path (digest null) once the image can be built.
-  packages.aarch64-linux.fabro-vm-image =
-    self.nixosConfigurations.fabro-vm.config.system.build.qcow-efi;
-
-  # Sandbox image artifacts for the fabro-vm guest (spec
-  # nix-built-container-for-default-fabro-environmen, task 7.4;
-  # requirements 2.6, 6.3). Bound to the guest's own derivations so the
-  # flake exposes exactly what the guest loads and runs:
-  #   - fabro-sandbox-image: the pinned nix-snapshotter OCI archive
-  #     (fabro.sandboxImage.archive); aarch64-linux, built on the guest.
-  #   - fabro-sandbox-image-digest: the manifest-digest text file
-  #     (fabro.sandboxImage.digest) that identifies the archive contents.
-  #   - fabro-sandbox-smoke: the runtime smoke check, resolved through the
-  #     area's shared script constructor (same guest pkgs + image name) the
-  #     guest installs into environment.systemPackages, so both bind to one
-  #     derivation.
-  # `sandboxArtifacts` above calls the area's `mkSandboxArtifacts`, so the
-  # root selectors and the area fixtures share one implementation.
-  packages.aarch64-linux.fabro-sandbox-image = sandboxArtifacts.image;
-
-  packages.aarch64-linux.fabro-sandbox-image-digest = sandboxArtifacts.digest;
-
-  packages.aarch64-linux.fabro-sandbox-smoke = sandboxArtifacts.smoke;
-
-  # Operator-facing end-to-end verification harness (spec
-  # nix-built-container-for-default-fabro-environmen, task 7.5; Requirements
-  # 2.1, 3.1, 4.2, 6.3, 6.4). Bound to the guest's own archive, digest, and
-  # smoke derivations, so `nix run .#fabro-sandbox-verify -- all` on the
-  # guest rebuilds the exact image the loader loaded, confirms the persisted
-  # `default` environment references its digest, and runs the smoke check.
-  packages.aarch64-linux.fabro-sandbox-verify = sandboxArtifacts.verify;
-
-  # kiro-spec Linux build (spec rust-based-cli-for-interacting-with-kiro-
-  # specs, task 9.4; requirements 11.6; design "Testing Strategy →
-  # Packaging and Nix Checks"). Bound to the guest's overlay package so
-  # `nix build .#packages.aarch64-linux.kiro-spec` builds the Linux binary
-  # (and runs its `doCheck` cargo tests) without a `checks` entry; the
-  # design gates the flake checks to the darwin systems.
-  packages.aarch64-linux.kiro-spec = self.nixosConfigurations.fabro-vm.pkgs.kiro-spec;
 
   # Per-app Fly deployment runtime (spec nix-module-for-fly-io-app).
   # `lib.mkFlyApps` wraps this package as one `deploy-<app>` flake app per

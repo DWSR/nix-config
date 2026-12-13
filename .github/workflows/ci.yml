@@ -359,8 +359,10 @@ jobs:
           # shellcheck disable=SC2086
           nix build --no-link --keep-going $attrs
 
-  # Limactl refuses to run as root, and the flake-check job reconfigures the
-  # daemon to run builds as root, so Lima validation runs in its own job.
+  # The flake-check job reconfigures the daemon to run builds as root, so the
+  # Lima render validation runs in its own non-root job. The live
+  # `lima-vm-config-validate` subject went with the VM instances; the retained
+  # Lima render checks stay in this lane.
   lima-config:
     name: Validate Lima config
     needs: [dispatch, scope-matrix]
@@ -380,7 +382,7 @@ jobs:
             extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
 
       - name: Validate Lima config
-        run: nix build --no-link '.#checks.aarch64-darwin.lima-vm-config-validate'
+        run: nix build --no-link '.#checks.aarch64-darwin.nixtest-root-lima'
 
   # The area manifest supplies the supported systems; this reviewed inventory
   # is the selector-to-lane mapping for migrated scopes. Add a check here in

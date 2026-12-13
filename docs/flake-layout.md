@@ -433,19 +433,16 @@ edit therefore runs no desktop Darwin row.
 ### Representative host and root consumers
 
 The baseline inventory records the personal host
-(`darwinConfigurations.Brandons-MacBook-Pro`), the Fabro guest
-(`nixosConfigurations.fabro-vm`), both builders
+(`darwinConfigurations.Brandons-MacBook-Pro`), both builders
 (`darwinConfigurations.mac-builder` and `nixosConfigurations.linux-builder`),
 and the Fly root selectors (`fly-app-generator`, `fly-app-image`,
-`fly-app-module`, `fly-app-deploy`, `deploy-moodist`), plus the guest-derived
-`fabro-vm-image` and `fabro-sandbox-*` package selectors. The Fly deploy host
+`fly-app-module`, `fly-app-deploy`, `deploy-moodist`). The Fly deploy host
 and image target are distinct: `packages.aarch64-darwin.fly-app-deploy` and
 `checks.aarch64-darwin.fly-app-generator` run natively, while derivation-backed
 images remain `aarch64-linux` artifacts. Resolve them with:
 
 ```sh
 nix eval --raw --no-write-lock-file 'path:.#darwinConfigurations.Brandons-MacBook-Pro.config.system.build.toplevel.drvPath'
-nix eval --raw --no-write-lock-file 'path:.#nixosConfigurations.fabro-vm.config.system.build.toplevel.drvPath'
 nix eval --raw --no-write-lock-file 'path:.#darwinConfigurations.mac-builder.config.system.build.toplevel.drvPath'
 nix eval --raw --no-write-lock-file 'path:.#nixosConfigurations.linux-builder.config.system.build.toplevel.drvPath'
 nix eval --raw --no-write-lock-file 'path:.#checks.aarch64-darwin.fly-app-generator.drvPath'
@@ -454,14 +451,12 @@ nix eval --raw --no-write-lock-file 'path:.#apps.aarch64-darwin.deploy-moodist.p
 nix eval --raw --no-write-lock-file 'path:.#checks.aarch64-linux.fly-app-generator.drvPath'
 nix eval --raw --no-write-lock-file 'path:.#checks.aarch64-linux.fly-app-deploy.drvPath'
 nix eval --raw --no-write-lock-file 'path:.#apps.aarch64-linux.deploy-moodist.program'
-nix eval --raw --no-write-lock-file 'path:.#packages.aarch64-linux.fabro-vm-image.drvPath'
 ```
 
 An existing-image Fly deployment such as `deploy-moodist` needs no Linux build
 on the Darwin host. Realising a derivation-backed image from a Darwin-only
 runner still needs the configured ARM Linux builder (or another
-`aarch64-linux` target); the guest artifacts keep the same Linux build
-requirement and the native builds remain the named blockers above.
+`aarch64-linux` target); the native builds remain the named blockers above.
 
 ### AgentMemory matrix status
 

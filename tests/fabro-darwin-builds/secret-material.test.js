@@ -15,21 +15,6 @@ const poison = {
   authorized: 'AUTHORIZED-PUBLIC-KEY-FILE-CONTENTS-POISON-DO-NOT-LEAK',
 };
 
-function evaluateGuest() {
-  return nixEvalJson(`
-    let
-      flake = builtins.getFlake (toString ${JSON.stringify(repoRoot)});
-      cfg = flake.nixosConfigurations.fabro-vm.config;
-      dispatch = cfg.systemd.services.fabro-darwin-builders;
-    in {
-      machinesFile = cfg.fabro.darwinBuilder.machinesFile;
-      builders = cfg.nix.settings.builders;
-      etcMachines = cfg.environment.etc."nix/machines" or null;
-      unitText = dispatch.serviceConfig.ExecStart;
-    }
-  `);
-}
-
 function evaluateBuilder() {
   return nixEvalJson(`
     let
@@ -125,25 +110,12 @@ function fingerprint(publicKey, directory) {
   return childProcess.execFileSync('ssh-keygen', ['-lf', keyFile], { encoding: 'utf8' }).trim().split(/\s+/)[1];
 }
 
-test('machines file is runtime-only and referenced through Nix builders @ path', () => {
-  const config = evaluateGuest();
-  assert.equal(config.machinesFile, '/run/fabro-darwin-builders/machines');
-  assert.ok(!config.machinesFile.startsWith('/nix/store/'));
-  assert.ok(!config.machinesFile.startsWith('/etc/'));
-  assert.equal(config.builders, `@${config.machinesFile}`);
-  assert.equal(config.etcMachines, null);
-  assert.match(config.unitText, /--client-key \/run\/secrets\/build-client-key/);
-  assert.doesNotMatch(config.unitText, /PRIVATE CLIENT KEY/);
-});
-
-test('synthetic poisoned secret values never enter evaluated guest configuration or builder activation', () => {
-  const config = evaluateGuest();
+test('synthetic poisoned secret values never enter the builder machines line or activation', () => {
   const builder = evaluateBuilder();
   const renderer = buildRenderer();
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'fabro-poison-files-'));
   try {
     const { line, clientPath, linuxClientRuntimePath } = renderMachines(renderer, directory, poison.client, poison.host);
-    const evaluated = JSON.stringify(config);
     assert.match(line, new RegExp(` ${clientPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} 4 2 - - `));
     assert.match(line, new RegExp(` ${linuxClientRuntimePath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} 4 1 - - `));
     assert.ok(!line.includes(poison.client));
@@ -151,7 +123,6 @@ test('synthetic poisoned secret values never enter evaluated guest configuration
     assert.ok(!line.includes('/nix/store'));
     assert.ok(!line.includes('/etc/'));
     for (const value of Object.values(poison)) {
-      assert.ok(!evaluated.includes(value), `poison file contents leaked into guest config: ${value}`);
       assert.ok(!line.includes(value), `poison file contents leaked into machines line: ${value}`);
       assert.ok(!builder.activation.includes(value), `poison file contents leaked into builder activation: ${value}`);
     }
@@ -160,7 +131,6 @@ test('synthetic poisoned secret values never enter evaluated guest configuration
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
-
 test('builder activation aborts when authorized build keys are missing or empty', () => {
   const config = evaluateBuilder();
   assert.equal(config.secretPath, '/run/secrets/builder-authorized-keys');

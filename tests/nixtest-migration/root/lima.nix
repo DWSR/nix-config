@@ -57,13 +57,9 @@ let
         null;
   };
 
-  personalUser = "brandonmcnama";
-  personalHome = "/Users/${personalUser}";
   personalMacGuest = personal.virtualisation.limaMacGuest;
-  personalLima = personal.virtualisation.limaVM;
   personalBuilder = personal.virtualisation.limaLinuxBuilder;
   personalMacGuestYaml = builtins.readFile personalMacGuest._configYaml;
-  personalLimaYaml = builtins.readFile personalLima._configYaml;
 
   packageDrv = package: builtins.unsafeDiscardStringContext package.drvPath;
 in
@@ -172,7 +168,7 @@ in
       };
     }
     {
-      name = "personal host enables the guest and keeps the fabro instance";
+      name = "personal host enables the Mac guest";
       type = "assertions";
       assertions = {
         "the personal Mac guest is enabled under the baseline name" =
@@ -193,26 +189,13 @@ in
           && search "[[:space:]]*proto: ?['\"]?any['\"]?" personalMacGuestYaml
           && search "[[:space:]]*ignore: ?true" personalMacGuestYaml
           && !(search "containerd:" personalMacGuestYaml);
-        "the personal Fabro Lima instance stays enabled" =
-          personalLima.enable
-          && personalLima.hostname == "fabro"
-          && personalLima.guestSystem == "fabro-vm"
-          && personal.launchd.agents ? lima-fabro;
-        "the personal Fabro Lima YAML keeps hostname, podman, and mount wiring" =
-          search "echo ?['\"]?fabro['\"]? ?>>?/proc/sys/kernel/hostname" personalLimaYaml
-          && hasInfix "usermod -aG podman" personalLimaYaml
-          && search "location: ?['\"]?~/\\.local/state/fabro['\"]?" personalLimaYaml
-          && search "[[:space:]]*guestIPMustBeZero: ?false" personalLimaYaml
-          && search "[[:space:]]*proto: ?['\"]?any['\"]?" personalLimaYaml
-          && search "[[:space:]]*ignore: ?true" personalLimaYaml;
       };
     }
     {
-      name = "personal host enables builder resources without changing its Fabro Lima instance";
+      name = "personal host enables builder resources";
       type = "unit";
       expected = {
         deployNotNull = true;
-        supervisorNotNull = true;
         builder = {
           enable = true;
           name = "linux-builder";
@@ -223,39 +206,9 @@ in
           packageName = "lima-2.3.0-beta.1";
           packageMatchesMacGuest = true;
         };
-        fabro = {
-          enable = true;
-          name = "fabro";
-          hostname = "fabro";
-          guestSystem = "fabro-vm";
-          cpus = 8;
-          memory = "12GiB";
-          disk = "128GiB";
-          mounts = [
-            {
-              location = "~/.local/state/fabro";
-              mountPoint = "/var/lib/fabro";
-              writable = true;
-            }
-          ];
-          mountTags = [
-            {
-              mountPoint = "/var/lib/fabro";
-              tag = "lima-d479868a8ddc8da2";
-            }
-          ];
-          packageName = "lima-2.3.0-beta.1";
-          packageMatchesMacGuest = true;
-        };
-        agent = {
-          label = "dev.dwsr.lima-fabro";
-          limaHome = "${personalHome}/.local/state/lima";
-          programArgumentEndsWith = true;
-        };
       };
       actual = {
         deployNotNull = personalBuilder._deploy != null;
-        supervisorNotNull = personalLima._supervisor != null;
         builder = {
           inherit (personalBuilder)
             enable
@@ -267,28 +220,6 @@ in
             ;
           packageName = personalBuilder.package.name;
           packageMatchesMacGuest = packageDrv personalBuilder.package == packageDrv personalMacGuest.package;
-        };
-        fabro = {
-          inherit (personalLima)
-            enable
-            name
-            hostname
-            guestSystem
-            cpus
-            memory
-            disk
-            mounts
-            ;
-          mountTags = personalLima._mountTags;
-          packageName = personalLima.package.name;
-          packageMatchesMacGuest = packageDrv personalLima.package == packageDrv personalMacGuest.package;
-        };
-        agent = {
-          label = personal.launchd.agents.lima-fabro.config.Label;
-          limaHome = personal.launchd.agents.lima-fabro.config.EnvironmentVariables.LIMA_HOME;
-          programArgumentEndsWith = search "lima-fabro-supervisor$" (
-            builtins.head personal.launchd.agents.lima-fabro.config.ProgramArguments
-          );
         };
       };
     }
