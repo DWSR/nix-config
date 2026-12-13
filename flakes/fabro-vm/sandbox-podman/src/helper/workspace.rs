@@ -15,6 +15,7 @@
 //! Every failure is a [`WireError`] category; no path, name, or file content is
 //! echoed, so a rejected path reads the same whether or not its target exists.
 
+use crate::helper::search;
 use crate::helper_wire::{Entry, EntryKind, FileRequest, FileResponse, Response, WireError};
 use std::ffi::{CStr, CString, c_int};
 use std::io;
@@ -117,6 +118,17 @@ impl Workspace {
         self.prefix.rsplit('/').next().unwrap_or_default()
     }
 
+    /// The sandbox path a caller would submit for `relative`, where an empty
+    /// `relative` is the workspace root itself. Only result fields are built
+    /// from it; resolution always goes through the root descriptor.
+    pub(super) fn guest_path(&self, relative: &str) -> String {
+        if relative.is_empty() {
+            self.prefix.clone()
+        } else {
+            format!("{}/{relative}", self.prefix)
+        }
+    }
+
     /// Split a validated relative path into its parent directory -- opened
     /// beneath the root descriptor -- and its final component, which this never
     /// resolves. An empty final component means the root.
@@ -154,10 +166,10 @@ impl Workspace {
 /// handle on first use so a session that never touches the workspace never needs
 /// it.
 ///
-/// The read-only lookups and the directory and metadata mutations are answered
-/// here. Every other operation stays `Unsupported` until its own task lands, and
-/// none of those arms consumes a payload frame, so the request stream stays
-/// aligned for the ones that will.
+/// The read-only lookups, the directory and metadata mutations, and the bounded
+/// search and replacement are answered here. Every other operation stays
+/// `Unsupported` until its own task lands, and none of those arms consumes a
+/// payload frame, so the request stream stays aligned for the ones that will.
 pub fn dispatch(workspace: &mut Option<Workspace>, request: &FileRequest) -> Response {
     let outcome = match request {
         FileRequest::Ls { path } => attached(workspace).and_then(|opened| opened.ls(path)),
@@ -183,6 +195,9 @@ pub fn dispatch(workspace: &mut Option<Workspace>, request: &FileRequest) -> Res
             dst,
             overwrite,
         } => attached(workspace).and_then(|opened| opened.mv(src, dst, *overwrite)),
+        FileRequest::Grep { .. } | FileRequest::Sed { .. } => {
+            search::dispatch(workspace, request)
+        }
         _ => return Response::Error(WireError::Unsupported),
     };
     match outcome {
@@ -193,7 +208,7 @@ pub fn dispatch(workspace: &mut Option<Workspace>, request: &FileRequest) -> Res
 
 /// The workspace handle, opened on first use. A failed open is a category reply
 /// that the next request retries, not a session failure.
-fn attached(workspace: &mut Option<Workspace>) -> Result<&Workspace, WireError> {
+pub(super) fn attached(workspace: &mut Option<Workspace>) -> Result<&Workspace, WireError> {
     if workspace.is_none() {
         *workspace = Some(Workspace::open(WORKSPACE_ROOT)?);
     }
@@ -292,7 +307,11 @@ pub(super) fn describe(directory: BorrowedFd, name: &CStr) -> Result<libc::stat,
 /// controls. Only directories are ever opened: `O_DIRECTORY` is refused for any
 /// other file kind before that file's `open`, so a named pipe cannot block here.
 fn open_beneath(directory: BorrowedFd, name: &CStr) -> Result<OwnedFd, WireError> {
-    resolve(directory, name, 0)
+    resolve(
+        directory,
+        name,
+        libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC,
+    )
 }
 
 /// As [`open_beneath`], but a final symlink is a resolution failure (`ELOOP`)
@@ -302,16 +321,36 @@ pub(super) fn open_beneath_nofollow(
     directory: BorrowedFd,
     name: &CStr,
 ) -> Result<OwnedFd, WireError> {
-    resolve(directory, name, libc::O_NOFOLLOW)
+    resolve(
+        directory,
+        name,
+        libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC | libc::O_NOFOLLOW,
+    )
 }
 
-fn resolve(directory: BorrowedFd, name: &CStr, extra: c_int) -> Result<OwnedFd, WireError> {
+/// Open one regular file beneath `directory` under the same resolution controls
+/// as a directory open. The caller describes the entry first, but a workload can
+/// swap a regular file for a named pipe in that window, so the open is
+/// non-blocking: `O_NONBLOCK` is a no-op for a regular file and keeps the bound
+/// "do not block on named pipes" true for the open itself.
+pub(super) fn open_file_nofollow(
+    directory: BorrowedFd,
+    name: &CStr,
+) -> Result<OwnedFd, WireError> {
+    resolve(
+        directory,
+        name,
+        libc::O_RDONLY | libc::O_CLOEXEC | libc::O_NOFOLLOW | libc::O_NONBLOCK,
+    )
+}
+
+fn resolve(directory: BorrowedFd, name: &CStr, flags: c_int) -> Result<OwnedFd, WireError> {
     // `open_how` is non-exhaustive and has no `Default`, so it is zeroed --
     // which is the kernel's own "no options" value for every field -- and then
     // filled in.
     // SAFETY: `open_how` is three plain integers, so all-zero bits are valid.
     let mut how = unsafe { MaybeUninit::<libc::open_how>::zeroed().assume_init() };
-    how.flags = (libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC | extra) as u64;
+    how.flags = flags as u64;
     how.resolve = libc::RESOLVE_BENEATH | libc::RESOLVE_NO_MAGICLINKS | libc::RESOLVE_NO_XDEV;
     // SAFETY: the syscall reads a NUL-terminated name and one `open_how` of the
     // size passed, and returns a new descriptor or a negative errno.

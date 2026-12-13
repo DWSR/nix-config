@@ -7,6 +7,10 @@ pub mod keeper;
 /// module so the lookup seam stays readable.
 #[cfg(target_os = "linux")]
 mod mutate;
+/// Bounded search and replacement over the workspace walker, in their own
+/// module so the lookup seam stays readable.
+#[cfg(target_os = "linux")]
+mod search;
 #[cfg(target_os = "linux")]
 pub mod workspace;
 

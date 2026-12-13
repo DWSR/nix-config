@@ -88,11 +88,25 @@ pub struct Entry {
     pub mtime_ms: i64,
 }
 
+/// One grep hit. `line` counts from 1; `content` is the matched line with its
+/// line ending removed, cut to `max_line_bytes` with a trailing ellipsis when it
+/// was longer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GrepMatch {
     pub path: String,
     pub line: u64,
-    pub text: String,
+    pub content: String,
+}
+
+/// One `sed` file-level outcome. A file this helper could not rewrite reports
+/// `success: false` and keeps `error` empty: the outcome alone is enough for the
+/// adapter, and a message could only repeat what the caller already submitted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SedFileResult {
+    pub path: String,
+    pub replacements: u64,
+    pub success: bool,
+    pub error: Option<String>,
 }
 
 /// Workspace file operation. Paths are sandbox absolute paths under the
@@ -129,23 +143,24 @@ pub enum FileRequest {
     Grep {
         path: String,
         pattern: String,
-        literal: bool,
-        glob: Option<String>,
-        case_insensitive: bool,
         recursive: bool,
-        max_matches: u32,
-        max_entries: u32,
+        ignore_case: bool,
+        include_glob: Vec<String>,
+        exclude_glob: Vec<String>,
+        max_matches: u64,
+        max_line_bytes: u64,
     },
     Sed {
-        path: String,
+        files: Vec<String>,
+        path: Option<String>,
+        recursive: bool,
+        include_glob: Vec<String>,
+        exclude_glob: Vec<String>,
         pattern: String,
         replacement: String,
-        literal: bool,
-        glob: Option<String>,
-        case_insensitive: bool,
-        recursive: bool,
+        regex: bool,
         first_only: bool,
-        max_entries: u32,
+        ignore_case: bool,
     },
     Read {
         path: String,
@@ -182,6 +197,7 @@ pub enum FileResponse {
         truncated: bool,
     },
     Sed {
+        results: Vec<SedFileResult>,
         total_replacements: u64,
     },
     Read {
@@ -200,6 +216,7 @@ pub enum FileResponse {
 pub enum WireError {
     Unsupported,
     InvalidRequest,
+    InvalidPattern,
     InvalidPath,
     NotFound,
     NotDirectory,

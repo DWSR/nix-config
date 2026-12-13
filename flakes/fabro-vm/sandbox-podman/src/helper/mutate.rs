@@ -152,7 +152,7 @@ impl Workspace {
     /// Validate one guest path and resolve its parent directory beneath the root
     /// descriptor. With `create`, a missing component of the parent is created
     /// as an intermediate; the final component is always left to the caller.
-    fn split(&self, path: &str, create: bool) -> Result<(OwnedFd, CString), WireError> {
+    pub(super) fn split(&self, path: &str, create: bool) -> Result<(OwnedFd, CString), WireError> {
         let relative = self.relative(path)?;
         let (parent, leaf) = relative.rsplit_once('/').unwrap_or(("", relative));
         // The root itself is not an entry a mutation can address.
@@ -264,7 +264,11 @@ fn mkdirat(directory: BorrowedFd, name: &CStr, mode: libc::mode_t) -> Result<(),
 
 /// `unlinkat` with one validated final name; `flags` selects a directory
 /// removal.
-fn unlinkat(directory: BorrowedFd, name: &CStr, flags: libc::c_int) -> Result<(), WireError> {
+pub(super) fn unlinkat(
+    directory: BorrowedFd,
+    name: &CStr,
+    flags: libc::c_int,
+) -> Result<(), WireError> {
     // SAFETY: `name` is NUL-terminated and both arguments are valid for the
     // duration of the call, which unlinks one entry and returns an errno.
     let status = unsafe { libc::unlinkat(directory.as_raw_fd(), name.as_ptr(), flags) };
@@ -302,7 +306,7 @@ fn chownat(
     status_error(status)
 }
 
-fn status_error(status: libc::c_int) -> Result<(), WireError> {
+pub(super) fn status_error(status: libc::c_int) -> Result<(), WireError> {
     if status == 0 {
         return Ok(());
     }
