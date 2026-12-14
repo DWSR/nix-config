@@ -153,7 +153,7 @@ in
 
     src = ./gh-stack-mcp;
 
-    vendorHash = "sha256-0hZHgo149r9e/srzlR3CF1QnUN938xGysXCVCLusTns=";
+    vendorHash = "sha256-c/GwMk0biLP+wvLZIEvJvolhJ0DN33mAySPwAd5p73I=";
     subPackages = [ "." ];
 
     nativeBuildInputs = [ final.makeWrapper ];
