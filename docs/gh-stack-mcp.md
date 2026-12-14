@@ -44,7 +44,7 @@ with weaker settings. For a disposable acceptance target, verify that a normal
 test commit is signed under the host configuration before exercising Stack
 operations.
 
-After applying host configuration changes, restart mcpproxy and OpenCode before
+After applying host configuration changes, restart mcpproxy before
 discovering the tools again. A missing `gh` login or unavailable upstream is a
 stop condition; use the existing provisioning path or defer the workflow rather
 than supplying a token to the tool call.
@@ -62,8 +62,7 @@ The wrapper command ceilings are:
 Cancellation allows up to 5 seconds for child cleanup and reaping. The request
 also reserves 10 seconds for proxy delivery. Thus the longest command plus
 cleanup and delivery margins fits the global mcpproxy `call_tool_timeout` of
-15m15s. The existing OpenCode mcpproxy entry is 930000 milliseconds (15m30s),
-leaving 15 seconds beyond that proxy deadline. These are shared proxy-entry
+15m15s. These are shared proxy-entry
 limits, not per-tool overrides: longer waits also apply to unrelated tools on
 those entries. Existing connection and tool-listing preflights keep their
 separate settings.
@@ -72,7 +71,7 @@ separate settings.
 
 mcpproxy exposes an unauthenticated loopback listener on `127.0.0.1:8080`. Any
 local process or account able to reach it can call the Stack MCP server with
-the wrapper's `gh` credentials; loopback is not same-user isolation. OpenCode
+the wrapper's `gh` credentials; loopback is not same-user isolation. The agent
 allows typed local Stack MCP calls without a human authorization prompt.
 Agent-side preflight and effects previews are not backend authentication.
 

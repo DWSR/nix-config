@@ -30,7 +30,6 @@ function clientCatalog() {
 }
 
 const clientFiles = [
-  `${repoRoot}/configurations/fabro-vm/opencode.nix`,
   `${repoRoot}/flakes/fabro-vm/fabro.nix`,
 ];
 
@@ -158,8 +157,7 @@ test('every Fabro record enables caching and cache_routing with the catalog limi
 
 test('guest modules consume the passed catalog projections without inline catalog imports', () => {
   const consumers = [
-    ['opencode', clientFiles[0], 'litellmOpenCodeCatalog'],
-    ['fabro', clientFiles[1], 'litellmFabroCatalog'],
+    ['fabro', clientFiles[0], 'litellmFabroCatalog'],
   ];
 
   for (const [name, filePath, projection] of consumers) {
@@ -211,7 +209,7 @@ test('a reintroduced provider-scoped api_model is reported with the file and id'
 });
 
 test('every removed provider prefix is reported with the whole scoped id', () => {
-  const filePath = 'configurations/fabro-vm/opencode.nix';
+  const filePath = 'flakes/fabro-vm/fabro.nix';
   const source = [
     'model = "chatgpt/gpt-6-luna";',
     'model = "opencode-go/beam-free";',

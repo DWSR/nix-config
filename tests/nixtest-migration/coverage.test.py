@@ -48,7 +48,6 @@ RECONCILED_RECORDS = (
     "flakes/home-base/tests/nixtest/coverage.json",
     "flakes/macos-desktop/tests/nixtest/coverage.json",
     "flakes/mcp/tests/nixtest/coverage.json",
-    "flakes/opencode/tests/nixtest/coverage.json",
     "flakes/pi/tests/nixtest/coverage.json",
     "tests/nixtest-migration/coverage/root-agentmemory-matrix.json",
     "tests/nixtest-migration/coverage/root-ast-grep.json",
@@ -66,7 +65,6 @@ RECONCILED_RECORDS = (
     "tests/nixtest-migration/coverage/root-mac-builder.json",
     "tests/nixtest-migration/coverage/root-personal-tailscale.json",
     "tests/nixtest-migration/coverage/root-pi.json",
-    "tests/nixtest-migration/coverage/root-rtk.json",
 )
 # The linux-builder, mac-builder, and fabro-vm guest VMs were removed from the
 # repository after these root owners were reconciled, retiring their checks. The

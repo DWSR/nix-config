@@ -513,8 +513,8 @@ let
 
     # Local time + IANA timezone conversion (get_current_time, convert_time).
     # Promoted to a base server so every host's agents read time through MCP
-    # instead of shelling out to `date` (denied on the opencode-nono audit +
-    # enforced profiles). tzlocal autodetects the zone; no args needed.
+    # instead of shelling out to `date`. tzlocal autodetects the zone; no args
+    # needed.
     time = {
       command = "${pkgs.mcp-server-time}/bin/mcp-server-time";
     };
@@ -527,8 +527,7 @@ let
     # git-mcp-server (cyanheads/git-mcp-server, security-reviewed — see
     # memories/2026-06-02-git-mcp-server-security-review.md). Promoted to a
     # base server so every host's agents perform git operations through MCP
-    # instead of shelling out to `git` (the opencode-nono sandbox denies the
-    # `git_config` group and ~/.config/git). The package wrapper
+    # instead of shelling out to `git`. The package wrapper
     # (flakes/mcp/pkgs/mcp-servers.nix) pins MCP_TRANSPORT_TYPE=stdio so the server
     # never opens an HTTP listener. Here we pin the remaining posture:
     #   - MCP_SESSION_MODE=stateless: no per-session state retained.

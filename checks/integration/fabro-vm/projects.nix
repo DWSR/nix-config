@@ -6,7 +6,7 @@
 # with the evaluated project values they compare against. The function takes
 # the evaluated `nixosConfigurations.fabro-vm.config` and its package set;
 # `default.nix` composes this family after the Tailscale network family and
-# before the OpenCode web and sandbox families, preserving the original
+# before the sandbox family, preserving the original
 # assertion order, and `flake.nix` keeps the `fabro-vm-guest-eval` selector.
 { pkgs }:
 {

@@ -5,8 +5,8 @@
 # The subject is the actual personal Home Manager configuration and the actual
 # `flake/outputs.nix` composition source. The check reads the declared
 # `home.mcp.extraServers` entry, the installed gh-stack extension metadata, the
-# rendered mcpproxy configuration, the preserved GitHub upstream, and the
-# OpenCode wrapper. Proxy routing, timeout, loopback, package executable, and
+# rendered mcpproxy configuration, and the preserved GitHub upstream.
+# Proxy routing, timeout, loopback, package executable, and
 # runbook behavior stay in the legacy `gh-stack-mcp` runtime suite.
 {
   pkgs,

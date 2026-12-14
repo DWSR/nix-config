@@ -50,55 +50,6 @@ FABRO_VM_CHECKS = [
     "sandbox-rules-fixture",
 ]
 FABRO_VM_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
-OPENCODE_DARWIN_CHECKS = [
-    "nixtest-nono-module",
-    "nixtest-rtk-module",
-    "nixtest-subagent-context-budget-module",
-    "opencode-cost-diagnosis-tests",
-    "opencode-nono-audit-tests",
-    "opencode-nono-audit-validate-check",
-    "opencode-nono-fixture",
-    "opencode-nono-validate-check",
-    "opencode-turn-timestamps-package",
-    "opencode-turn-timestamps-tests",
-    "opencode-web-fixture",
-    "rtk-opencode-fixture",
-    "rtk-opencode-validate-check",
-    "session-compaction-tests",
-    "subagent-context-budget-tests",
-]
-OPENCODE_X86_CHECKS = [
-    "nixtest-rtk-module",
-    "nixtest-subagent-context-budget-module",
-    "opencode-cost-diagnosis-tests",
-    "opencode-nono-audit-tests",
-    "opencode-nono-audit-validate-check",
-    "opencode-turn-timestamps-tests",
-    "opencode-web-fixture",
-    "rtk-opencode-fixture",
-    "rtk-opencode-validate-check",
-    "session-compaction-tests",
-    "subagent-context-budget-tests",
-]
-OPENCODE_LINUX_CHECKS = [
-    "nixtest-rtk-module",
-    "nixtest-subagent-context-budget-module",
-    "opencode-cost-diagnosis-tests",
-    "opencode-nono-audit-validate-check",
-    "opencode-turn-timestamps-package",
-    "opencode-turn-timestamps-tests",
-    "opencode-web-fixture",
-    "rtk-opencode-fixture",
-    "rtk-opencode-validate-check",
-    "session-compaction-tests",
-    "subagent-context-budget-tests",
-]
-OPENCODE_CHECKS = {
-    "aarch64-darwin": OPENCODE_DARWIN_CHECKS,
-    "x86_64-darwin": OPENCODE_X86_CHECKS,
-    "aarch64-linux": OPENCODE_LINUX_CHECKS,
-}
-OPENCODE_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 AGENTMEMORY_CHECKS = [
     "agentmemory-importer-fixture",
     "nixtest-module-render",
@@ -497,7 +448,6 @@ class MatrixEntrypointTests(unittest.TestCase):
                         "fabro-vm": {
                             system: FABRO_VM_CHECKS for system in FABRO_VM_SYSTEMS
                         },
-                        "opencode": OPENCODE_CHECKS,
                         "agentmemory": {
                             system: AGENTMEMORY_CHECKS for system in AGENTMEMORY_SYSTEMS
                         },
@@ -539,7 +489,6 @@ class MatrixEntrypointTests(unittest.TestCase):
                 "fabro-vm": ["packages"],
                 "fly": [],
                 "home-base": ["packages"],
-                "opencode": ["packages", "agents"],
                 "litellm": ["packages"],
                 "macos-desktop": [],
                 "nixvim": ["packages"],
@@ -570,7 +519,6 @@ class MatrixEntrypointTests(unittest.TestCase):
              ("macos-desktop", "aarch64-darwin"), ("macos-desktop", "aarch64-linux"),
              ("nixvim", "aarch64-darwin"), ("nixvim", "aarch64-linux"),
              ("mcp", "aarch64-darwin"), ("mcp", "aarch64-linux"),
-             ("opencode", "aarch64-darwin"), ("opencode", "aarch64-linux"),
              ("packages", "aarch64-darwin"), ("packages", "aarch64-linux"),
              ("pi", "aarch64-darwin"), ("pi", "aarch64-linux"),
              ("rex", "aarch64-darwin"), ("rex", "aarch64-linux"),
@@ -599,12 +547,6 @@ class MatrixEntrypointTests(unittest.TestCase):
         )
         self.assertEqual(
             rows[("fabro-vm", "aarch64-linux")]["checks"], FABRO_VM_CHECKS
-        )
-        self.assertEqual(
-            rows[("opencode", "aarch64-darwin")]["checks"], OPENCODE_DARWIN_CHECKS
-        )
-        self.assertEqual(
-            rows[("opencode", "aarch64-linux")]["checks"], OPENCODE_LINUX_CHECKS
         )
         self.assertEqual(rows[("builders", "aarch64-linux")]["runner"], "ubuntu-24.04-arm")
         self.assertEqual(
@@ -721,9 +663,9 @@ class InventoryCrossCheckTests(unittest.TestCase):
                 self.assertTrue(pattern.match(name), name)
         # Deliberate pin: adding or removing a root selector is a reviewed
         # routing change, so this count must be updated in the same slice.
-        self.assertEqual(len(root), 69)
+        self.assertEqual(len(root), 65)
         self.assertEqual(sum(1 for system in root.values()
-                             if system == "aarch64-darwin"), 63)
+                             if system == "aarch64-darwin"), 59)
         self.assertEqual(sum(1 for system in root.values()
                              if system == "aarch64-linux"), 6)
         self.assertIn("dependency-cooldown", root)
@@ -741,7 +683,6 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(root["nixtest-root-git-mcp-signing"], "aarch64-darwin")
         self.assertEqual(root["nixtest-root-git-mcp-source"], "aarch64-darwin")
         self.assertEqual(root["nixtest-root-pi"], "aarch64-darwin")
-        self.assertEqual(root["nixtest-root-rtk"], "aarch64-darwin")
         for name in (
             "nixtest-root-personal-tailscale",
             "nixtest-root-lima",
@@ -893,7 +834,6 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(checks["fabro-vm"], {
             system: FABRO_VM_CHECKS for system in FABRO_VM_SYSTEMS
         })
-        self.assertEqual(checks["opencode"], OPENCODE_CHECKS)
         self.assertEqual(checks["agentmemory"], {
             system: AGENTMEMORY_CHECKS for system in AGENTMEMORY_SYSTEMS
         })
@@ -930,7 +870,6 @@ class InventoryCrossCheckTests(unittest.TestCase):
             "macos-desktop": [],
             "nixvim": ["packages"],
             "mcp": ["packages"],
-            "opencode": ["packages", "agents"],
             "packages": [],
             "pi": ["packages", "agents"],
             "rex": [],
@@ -950,7 +889,6 @@ class InventoryCrossCheckTests(unittest.TestCase):
             flake_scope_inventory("fabro-vm"),
             {system: FABRO_VM_CHECKS for system in FABRO_VM_SYSTEMS},
         )
-        self.assertEqual(flake_scope_inventory("opencode"), OPENCODE_CHECKS)
         self.assertEqual(
             flake_scope_inventory("agentmemory"),
             {system: AGENTMEMORY_CHECKS for system in AGENTMEMORY_SYSTEMS},
@@ -1002,8 +940,6 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(fabro["systems"], FABRO_SYSTEMS)
         fabro_vm = load(REPO / "flakes" / "fabro-vm" / "area.json")
         self.assertEqual(fabro_vm["systems"], FABRO_VM_SYSTEMS)
-        opencode = load(REPO / "flakes" / "opencode" / "area.json")
-        self.assertEqual(opencode["systems"], OPENCODE_SYSTEMS)
         agentmemory = load(REPO / "flakes" / "agentmemory" / "area.json")
         self.assertEqual(agentmemory["systems"], AGENTMEMORY_SYSTEMS)
         home_base = load(REPO / "flakes" / "home-base" / "area.json")
@@ -1068,10 +1004,10 @@ class RootCompanionCatalogTests(unittest.TestCase):
 
     def test_catalog_rejects_a_companion_outside_the_root_lane(self):
         inventory = self.mutated()
-        inventory["selectors"]["agentmemory-opencode-matrix"]["companions"] = [
+        inventory["selectors"]["formatting"]["companions"] = [
             "nixtest-eval-root-registration"]
         result = self.failures(inventory)
-        self.assertIn("agentmemory-opencode-matrix", result)
+        self.assertIn("formatting", result)
         self.assertIn("lane", result)
 
     def test_catalog_rejects_a_companion_shared_by_two_selectors(self):
@@ -2214,21 +2150,19 @@ class PlanTests(unittest.TestCase):
         self.assertFalse(plan["flyShell"])
 
     def test_agents_sdd_and_packages_select_their_dependents(self):
-        # The agents area feeds OpenCode and Pi, so selecting it selects both
-        # reverse-DAG consumers.
+        # The agents area feeds Pi, so selecting it selects the reverse-DAG
+        # consumer.
         result, plan = self.plan(["flakes/agents/instructions/pi.md"])
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(plan["areas"]["selected"], ["agents", "opencode", "pi"])
+        self.assertEqual(plan["areas"]["selected"], ["agents", "pi"])
         self.assertEqual(
             {(row["area"], row["system"]) for row in plan["matrix"]["include"]},
             {
                 ("agents", "aarch64-linux"),
-                ("opencode", "aarch64-darwin"),
-                ("opencode", "aarch64-linux"),
                 ("pi", "aarch64-linux"),
             },
         )
-        self.assertEqual(plan["rowCount"], 4)
+        self.assertEqual(plan["rowCount"], 2)
 
         # SDD no longer feeds another area; its own Linux row is the whole plan.
         result, plan = self.plan(["flakes/sdd/scripts/kiro-spec/src/main.rs"])
@@ -2239,10 +2173,10 @@ class PlanTests(unittest.TestCase):
         result, plan = self.plan(["flakes/packages/pkgs/example.nix"])
         self.assertEqual(result.returncode, 0, result.stderr)
         selected = set(plan["areas"]["selected"])
-        self.assertEqual(len(selected), 13)
+        self.assertEqual(len(selected), 12)
         self.assertNotIn("fly", selected)
         self.assertNotIn("macos-desktop", selected)
-        self.assertEqual(plan["rowCount"], 17)
+        self.assertEqual(plan["rowCount"], 15)
 
     def test_dependency_cooldown_plans_only_the_linux_root_job(self):
         result, plan = self.plan(["tests/dependency-cooldown/cooldown.test.py"])
@@ -2278,7 +2212,7 @@ class PlanTests(unittest.TestCase):
         rows = {(row["area"], row["system"]) for row in full["matrix"]["include"]}
         self.assertNotIn(("sdd", "aarch64-darwin"), rows)
         self.assertNotIn(("fabro", "aarch64-darwin"), rows)
-        self.assertEqual(full["rowCount"], 24)
+        self.assertEqual(full["rowCount"], 22)
 
     def test_fabro_omits_the_darwin_area_row(self):
         result, plan = self.plan(["flakes/fabro/checks/default.nix"])
@@ -2349,34 +2283,6 @@ class PlanTests(unittest.TestCase):
         self.assertTrue(any(entry.get("area") == "pi"
                             and entry.get("system") == "aarch64-darwin"
                             for entry in plan["omissions"]))
-
-    def test_opencode_splits_portable_checks_from_native(self):
-        def row(plan, system):
-            return next(row for row in plan["matrix"]["include"]
-                        if row["area"] == "opencode" and row["system"] == system)
-
-        result, plan = self.plan(["flakes/opencode/tests/session-compaction/example.test.ts"])
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("session-compaction-tests", row(plan, "aarch64-linux")["checks"])
-        self.assertIn("opencode-turn-timestamps-package", row(plan, "aarch64-linux")["checks"])
-        self.assertEqual(row(plan, "aarch64-darwin")["checks"], [
-            "nixtest-nono-module",
-            "opencode-nono-audit-tests", "opencode-nono-fixture",
-            "opencode-nono-validate-check",
-        ])
-        self.assertTrue(any(entry.get("area") == "opencode"
-                            and entry.get("checks") == ["session-compaction-tests"]
-                            for entry in plan["omissions"]))
-
-        result, plan = self.plan(["flakes/opencode/overlays/opencode.nix"])
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("opencode-turn-timestamps-package",
-                      row(plan, "aarch64-darwin")["checks"])
-
-        result, plan = self.plan(["flakes/opencode/nono/launchers/example.nix"])
-        self.assertEqual(result.returncode, 0, result.stderr)
-        for name in ("opencode-nono-fixture", "opencode-nono-validate-check"):
-            self.assertIn(name, row(plan, "aarch64-darwin")["checks"])
 
     def test_mcp_splits_portable_checks_from_native(self):
         def row(plan, area, system):
@@ -2469,12 +2375,12 @@ class PlanTests(unittest.TestCase):
             policy.write_text(json.dumps({
                 "schemaVersion": 1,
                 "areas": {
-                    "opencode": {
+                    "mcp": {
                         "checks": {
                             "aarch64-darwin": {
-                                "opencode-nono-audit-tests": {
+                                "nixtest-packages": {
                                     "run": False,
-                                    "triggers": ["flakes/opencode/nono/**"],
+                                    "triggers": ["flakes/mcp/pkgs/**"],
                                     "coverage": "native dependency changes and full plans",
                                 }
                             }
@@ -2486,22 +2392,22 @@ class PlanTests(unittest.TestCase):
 
         def darwin_row(plan):
             return next(row for row in plan["matrix"]["include"]
-                        if row["area"] == "opencode" and row["system"] == "aarch64-darwin")
+                        if row["area"] == "mcp" and row["system"] == "aarch64-darwin")
 
-        result, plan = self.plan(["flakes/opencode/web-fixture.test.ts"], report=report)
+        result, plan = self.plan(["flakes/mcp/tests/git-mcp/example.test.js"], report=report)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertNotIn("opencode-nono-audit-tests", darwin_row(plan)["checks"])
-        self.assertTrue(any(entry.get("checks") == ["opencode-nono-audit-tests"]
+        self.assertNotIn("nixtest-packages", darwin_row(plan)["checks"])
+        self.assertTrue(any(entry.get("checks") == ["nixtest-packages"]
                             for entry in plan["omissions"]))
 
-        result, plan = self.plan(["flakes/opencode/nono/example.nix"], report=report)
+        result, plan = self.plan(["flakes/mcp/pkgs/storage-mcp/package.json"], report=report)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("opencode-nono-audit-tests", darwin_row(plan)["checks"])
+        self.assertIn("nixtest-packages", darwin_row(plan)["checks"])
 
-        result, plan = self.plan(["flakes/opencode/nono/example.nix"], mode="full",
+        result, plan = self.plan(["flakes/mcp/pkgs/storage-mcp/package.json"], mode="full",
                                  report=report)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("opencode-nono-audit-tests", darwin_row(plan)["checks"])
+        self.assertIn("nixtest-packages", darwin_row(plan)["checks"])
 
     def test_bad_policy_for_an_unselected_area_fails_planning(self):
         with tempfile.TemporaryDirectory() as workdir:
@@ -2533,7 +2439,7 @@ class PlanTests(unittest.TestCase):
         for path in ("flake.lock", "flake.nix", "flake/outputs.nix"):
             result, plan = self.plan([path])
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(plan["rowCount"], 24, path)
+            self.assertEqual(plan["rowCount"], 22, path)
             self.assertEqual(plan["rootMode"], "full", path)
             catalog = load(ROOT_CHECKS)["selectors"]
             darwin = [name for name, entry in catalog.items()
@@ -2545,7 +2451,6 @@ class PlanTests(unittest.TestCase):
                      and entry.get("system") == "aarch64-linux"]
             self.assertEqual(len(plan["rootSelectors"]), len(darwin), path)
             self.assertEqual(len(plan["rootSelectorsLinux"]), len(linux), path)
-            self.assertIn("nixtest-root-rtk", plan["rootSelectors"], path)
             self.assertIn("nixtest-root-fly-source", plan["rootSelectors"], path)
             self.assertIn("nixtest-root-gh-stack", plan["rootSelectors"], path)
             self.assertIn("nixtest-root-grep-app", plan["rootSelectors"], path)
@@ -2556,7 +2461,7 @@ class PlanTests(unittest.TestCase):
     def test_unknown_path_and_broken_matrix_are_explicit(self):
         result, plan = self.plan(["unclassified/blob.bin"])
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(plan["rowCount"], 24)
+        self.assertEqual(plan["rowCount"], 22)
         self.assertEqual(plan["fallback"], "unclassified path")
 
         broken = json.loads(json.dumps(self.report))
@@ -2633,7 +2538,7 @@ class PlanTests(unittest.TestCase):
             ("builders",),
             ("nixtest-builder-roles", "nixtest-lima-vm"),
             ("nixtest-root-lima",),
-            ("nixtest-root-pi", "nixtest-root-rtk"),
+            ("nixtest-root-pi", "nixtest-root-gh-stack"),
         ),
         (
             "area lock",
@@ -2641,7 +2546,7 @@ class PlanTests(unittest.TestCase):
             ("pi",),
             ("nixtest-module-render",),
             ("nixtest-root-pi",),
-            ("nixtest-root-fly-source", "nixtest-root-rtk"),
+            ("nixtest-root-fly-source", "nixtest-root-gh-stack"),
         ),
         (
             "area flake",
@@ -2649,7 +2554,7 @@ class PlanTests(unittest.TestCase):
             ("pi",),
             ("nixtest-module-render",),
             ("nixtest-root-pi",),
-            ("nixtest-root-rtk",),
+            ("nixtest-root-gh-stack",),
         ),
         (
             "root case module",
@@ -2657,7 +2562,7 @@ class PlanTests(unittest.TestCase):
             (),
             (),
             ("nixtest-conformance",),
-            ("nixtest-root-rtk",),
+            ("nixtest-root-gh-stack",),
         ),
         (
             "root fixture",
@@ -2665,7 +2570,7 @@ class PlanTests(unittest.TestCase):
             (),
             (),
             ("nixtest-conformance",),
-            ("nixtest-root-rtk",),
+            ("nixtest-root-gh-stack",),
         ),
         (
             "root evaluator driver",
@@ -2673,7 +2578,7 @@ class PlanTests(unittest.TestCase):
             (),
             (),
             ("nixtest-conformance",),
-            ("nixtest-root-rtk",),
+            ("nixtest-root-gh-stack",),
         ),
         (
             "Fly consumer fixture",
@@ -2681,7 +2586,7 @@ class PlanTests(unittest.TestCase):
             (),
             (),
             ("nixtest-root-fly-source",),
-            ("nixtest-root-rtk", "nixtest-root-grep-app"),
+            ("nixtest-root-gh-stack", "nixtest-root-grep-app"),
         ),
     )
 
@@ -2773,7 +2678,7 @@ class PlanTests(unittest.TestCase):
         # Every module and application area keeps its migrated checks.
         for key in (("builders", "aarch64-linux"), ("fabro", "aarch64-linux"),
                     ("home-base", "aarch64-linux"), ("pi", "aarch64-linux"),
-                    ("mcp", "aarch64-linux"), ("opencode", "aarch64-linux")):
+                    ("mcp", "aarch64-linux")):
             self.assertTrue(migrated.get(key), key)
 
     def test_excluded_and_blocked_evidence_is_never_planned_as_a_pass(self):

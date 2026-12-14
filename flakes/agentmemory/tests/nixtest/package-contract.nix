@@ -168,8 +168,6 @@ let
       iiiRevision = "iii/v0.11.5";
       inherit upstreamVersion;
       patches = [
-        "opencode-capture.patch"
-        "opencode-cache-stability.patch"
         "bm25-index-cap.patch"
         "disable-otel.patch"
       ];

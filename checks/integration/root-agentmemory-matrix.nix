@@ -7,8 +7,8 @@
 # package selection (`agentMemoryPackage = pkgs.agentmemory`, `pkgs.iii-engine`),
 # and the declarative root flake/overlay sources. It never builds or reads
 # package contents, never starts the daemon, importer, or activation, and never
-# reads a secret value. Package contents, activation, importer, and OpenCode
-# runtime failures stay in the legacy `agentmemory-opencode-matrix` suite.
+# reads a secret value. Package contents, activation, and importer runtime
+# failures stay in the legacy runtime suite.
 {
   pkgs,
   nixtest,

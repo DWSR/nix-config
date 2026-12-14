@@ -12,15 +12,13 @@
 # are attributes and derivations distinct from pkgs.iii-engine, that no
 # engine or worker source URL or output hash is shared with iii-engine, that
 # neither new package leaks the AgentMemory iiiVersion/iiiRevision passthru
-# keys, and that the agentmemory-opencode-matrix check is still declared. The
-# report embeds
+# keys. The report embeds
 # plain metadata only, with store-path context discarded, so the runCommand
 # depends on no derivation and nothing is built or fetched during evaluation.
 {
   pkgs,
   nixpkgs,
   overlays,
-  matrixChecks,
 }:
 let
   inherit (pkgs) lib;
@@ -104,7 +102,6 @@ let
       iiiPassthru = iii.passthru or { };
       workerNames = builtins.attrNames packages.iii-workers;
       sharedUrls = builtins.filter (url: builtins.elem url engineUrls) iiiUrls;
-      hostMatrixChecks = matrixChecks;
     in
     assert lib.assertMsg (builtins.hasAttr "iii" packages)
       "iii-agentmemory-isolation: ${system} pkgs.iii must be provided by the repository overlay chain as an attribute distinct from pkgs.iii-engine.";
@@ -126,8 +123,6 @@ let
       "iii-agentmemory-isolation: ${system} iii.passthru must not carry AgentMemory's iiiVersion metadata.";
     assert lib.assertMsg (!(builtins.hasAttr "iiiRevision" iiiPassthru))
       "iii-agentmemory-isolation: ${system} iii.passthru must not carry AgentMemory's iiiRevision metadata.";
-    assert lib.assertMsg (builtins.hasAttr "agentmemory-opencode-matrix" hostMatrixChecks)
-      "iii-agentmemory-isolation: aarch64-darwin self.checks must still declare agentmemory-opencode-matrix; the unchanged AgentMemory host-matrix check is the consumer-resolution proof.";
     [
       "${system} agentmemory: iiiVersion=${agentMemoryIiiVersion}; iiiRevision=${agentMemoryIiiRevision}"
       "${system} iii: pname=${iiiPname}; version=${iiiVersion}; src=${lib.concatStringsSep " " iiiUrls}; hash=${iiiHash}; outPath=${iiiOutPath}; passthru=[ ${lib.concatStringsSep " " (builtins.attrNames iiiPassthru)} ]; workers=${toString (builtins.length workerNames)}"

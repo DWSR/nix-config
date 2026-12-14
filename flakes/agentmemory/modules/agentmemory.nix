@@ -30,7 +30,6 @@ let
       ;
     inherit keychainPath;
     inherit iiiRevision;
-    opencodeBackend = "agentmemory";
     sourceRevision = cfg.package.sourceRevision or "unknown";
   };
 
@@ -208,7 +207,6 @@ in
           restartPackage
           sessionReaperPackage
           obsidianImportPackage
-          (pkgs.callPackage ../scripts/opencode-cache-validate.nix { })
         ];
 
         file."${cfg.runtimeDir}/.env".text = settingsText;
@@ -229,11 +227,6 @@ in
             AGENTMEMORY_BM25_PERSIST_MAX_ENTRIES = toString cfg.bm25PersistMaxEntries;
           };
         };
-      };
-
-      xdg.configFile = {
-        "opencode/plugins/agentmemory-capture.ts".source =
-          "${cfg.package}/lib/node_modules/@agentmemory/agentmemory/plugin/opencode/agentmemory-capture.ts";
       };
 
       launchd.agents.agentmemory = {

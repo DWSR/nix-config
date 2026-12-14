@@ -5,7 +5,7 @@
 # The subjects are the actual personal Home Manager configuration, the actual
 # root package selection, and the actual `flake/outputs.nix` composition
 # source. The check reads the rendered mcpproxy server list, the declared
-# `home.mcp.extraServers` entry, the OpenCode wrapper, pure Nix package
+# `home.mcp.extraServers` entry, pure Nix package
 # identity/source values, and the declarative `ast-grep-mcp` selector wiring.
 # It never activates the host, builds or executes the package binary, runs
 # `--help`, starts mcpproxy, or reads a secret value. Built executable output

@@ -9,8 +9,8 @@
     "aarch64-darwin"
   ],
   "excludedSystems": {
-    "x86_64-darwin": "the legacy agentmemory-opencode-matrix selector is absent on x86_64-darwin, and the shared nixpkgs 26.11 pin has dropped x86_64-darwin; the focused check is not published there",
-    "aarch64-linux": "the legacy agentmemory-opencode-matrix selector is absent on Linux, so the focused AgentMemory matrix check is not published there"
+    "x86_64-darwin": "no AgentMemory root check is published on x86_64-darwin, and the shared nixpkgs 26.11 pin has dropped x86_64-darwin; the focused check is not published there",
+    "aarch64-linux": "no AgentMemory root check is published on Linux, so the focused AgentMemory matrix check is not published there"
   },
   "retainedRuntime": [
     "tests/agentmemory-opencode/package-contract.test.js (dependency manifest/lock contents and patch runtime contents)",

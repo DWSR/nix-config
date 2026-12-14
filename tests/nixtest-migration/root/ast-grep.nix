@@ -76,10 +76,6 @@ let
     builtins.attrNames host.home.mcp.fileSourcedEnv
   );
 
-  opencodeMcp = host.programs.opencode.settings.mcp or { };
-  opencodeMcpNames = builtins.attrNames opencodeMcp;
-  opencodeMcpproxy = opencodeMcp.mcpproxy or { };
-
   package = astGrepPackage;
   packagePath = discard "${package}";
   packageDrvPath = discard package.drvPath;
@@ -132,7 +128,7 @@ in
       };
     }
     {
-      name = "ast-grep host declarations add no required secrets or direct opencode MCP entries";
+      name = "ast-grep host declarations add no required secrets or direct MCP entries";
       type = "assertions";
       assertions = {
         "the personal host declares ast-grep once with only the packaged command" =
@@ -142,16 +138,6 @@ in
 
         "the declaration adds no ast-grep keychain secret or file-sourced env" =
           astGrepSecretNames == [ ] && astGrepFileSourcedEnvNames == [ ];
-
-        "opencode MCP config keeps only the mcpproxy wrapper entry" = opencodeMcpNames == [ "mcpproxy" ];
-
-        "the mcpproxy wrapper keeps the loopback endpoint and timeout" =
-          opencodeMcpproxy == {
-            enabled = true;
-            type = "remote";
-            url = "http://127.0.0.1:8080/mcp";
-            timeout = 930000;
-          };
       };
     }
     {
