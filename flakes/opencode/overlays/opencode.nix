@@ -1,5 +1,9 @@
 # OpenCode pinned package and nono sandbox runtime.
-{ opencode, fenix }:
+{
+  opencode,
+  fenix,
+  systemPrompts,
+}:
 final: _prev: {
   # nono: capability-based sandbox for AI agents (nolabs-ai/nono, Apache-2.0).
   # Published to crates.io as `nono-cli`; the binary is `nono`. Pinned to 0.69.0
@@ -187,17 +191,17 @@ final: _prev: {
       #    `import PROMPT_X from "./prompt/X.txt"` in
       #    packages/opencode/src/session/system.ts. Source baseline, compression
       #    style, refresh procedure, and verification steps documented in
-      #    ./opencode-prompts/README.md. If upstream renames any of these files,
+      #    flakes/agents/model-prompts/README.md. If upstream renames any of these files,
       #    the `cp -f` below will fail loud at build time — that is the canary.
       postPatch = (old.postPatch or "") + ''
-        cp -f ${./opencode-prompts/anthropic.txt} packages/opencode/src/session/prompt/anthropic.txt
-        cp -f ${./opencode-prompts/beast.txt}     packages/opencode/src/session/prompt/beast.txt
-        cp -f ${./opencode-prompts/codex.txt}     packages/opencode/src/session/prompt/codex.txt
-        cp -f ${./opencode-prompts/default.txt}   packages/opencode/src/session/prompt/default.txt
-        cp -f ${./opencode-prompts/gemini.txt}    packages/opencode/src/session/prompt/gemini.txt
-        cp -f ${./opencode-prompts/gpt.txt}       packages/opencode/src/session/prompt/gpt.txt
-        cp -f ${./opencode-prompts/kimi.txt}      packages/opencode/src/session/prompt/kimi.txt
-        cp -f ${./opencode-prompts/trinity.txt}   packages/opencode/src/session/prompt/trinity.txt
+        cp -f ${systemPrompts.anthropic} packages/opencode/src/session/prompt/anthropic.txt
+        cp -f ${systemPrompts.beast}     packages/opencode/src/session/prompt/beast.txt
+        cp -f ${systemPrompts.codex}     packages/opencode/src/session/prompt/codex.txt
+        cp -f ${systemPrompts.default}   packages/opencode/src/session/prompt/default.txt
+        cp -f ${systemPrompts.gemini}    packages/opencode/src/session/prompt/gemini.txt
+        cp -f ${systemPrompts.gpt}       packages/opencode/src/session/prompt/gpt.txt
+        cp -f ${systemPrompts.kimi}      packages/opencode/src/session/prompt/kimi.txt
+        cp -f ${systemPrompts.trinity}   packages/opencode/src/session/prompt/trinity.txt
       '';
     });
 }

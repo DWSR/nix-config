@@ -24,6 +24,7 @@ FIXTURES = HERE / "fixtures" / "scope"
 DISTINCT_PINS = ("nixpkgs-image", "rsync34", "nix-stock")
 FINAL_AREAS = (
     "agentmemory",
+    "agents",
     "audiomxd-governor",
     "builders",
     "fabro",
@@ -426,8 +427,12 @@ class FlakeScopeTests(unittest.TestCase):
             "agentmemory-module-fixture",
             "agentmemory-package-fixture",
         ]
+        agents_checks = ["agents-assets"]
         inventories = {
             "checks": {
+                "agents": {
+                    "aarch64-linux": agents_checks,
+                },
                 "agentmemory": {
                     "aarch64-darwin": agentmemory_checks,
                     "x86_64-darwin": agentmemory_checks,
@@ -503,6 +508,7 @@ class FlakeScopeTests(unittest.TestCase):
                 },
             },
             "dag": {
+                "agents": [],
                 "agentmemory": ["packages"],
                 "audiomxd-governor": [],
                 "builders": ["packages"],
@@ -514,9 +520,9 @@ class FlakeScopeTests(unittest.TestCase):
                 "macos-desktop": [],
                 "nixvim": ["packages"],
                 "mcp": ["packages"],
-                "opencode": ["packages"],
+                "opencode": ["packages", "agents"],
                 "packages": [],
-                "pi": ["packages", "sdd"],
+                "pi": ["packages", "agents"],
                 "rex": [],
                 "sdd": ["packages"],
                 "sqlite-backup": ["packages"],

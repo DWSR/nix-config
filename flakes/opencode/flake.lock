@@ -1,5 +1,21 @@
 {
   "nodes": {
+    "agents": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "path": "../agents",
+        "type": "path"
+      },
+      "original": {
+        "path": "../agents",
+        "type": "path"
+      },
+      "parent": []
+    },
     "fenix": {
       "inputs": {
         "nixpkgs": [
@@ -149,6 +165,7 @@
     },
     "root": {
       "inputs": {
+        "agents": "agents",
         "fenix": "fenix",
         "home-manager": "home-manager",
         "nixpkgs": "nixpkgs",

@@ -1,8 +1,8 @@
-# opencode-prompts
+# Model system prompts
 
-Vendored caveman-lite compressions of opencode's bundled model-specific
+Vendored caveman-lite compressions of OpenCode's bundled model-specific
 system prompts. Patched into the `opencode-pinned` Nix derivation via
-`postPatch` in `opencode.nix`.
+`postPatch` in `flakes/opencode/overlays/opencode.nix`.
 
 ## Source
 
@@ -22,7 +22,7 @@ AGENTS.md, plan-mode reminder, max-steps reminder).
 ## Compression style
 
 Caveman-lite, applied verbatim from
-`../../assets/caveman-lite.md`:
+`../output-styles/caveman-lite.md`:
 
 - Keep articles and full sentences.
 - Drop filler, hedging, and pleasantries.
@@ -38,7 +38,8 @@ rule instead of five-plus).
 
 ## Refresh procedure on `opencode-pinned` version bump
 
-When you bump `opencode-pinned` to `vNext` in `opencode.nix`:
+When you bump `opencode-pinned` to `vNext` in
+`flakes/opencode/overlays/opencode.nix`:
 
 1. For each of the 8 files, fetch the upstream copy at the new tag and
    diff against the vendored compressed copy:
@@ -47,7 +48,7 @@ When you bump `opencode-pinned` to `vNext` in `opencode.nix`:
      curl -fsSL \
        "https://raw.githubusercontent.com/anomalyco/opencode/vNext/packages/opencode/src/session/prompt/$name.txt" \
        > "/tmp/$name.upstream.txt"
-     diff -u "/tmp/$name.upstream.txt" "prompts/$name.txt" || true
+     diff -u "/tmp/$name.upstream.txt" "model-prompts/$name.txt" || true
    done
    ```
 2. For each substantive change upstream (new rule, removed rule,
@@ -58,7 +59,8 @@ When you bump `opencode-pinned` to `vNext` in `opencode.nix`:
 
 If upstream adds a new model-family `.txt` (the selector in
 `system.ts` grows a new branch), add a vendored compressed copy AND
-extend the `postPatch` `cp` list in `opencode.nix`.
+extend the `postPatch` `cp` list in
+`flakes/opencode/overlays/opencode.nix`.
 
 If upstream renames a file, the `cp -f` in `postPatch` will fail loud
 at `darwin-rebuild build`. That is the canary — update the vendored
@@ -67,14 +69,14 @@ file name to match.
 ## File map
 
 ```
-prompts/anthropic.txt → packages/opencode/src/session/prompt/anthropic.txt   (claude-*)
-prompts/beast.txt     → packages/opencode/src/session/prompt/beast.txt       (gpt-4, o1, o3)
-prompts/codex.txt     → packages/opencode/src/session/prompt/codex.txt       (gpt-*codex*)
-prompts/default.txt   → packages/opencode/src/session/prompt/default.txt     (fallback)
-prompts/gemini.txt    → packages/opencode/src/session/prompt/gemini.txt      (gemini-*)
-prompts/gpt.txt       → packages/opencode/src/session/prompt/gpt.txt         (gpt-* other)
-prompts/kimi.txt      → packages/opencode/src/session/prompt/kimi.txt        (kimi)
-prompts/trinity.txt   → packages/opencode/src/session/prompt/trinity.txt     (trinity)
+model-prompts/anthropic.txt → packages/opencode/src/session/prompt/anthropic.txt   (claude-*)
+model-prompts/beast.txt → packages/opencode/src/session/prompt/beast.txt       (gpt-4, o1, o3)
+model-prompts/codex.txt → packages/opencode/src/session/prompt/codex.txt       (gpt-*codex*)
+model-prompts/default.txt → packages/opencode/src/session/prompt/default.txt     (fallback)
+model-prompts/gemini.txt → packages/opencode/src/session/prompt/gemini.txt      (gemini-*)
+model-prompts/gpt.txt → packages/opencode/src/session/prompt/gpt.txt         (gpt-* other)
+model-prompts/kimi.txt → packages/opencode/src/session/prompt/kimi.txt        (kimi)
+model-prompts/trinity.txt → packages/opencode/src/session/prompt/trinity.txt     (trinity)
 ```
 
 Selector logic: `packages/opencode/src/session/system.ts` in the

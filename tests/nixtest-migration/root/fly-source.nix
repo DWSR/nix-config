@@ -43,7 +43,9 @@ let
   fixtureLock = builtins.fromJSON (builtins.readFile (src + "/tests/fly-app/fixture/flake.lock"));
   rootLock = builtins.fromJSON (builtins.readFile (src + "/flake.lock"));
   fixturePin = fixtureLock.nodes.nixpkgs.locked;
-  rootPin = rootLock.nodes.nixpkgs.locked;
+  # Node labels are traversal-order artifacts; resolve the root's direct
+  # `nixpkgs` input instead of assuming it owns the plain label.
+  rootPin = rootLock.nodes.${rootLock.nodes.root.inputs.nixpkgs}.locked;
 
   builder = beforeMarker "function buildDeployPackage" (
     afterMarker "function deployPackageExpression" deployTest

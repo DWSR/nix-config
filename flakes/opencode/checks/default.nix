@@ -4,6 +4,7 @@
   home-manager,
   system,
   root,
+  agentAssets,
   ...
 }:
 let
@@ -96,6 +97,8 @@ let
           default = 3111;
         };
       };
+
+      config.home.opencode.agentAssets = agentAssets;
     };
 
   mkHome =

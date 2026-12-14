@@ -4,6 +4,7 @@
   homeManager,
   nixtest,
   system,
+  agentAssets,
   ...
 }:
 let
@@ -18,6 +19,7 @@ adapter.mkContractCheck {
       nixpkgs
       homeManager
       system
+      agentAssets
       ;
   };
 }

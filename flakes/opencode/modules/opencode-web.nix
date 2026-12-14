@@ -226,8 +226,12 @@ in
 
     agentsMd = lib.mkOption {
       type = lib.types.lines;
-      default = builtins.readFile ../assets/guest/AGENTS.md;
-      description = "Guest AGENTS.md content (host rules for the service).";
+      default = "";
+      description = ''
+        Guest AGENTS.md content (host rules for the service). The deployment
+        supplies `area-agents.lib.instructions.guest`; a fixture supplies its
+        own neutral text.
+      '';
     };
 
     sddAgentsMd = lib.mkOption {

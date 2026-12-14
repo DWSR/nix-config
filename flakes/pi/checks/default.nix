@@ -5,6 +5,7 @@
   system,
   piModule,
   piPackages,
+  agentInstructions,
 }:
 let
   inherit (pkgs) lib;
@@ -220,7 +221,7 @@ in
         nativeBuildInputs = [ pkgs.nodejs ];
         PI_MODULE_RENDER = render;
         PI_KIRO_AGENT = kiroAgent;
-        PI_INSTRUCTIONS = ../assets/instructions.md;
+        PI_INSTRUCTIONS = agentInstructions;
         PI_AREA_SYSTEM = system;
       }
       ''

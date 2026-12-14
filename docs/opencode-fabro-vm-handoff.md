@@ -322,29 +322,29 @@ removed ids.
 ### `AGENTS.md` (server variant)
 
 Compose at eval time: a new server chunk (write it at
-`flakes/opencode/assets/guest/AGENTS.md`) plus
-`flakes/sdd/assets/agents-cc-sdd.md` appended verbatim (verified to contain
+`flakes/agents/instructions/guest.md`) plus
+`flakes/agents/instructions/sdd.md` appended verbatim (verified to contain
 no nono/mcpproxy/AgentMemory references). The server chunk must state:
 
 - Git/gh/nix CLIs are available and are the correct tools here; there is no
   git-mcp, no mcpproxy, and no AgentMemory on this host.
 - Shell `date` is allowed (the time MCP does not exist here).
-- Commit conventions (copy from `flakes/opencode/assets/agents.md`): Conventional
+- Commit conventions (copy from `flakes/agents/AGENTS.md`): Conventional
   Commits, concise subjects, why-not-what bodies, ~72-col wrap.
 - Workspace root is `/var/lib/opencode/workspace`.
 
 ### Subagents, skills, LSP
 
-- Agents (copy verbatim from `flakes/opencode/assets/agents/`, appending
-  `flakes/opencode/assets/caveman-lite.md` to each, matching the personal
+- Agents (copy verbatim from `flakes/agents/agents/`, appending
+  `flakes/agents/output-styles/caveman-lite.md` to each, matching the personal
   host's `enableCaveman = true`): `nix-pkg.md`, `kiro-spec-orchestrator.md`,
   `nvim-tailor.md`, `security-auditor.md`.
 - Skills:
-  - `fabro-workflow` from the Fabro area (`flakes/fabro/skills/fabro-workflow`,
-    exported as the area's `lib.paths.fabroWorkflowSkill`); `process-flow-diagram`
-    and `architecture-diagram` from the OpenCode area's fetches in
-    `flakes/opencode/flake.nix` (exported as `lib.paths.processFlowDiagramSkill`
-    and `lib.paths.architectureDiagramSkill`; architecture rev
+  - `fabro-workflow` from the Fabro area (`flakes/agents/skills/fabro-workflow`,
+    exported as the agents area's `lib.skills.fabro-workflow`); `process-flow-diagram`
+    and `architecture-diagram` from the agents area's pure fetches in
+    `flakes/agents/flake.nix` (exported as `lib.skills.process-flow-diagram`
+    and `lib.skills.architecture-diagram`; architecture rev
     `4b9087d55268c79a935105439dbcd37b630fc3f3`). All three are bound in
     `configurations/fabro-vm/opencode.nix`.
   - All 17 `kiro-*` skills from `pkgs.cc-sdd-skills/skills` (enumerate with
@@ -471,7 +471,7 @@ second template is fine.
    generate `opencode.json` with `pkgs.formats.json`, `AGENTS.md` with
    `pkgs.writeText`, gitconfig with `pkgs.writeText`.
 
-3. **`flakes/opencode/assets/guest/AGENTS.md`.** The server chunk
+3. **`flakes/agents/instructions/guest.md`.** The server chunk
    per "AGENTS.md" above.
 
 4. **`configurations/fabro-vm/default.nix`.**

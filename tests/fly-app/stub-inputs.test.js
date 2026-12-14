@@ -26,8 +26,15 @@ function lockedNixpkgs(lockPath) {
   return JSON.parse(fs.readFileSync(lockPath, 'utf8')).nodes.nixpkgs.locked;
 }
 
+// Node labels are traversal-order artifacts; resolve the root's direct
+// `nixpkgs` input instead of assuming it owns the plain label.
+function rootLockedNixpkgs(lockPath) {
+  const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+  return lock.nodes[lock.nodes.root.inputs.nixpkgs].locked;
+}
+
 const fixturePin = lockedNixpkgs(path.join(__dirname, 'fixture/flake.lock'));
-const rootPin = lockedNixpkgs(path.join(repoRoot, 'flake.lock'));
+const rootPin = rootLockedNixpkgs(path.join(repoRoot, 'flake.lock'));
 
 const SCRIPT_ENV = [
   'FLY_APP_DEPLOY_SCRIPT',

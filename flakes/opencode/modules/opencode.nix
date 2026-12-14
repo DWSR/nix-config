@@ -6,17 +6,21 @@
   ...
 }:
 let
-  processFlowDiagramSkill = pkgs.fetchFromGitHub {
-    owner = "Cocoon-AI";
-    repo = "process-flow-diagram-generator";
-    rev = "6e0c72a3b4b46f87ac01ed1291f646bf77beafb0";
-    hash = "sha256-uKMCItuqK7JXeGeXvG3RiUg7xWLzlO93K3XMbVEn8ZI=";
-  };
+  agentAssets = config.home.opencode.agentAssets;
   agentmemory = config.programs.agentmemory;
   agentmemoryKeychainPath = "${config.home.homeDirectory}/Library/Keychains/login.keychain-db";
 in
 {
   options.home.opencode = {
+    agentAssets = lib.mkOption {
+      type = lib.types.attrs;
+      description = ''
+        Neutral agent assets exported by `flakes/agents/` (`instructions`,
+        `agents`, `skills`, and the caveman-compatible `caveman` set). The
+        exported `homeManagerModules.opencode` binds the area value; a
+        fixture supplies its own.
+      '';
+    };
     agentsCcSdd = lib.mkOption {
       type = lib.types.nullOr lib.types.path;
       default = null;
@@ -129,7 +133,7 @@ in
       default = false;
       description = ''
         Append the vendored caveman-lite output-style snippet
-        (../assets/caveman-lite.md) to each subagent's system prompt.
+        (the agents area's caveman-lite output style) to each subagent's system prompt.
         Reduces filler/hedging in subagent output. Auto-clarity rules in
         the snippet preserve full prose for security warnings,
         destructive-action confirmations, and multi-step sequences where
@@ -137,7 +141,7 @@ in
         do not inherit the style.
 
         Adapted from JuliusBrussee/caveman (MIT). See
-        ../assets/caveman-lite.md for the snippet and attribution.
+        flakes/agents/output-styles/caveman-lite.md for the snippet and attribution.
       '';
     };
     agentWithCaveman = lib.mkOption {
@@ -168,9 +172,9 @@ in
     # for unavailable tools, unsupported operations, or explicit user
     # preference to run the CLI.
     xdg.configFile = {
-      "opencode/skills/github-native-stacks".source = ../assets/skills/github-native-stacks;
+      "opencode/skills/github-native-stacks".source = agentAssets.skills.github-native-stacks;
       # Upstream skill for generating self-contained process flow diagrams.
-      "opencode/skills/process-flow-diagram".source = "${processFlowDiagramSkill}/process-flow-diagram";
+      "opencode/skills/process-flow-diagram".source = agentAssets.skills.process-flow-diagram;
     }
     // lib.optionalAttrs (config.home.opencode.fabroWorkflowSkill != null) {
       # Vendored upstream skill (andrewthetechie/andrew-skills) for authoring,
@@ -179,18 +183,12 @@ in
       "opencode/skills/fabro-workflow".source = config.home.opencode.fabroWorkflowSkill;
     };
 
-    # Define the agent-wrapping helper once (snippet is read once at
-    # Nix-eval time) and reuse it from both this module's `agents` attrset
-    # and any downstream host config that adds host-specific subagents.
+    # Define the agent-wrapping helper once and reuse it from both this
+    # module's `agents` attrset and any downstream host config that adds
+    # host-specific subagents. The caveman-compatible export supplies the
+    # style, so the snippet is not read here.
     home.opencode.agentWithCaveman =
-      let
-        cavemanSnippet = builtins.readFile ../assets/caveman-lite.md;
-      in
-      base:
-      if config.home.opencode.enableCaveman then
-        builtins.readFile base + "\n\n" + cavemanSnippet
-      else
-        base;
+      base: if config.home.opencode.enableCaveman then agentAssets.caveman.apply base else base;
 
     home.opencode.wrapperCommands = [
       # Set opencode's working directory to the current git repo's top-level so
@@ -324,9 +322,10 @@ in
       # preflight-inside wrapper; `opencode-nono` overrides `finalPackage`
       # with the outer launcher. See `home.opencode.finalPackage` above.
       package = config.home.opencode.finalPackage;
-      # AGENTS.md is composed from three vendored chunks:
-      #   1. ../assets/agents-agentmemory.md — stock AgentMemory rules
-      #   2. ../assets/agents.md            — global non-memory rules + commit/time conventions
+      # AGENTS.md is composed from three neutral chunks installed by the
+      # agents area:
+      #   1. instructions/agentmemory.md — stock AgentMemory rules
+      #   2. AGENTS.md                  — global non-memory rules + commit/time conventions
       #   3. home.opencode.agentsCcSdd — SDD preamble +
       #                               cc-sdd-init bootstrap + the kiro skills
       #                               catalog + workflow summary
@@ -334,12 +333,12 @@ in
       # intentionally NOT included — its slash-command catalogue duplicates
       # what each kiro-* SKILL.md frontmatter already exposes to opencode at
       # session start, and its "Skills Structure" block is now inlined
-      # verbatim into the SDD area's agents-cc-sdd.md. See the AgentMemory
-      # topic "agents md compression" for the rationale.
+      # verbatim into the agents area's instructions/sdd.md. See the
+      # AgentMemory topic "agents md compression" for the rationale.
       context = lib.concatStringsSep "\n\n" (
         [
-          (builtins.readFile ../assets/agents-agentmemory.md)
-          (builtins.readFile ../assets/agents.md)
+          (builtins.readFile agentAssets.instructions.agentmemory)
+          (builtins.readFile agentAssets.instructions.global)
         ]
         ++ lib.optional (config.home.opencode.agentsCcSdd != null) (
           builtins.readFile config.home.opencode.agentsCcSdd
@@ -355,9 +354,9 @@ in
       # string of inlined content; the helper returns one or the other
       # based on the toggle.
       agents = {
-        nix-pkg = config.home.opencode.agentWithCaveman ../assets/agents/nix-pkg.md;
-        nvim-tailor = config.home.opencode.agentWithCaveman ../assets/agents/nvim-tailor.md;
-        security-auditor = config.home.opencode.agentWithCaveman ../assets/agents/security-auditor.md;
+        nix-pkg = config.home.opencode.agentWithCaveman agentAssets.agents.nix-pkg;
+        nvim-tailor = config.home.opencode.agentWithCaveman agentAssets.agents.nvim-tailor;
+        security-auditor = config.home.opencode.agentWithCaveman agentAssets.agents.security-auditor;
       }
       // lib.optionalAttrs (config.home.opencode.kiroSpecOrchestrator != null) {
         kiro-spec-orchestrator = config.home.opencode.agentWithCaveman config.home.opencode.kiroSpecOrchestrator;

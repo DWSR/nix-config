@@ -5,6 +5,7 @@
   system,
   piModule,
   piPackages,
+  agentInstructions,
   ...
 }:
 let
@@ -128,7 +129,7 @@ let
 
   kiroAgentSource = enabled.config.xdg.configFile."pi/agent/agents/kiro-spec-orchestrator.md".source;
   kiroAgentContent = builtins.readFile kiroAgentSource;
-  instructions = builtins.readFile ../../assets/instructions.md;
+  instructions = builtins.readFile agentInstructions;
 
   hasPattern = pattern: value: builtins.match (".*" + pattern + ".*") value != null;
   matches = pattern: value: builtins.match pattern value != null;
@@ -193,8 +194,8 @@ in
           enabledSummary.hasCsharpLs == (system == "aarch64-linux");
         "the Darwin-target package set omits csharp-ls" = darwinSummary.hasCsharpLs == false;
 
-        "the rules path points at the packaged instructions asset" =
-          matches ".*/assets/instructions\\.md" enabledSummary.rules.path;
+        "the rules path points at the agents-area Pi instructions" =
+          matches ".*/instructions/pi\\.md" enabledSummary.rules.path;
         "the instructions cover AgentMemory" = hasPattern "AgentMemory" instructions;
         "the instructions cover retrieve_tools" = hasPattern "retrieve_tools" instructions;
         "the instructions cover memory recall discovery" =

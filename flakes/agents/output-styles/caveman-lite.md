@@ -10,7 +10,7 @@
   paths, identifiers, and error strings byte-for-byte.
 
   Activated per-subagent by setting `home.opencode.enableCaveman = true`
-  (see ../opencode.nix). Off by default so Shopify hosts do not inherit
+  (see `flakes/opencode/modules/opencode.nix`). Off by default so Shopify hosts do not inherit
   the style.
 
   No upstream slash-command activation (`/caveman lite|full|ultra`) —

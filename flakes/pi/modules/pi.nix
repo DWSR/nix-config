@@ -1,5 +1,6 @@
 {
   config,
+  agentInstructions,
   kiroSpecOrchestrator,
   lib,
   pkgs,
@@ -132,7 +133,7 @@ in
 
   programs.pi.coding-agent = {
     enable = true;
-    rules = ../assets/instructions.md;
+    rules = agentInstructions;
 
     environment = {
       PI_OFFLINE.value = "true";

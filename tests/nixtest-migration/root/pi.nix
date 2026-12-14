@@ -76,8 +76,7 @@ in
         agentMemoryExtension = hasExtension ".*/integrations/pi/index\\.ts";
         mcpproxyExtension = hasExtension ".*pi-mcpproxy-go-[^/]*/index\\.ts";
         mcpPort = personal.home.mcp.listenPort;
-        instructionAsset =
-          builtins.match ".*/assets/instructions\\.md" (discard (toString pi.rules)) != null;
+        instructionAsset = builtins.match ".*/instructions/pi\\.md" (discard (toString pi.rules)) != null;
         stockAgentMemoryGuidance =
           search "agentmemory" lowerInstructions
           && search "memory_(recall|smart_search)" instructions
