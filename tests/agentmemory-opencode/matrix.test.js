@@ -31,6 +31,7 @@ function evalMatrix() {
       commonModules = [
         "\${flake.inputs.home-manager}/modules/programs/opencode.nix"
          ${JSON.stringify(path.join(repoRoot, 'flakes/agentmemory/modules/agentmemory.nix'))}
+         { home.opencode.agentAssets = flake.inputs.area-agents.lib; }
          ${JSON.stringify(path.join(repoRoot, 'flakes/opencode/modules/opencode.nix'))}
          ${JSON.stringify(path.join(repoRoot, 'flakes/opencode/modules/opencode-nono.nix'))}
          ${JSON.stringify(path.join(repoRoot, 'flakes/opencode/modules/session-compaction.nix'))}

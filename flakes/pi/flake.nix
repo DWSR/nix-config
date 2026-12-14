@@ -19,11 +19,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
     };
-    sdd = {
-      url = "path:../sdd";
+    # Agent-facing prose (managed instructions and the Kiro orchestrator
+    # prompt) lives in `flakes/agents/`. Root composes this edge as
+    # `inputs.agents.follows = "area-agents"`.
+    agents = {
+      url = "path:../agents";
       inputs.nixpkgs.follows = "nixpkgs";
-      inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
-      inputs.packages.follows = "packages";
     };
     # Test-only Nixtest runner source (spec nixtest-area-contracts, task 2.7).
     # Keep this standalone pin at the same immutable revision and `dir=lib`
@@ -37,7 +38,7 @@
       home-manager,
       pi,
       packages,
-      sdd,
+      agents,
       nixtest,
       ...
     }:
@@ -66,7 +67,8 @@
           ./modules/pi.nix
         ];
         _module.args.piFlake = pi;
-        _module.args.kiroSpecOrchestrator = sdd.lib.paths.kiroSpecOrchestrator;
+        _module.args.agentInstructions = agents.lib.instructions.pi;
+        _module.args.kiroSpecOrchestrator = agents.lib.agents.kiro-spec-orchestrator;
       };
 
       piPackagesFor =
@@ -107,6 +109,7 @@
             darwinPkgs
             piPackages
             ;
+          agentInstructions = agents.lib.instructions.pi;
         }
         // {
           nixtest-module-render = import ./checks/nixtest-module-render.nix {
@@ -118,6 +121,7 @@
               piPackages
               nixtest
               ;
+            agentInstructions = agents.lib.instructions.pi;
             homeManager = home-manager;
           };
         }

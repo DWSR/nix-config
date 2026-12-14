@@ -7,13 +7,13 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const repoRoot = path.resolve(__dirname, '../..');
-const instructions = fs.readFileSync(path.join(repoRoot, 'flakes/opencode/assets/agents.md'), 'utf8');
+const instructions = fs.readFileSync(path.join(repoRoot, 'flakes/agents/AGENTS.md'), 'utf8');
 const agentMemoryInstructions = fs.readFileSync(
-  path.join(repoRoot, 'flakes/opencode/assets/agents-agentmemory.md'),
+  path.join(repoRoot, 'flakes/agents/instructions/agentmemory.md'),
   'utf8',
 );
 const ccSddInstructions = fs.readFileSync(
-  path.join(repoRoot, 'flakes/sdd/assets/agents-cc-sdd.md'),
+  path.join(repoRoot, 'flakes/agents/instructions/sdd.md'),
   'utf8',
 );
 
@@ -33,6 +33,7 @@ function renderOpenCodeContext() {
     extraSpecialArgs = { inherit (flake) inputs; };
     modules = [
       ${JSON.stringify(path.join(repoRoot, 'flakes/agentmemory/modules/agentmemory.nix'))}
+      { home.opencode.agentAssets = flake.inputs.area-agents.lib; }
       ${JSON.stringify(path.join(repoRoot, 'flakes/opencode/modules/opencode.nix'))}
       "\${flake.inputs.home-manager}/modules/programs/opencode.nix"
       {

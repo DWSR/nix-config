@@ -49,13 +49,8 @@
         kiro-spec = ./modules/kiro-spec.nix;
       };
 
-      lib = {
-        mkCcSddInit = import ./scripts/cc-sdd-init.nix;
-        paths = {
-          agentsCcSdd = ./assets/agents-cc-sdd.md;
-          kiroSpecOrchestrator = ./assets/agents/kiro-spec-orchestrator.md;
-        };
-      };
+      # Instruction and agent-prompt assets moved to `flakes/agents/`.
+      lib.mkCcSddInit = import ./scripts/cc-sdd-init.nix;
 
       packages = forAllSystems (
         system:

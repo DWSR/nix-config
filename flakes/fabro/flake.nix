@@ -79,10 +79,6 @@
 
       homeManagerModules.fabro = ./modules/fabro.nix;
 
-      lib = {
-        paths.fabroWorkflowSkill = ./skills/fabro-workflow;
-      };
-
       packages = forAllSystems (
         system:
         let

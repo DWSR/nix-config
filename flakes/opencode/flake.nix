@@ -13,6 +13,13 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
     };
+    # Agent-facing prose (instructions, subagent prompts, skills) lives in
+    # `flakes/agents/`. The area installs those neutral AGENTS.md artifacts;
+    # root composes this edge as `inputs.agents.follows = "area-agents"`.
+    agents = {
+      url = "path:../agents";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     opencode = {
       url = "github:anomalyco/opencode/v1.19.0";
     };
@@ -31,6 +38,7 @@
       nixpkgs,
       home-manager,
       packages,
+      agents,
       opencode,
       fenix,
       nixtest,
@@ -45,7 +53,10 @@
       forAllSystems = nixpkgs.lib.genAttrs systems;
 
       overlays = {
-        opencode = import ./overlays/opencode.nix { inherit opencode fenix; };
+        opencode = import ./overlays/opencode.nix {
+          inherit opencode fenix;
+          systemPrompts = agents.lib.modelPrompts;
+        };
         diagnostics = import ./overlays/diagnostics.nix;
       };
 
@@ -62,19 +73,6 @@
           ];
         };
 
-      assetPkgs = pkgsFor "aarch64-darwin";
-      processFlowDiagramSkill = assetPkgs.fetchFromGitHub {
-        owner = "Cocoon-AI";
-        repo = "process-flow-diagram-generator";
-        rev = "6e0c72a3b4b46f87ac01ed1291f646bf77beafb0";
-        hash = "sha256-uKMCItuqK7JXeGeXvG3RiUg7xWLzlO93K3XMbVEn8ZI=";
-      };
-      architectureDiagramSkill = assetPkgs.fetchFromGitHub {
-        owner = "Cocoon-AI";
-        repo = "architecture-diagram-generator";
-        rev = "4b9087d55268c79a935105439dbcd37b630fc3f3";
-        hash = "sha256-r1ABUPDqT1SEe9QSEsA/GcN2J5PQmhuxlXMl4EBi9Ro=";
-      };
     in
     {
       inherit overlays;
@@ -83,25 +81,21 @@
         mkOpencodeNonoFixtures = import ./lib/nono-fixtures.nix;
         mkOpencodeNonoValidate = import ./scripts/opencode-nono-validate.nix;
         paths = {
-          agentsMd = ./assets/agents.md;
-          agentsAgentmemory = ./assets/agents-agentmemory.md;
-          agentsDir = ./assets/agents;
-          agentNixPkg = ./assets/agents/nix-pkg.md;
-          agentNvimTailor = ./assets/agents/nvim-tailor.md;
-          agentSecurityAuditor = ./assets/agents/security-auditor.md;
-          cavemanLite = ./assets/caveman-lite.md;
-          guestAgentsMd = ./assets/guest/AGENTS.md;
-          githubNativeStacks = ./assets/skills/github-native-stacks;
           opencodeTurnTimestampsPatch = ./overlays/opencode-turn-timestamps.patch;
           opencodeGitFindEarlyExitPatch = ./overlays/opencode-git-find-early-exit.patch;
-          opencodePrompts = ./overlays/opencode-prompts;
-          processFlowDiagramSkill = "${processFlowDiagramSkill}/process-flow-diagram";
-          architectureDiagramSkill = "${architectureDiagramSkill}/architecture-diagram";
         };
       };
 
       homeManagerModules = {
-        opencode = ./modules/opencode.nix;
+        # The exported module binds the neutral agent assets from the agents
+        # area; fixtures import `./modules/opencode.nix` directly and supply
+        # their own `home.opencode.agentAssets`.
+        opencode =
+          { ... }:
+          {
+            imports = [ ./modules/opencode.nix ];
+            home.opencode.agentAssets = agents.lib;
+          };
         opencode-nono = ./modules/opencode-nono.nix;
         opencode-rtk = ./modules/opencode-rtk.nix;
         opencode-cost-diagnosis = ./modules/opencode-cost-diagnosis.nix;
@@ -149,6 +143,7 @@
             home-manager
             ;
           root = ./.;
+          agentAssets = agents.lib;
           inherit pkgs;
         }
         // {
@@ -159,6 +154,7 @@
               nixtest
               system
               ;
+            agentAssets = agents.lib;
             homeManager = home-manager;
           };
           nixtest-subagent-context-budget-module =
@@ -175,6 +171,7 @@
               nixtest
               system
               ;
+            agentAssets = agents.lib;
             homeManager = home-manager;
           };
         }

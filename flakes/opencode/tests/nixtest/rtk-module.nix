@@ -3,6 +3,7 @@
   nixpkgs,
   homeManager,
   system,
+  agentAssets,
   ...
 }:
 let
@@ -35,6 +36,8 @@ let
           default = 3111;
         };
       };
+
+      config.home.opencode.agentAssets = agentAssets;
     };
 
   mkRtkHome =

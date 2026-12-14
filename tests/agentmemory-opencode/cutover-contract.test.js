@@ -9,23 +9,24 @@ const { pathToFileURL } = require('node:url');
 
 const repoRoot = path.resolve(__dirname, '../..');
 const ACTIVE_PROMPT_FILES = Object.freeze([
-  'flakes/opencode/assets/agents.md',
-  'flakes/opencode/assets/agents-agentmemory.md',
-  'flakes/sdd/assets/agents-cc-sdd.md',
+  'flakes/agents/AGENTS.md',
+  'flakes/agents/instructions/agentmemory.md',
+  'flakes/agents/instructions/sdd.md',
+  'flakes/agents/instructions/guest.md',
+  'flakes/agents/instructions/pi.md',
 ]);
 const ACTIVE_PROMPT_DIRS = Object.freeze([
-  'flakes/opencode/assets/agents',
-  'flakes/sdd/assets/agents',
+  'flakes/agents/agents',
+  'flakes/agents/output-styles',
+  'flakes/agents/model-prompts',
   'flakes/opencode/modules/commands',
-  'flakes/opencode/assets',
-  'flakes/pi/assets',
   'flakes/opencode/modules/subagent-context-budget',
 ]);
 const ACTIVE_SKILL_DIRS = Object.freeze([
-  'flakes/opencode/assets/skills',
+  'flakes/agents/skills',
 ]);
 const ACTIVE_SKILL_FILES = Object.freeze([
-  'flakes/opencode/assets/skills/github-native-stacks/SKILL.md',
+  'flakes/agents/skills/github-native-stacks/SKILL.md',
 ]);
 const COMMON_MEMORY_PRODUCERS = Object.freeze(['nix-pkg', 'nvim-tailor', 'security-auditor']);
 const REPO_OWNED_RENDERED_SKILLS = Object.freeze({
@@ -182,12 +183,6 @@ function assertAgentMemoryOperations(name, content) {
   assert.match(content, /agentmemory:memory_(?:save|lesson_save)/, name);
 }
 
-function assertAgentMemoryRecall(name, content) {
-  assert.match(content, /retrieve_tools\(query: "agentmemory core recall"\)/, name);
-  assert.match(content, /call_tool_read/, name);
-  assert.match(content, /agentmemory:memory_(?:recall|smart_search)/, name);
-}
-
 function assertMemoryProducer(name, content) {
   assert.match(content, /MEMORY_ID:\s*<id>/, `${name} emits MEMORY_ID`);
   assert.match(
@@ -286,10 +281,10 @@ test('active prompt inventory excludes retired workflow and preserves AgentMemor
     assertNoRetiredMemoryWorkflow(relativePath, content);
   }
 
-  assertAgentMemoryWorkflow('global AgentMemory instructions', artifacts.get('flakes/opencode/assets/agents-agentmemory.md'));
-  assert.match(artifacts.get('flakes/pi/assets/instructions.md'), /AgentMemory/);
-  assert.match(artifacts.get('flakes/pi/assets/instructions.md'), /memory_(?:recall|smart_search)/);
-  assert.match(artifacts.get('flakes/pi/assets/instructions.md'), /memory_(?:save|lesson_save)/);
+  assertAgentMemoryWorkflow('global AgentMemory instructions', artifacts.get('flakes/agents/instructions/agentmemory.md'));
+  assert.match(artifacts.get('flakes/agents/instructions/pi.md'), /AgentMemory/);
+  assert.match(artifacts.get('flakes/agents/instructions/pi.md'), /memory_(?:recall|smart_search)/);
+  assert.match(artifacts.get('flakes/agents/instructions/pi.md'), /memory_(?:save|lesson_save)/);
   assertAgentMemoryOperations('context-budget source memory fragment', memoryFragment);
   assert.equal(pluginMemoryFragment, memoryFragment.trim(), 'plugin mirror must match the canonical fragment');
   assertAgentMemoryOperations('context-budget plugin memory fragment', pluginMemoryFragment);
@@ -305,7 +300,7 @@ test('active prompt inventory excludes retired workflow and preserves AgentMemor
   );
 
   for (const name of COMMON_MEMORY_PRODUCERS) {
-    const content = artifacts.get(`flakes/opencode/assets/agents/${name}.md`);
+    const content = artifacts.get(`flakes/agents/agents/${name}.md`);
     assertAgentMemoryWorkflow(`common/${name}`, content);
     assertMemoryProducer(`common/${name}`, content);
   }
@@ -367,7 +362,7 @@ test('OpenCode and Pi rendered startup contracts keep the shortened preflight an
     assert.equal(config.pi.extensions.some((extension) => /pi-mcpproxy-go[^/]*\/index\.ts$/.test(extension)), true, `${host} keeps Pi mcpproxy extension`);
     assert.equal(config.pi.mcpPort, 8080, `${host} keeps Pi mcpproxy transport`);
     assert.equal(
-       config.pi.instructionResources.some(({ path: resourcePath }) => /assets\/instructions\.md$/.test(resourcePath)),
+       config.pi.instructionResources.some(({ path: resourcePath }) => /instructions\/pi\.md$/.test(resourcePath)),
       true,
       `${host} renders managed Pi instructions`,
     );
@@ -375,6 +370,5 @@ test('OpenCode and Pi rendered startup contracts keep the shortened preflight an
 });
 
 test('common producers and consumers preserve searchable ID handoffs', () => {
-  const artifacts = readActivePromptArtifacts();
-
+  readActivePromptArtifacts();
 });

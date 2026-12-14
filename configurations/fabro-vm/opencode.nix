@@ -4,8 +4,7 @@
 # subagent prompts are supplied here; the service unit itself is owned by the
 # OpenCode area.
 {
-  areaFabro,
-  areaOpencode,
+  areaAgents,
   areaSdd,
   config,
   litellmOpenCodeCatalog,
@@ -18,10 +17,7 @@ let
     inherit (pkgs) cc-sdd-skills;
   };
 
-  cavemanSnippet = builtins.readFile areaOpencode.lib.paths.cavemanLite;
-  withCaveman =
-    base:
-    pkgs.writeText (baseNameOf (toString base)) (builtins.readFile base + "\n\n" + cavemanSnippet);
+  withCaveman = base: pkgs.writeText (baseNameOf (toString base)) (areaAgents.lib.caveman.apply base);
 in
 {
   fabro.opencode = {
@@ -32,30 +28,30 @@ in
     litellmCatalog = litellmOpenCodeCatalog;
     userName = "Brandon McNama";
     userEmail = "brandonmcnama@outlook.com";
-    agentsMd = builtins.readFile areaOpencode.lib.paths.guestAgentsMd;
-    sddAgentsMd = builtins.readFile areaSdd.lib.paths.agentsCcSdd;
+    agentsMd = builtins.readFile areaAgents.lib.instructions.guest;
+    sddAgentsMd = builtins.readFile areaAgents.lib.instructions.sdd;
     inherit ccSddInit;
     sddCli = pkgs.cc-sdd;
     sddSkillsPackage = pkgs.cc-sdd-skills;
     ghStackPackage = pkgs.unstable.gh-stack;
     agentPrompts = {
-      nix-pkg = withCaveman areaOpencode.lib.paths.agentNixPkg;
-      kiro-spec-orchestrator = withCaveman areaSdd.lib.paths.kiroSpecOrchestrator;
-      nvim-tailor = withCaveman areaOpencode.lib.paths.agentNvimTailor;
-      security-auditor = withCaveman areaOpencode.lib.paths.agentSecurityAuditor;
+      nix-pkg = withCaveman areaAgents.lib.agents.nix-pkg;
+      kiro-spec-orchestrator = withCaveman areaAgents.lib.agents.kiro-spec-orchestrator;
+      nvim-tailor = withCaveman areaAgents.lib.agents.nvim-tailor;
+      security-auditor = withCaveman areaAgents.lib.agents.security-auditor;
     };
     skills = [
       {
         name = "fabro-workflow";
-        source = areaFabro.lib.paths.fabroWorkflowSkill;
+        source = areaAgents.lib.skills.fabro-workflow;
       }
       {
         name = "process-flow-diagram";
-        source = areaOpencode.lib.paths.processFlowDiagramSkill;
+        source = areaAgents.lib.skills.process-flow-diagram;
       }
       {
         name = "architecture-diagram";
-        source = areaOpencode.lib.paths.architectureDiagramSkill;
+        source = areaAgents.lib.skills.architecture-diagram;
       }
     ];
   };

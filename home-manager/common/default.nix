@@ -198,9 +198,9 @@
   };
 
   home.opencode = {
-    agentsCcSdd = inputs.area-sdd.lib.paths.agentsCcSdd;
-    kiroSpecOrchestrator = inputs.area-sdd.lib.paths.kiroSpecOrchestrator;
-    fabroWorkflowSkill = inputs.area-fabro.lib.paths.fabroWorkflowSkill;
+    agentsCcSdd = inputs.area-agents.lib.instructions.sdd;
+    kiroSpecOrchestrator = inputs.area-agents.lib.agents.kiro-spec-orchestrator;
+    fabroWorkflowSkill = inputs.area-agents.lib.skills.fabro-workflow;
   };
 
   programs.cc-sdd.enable = true;

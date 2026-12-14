@@ -23,6 +23,7 @@ function renderIntegration() {
     extraSpecialArgs = { inherit (flake) inputs; };
     modules = [
       ${JSON.stringify(path.join(repoRoot, 'flakes/agentmemory/modules/agentmemory.nix'))}
+      { home.opencode.agentAssets = flake.inputs.area-agents.lib; }
       ${JSON.stringify(path.join(repoRoot, 'flakes/opencode/modules/opencode.nix'))}
       ${JSON.stringify(path.join(repoRoot, 'flakes/opencode/modules/opencode-nono.nix'))}
       ${JSON.stringify(path.join(repoRoot, 'flakes/mcp/modules/mcp.nix'))}

@@ -1405,6 +1405,9 @@ in
             let
               checks = pkgs.writeText "flake-layout-checks.json" (
                 builtins.toJSON {
+                  agents = {
+                    aarch64-linux = [ "agents-assets" ];
+                  };
                   fly = {
                     aarch64-linux = [
                       "fly-app-consumer"
@@ -1729,12 +1732,16 @@ in
               dag = pkgs.writeText "flake-layout-dag.json" (
                 builtins.toJSON {
                   builders = [ "packages" ];
+                  agents = [ ];
                   fly = [ ];
                   agentmemory = [ "packages" ];
                   audiomxd-governor = [ ];
                   fabro = [ "packages" ];
                   fabro-vm = [ "packages" ];
-                  opencode = [ "packages" ];
+                  opencode = [
+                    "packages"
+                    "agents"
+                  ];
                   home-base = [ "packages" ];
                   litellm = [ "packages" ];
                   macos-desktop = [ ];
@@ -1743,7 +1750,7 @@ in
                   packages = [ ];
                   pi = [
                     "packages"
-                    "sdd"
+                    "agents"
                   ];
                   sdd = [ "packages" ];
                   sqlite-backup = [ "packages" ];

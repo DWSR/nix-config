@@ -38,7 +38,7 @@ test('enabled rendering uses the active coding-agent API with AgentMemory and SD
   assert.equal(enabled.hasCsharpLs, system === 'aarch64-linux');
   assert.equal(darwin.hasCsharpLs, false, 'the Darwin-target package set omits csharp-ls');
 
-  assert.match(enabled.rules.path, /\/assets\/instructions\.md$/);
+  assert.match(enabled.rules.path, /\/instructions\/pi\.md$/);
   for (const pattern of [
     /AgentMemory/,
     /retrieve_tools/,

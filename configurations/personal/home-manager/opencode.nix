@@ -6,7 +6,7 @@
 {
   # Personal-only skill for generating self-contained architecture diagrams.
   xdg.configFile."opencode/skills/architecture-diagram" = {
-    source = inputs.area-opencode.lib.paths.architectureDiagramSkill;
+    source = inputs.area-agents.lib.skills.architecture-diagram;
   };
 
   # Enable caveman-lite output style on personal-host opencode subagents.
@@ -14,8 +14,8 @@
   # vault-curator output. Off on Shopify hosts (kept verbose for
   # production-work clarity).
   #
-  # See flakes/opencode/assets/caveman-lite.md for the snippet that gets
-  # appended to each subagent's system prompt when this is enabled, and
+  # See flakes/agents/output-styles/caveman-lite.md for the snippet that
+  # gets appended to each subagent's system prompt when this is enabled, and
   # flakes/opencode/modules/opencode.nix for the option definition and
   # wiring.
   home.opencode.enableCaveman = true;

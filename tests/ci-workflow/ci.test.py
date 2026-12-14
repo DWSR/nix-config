@@ -214,6 +214,8 @@ SDD_CHECKS = ["kiro-spec-cli", "sdd-packages"]
 SDD_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
 PI_CHECKS = ["nixtest-module-render", "pi-module-fixture", "pi-packages-fixture"]
 PI_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
+AGENTS_CHECKS = ["agents-assets"]
+AGENTS_SYSTEMS = ["aarch64-linux"]
 REX_CHECKS = {
     "aarch64-darwin": ["rex-app", "rex-skill"],
     "aarch64-linux": ["rex-skill"],
@@ -497,6 +499,9 @@ class MatrixEntrypointTests(unittest.TestCase):
             checks.write_text(
                 json.dumps(
                     {
+                        "agents": {
+                            system: AGENTS_CHECKS for system in AGENTS_SYSTEMS
+                        },
                         "fly": {"aarch64-linux": FLY_CHECKS},
                         "builders": {
                             system: BUILDERS_CHECKS for system in BUILDERS_SYSTEMS
@@ -534,12 +539,14 @@ class MatrixEntrypointTests(unittest.TestCase):
                         "mcp": MCP_CHECKS,
                         "sdd": {system: SDD_CHECKS for system in SDD_SYSTEMS},
                         "pi": {system: PI_CHECKS for system in PI_SYSTEMS},
+                        "agents": {system: AGENTS_CHECKS for system in AGENTS_SYSTEMS},
                         "litellm": LITELLM_CHECKS,
                         "rex": REX_CHECKS,
                     }
                 )
             )
             dag.write_text(json.dumps({
+                "agents": [],
                 "agentmemory": ["packages"],
                 "audiomxd-governor": [],
                 "builders": ["packages"],
@@ -547,13 +554,13 @@ class MatrixEntrypointTests(unittest.TestCase):
                 "fabro-vm": ["packages"],
                 "fly": [],
                 "home-base": ["packages"],
-                "opencode": ["packages"],
+                "opencode": ["packages", "agents"],
                 "litellm": ["packages"],
                 "macos-desktop": [],
                 "nixvim": ["packages"],
                 "mcp": ["packages"],
                 "packages": [],
-                "pi": ["packages", "sdd"],
+                "pi": ["packages", "agents"],
                 "rex": [],
                 "sdd": ["packages"],
                 "sqlite-backup": ["packages"],
@@ -567,7 +574,8 @@ class MatrixEntrypointTests(unittest.TestCase):
         rows = {(row["area"], row["system"]): row for row in matrix["include"]}
         self.assertEqual(
             set(rows),
-            {("agentmemory", "aarch64-darwin"), ("audiomxd-governor", "aarch64-darwin"),
+            {("agents", "aarch64-linux"),
+             ("agentmemory", "aarch64-darwin"), ("audiomxd-governor", "aarch64-darwin"),
              ("builders", "aarch64-darwin"), ("builders", "aarch64-linux"),
              ("fabro", "aarch64-darwin"), ("fabro", "aarch64-linux"),
              ("fabro-vm", "aarch64-darwin"), ("fabro-vm", "aarch64-linux"),
@@ -584,6 +592,8 @@ class MatrixEntrypointTests(unittest.TestCase):
              ("sdd", "aarch64-darwin"), ("sdd", "aarch64-linux"),
              ("sqlite-backup", "aarch64-darwin"), ("sqlite-backup", "aarch64-linux")},
         )
+        self.assertEqual(rows[("agents", "aarch64-linux")]["checks"], AGENTS_CHECKS)
+        self.assertEqual(rows[("agents", "aarch64-linux")]["runner"], "ubuntu-24.04-arm")
         fly = rows[("fly", "aarch64-linux")]
         self.assertEqual(fly["runner"], "ubuntu-24.04-arm")
         self.assertEqual(fly["checks"], FLY_CHECKS)
@@ -892,6 +902,7 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(checks["litellm"], LITELLM_CHECKS)
         self.assertEqual(checks["rex"], REX_CHECKS)
         self.assertEqual(dag, {
+            "agents": [],
             "agentmemory": ["packages"],
             "audiomxd-governor": [],
             "builders": ["packages"],
@@ -903,9 +914,9 @@ class InventoryCrossCheckTests(unittest.TestCase):
             "macos-desktop": [],
             "nixvim": ["packages"],
             "mcp": ["packages"],
-            "opencode": ["packages"],
+            "opencode": ["packages", "agents"],
             "packages": [],
-            "pi": ["packages", "sdd"],
+            "pi": ["packages", "agents"],
             "rex": [],
             "sdd": ["packages"],
             "sqlite-backup": ["packages"],
@@ -962,6 +973,9 @@ class InventoryCrossCheckTests(unittest.TestCase):
         )
         self.assertEqual(
             flake_scope_inventory("pi"), {system: PI_CHECKS for system in PI_SYSTEMS}
+        )
+        self.assertEqual(
+            flake_scope_inventory("agents"), {system: AGENTS_CHECKS for system in AGENTS_SYSTEMS}
         )
         self.assertEqual(flake_scope_inventory("litellm"), LITELLM_CHECKS)
         fly = load(REPO / "flakes" / "fly" / "area.json")
@@ -1704,11 +1718,28 @@ class PlanTests(unittest.TestCase):
         self.assertFalse(plan["limaConfig"])
         self.assertFalse(plan["flyShell"])
 
-    def test_sdd_and_packages_select_their_dependents(self):
+    def test_agents_sdd_and_packages_select_their_dependents(self):
+        # The agents area feeds OpenCode and Pi, so selecting it selects both
+        # reverse-DAG consumers.
+        result, plan = self.plan(["flakes/agents/instructions/pi.md"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(plan["areas"]["selected"], ["agents", "opencode", "pi"])
+        self.assertEqual(
+            {(row["area"], row["system"]) for row in plan["matrix"]["include"]},
+            {
+                ("agents", "aarch64-linux"),
+                ("opencode", "aarch64-darwin"),
+                ("opencode", "aarch64-linux"),
+                ("pi", "aarch64-linux"),
+            },
+        )
+        self.assertEqual(plan["rowCount"], 4)
+
+        # SDD no longer feeds another area; its own Linux row is the whole plan.
         result, plan = self.plan(["flakes/sdd/scripts/kiro-spec/src/main.rs"])
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(plan["areas"]["selected"], ["pi", "sdd"])
-        self.assertEqual(plan["rowCount"], 2)
+        self.assertEqual(plan["areas"]["selected"], ["sdd"])
+        self.assertEqual(plan["rowCount"], 1)
 
         result, plan = self.plan(["flakes/packages/pkgs/example.nix"])
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -1740,9 +1771,7 @@ class PlanTests(unittest.TestCase):
         rows = {(row["area"], row["system"]) for row in plan["matrix"]["include"]}
         self.assertIn(("sdd", "aarch64-linux"), rows)
         self.assertNotIn(("sdd", "aarch64-darwin"), rows)
-        self.assertNotIn(("pi", "aarch64-darwin"), rows)
-        self.assertIn(("pi", "aarch64-linux"), rows)
-        self.assertEqual(plan["rowCount"], 2)
+        self.assertEqual(plan["rowCount"], 1)
         for name in ("kiro-spec", "kiro-spec-corpus", "kiro-spec-wiring"):
             self.assertIn(name, plan["rootSelectors"])
         self.assertTrue(any(entry.get("area") == "sdd"
@@ -1754,7 +1783,7 @@ class PlanTests(unittest.TestCase):
         rows = {(row["area"], row["system"]) for row in full["matrix"]["include"]}
         self.assertNotIn(("sdd", "aarch64-darwin"), rows)
         self.assertNotIn(("fabro", "aarch64-darwin"), rows)
-        self.assertEqual(full["rowCount"], 23)
+        self.assertEqual(full["rowCount"], 24)
 
     def test_fabro_omits_the_darwin_area_row(self):
         result, plan = self.plan(["flakes/fabro/checks/default.nix"])
@@ -2012,7 +2041,7 @@ class PlanTests(unittest.TestCase):
         for path in ("flake.lock", "flake.nix", "flake/outputs.nix"):
             result, plan = self.plan([path])
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(plan["rowCount"], 23, path)
+            self.assertEqual(plan["rowCount"], 24, path)
             self.assertEqual(plan["rootMode"], "full", path)
             self.assertEqual(len(plan["rootSelectors"]), 65, path)
             self.assertEqual(len(plan["rootSelectorsLinux"]), 6, path)
@@ -2027,7 +2056,7 @@ class PlanTests(unittest.TestCase):
     def test_unknown_path_and_broken_matrix_are_explicit(self):
         result, plan = self.plan(["unclassified/blob.bin"])
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(plan["rowCount"], 23)
+        self.assertEqual(plan["rowCount"], 24)
         self.assertEqual(plan["fallback"], "unclassified path")
 
         broken = json.loads(json.dumps(self.report))

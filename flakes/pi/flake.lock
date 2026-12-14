@@ -1,5 +1,21 @@
 {
   "nodes": {
+    "agents": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "path": "../agents",
+        "type": "path"
+      },
+      "original": {
+        "path": "../agents",
+        "type": "path"
+      },
+      "parent": []
+    },
     "home-manager": {
       "inputs": {
         "nixpkgs": [
@@ -130,36 +146,14 @@
     },
     "root": {
       "inputs": {
+        "agents": "agents",
         "home-manager": "home-manager",
         "nixpkgs": "nixpkgs",
         "nixpkgs-unstable": "nixpkgs-unstable",
         "nixtest": "nixtest",
         "packages": "packages",
-        "pi": "pi",
-        "sdd": "sdd"
+        "pi": "pi"
       }
-    },
-    "sdd": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ],
-        "nixpkgs-unstable": [
-          "nixpkgs-unstable"
-        ],
-        "packages": [
-          "packages"
-        ]
-      },
-      "locked": {
-        "path": "../sdd",
-        "type": "path"
-      },
-      "original": {
-        "path": "../sdd",
-        "type": "path"
-      },
-      "parent": []
     }
   },
   "root": "root",

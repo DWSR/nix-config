@@ -135,9 +135,21 @@
       inputs.nixtest.follows = "nixtest";
     };
 
+    # Agents area: the agent-facing prose this repo installs — global and
+    # per-host instruction chunks, subagent prompts, output styles, skills,
+    # and the vendored model system prompts — lives in `flakes/agents/` in
+    # plain AGENTS.md / SKILL.md formats. The area runs its checks on Linux
+    # only; its `lib` exports are system-independent, so Darwin hosts
+    # (OpenCode, Pi) read them without a Darwin check row.
+    area-agents = {
+      url = "path:./flakes/agents";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # SDD area (spec flake-repository-layout, task 26): the kiro-spec CLI,
-    # cc-sdd scaffolder/skills, bootstrap helper, Home Manager modules, and
-    # shared Kiro prompt assets live in `flakes/sdd/`. Root delegates the
+    # cc-sdd scaffolder/skills, bootstrap helper, and Home Manager modules
+    # live in `flakes/sdd/`; its instruction and agent-prompt assets now live
+    # in the agents area. Root delegates the
     # package overlay through `custom-packages`, imports the named modules,
     # and keeps the whole-repo corpus and real host/image wiring checks.
     # Every external pin follows the root so standalone and composed package
@@ -171,7 +183,7 @@
       inputs.home-manager.follows = "home-manager";
       inputs.pi.follows = "pi";
       inputs.packages.follows = "area-packages";
-      inputs.sdd.follows = "area-sdd";
+      inputs.agents.follows = "area-agents";
       inputs.nixtest.follows = "nixtest";
     };
 
@@ -268,6 +280,7 @@
       inputs.packages.follows = "area-packages";
       inputs.opencode.follows = "opencode";
       inputs.fenix.follows = "fenix";
+      inputs.agents.follows = "area-agents";
       inputs.nixtest.follows = "nixtest";
     };
 

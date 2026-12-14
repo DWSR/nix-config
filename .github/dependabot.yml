@@ -62,6 +62,7 @@ updates:
   - package-ecosystem: nix
     directories:
       - /
+      - /flakes/agents
       - /flakes/agentmemory
       - /flakes/builders
       - /flakes/audiomxd-governor
