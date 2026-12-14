@@ -1014,10 +1014,12 @@ jobs:
           export FLY_APP_PUBLISH_NIX="$FLY_APP_PUBLISH_SCRIPT"
           export FLY_APP_RECONCILE_NIX="$FLY_APP_RECONCILE_SCRIPT"
           nix build --no-link 'path:.?dir=flakes/fly#packages.aarch64-linux.fly-app-deploy'
-          # The migrated Fly Nix contract executes on this native lane too, so a
-          # fixture or source change is protected by the contract check and by
-          # the loopback deployment gates below.
-          nix build --no-link '.#checks.aarch64-linux.nixtest-root-fly-source'
+          # DEBUG PROBE
+          nix --version
+          nix eval --raw '.#checks.aarch64-linux.nixtest-root-fly-source.drvPath'; echo "eval-exit:$?"
+          nix build --no-link -L --debug '.#checks.aarch64-linux.nixtest-root-fly-source' 2>&1 | tail -150
+          echo "build-exit:${PIPESTATUS[0]}"
+          exit 1
           # Exercise the root generator and every real deploy-* app program,
           # not only the stub harness, so fly-apps/ changes cover production
           # declarations.
