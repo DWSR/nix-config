@@ -420,7 +420,7 @@
     # the Home Manager wrapper, so no third-party Nix packaging is needed.
     # Bumps: change the tag here, then `nix flake update pi`.
     pi = {
-      url = "github:earendil-works/pi/v1.9.0";
+      url = "github:earendil-works/pi/v1.8.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
