@@ -35,6 +35,9 @@
       ]
     }
   },
+  "nixIgnored": {
+    "AGENTS.md": "Repository-wide agent guidance does not change Nix outputs."
+  },
   "linuxIgnored": {
     "fly-app-deploy": "the fly-shell lane builds the Fly app deploy program on aarch64-linux",
     "fly-app-generator": "the fly-shell lane evaluates the Fly app generator on aarch64-linux",
