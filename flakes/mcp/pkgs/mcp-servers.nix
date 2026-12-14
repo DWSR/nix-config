@@ -399,7 +399,7 @@ in
     version = "1";
 
     src = ../scripts/mcpproxy-purge-tool-calls;
-    vendorHash = "sha256-sZ2i3aCVufv5d2/NWb2OpM7/omEo1RmVmfOou+WyVKM=";
+    vendorHash = "sha256-rYKgzIdWdupmbag2pfHjTuJTG69ZAZWTWVLjsyYojHQ=";
 
     doCheck = true;
     checkPhase = ''
