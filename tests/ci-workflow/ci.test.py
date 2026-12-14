@@ -720,6 +720,7 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertTrue(inventory["fullTriggers"])
         self.assertIn("flake.lock", inventory["fullTriggers"])
         self.assertIn(".github/**", inventory["fullTriggers"])
+        self.assertTrue(inventory["nixIgnored"]["AGENTS.md"])
         for lane in ("lima-config", "fly-shell"):
             self.assertTrue(inventory["lanes"][lane]["triggers"])
         pattern = re.compile(inventory["buildFilter"])
@@ -1091,6 +1092,18 @@ class WorkflowContractTests(unittest.TestCase):
         for key in ("codeql", "gitleaks", "flake-check", "lima-config", "area"):
             self.assertEqual(outputs[key], "false", key)
         self.assertEqual(outputs["nix-mode"], "off")
+
+    def test_agents_markdown_is_classified_without_nix_ci(self):
+        outputs = self.dispatch(FAKE_GIT_DIFF="AGENTS.md")
+        self.assertEqual(outputs["nix-mode"], "off")
+        for key in ("flake-check", "lima-config", "area"):
+            self.assertEqual(outputs[key], "false", key)
+        self.assertEqual(outputs["prek"], "true")
+
+        mixed = self.dispatch(
+            FAKE_GIT_DIFF="AGENTS.md flakes/nixvim/plugins/example.nix")
+        self.assertEqual(mixed["nix-mode"], "scoped")
+        self.assertNotIn("fallback", json.loads(mixed["plan"]))
 
     def test_dispatch_classifies_scoped_and_unknown_paths(self):
         nixvim = self.dispatch(FAKE_GIT_DIFF="flakes/nixvim/plugins/example.nix")

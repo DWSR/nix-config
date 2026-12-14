@@ -289,6 +289,15 @@ def validate_inventory(inventory, system="aarch64-darwin"):
         if lane in ("excluded", "lima-config", "fly-shell"):
             if not isinstance(entry.get("reason"), str) or not entry["reason"]:
                 failures.append("selector '%s' has no reason" % name)
+    nix_ignored = inventory.get("nixIgnored")
+    if not isinstance(nix_ignored, dict):
+        failures.append("root check inventory nixIgnored must be an object")
+    else:
+        for path, reason in sorted(nix_ignored.items()):
+            if not isinstance(path, str) or not path:
+                failures.append("root check inventory nixIgnored has an empty path")
+            if not isinstance(reason, str) or not reason:
+                failures.append(f"nixIgnored path '{path}' has no reason")
     ignored = inventory.get("linuxIgnored")
     if not isinstance(ignored, dict):
         failures.append("root check inventory linuxIgnored must be an object")
@@ -324,9 +333,10 @@ def full_path_reason(paths, inventory):
 def classify_paths(paths, inventory, areas):
     """Return (direct_areas, root_names, lanes, unclassified)."""
     selectors = inventory["selectors"]
+    nix_ignored = inventory.get("nixIgnored", {})
     direct, root_names, lanes, unclassified = set(), set(), set(), []
     for path in paths:
-        classified = False
+        classified = any(matches(path, pattern) for pattern in nix_ignored)
         if under_area(path, areas):
             direct.add(pathlib.PurePosixPath(path).parts[1])
             classified = True
@@ -514,6 +524,12 @@ def kiro_only(paths):
     return bool(paths) and all(path == ".kiro" or path.startswith(".kiro/") for path in paths)
 
 
+def nix_ignored_only(paths, inventory):
+    ignored = inventory.get("nixIgnored", {})
+    return bool(paths) and all(any(matches(path, pattern) for pattern in ignored)
+                               for path in paths)
+
+
 def event_mode(repo, event, action, paths, paths_error, stack_position, stack_size,
                stack_present, inventory):
     if event == "schedule":
@@ -535,6 +551,8 @@ def event_mode(repo, event, action, paths, paths_error, stack_position, stack_si
         return "full", paths_error
     if kiro_only(paths):
         return "off", "pull request changes only .kiro/"
+    if nix_ignored_only(paths, inventory):
+        return "off", "pull request changes only paths excluded from Nix CI"
     trigger = full_path_reason(paths, inventory)
     if trigger:
         return "full", "%s is a full-suite trigger" % trigger
