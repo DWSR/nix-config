@@ -16,9 +16,8 @@
 # `home.deskflow.tls.trustedFingerprints`.
 #
 # Run this ON the host whose role you pass (e.g. `personal` on
-# Brandons-MacBook-Pro), from a checkout of the nix-config repo.
-# nix-config repo (it is intentionally a standalone script, not run from inside
-# the opencode sandbox):
+# Brandons-MacBook-Pro), from a checkout of the nix-config repo
+# (it is intentionally a standalone script):
 #
 #     bash scripts/deskflow-generate-cert.sh personal          # generate (refuses to clobber)
 #     bash scripts/deskflow-generate-cert.sh personal --force  # ROTATE (replaces the identity)

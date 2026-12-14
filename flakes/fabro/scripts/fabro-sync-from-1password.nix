@@ -41,7 +41,7 @@
 #
 # Token shape assumption: values are single-line printable strings,
 # emitted as YAML 1.2 single-quoted scalars with embedded `'` doubled.
-# Multi-line values (e.g. the opencode SSH signing key) are emitted as
+# Multi-line values (e.g. an SSH signing key) are emitted as
 # YAML double-quoted scalars instead, with backslashes, double quotes,
 # and newlines escaped (`\\`, `\"`, `\n`), so every key stays on one
 # physical line — the line-based carry-forward parser and the coverage

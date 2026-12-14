@@ -3,7 +3,7 @@
 # hardening fields, the notify/watchdog supervisor contract, and the rendered
 # loopback engine configuration. The function takes the evaluated
 # `nixosConfigurations.fabro-vm.config`; `default.nix` composes this family
-# before the Tailscale network, project, OpenCode, and sandbox families,
+# before the Tailscale network, project, and sandbox families,
 # preserving the original assertion order, and `flake.nix` keeps the
 # `fabro-vm-guest-eval` selector.
 { pkgs }:

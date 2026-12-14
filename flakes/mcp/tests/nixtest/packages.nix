@@ -107,9 +107,6 @@ let
     ++ lib.optional (
       surface ? obsidian-importer-deps
     ) "foreign dependency obsidian-importer-deps must stay out of the MCP overlay"
-    ++ lib.optional (
-      surface ? opencode-cost-diagnosis-deps
-    ) "foreign dependency opencode-cost-diagnosis-deps must stay out of the MCP overlay"
     ++ lib.concatMap versionMismatches problemNames
     ++ lib.concatMap pnameMismatches problemNames
     ++ lib.concatMap mainProgramMismatches problemNames
@@ -145,7 +142,6 @@ let
 
   foreignDependencies = builtins.filter (name: surface ? ${name}) [
     "obsidian-importer-deps"
-    "opencode-cost-diagnosis-deps"
   ];
 
   expectedPlatformGates = {

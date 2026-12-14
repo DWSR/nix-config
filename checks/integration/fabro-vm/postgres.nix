@@ -69,13 +69,12 @@ let
   pgServeExpected = [
     "--service=svc:fabro --https=443 http://127.0.0.1:32276"
     "--service=svc:litellm --https=443 http://127.0.0.1:4000"
-    "--service=svc:opencode --https=443 http://127.0.0.1:4096"
     "--service=svc:iii --https=443 http://127.0.0.1:49134"
     "--service=svc:iii-console --https=443 http://127.0.0.1:3113"
   ];
   pgServe = guest.systemd.services.tailscale-serve.serviceConfig.ExecStart or [ ];
   pgServeUnchanged =
-    builtins.length pgServe == 5
+    builtins.length pgServe == 4
     && builtins.all (
       line: builtins.any (expected: pkgs.lib.hasSuffix expected line) pgServeExpected
     ) pgServe
@@ -171,7 +170,7 @@ in
   (pkgs.lib.assertMsg (!pgFirewallOpensPort)
     "fabro-vm: networking.firewall must leave the PostgreSQL port ${toString pgPort} closed (no allowedTCPPorts entry and no allowedTCPPortRanges range opens it)."
   )
-  (pkgs.lib.assertMsg pgServeUnchanged "fabro-vm: systemd.services.tailscale-serve must keep exactly the svc:fabro, svc:litellm, svc:opencode, svc:iii, and svc:iii-console tcp:443 advertisements and publish nothing for PostgreSQL; got [ ${pkgs.lib.concatStringsSep " | " pgServe} ].")
+  (pkgs.lib.assertMsg pgServeUnchanged "fabro-vm: systemd.services.tailscale-serve must keep exactly the svc:fabro, svc:litellm, svc:iii, and svc:iii-console tcp:443 advertisements and publish nothing for PostgreSQL; got [ ${pkgs.lib.concatStringsSep " | " pgServe} ].")
   (pkgs.lib.assertMsg (pgMissingExtensions == [ ])
     "fabro-vm: services.postgresql.finalPackage.installedExtensions must contain the pg_textsearch, pgvector (vector), and pg_uuidv7 extension packages; missing '${builtins.head pgMissingExtensions}'."
   )

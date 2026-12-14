@@ -4,7 +4,7 @@
 # assertion names the missing or misconfigured element, so a regression fails
 # evaluation with an actionable message. The function takes the evaluated
 # `nixosConfigurations.fabro-vm.config`; `default.nix` composes this family
-# last, after the OpenCode web family and before the guest facts report.
+# last, before the guest facts report.
 { pkgs }:
 { guest }:
 let

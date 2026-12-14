@@ -139,8 +139,8 @@
     # per-host instruction chunks, subagent prompts, output styles, skills,
     # and the vendored model system prompts — lives in `flakes/agents/` in
     # plain AGENTS.md / SKILL.md formats. The area runs its checks on Linux
-    # only; its `lib` exports are system-independent, so Darwin hosts
-    # (OpenCode, Pi) read them without a Darwin check row.
+    # only; its `lib` exports are system-independent, so Darwin hosts (Pi)
+    # read them without a Darwin check row.
     area-agents = {
       url = "path:./flakes/agents";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -219,7 +219,7 @@
     # NixOS gateway and database modules, Home Manager agent, affinity
     # bridge, Prisma overlay, and schema/views live in `flakes/litellm/`.
     # Root imports the modules, passes the catalog projections to the guest
-    # Fabro/OpenCode modules, and keeps the real PostgreSQL/ordering proofs
+    # Fabro module, and keeps the real PostgreSQL/ordering proofs
     # and published selectors. Every external pin follows the root so the
     # standalone and composed package contexts stay identical.
     area-litellm = {
@@ -233,11 +233,10 @@
     # Fabro area (spec flake-repository-layout, task 33): the pinned upstream
     # CLI overlay, `programs.fabro` Home Manager module, sync/reconcile
     # operator tools, and the vendored workflow skill live in
-    # `flakes/fabro/`. Root delegates the overlay and module, points both
-    # OpenCode clients at the exported skill path, uses the area package for
-    # the sync app, and keeps its own `.fabro/` workflow validation. Every
-    # external pin follows the root so standalone and composed package
-    # contexts stay identical.
+    # `flakes/fabro/`. Root delegates the overlay and module, uses the area
+    # package for the sync app, and keeps its own `.fabro/` workflow
+    # validation. Every external pin follows the root so standalone and
+    # composed package contexts stay identical.
     area-fabro = {
       url = "path:./flakes/fabro";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -261,26 +260,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
       inputs.packages.follows = "area-packages";
-      inputs.nixtest.follows = "nixtest";
-    };
-
-    # OpenCode area (spec flake-repository-layout, tasks 34-36): the
-    # pinned binary and patches, the OpenCode/nono/RTK/diagnostics/compaction
-    # and subagent-budget Home Manager modules, the launcher/validation/audit
-    # tools, their local suites and the reusable guest web module live in
-    # `flakes/opencode/`.
-    # Root delegates the overlays and modules, aliases the published
-    # app/check names, and keeps the real personal-host and guest wiring
-    # assertions. External pins follow the root.
-    area-opencode = {
-      url = "path:./flakes/opencode";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
-      inputs.home-manager.follows = "home-manager";
-      inputs.packages.follows = "area-packages";
-      inputs.opencode.follows = "opencode";
-      inputs.fenix.follows = "fenix";
-      inputs.agents.follows = "area-agents";
       inputs.nixtest.follows = "nixtest";
     };
 
@@ -404,15 +383,6 @@
     rsync34 = {
       url = "github:NixOS/nixpkgs/nixos-26.11";
       flake = false;
-    };
-
-    # OpenCode pinned to the anomalyco fork, consumed via that repo's own Nix
-    # packaging (its flake's `packages.<system>.opencode`).
-    # flakes/opencode/overlays/opencode.nix layers the turn-timestamp patch,
-    # prompt-compression postPatch, and a build-only Bun override on top.
-    # Bumps: change the tag here, then `nix flake update opencode`.
-    opencode = {
-      url = "github:anomalyco/opencode/v1.19.0";
     };
 
     # Official Pi coding-agent flake (`packages.<system>.pi`), pinned to the

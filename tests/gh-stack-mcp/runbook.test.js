@@ -37,8 +37,6 @@ test('operator runbook documents the Stack MCP contract and offline/manual bound
   assertFact(/5 seconds[\s\S]{0,80}(?:cleanup|reap)/i, 'the cleanup and reaping reserve');
   assertFact(/10 seconds[\s\S]{0,80}(?:proxy.delivery|delivery reserve)/i, 'the proxy delivery reserve');
   assertFact(/15m15s/, 'the global mcpproxy timeout');
-  assertFact(/930000 milliseconds/, 'the OpenCode timeout value');
-  assertFact(/15m30s/, 'the OpenCode timeout duration');
   assertFact(/unrelated (?:MCP )?tools/i, 'the shared effect on unrelated tools');
 
   assertFact(/127\.0\.0\.1:8080/, 'the loopback listener address');

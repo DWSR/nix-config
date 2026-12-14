@@ -24,7 +24,7 @@
       "fixture": "The mcp overlay applied to the area package set plus the expected pname/version/mainProgram table, foreign-dependency checks, and platform gates in flakes/mcp/checks/default.nix.",
       "gate": "mcp-packages and its package assertions evaluate on all area systems (aarch64-darwin, x86_64-darwin, aarch64-linux); hasGhStack is false only on x86_64-darwin, so gh-stack-mcp package assertions are skipped there while surface, foreign-dependency, and unix platform-gate checks remain.",
       "expectedOutcome": "pass on aarch64-darwin and aarch64-linux; x86_64-darwin is blocked because nixpkgs 26.11 dropped x86_64-darwin, while the gh-stack-mcp version/pname/mainProgram/platform assertion skip remains encoded for that system",
-      "expectedBehavior": "The overlay exposes exactly the 15 declared MCP packages with the declared versions, pnames, and mainPrograms (slack-mcp-server mainProgram null); foreign dependencies obsidian-importer-deps and opencode-cost-diagnosis-deps stay out; gh-stack-mcp keeps the Darwin platform gate and git-mcp-server and mcp-server-time keep the unix platform gate.",
+      "expectedBehavior": "The overlay exposes exactly the 15 declared MCP packages with the declared versions, pnames, and mainPrograms (slack-mcp-server mainProgram null); foreign dependency obsidian-importer-deps stays out; gh-stack-mcp keeps the Darwin platform gate and git-mcp-server and mcp-server-time keep the unix platform gate.",
       "replacement": {
         "selector": "mcp/packages",
         "check": "nixtest-packages",

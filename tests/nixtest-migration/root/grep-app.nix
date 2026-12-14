@@ -46,9 +46,6 @@ let
   ];
   missingServerNames = filter (name: !(builtins.elem name serverNames)) preservedServerNames;
 
-  opencodeMcp = host.programs.opencode.settings.mcp or { };
-  opencodeMcpNames = builtins.attrNames opencodeMcp;
-  opencodeMcpproxy = opencodeMcp.mcpproxy or { };
 in
 {
   suites."root/grep-app".tests = [
@@ -70,21 +67,6 @@ in
 
         "the grep-app command points at the packaged executable" =
           builtins.match ".*/[^/]*grep-app-mcp-[^/]+/bin/grep-app-mcp" grepAppCommand != null;
-      };
-    }
-    {
-      name = "opencode MCP config keeps only the mcpproxy wrapper entry";
-      type = "assertions";
-      assertions = {
-        "no direct grep-app OpenCode MCP entry exists" = opencodeMcpNames == [ "mcpproxy" ];
-
-        "the mcpproxy wrapper keeps the loopback endpoint and timeout" =
-          opencodeMcpproxy == {
-            enabled = true;
-            type = "remote";
-            url = "http://127.0.0.1:8080/mcp";
-            timeout = 930000;
-          };
       };
     }
   ];

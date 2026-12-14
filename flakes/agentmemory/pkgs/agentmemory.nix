@@ -4,8 +4,6 @@ final: _prev: {
     inputs.agentmemory.packages.${final.stdenv.hostPlatform.system}.agentmemory.overrideAttrs
       (old: {
         patches = (old.patches or [ ]) ++ [
-          ../patches/opencode-capture.patch
-          ../patches/opencode-cache-stability.patch
           ../patches/bm25-index-cap.patch
           ../patches/disable-otel.patch
         ];
