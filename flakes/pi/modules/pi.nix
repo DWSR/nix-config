@@ -69,7 +69,7 @@ let
       ocamlPackages.ocaml-lsp
       nixd
     ]
-    ++ lib.optionals pkgs.stdenv.isLinux [ pkgs.csharp-ls ];
+    ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.csharp-ls ];
   kiroSkillNames = builtins.filter (name: lib.hasPrefix "kiro-" name) (
     builtins.attrNames (builtins.readDir "${config.programs.cc-sdd.skillsPackage}/skills")
   );
