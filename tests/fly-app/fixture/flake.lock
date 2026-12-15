@@ -1081,11 +1081,11 @@
     "homebrew-cask": {
       "flake": false,
       "locked": {
-        "lastModified": 1794925832,
-        "narHash": "sha256-dpQbXdItX0UByIrJQxHeeSfUncCquB4vUCDn806i9yw=",
+        "lastModified": 1797349559,
+        "narHash": "sha256-y0DmB9Quok5qBfET2f3M+AGK4gXZ+euyIHT15KK2ysY=",
         "owner": "homebrew",
         "repo": "homebrew-cask",
-        "rev": "966a8df5db433b629565c474542a68d415933f99",
+        "rev": "dffe2471213b07a232b5b070d216e3070bfdc1ee",
         "type": "github"
       },
       "original": {
@@ -1123,22 +1123,6 @@
       "original": {
         "owner": "deskflow",
         "repo": "homebrew-tap",
-        "type": "github"
-      }
-    },
-    "homebrew-tinycast": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1795743460,
-        "narHash": "sha256-xkIsf6PHtCZfhOwM/CAcoY1CTZcYNM7/fS+HiQXltoY=",
-        "owner": "abue-ammar",
-        "repo": "homebrew-tinycast",
-        "rev": "16db6fff2fedfa56e7c77bf8f7a0e0d1c9b91f9d",
-        "type": "github"
-      },
-      "original": {
-        "owner": "abue-ammar",
-        "repo": "homebrew-tinycast",
         "type": "github"
       }
     },
@@ -1685,7 +1669,6 @@
         "homebrew-cask": "homebrew-cask",
         "homebrew-core": "homebrew-core",
         "homebrew-deskflow": "homebrew-deskflow",
-        "homebrew-tinycast": "homebrew-tinycast",
         "homebrew-unf": "homebrew-unf",
         "homebrew-whatcable": "homebrew-whatcable",
         "nix-index-database": "nix-index-database",
