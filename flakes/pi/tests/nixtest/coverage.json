@@ -21,7 +21,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -51,7 +50,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -81,7 +79,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -107,7 +104,6 @@
       "replacement": null,
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "out-of-scope",
@@ -140,13 +136,6 @@
       "status": "excluded",
       "routing": "the reviewed policy sets the Darwin system row to run:false (coverage: the aarch64-linux nixtest-module-render check evaluates the aarch64-darwin package set and asserts csharp-ls is absent; the Linux row keeps module rendering, Keychain text, and package provenance)",
       "command": "python3 -c 'import json;print(json.load(open(\".github/ci-area-policy.json\"))[\"areas\"][\"pi\"][\"systems\"][\"aarch64-darwin\"])'"
-    },
-    "x86_64-darwin": {
-      "runner": "macos-latest",
-      "job": "area-checks",
-      "status": "blocked",
-      "routing": "the AREA_CHECKS x86_64-darwin row has no runner (named builder exception) and drvPath evaluation fails with 'error: Nixpkgs 26.11 has dropped support for x86_64-darwin'; never reported as passed",
-      "command": "nix eval --raw 'path:.?dir=flakes/pi#checks.x86_64-darwin.nixtest-module-render.drvPath'"
     }
   }
 }

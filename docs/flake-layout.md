@@ -64,24 +64,24 @@ area inventory with `scripts/flake-scope.py` before filtering any row.
 
 | Area | Systems | Checks | Command |
 | --- | --- | --- | --- |
-| `agentmemory` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder; the nixtest checks fail evaluation because the shared nixpkgs pin 26.11 dropped x86_64-darwin) | `agentmemory-importer-fixture`, `nixtest-module-render`, `nixtest-package-contract` | `nix build --no-link 'path:.?dir=flakes/agentmemory#checks.<system>.<check>'` |
+| `agentmemory` | `aarch64-darwin` | `agentmemory-importer-fixture`, `nixtest-module-render`, `nixtest-package-contract` | `nix build --no-link 'path:.?dir=flakes/agentmemory#checks.<system>.<check>'` |
 | `agents` | `aarch64-linux` (checks only; the `lib` instruction/prompt/skill exports are system-independent, so Darwin Pi hosts read them without a Darwin row) | `agents-assets` | `nix build --no-link 'path:.?dir=flakes/agents#checks.<system>.<check>'` |
 | `audiomxd-governor` | `aarch64-darwin` | `audiomxd-governor` | `nix build --no-link 'path:.?dir=flakes/audiomxd-governor#checks.<system>.<check>'` |
 | `builders` | `aarch64-darwin`; `aarch64-linux` | `nixtest-builder-roles`, `nixtest-lima-vm` | `nix build --no-link 'path:.?dir=flakes/builders#checks.<system>.<check>'` |
-| `fabro` | `aarch64-darwin` (standalone row omitted by the area execution policy; the root `fabro-tailscale-reconcile` selector covers the composed Darwin wiring); `x86_64-darwin` evaluate-only (no Intel builder; the nixtest check fails evaluation because the shared nixpkgs pin 26.11 dropped x86_64-darwin); `aarch64-linux` | `fabro-tailscale-reconcile`, `nixtest-fabro-service` | `nix build --no-link 'path:.?dir=flakes/fabro#checks.<system>.<check>'` |
-| `fabro-vm` | `aarch64-darwin` (standalone row omitted by the area execution policy; root guest and sandbox selectors cover the real Darwin guest); `aarch64-linux` (the iii engine publishes no x86 artifacts) | `boot-image-fixture`, `fabro-service-fixture`, `iii-packages`, `nixtest-sandbox-loader`, `nixtest-sandbox-pin`, `nixtest-sandbox-rules`, `sandbox-loader-fixture`, `sandbox-pin-fixture`, `sandbox-rules-fixture` | `nix build --no-link 'path:.?dir=flakes/fabro-vm#checks.<system>.<check>'` |
+| `fabro` | `aarch64-darwin` (standalone row omitted by the area execution policy; the root `fabro-tailscale-reconcile` selector covers the composed Darwin wiring); `aarch64-linux` | `fabro-tailscale-reconcile`, `nixtest-fabro-service` | `nix build --no-link 'path:.?dir=flakes/fabro#checks.<system>.<check>'` |
+| `fabro-vm` | `aarch64-darwin` (standalone row omitted by the area execution policy; root guest and sandbox selectors cover the real Darwin guest); `aarch64-linux` | `boot-image-fixture`, `fabro-service-fixture`, `iii-packages`, `nixtest-sandbox-loader`, `nixtest-sandbox-pin`, `nixtest-sandbox-rules`, `sandbox-loader-fixture`, `sandbox-pin-fixture`, `sandbox-rules-fixture` | `nix build --no-link 'path:.?dir=flakes/fabro-vm#checks.<system>.<check>'` |
 | `fly` | `aarch64-linux` | `fly-app-consumer`, `fly-app-image`, `fly-app-module` | `nix build --no-link 'path:.?dir=flakes/fly#checks.<system>.<check>'` |
-| `home-base` | `aarch64-darwin` (standalone row omitted by the area execution policy; root clone-isolation host and personal Tailscale selectors cover the personal-host wiring); `x86_64-darwin` evaluate-only (no Intel builder; the nixtest checks fail evaluation because the area nixpkgs pin 26.11 dropped x86_64-darwin); `aarch64-linux` | `git-cache-clone`, `git-cache-clone-package`, `git-clone-isolation`, `git-clone-isolation-package`, `nixtest-git-clone-isolation`, `nixtest-tailscale-serve`, `shell-render` | `nix build --no-link 'path:.?dir=flakes/home-base#checks.<system>.<check>'` |
-| `litellm` | `aarch64-darwin` (standalone row omitted by the area execution policy; root routing, affinity, and service selectors cover the composed Darwin service); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `litellm-affinity-bridge-fixture`, `litellm-catalog-fixture`, `litellm-gateway-fixture`, `litellm-home-manager-fixture`, `litellm-package-provenance` (the home-manager fixture is omitted on x86_64-darwin and the provenance check is Linux-only) | `nix build --no-link 'path:.?dir=flakes/litellm#checks.<system>.<check>'` |
-| `macos-desktop` | `aarch64-darwin` (host-free renderers route to Linux; the bundle, annotations, semantics, and host wiring stay on change triggers); `x86_64-darwin` evaluate-only (no Intel builder; the new `nixtest-hammerspoon-keybindings` check fails evaluation because the shared nixpkgs pin dropped x86_64-darwin); `aarch64-linux` | `deskflow-render`, `hammerspoon-annotations`, `hammerspoon-brightness-ac-semantic`, `hammerspoon-caffeinate-semantic`, `hammerspoon-config-semantic`, `hammerspoon-config-semantic-rejects-bogus`, `hammerspoon-deskflow-watchdog-render`, `hammerspoon-deskflow-watchdog-semantic`, `hammerspoon-deskflow-watchdog-tests`, `hammerspoon-keybindings`, `hammerspoon-package`, `hammerspoon-timezone-menubar-semantic`, `hammerspoon-timezone-menubar-tests`, `nixtest-hammerspoon-keybindings` (the aarch64-darwin set is full; x86_64-darwin and aarch64-linux run subsets) | `nix build --no-link 'path:.?dir=flakes/macos-desktop#checks.<system>.<check>'` |
-| `mcp` | `aarch64-darwin` (the portable nixtest package and render checks route to Linux; the Darwin signer, gh-stack, SOPS-bridge contract, and change-triggered GitHub server stay on Darwin); `x86_64-darwin` evaluate-only (no Intel builder; the nixtest checks fail evaluation because the shared nixpkgs pin dropped x86_64-darwin); `aarch64-linux` | `github-mcp-server`, `git-mcp-fixture`, `gh-stack-mcp-fixture`, `nixtest-packages`, `nixtest-module-render`, `nixtest-sops-bridge` (the gh-stack fixture and `nixtest-sops-bridge` are Darwin-only; Linux runs the portable subset including `nixtest-packages` and `nixtest-module-render`) | `nix build --no-link 'path:.?dir=flakes/mcp#checks.<system>.<check>'` |
-| `nixvim` | `aarch64-darwin` (standalone row omitted by the area execution policy; root Nixvim selectors still test the deployed Mac configuration); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `nixvim-config-fixture`, `nixvim-integration-fixture`, `nixvim-smoke-fixture`, `nixvim-textobjects-keymaps-fixture` | `nix build --no-link 'path:.?dir=flakes/nixvim#checks.<system>.<check>'` |
+| `home-base` | `aarch64-darwin` (standalone row omitted by the area execution policy; root clone-isolation host and personal Tailscale selectors cover the personal-host wiring); `aarch64-linux` | `git-cache-clone`, `git-cache-clone-package`, `git-clone-isolation`, `git-clone-isolation-package`, `nixtest-git-clone-isolation`, `nixtest-tailscale-serve`, `shell-render` | `nix build --no-link 'path:.?dir=flakes/home-base#checks.<system>.<check>'` |
+| `litellm` | `aarch64-darwin` (standalone row omitted by the area execution policy; root routing, affinity, and service selectors cover the composed Darwin service); `aarch64-linux` | `litellm-affinity-bridge-fixture`, `litellm-catalog-fixture`, `litellm-gateway-fixture`, `litellm-home-manager-fixture`, `litellm-package-provenance` (the provenance check is Linux-only) | `nix build --no-link 'path:.?dir=flakes/litellm#checks.<system>.<check>'` |
+| `macos-desktop` | `aarch64-darwin` (host-free renderers route to Linux; the bundle, annotations, semantics, and host wiring stay on change triggers); `aarch64-linux` | `deskflow-render`, `hammerspoon-annotations`, `hammerspoon-brightness-ac-semantic`, `hammerspoon-caffeinate-semantic`, `hammerspoon-config-semantic`, `hammerspoon-config-semantic-rejects-bogus`, `hammerspoon-deskflow-watchdog-render`, `hammerspoon-deskflow-watchdog-semantic`, `hammerspoon-deskflow-watchdog-tests`, `hammerspoon-keybindings`, `hammerspoon-package`, `hammerspoon-timezone-menubar-semantic`, `hammerspoon-timezone-menubar-tests`, `nixtest-hammerspoon-keybindings` (the aarch64-darwin set is full; aarch64-linux runs a subset) | `nix build --no-link 'path:.?dir=flakes/macos-desktop#checks.<system>.<check>'` |
+| `mcp` | `aarch64-darwin` (the portable nixtest package and render checks route to Linux; the Darwin signer, gh-stack, SOPS-bridge contract, and change-triggered GitHub server stay on Darwin); `aarch64-linux` | `github-mcp-server`, `git-mcp-fixture`, `gh-stack-mcp-fixture`, `nixtest-packages`, `nixtest-module-render`, `nixtest-sops-bridge` (the gh-stack fixture and `nixtest-sops-bridge` are Darwin-only; Linux runs the portable subset including `nixtest-packages` and `nixtest-module-render`) | `nix build --no-link 'path:.?dir=flakes/mcp#checks.<system>.<check>'` |
+| `nixvim` | `aarch64-darwin` (standalone row omitted by the area execution policy; root Nixvim selectors still test the deployed Mac configuration); `aarch64-linux` | `nixvim-config-fixture`, `nixvim-integration-fixture`, `nixvim-smoke-fixture`, `nixvim-textobjects-keymaps-fixture` | `nix build --no-link 'path:.?dir=flakes/nixvim#checks.<system>.<check>'` |
 | `nono` | `aarch64-darwin`; `aarch64-linux` | `nono-package`, `nono-profiles` | `nix build --no-link 'path:.?dir=flakes/nono#checks.<system>.<check>'` |
-| `packages` | `aarch64-darwin` (standalone row omitted by the area execution policy; the Linux metadata check evaluates the Darwin package set); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `overlay-metadata` | `nix build --no-link 'path:.?dir=flakes/packages#checks.<system>.<check>'` |
-| `pi` | `aarch64-darwin` (standalone row omitted by the area execution policy; the `aarch64-linux` `nixtest-module-render` check evaluates the Darwin package set and asserts `csharp-ls` is absent); `x86_64-darwin` evaluate-only (no Intel builder; the nixtest check fails evaluation because the shared nixpkgs pin 26.11 dropped x86_64-darwin); `aarch64-linux` | `nixtest-module-render`, `pi-packages-fixture` | `nix build --no-link 'path:.?dir=flakes/pi#checks.<system>.<check>'` |
-| `rex` | `aarch64-darwin` (full set; upstream publishes no `x86_64-darwin` release, so the area declares no Intel row); `aarch64-linux` (`rex-skill` only, the app bundle is macOS-only) | `rex-app`, `rex-skill` | `nix build --no-link 'path:.?dir=flakes/rex#checks.<system>.<check>'` |
-| `sdd` | `aarch64-darwin` (standalone row omitted by the area execution policy; root `kiro-spec` checks cover the Mac package); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `kiro-spec-cli`, `sdd-packages` | `nix build --no-link 'path:.?dir=flakes/sdd#checks.<system>.<check>'` |
-| `sqlite-backup` | `aarch64-darwin` (the CLI smoke routes to Linux; the native pipeline and real Litestream smoke stay on change triggers); `x86_64-darwin` evaluate-only (no Intel builder); `aarch64-linux` | `litestream-runtime-pin`, `sqlite-backup-cli`, `sqlite-backup-tests` (the x86_64-darwin and aarch64-linux systems run subsets; the Darwin verifier activation module stays a root integration check) | `nix build --no-link 'path:.?dir=flakes/sqlite-backup#checks.<system>.<check>'` |
+| `packages` | `aarch64-darwin` (standalone row omitted by the area execution policy; the Linux metadata check evaluates the Darwin package set); `aarch64-linux` | `overlay-metadata` | `nix build --no-link 'path:.?dir=flakes/packages#checks.<system>.<check>'` |
+| `pi` | `aarch64-darwin` (standalone row omitted by the area execution policy; the `aarch64-linux` `nixtest-module-render` check evaluates the Darwin package set and asserts `csharp-ls` is absent); `aarch64-linux` | `nixtest-module-render`, `pi-packages-fixture` | `nix build --no-link 'path:.?dir=flakes/pi#checks.<system>.<check>'` |
+| `rex` | `aarch64-darwin` (full set); `aarch64-linux` (`rex-skill` only, the app bundle is macOS-only) | `rex-app`, `rex-skill` | `nix build --no-link 'path:.?dir=flakes/rex#checks.<system>.<check>'` |
+| `sdd` | `aarch64-darwin` (standalone row omitted by the area execution policy; root `kiro-spec` checks cover the Mac package); `aarch64-linux` | `kiro-spec-cli`, `sdd-packages` | `nix build --no-link 'path:.?dir=flakes/sdd#checks.<system>.<check>'` |
+| `sqlite-backup` | `aarch64-darwin` (the CLI smoke routes to Linux; the native pipeline and real Litestream smoke stay on change triggers); `aarch64-linux` | `litestream-runtime-pin`, `sqlite-backup-cli`, `sqlite-backup-tests` (aarch64-linux runs a subset; the Darwin verifier activation module stays a root integration check) | `nix build --no-link 'path:.?dir=flakes/sqlite-backup#checks.<system>.<check>'` |
 
 The `fly` row lists the area checks that build on ARM Linux. The deploy
 runtime itself is host-native and also published as
@@ -112,10 +112,8 @@ fails the lane. The new contract check routes to the `aarch64-linux` row, while
 the existing `hammerspoon-keybindings` Node harness (including its `luac -p`
 gate) and every Lua/native suite remain in place.
 
-`iii-packages` remains a root selector on all three systems. The supported
-aarch64 systems alias the area derivation; `x86_64-darwin` evaluates the same
-area assertion builder in the root pin context because the iii engine publishes
-no Intel artifacts and the area intentionally declares no x86 lane. The
+`iii-packages` remains a root selector on both supported systems, aliasing the
+area derivation in the root pin context. The
 `boot-image-fixture` instantiates the exported `boot`/`image` modules with a
 neutral kernel package and mount tag; the real guest still supplies the
 stationary `nixpkgs-image` rev, the host-derived Lima tags, and the guest-only
@@ -374,24 +372,11 @@ edit therefore runs no desktop Darwin row.
 
 ### Known builder blockers
 
-- `x86_64-darwin` is evaluate-only: there is no Intel builder and no
-  x86_64-darwin CI lane, so those checks are never built or reported as passed.
-  The `agentmemory`, `fabro`, `home-base`, `litellm`, `macos-desktop`, `mcp`,
-  `nixvim`, `packages`, `pi`, `sdd`, and `sqlite-backup` manifests keep their
-  x86_64-darwin system declarations, while `builders`,
-  `fabro-vm`, and `fly` declare no x86 lane.
-- On x86_64-darwin, `nix flake check --all-systems --no-build` is not a stable
-  green lane: this verification pass failed evaluation for `nixvim` and
-  `packages` (earlier passes also observed `macos-desktop` and `sqlite-backup`
-  failures where the closure was unavailable), and the new `home-base`
-  `nixtest-tailscale-serve` and `nixtest-git-clone-isolation` checks and the
-  new `macos-desktop` `nixtest-hammerspoon-keybindings` check, along with the
-  new `mcp` `nixtest-packages`, `nixtest-module-render`, and
-  `nixtest-sops-bridge` checks, fail evaluation because the shared nixpkgs pin
-  26.11 dropped x86_64-darwin. The new `agentmemory`, `fabro`, and `pi`
-  Nixtest checks fail the same way. No x86 lane exists, so these are named
-  blockers, never passes; re-check on Intel before relying on any x86
-  evaluation result.
+- `x86_64-darwin` is not a supported system: the shared nixpkgs pin 26.11
+  dropped the platform, so root `systems`, every `area.json` manifest, and the
+  area CI matrix omit it and no Intel lane exists. Adding it back means adding
+  the system to root `systems`, the affected area manifests and their checks,
+  and a runner mapping in `scripts/flake-scope.py`.
 - `aarch64-linux` area checks require the native `ubuntu-24.04-arm` runner or a
   reachable `linux-builder`; root selector checks still have no separate native
   ARM Linux build lane. Fly's `aarch64-linux` area checks are built only on that

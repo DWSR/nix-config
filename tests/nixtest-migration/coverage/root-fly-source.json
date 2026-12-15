@@ -234,11 +234,6 @@
       "job": "fly-shell",
       "status": "selected",
       "routing": "the native ARM Linux fly-shell lane builds checks.aarch64-linux.nixtest-root-fly-source when the Fly Nix contract, its fixture, or flakes/fly/** changes, alongside the retained loopback publication, reconciliation, and credential suites; a failing check fails the lane and Required result. This is the fly-shell route, not the flake-check-linux root selector list"
-    },
-    "x86_64-darwin": {
-      "status": "blocked",
-      "command": "nix build --no-link '.#checks.x86_64-darwin.nixtest-root-fly-source'",
-      "note": "CI has no x86_64-darwin lane and the legacy fly-app-generator selector is absent from the x86_64-darwin baseline; the focused selector stays unpublished there, so the platform is never reported as passed"
     }
   },
   "outcomes": {

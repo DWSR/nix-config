@@ -239,9 +239,8 @@ let
       srcHashIsSha256 = hasPrefix "sha256-" probed.iii-engine.src.hash;
     };
 
-  sourcePinsBothDarwinReleases =
+  sourcePinsTheDarwinRelease =
     hasInfix "iii-aarch64-apple-darwin" iiiOverlaySource
-    && hasInfix "iii-x86_64-apple-darwin" iiiOverlaySource
     && hasInfix "iiiVersion = \"0.11.5\"" iiiOverlaySource
     && hasInfix "iiiRevision = " iiiOverlaySource;
   sourceHasNoSecondAgentMemoryDefinition =
@@ -375,7 +374,7 @@ in
       };
     }
     {
-      name = "the separate iii-engine overlay pins both Darwin releases without a second AgentMemory definition";
+      name = "the separate iii-engine overlay pins the Darwin release without a second AgentMemory definition";
       type = "unit";
       expected = {
         aarch64 = {
@@ -387,15 +386,6 @@ in
           srcUrl = "https://github.com/iii-hq/iii/releases/download/iii/v0.11.5/iii-aarch64-apple-darwin.tar.gz";
           srcHashIsSha256 = true;
         };
-        x86_64 = {
-          definitions = [ "iii-engine" ];
-          definesAgentMemory = false;
-          pname = "iii-engine";
-          version = "0.11.5";
-          sourceRevision = "iii/v0.11.5";
-          srcUrl = "https://github.com/iii-hq/iii/releases/download/iii/v0.11.5/iii-x86_64-apple-darwin.tar.gz";
-          srcHashIsSha256 = true;
-        };
         rootOverlay = {
           pname = "iii-engine";
           version = "0.11.5";
@@ -403,12 +393,11 @@ in
           srcNameHasArm = true;
           srcUrl = "https://github.com/iii-hq/iii/releases/download/iii/v0.11.5/iii-aarch64-apple-darwin.tar.gz";
         };
-        sourcePinsBothDarwinReleases = true;
+        sourcePinsTheDarwinRelease = true;
         sourceHasNoSecondAgentMemoryDefinition = true;
       };
       actual = {
         aarch64 = iiiSummary "aarch64-darwin";
-        x86_64 = iiiSummary "x86_64-darwin";
         rootOverlay = {
           inherit (iiiEnginePackage) pname version sourceRevision;
           srcNameHasArm = hasInfix "iii-aarch64-apple-darwin" (
@@ -416,7 +405,7 @@ in
           );
           srcUrl = iiiEnginePackage.src.url or "";
         };
-        inherit sourcePinsBothDarwinReleases sourceHasNoSecondAgentMemoryDefinition;
+        inherit sourcePinsTheDarwinRelease sourceHasNoSecondAgentMemoryDefinition;
       };
     }
   ];

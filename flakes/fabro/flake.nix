@@ -30,7 +30,6 @@
     let
       systems = [
         "aarch64-darwin"
-        "x86_64-darwin"
         "aarch64-linux"
       ];
       forAllSystems = nixpkgs.lib.genAttrs systems;
@@ -87,11 +86,6 @@
         {
           fabro-sync-from-1password = import ./scripts/fabro-sync-from-1password.nix { inherit pkgs; };
           fabro-tailscale-reconcile = pkgs.callPackage ./scripts/fabro-tailscale-reconcile.nix { };
-        }
-        # Upstream publishes no x86_64-darwin release artifact; the module
-        # fixture uses a neutral package and the sync/reconcile tools still
-        # evaluate there.
-        // nixpkgs.lib.optionalAttrs (system != "x86_64-darwin") {
           inherit (pkgs) fabro;
         }
       );

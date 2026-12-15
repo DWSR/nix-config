@@ -31,8 +31,8 @@ registered areas. It uses the same validation as ``validate`` plus the
 explicit checks/DAG inventories, maps each declared system to a native runner,
 and fails by name when an area manifest is missing, a declared system has no
 eligible shards, or a system has no runner mapping. A system with a documented
-builder exception (``x86_64-darwin`` here) produces no row and is recorded as
-an exception, never a pass. Zero eligible rows is an error.
+builder exception produces no row and is recorded as an exception, never a pass.
+Zero eligible rows is an error.
 
 Both commands accept a reviewed CI execution policy. The policy can omit a
 declared system row or individual checks only with a coverage destination or
@@ -46,19 +46,15 @@ import pathlib
 import sys
 
 SCHEMA_VERSION = 1
-ROOT_SYSTEMS = ("aarch64-darwin", "x86_64-darwin", "aarch64-linux")
+ROOT_SYSTEMS = ("aarch64-darwin", "aarch64-linux")
 COOLDOWN_DAYS = 7
 AREA_PREFIX = "area-"
-# Native hosted runners for the supported CI systems. x86_64-darwin has no CI
-# lane in this matrix; the design records that as a named builder exception
-# instead of claiming an ARM job proves it.
+# Native hosted runners for the supported CI systems.
 DEFAULT_RUNNERS = {
     "aarch64-darwin": "macos-latest",
     "aarch64-linux": "ubuntu-24.04-arm",
 }
 DEFAULT_RUNNER_EXCEPTIONS = {
-    "x86_64-darwin": "named builder exception: current CI has no "
-    "x86_64-darwin lane and its checks are not built or reported as passed",
 }
 MATRIX_LANE = "area"
 # Design "Lock handling" keeps these leaves distinct by design; only the

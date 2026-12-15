@@ -4,7 +4,6 @@
 # collection in flakes/mcp/checks/default.nix.
 {
   pkgs,
-  system,
   ...
 }:
 let
@@ -78,10 +77,6 @@ let
 
   names = builtins.attrNames expected;
 
-  # nixpkgs-unstable dropped x86_64-darwin; gh-stack is the one moved package
-  # that resolves through it, so its assertions stay on the supported systems.
-  hasGhStack = system != "x86_64-darwin";
-
   versionMismatches =
     name:
     lib.optional (!(surface ? ${name}) || (surface.${name}.version or null) != expected.${name}.version)
@@ -100,7 +95,7 @@ let
       "${name}: expected mainProgram ${toString expected.${name}.mainProgram}, got ${
         toString (surface.${name}.meta.mainProgram or null)
       }";
-  problemNames = if hasGhStack then names else builtins.filter (name: name != "gh-stack-mcp") names;
+  problemNames = names;
   problems =
     lib.optional (builtins.attrNames surface != names)
       "surface mismatch: expected ${lib.concatStringsSep ", " names}; got ${lib.concatStringsSep ", " (builtins.attrNames surface)}"
@@ -111,7 +106,7 @@ let
     ++ lib.concatMap pnameMismatches problemNames
     ++ lib.concatMap mainProgramMismatches problemNames
     ++ lib.optional (
-      hasGhStack && surface.gh-stack-mcp.meta.platforms != lib.platforms.darwin
+      surface.gh-stack-mcp.meta.platforms != lib.platforms.darwin
     ) "gh-stack-mcp: expected the Darwin platform gate"
     ++ lib.optional (
       surface.git-mcp-server.meta.platforms != lib.platforms.unix
@@ -145,14 +140,13 @@ let
   ];
 
   expectedPlatformGates = {
-    ghStackDarwin = if hasGhStack then true else null;
+    ghStackDarwin = true;
     gitMcpServerUnix = true;
     mcpServerTimeUnix = true;
   };
 
   actualPlatformGates = {
-    ghStackDarwin =
-      if hasGhStack then surface.gh-stack-mcp.meta.platforms == lib.platforms.darwin else null;
+    ghStackDarwin = surface.gh-stack-mcp.meta.platforms == lib.platforms.darwin;
     gitMcpServerUnix = surface.git-mcp-server.meta.platforms == lib.platforms.unix;
     mcpServerTimeUnix = surface.mcp-server-time.meta.platforms == lib.platforms.unix;
   };
@@ -165,13 +159,12 @@ in
       expected = {
         problems = [ ];
         surfaceNames = names;
-        inherit hasGhStack;
         packages = expectedPackages;
         foreignDependencies = [ ];
         platformGates = expectedPlatformGates;
       };
       actual = {
-        inherit problems hasGhStack foreignDependencies;
+        inherit problems foreignDependencies;
         surfaceNames = builtins.attrNames surface;
         packages = actualPackages;
         platformGates = actualPlatformGates;

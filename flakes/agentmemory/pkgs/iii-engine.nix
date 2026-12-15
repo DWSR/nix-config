@@ -3,7 +3,6 @@ let
   system = final.stdenv.hostPlatform.system;
   supportedSystems = [
     "aarch64-darwin"
-    "x86_64-darwin"
   ];
   requireSupported =
     value:
@@ -19,10 +18,6 @@ let
     "aarch64-darwin" = final.fetchurl {
       url = "https://github.com/iii-hq/iii/releases/download/${iiiRevision}/iii-aarch64-apple-darwin.tar.gz";
       hash = "sha256-RZ9XrYI1xXl/HT3PjkMzvzRrb3gbqF6hga8cA2OkDvg=";
-    };
-    "x86_64-darwin" = final.fetchurl {
-      url = "https://github.com/iii-hq/iii/releases/download/${iiiRevision}/iii-x86_64-apple-darwin.tar.gz";
-      hash = "sha256-rIjKhKcM/DfQDGF+rzdDhXQBmHyxCLqlSJshwnavcxA=";
     };
   };
 

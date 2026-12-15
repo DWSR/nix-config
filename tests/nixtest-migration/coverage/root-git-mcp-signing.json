@@ -8,8 +8,7 @@
     "nixtest-eval-root-git-mcp-signing"
   ],
   "systems": [
-    "aarch64-darwin",
-    "x86_64-darwin"
+    "aarch64-darwin"
   ],
   "excludedSystems": {
     "aarch64-linux": "the legacy git-mcp root selector is absent on Linux; the focused signing check is published only on the Darwin systems where that selector exists"
@@ -33,8 +32,7 @@
         "case": "personal host renders its signing enrollment"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -62,8 +60,7 @@
         "case": "real-host signing installs production tools so admin is runnable before enrollment"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -91,8 +88,7 @@
         "case": "an isolated enabled declaration overlays exact signing configuration only onto git-mcp"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -120,8 +116,7 @@
         "case": "an isolated enabled declaration accepts normal optional SSH-SK public-key comments"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -149,8 +144,7 @@
         "case": "enabled signing accepts a 16 KiB non-NUL SSH-SK application"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -180,8 +174,7 @@
         "case": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: missing identity label"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
@@ -212,8 +205,7 @@
         "case": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: unregistered GitHub signing key"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
@@ -244,8 +236,7 @@
         "case": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: relative state directory"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
@@ -276,8 +267,7 @@
         "case": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: empty identity label"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
@@ -308,8 +298,7 @@
         "case": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: uppercase CTK hash"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
@@ -340,8 +329,7 @@
         "case": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: wrong SSH public key type"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
@@ -372,8 +360,7 @@
         "case": "enabled signing rejects incomplete, unregistered, and malformed declarations during Nix evaluation: wrong SSH fingerprint prefix"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
@@ -404,8 +391,7 @@
         "case": "enabled signing rejects incomplete declarations even when parent MCP is disabled: missing identity label"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
@@ -436,8 +422,7 @@
         "case": "enabled signing validates state and package options even when parent MCP is disabled: relative state directory"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
@@ -468,8 +453,7 @@
         "case": "enabled signing validates state and package options even when parent MCP is disabled: invalid signer package"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
@@ -500,8 +484,7 @@
         "case": "enabled signing validates state and package options even when parent MCP is disabled: invalid admin package"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
@@ -532,8 +515,7 @@
         "case": "enabled signing rejects malformed OpenSSH metadata before marker rendering: truncated SSH public key blob"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
@@ -564,8 +546,7 @@
         "case": "enabled signing rejects malformed OpenSSH metadata before marker rendering: invalid SSH public key Base64"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
@@ -596,8 +577,7 @@
         "case": "enabled signing rejects malformed OpenSSH metadata before marker rendering: non-canonical SSH public key Base64 padding"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
@@ -628,8 +608,7 @@
         "case": "enabled signing rejects malformed OpenSSH metadata before marker rendering: SSH public key trailing whitespace"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
@@ -660,8 +639,7 @@
         "case": "enabled signing rejects malformed OpenSSH metadata before marker rendering: SSH public key trailing newline"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
@@ -692,8 +670,7 @@
         "case": "enabled signing rejects malformed OpenSSH metadata before marker rendering: invalid SHA256 fingerprint encoding"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
@@ -724,8 +701,7 @@
         "case": "enabled signing rejects an SSH-SK blob truncated by eight Base64 characters before marker rendering: blob truncated by eight Base64 characters"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
@@ -756,8 +732,7 @@
         "case": "enabled signing rejects an SSH-SK blob with trailing wire data before marker rendering: blob with trailing wire data"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
@@ -788,8 +763,7 @@
         "case": "enabled signing rejects a Base64-valid SSH-SK blob with an invalid P-256 point before marker rendering: blob with an invalid P-256 point"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
@@ -820,8 +794,7 @@
         "case": "enabled signing rejects an SSH-SK application containing a NUL byte: application containing a NUL byte"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
@@ -852,8 +825,7 @@
         "case": "enabled signing rejects SSH-SK key lines over 64 KiB without a stack overflow: key line over 64 KiB without a stack overflow"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
@@ -884,8 +856,7 @@
         "case": "enabled signing rejects unpadded partial SSH-SK Base64: unpadded partial Base64"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evaluatorApp": "nixtest-eval-root-git-mcp-signing",
@@ -914,8 +885,7 @@
         "case": "fixture-injected signerPackage installs the selected Go signer package"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained"
     }
@@ -933,11 +903,6 @@
       "status": "excluded",
       "routing": "the baseline records no git-mcp root selector on aarch64-linux and the focused check is not published there; the catalog routes the selector to the Darwin job only, so no Linux row builds it",
       "command": "nix build --no-link '.#checks.aarch64-linux.nixtest-root-git-mcp-signing' (selector absent on aarch64-linux; the platform is never reported as a pass)"
-    },
-    "x86_64-darwin": {
-      "status": "blocked",
-      "command": "nix build --no-link '.#checks.x86_64-darwin.nixtest-root-git-mcp-signing'",
-      "note": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin; CI has no x86_64-darwin lane, so the platform is never reported as passed"
     }
   },
   "outcomes": {

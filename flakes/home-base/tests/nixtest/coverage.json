@@ -95,7 +95,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -127,7 +126,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -162,7 +160,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -197,7 +194,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -232,7 +228,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -267,7 +262,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -302,7 +296,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -337,7 +330,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -372,7 +364,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -407,7 +398,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -442,7 +432,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -477,7 +466,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -510,7 +498,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -540,7 +527,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -566,7 +552,6 @@
       "replacement": null,
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "retained",
@@ -588,7 +573,6 @@
       "replacement": null,
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "retained",
@@ -610,7 +594,6 @@
       "replacement": null,
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "retained",
@@ -632,7 +615,6 @@
       "replacement": null,
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "retained",
@@ -654,7 +636,6 @@
       "replacement": null,
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "retained",
@@ -676,7 +657,6 @@
       "replacement": null,
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "retained",
@@ -698,7 +678,6 @@
       "replacement": null,
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "retained",
@@ -720,7 +699,6 @@
       "replacement": null,
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "retained",
@@ -742,7 +720,6 @@
       "replacement": null,
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "retained",
@@ -764,7 +741,6 @@
       "replacement": null,
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "retained",
@@ -786,7 +762,6 @@
       "replacement": null,
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "retained",
@@ -808,7 +783,6 @@
       "replacement": null,
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "retained",
@@ -830,7 +804,6 @@
       "replacement": null,
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "retained",
@@ -852,7 +825,6 @@
       "replacement": null,
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "retained",
@@ -874,7 +846,6 @@
       "replacement": null,
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "retained",
@@ -896,7 +867,6 @@
       "replacement": null,
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "retained",
@@ -918,7 +888,6 @@
       "replacement": null,
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "retained",
@@ -940,7 +909,6 @@
       "replacement": null,
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "retained",
@@ -960,11 +928,6 @@
       "status": "excluded",
       "routing": "the reviewed policy omits the home-base Darwin row; the root git-clone-isolation-host and nixtest-root-personal-tailscale selectors keep the personal-host coverage",
       "command": "nix build --no-link 'path:.?dir=flakes/home-base#checks.aarch64-darwin.nixtest-tailscale-serve'"
-    },
-    "x86_64-darwin": {
-      "status": "blocked",
-      "command": "nix build --no-link 'path:.?dir=flakes/home-base#checks.x86_64-darwin.nixtest-tailscale-serve'",
-      "note": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin; evaluation fails at the unsupported-system check and CI has no x86_64-darwin lane, so the system is never reported as passed"
     }
   },
   "ci": [

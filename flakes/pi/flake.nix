@@ -45,7 +45,6 @@
     let
       systems = [
         "aarch64-darwin"
-        "x86_64-darwin"
         "aarch64-linux"
       ];
       forAllSystems = nixpkgs.lib.genAttrs systems;

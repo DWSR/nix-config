@@ -1,6 +1,6 @@
 {
   "owner": "mcp",
-  "platformNote": "Retained/out-of-scope expectedOutcome strings describe the legacy runtime or native-check expectation. The area Nixtest checks are blocked on x86_64-darwin by the shared nixpkgs 26.11 drop (see reconciliation/application-areas.json); no blocked lane is reported as a pass.",
+  "platformNote": "Retained/out-of-scope expectedOutcome strings describe the legacy runtime or native-check expectation. x86_64-darwin is not a supported system: the shared nixpkgs 26.11 pin dropped it, so no blocked lane is declared or reported as a pass.",
   "removedOwners": [
     {
       "owner": "omlx",
@@ -37,7 +37,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ]
     },
@@ -68,7 +67,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ]
     },
@@ -99,7 +97,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ]
     },
@@ -129,8 +126,7 @@
         "x86_64-darwin": "blocked: nixpkgs 26.11 dropped x86_64-darwin, so the Darwin-only check cannot evaluate there; no Intel builder or CI lane exists and the lane is never reported as passed"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ]
     },
     {
@@ -152,7 +148,6 @@
       "reason": "package build artifact, not a declarative module/package assertion or JS/TS Nix contract case",
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ]
     },
@@ -162,8 +157,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -183,8 +177,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -204,8 +197,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -225,8 +217,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -246,8 +237,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -267,8 +257,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -288,8 +277,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -309,8 +297,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -330,8 +317,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -351,8 +337,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -372,8 +357,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -393,8 +377,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -414,8 +397,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -435,8 +417,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -456,8 +437,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -477,8 +457,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -498,8 +477,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -519,8 +497,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -540,8 +517,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -561,8 +537,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -582,8 +557,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -603,8 +577,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -624,8 +597,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -645,8 +617,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -666,8 +637,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -687,8 +657,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -708,8 +677,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -729,8 +697,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -750,8 +717,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -771,8 +737,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -792,8 +757,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -813,8 +777,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -834,8 +797,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -855,8 +817,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -876,8 +837,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -897,8 +857,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -918,8 +877,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -939,8 +897,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -960,8 +917,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -981,8 +937,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1002,8 +957,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1023,8 +977,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1044,8 +997,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1065,8 +1017,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1086,8 +1037,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1107,8 +1057,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1128,8 +1077,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1149,8 +1097,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1170,8 +1117,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1191,8 +1137,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1212,8 +1157,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1233,8 +1177,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1254,8 +1197,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1275,8 +1217,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1296,8 +1237,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1317,8 +1257,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1338,8 +1277,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1359,8 +1297,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1380,8 +1317,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1401,8 +1337,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1422,8 +1357,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1443,8 +1377,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1464,8 +1397,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1485,8 +1417,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1506,8 +1437,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1527,8 +1457,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1548,8 +1477,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1569,8 +1497,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1590,8 +1517,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1611,8 +1537,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1632,8 +1557,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1653,8 +1577,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1674,8 +1597,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1695,8 +1617,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1716,8 +1637,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1737,8 +1657,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1758,8 +1677,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1779,8 +1697,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1800,8 +1717,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1821,8 +1737,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1842,8 +1757,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -1863,8 +1777,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "baselineCase": {
@@ -2006,13 +1919,6 @@
       "job": "area-checks",
       "status": "selected",
       "routing": "AREA_CHECKS row for mcp; the portable nixtest-packages and nixtest-module-render contracts and the github-mcp-server package run on the native aarch64-linux row"
-    },
-    "x86_64-darwin": {
-      "runner": "macos-latest",
-      "job": "area-checks",
-      "status": "blocked",
-      "routing": "the AREA_CHECKS x86_64-darwin row has no runner (named builder exception) and drvPath evaluation fails with 'error: Nixpkgs 26.11 has dropped support for x86_64-darwin'; never reported as passed",
-      "command": "nix eval --raw 'path:.?dir=flakes/mcp#checks.x86_64-darwin.nixtest-packages.drvPath'"
     }
   }
 }

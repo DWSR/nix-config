@@ -157,8 +157,8 @@ not assume `rg`/`awk` are installed; use `grep`, `find`, or Python when they are
 
 ## DWSR/nix-config sandbox gate
 
-In this repository the flake declares `aarch64-darwin`, `x86_64-darwin`, and
-`aarch64-linux`: `systems = [ "aarch64-darwin" "x86_64-darwin" "aarch64-linux" ]`.
+In this repository the flake declares `aarch64-darwin` and `aarch64-linux`:
+`systems = [ "aarch64-darwin" "aarch64-linux" ]`.
 The sandbox is `aarch64-linux`, so the complete gate that runs here is:
 
 1. `nix flake check --show-trace` — evaluates the flake and the Darwin host
@@ -166,7 +166,7 @@ The sandbox is `aarch64-linux`, so the complete gate that runs here is:
    platform-agnostic (for example `fabro-workflows-validate`, `formatting`,
    `aarch64-linux-devshell`), so a build failure there is a real failure. Nix
    still prints
-   `warning: The check omitted these incompatible systems: aarch64-darwin, x86_64-darwin`
+   `warning: The check omitted these incompatible systems: aarch64-darwin`
    because the Darwin-host checks stay gated; that warning is expected.
 2. `nix develop --command prek run --all-files` — the `aarch64-linux` devShell
    supplies `prek` and the pinned `fabro` CLI, so run the canonical hooks and

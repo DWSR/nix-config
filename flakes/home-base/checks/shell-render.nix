@@ -10,29 +10,13 @@
 let
   inherit (nixpkgs) lib;
 
-  # nixpkgs-unstable no longer carries x86_64-darwin. The fixture only renders
-  # the module graph, so provide a neutral gh-stack stand-in there instead of
-  # importing the unsupported unstable package set and reuse the stable
-  # rustPlatform for the evaluation-only zellij pin. The supported systems use
-  # the shared packages area overlay, matching the host package context.
-  unstableOverlay =
-    if system == "x86_64-darwin" then
-      final: _prev: {
-        unstable = {
-          gh-stack = final.runCommand "home-base-fixture-gh-stack" { } "touch $out";
-          inherit (final) rustPlatform;
-        };
-      }
-    else
-      packages.overlays.unstable-packages;
-
   # Apply the same pinned zellij context the host composes from the area,
   # rather than falling back to the bare nixpkgs package.
   pkgs = import nixpkgs {
     inherit system;
     config.allowUnfree = true;
     overlays = [
-      unstableOverlay
+      packages.overlays.unstable-packages
       zellijPlugins
       zellij
     ];

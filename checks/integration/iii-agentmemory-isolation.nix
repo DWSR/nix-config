@@ -22,8 +22,7 @@
 }:
 let
   inherit (pkgs) lib;
-  # Systems the root nixpkgs can evaluate. The iii-engine overlay still
-  # advertises x86_64-darwin, but nixpkgs 26.11 dropped that platform.
+  # Systems the root nixpkgs can evaluate.
   engineSystems = [
     "aarch64-darwin"
   ];
@@ -37,7 +36,6 @@ let
     version = "0.11.5";
     platforms = [
       "aarch64-darwin"
-      "x86_64-darwin"
     ];
   };
   # Expected AgentMemory passthru metadata (3.8).

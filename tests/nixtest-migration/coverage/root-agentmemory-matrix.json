@@ -141,11 +141,6 @@
       "status": "selected",
       "routing": "the root catalog routes nixtest-root-agentmemory-matrix to the Darwin job; scope-matrix plans it in full and scoped plans and the required flake-check job builds it; the catalog declares no companion app, so the sandboxed focused check is the whole selection and a missing or failed check fails Required result"
     },
-    "x86_64-darwin": {
-      "status": "blocked",
-      "command": "nix build --no-link '.#checks.x86_64-darwin.nixtest-root-agentmemory-matrix'",
-      "note": "the shared nixpkgs 26.11 pin dropped x86_64-darwin and CI has no x86_64-darwin lane, so the platform is never selected or reported as passed"
-    },
     "aarch64-linux": {
       "runner": "ubuntu-24.04-arm",
       "job": "flake-check-linux",

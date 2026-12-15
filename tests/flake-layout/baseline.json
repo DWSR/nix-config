@@ -1,21 +1,19 @@
 {
   "schemaVersion": 1,
   "capturedWith": "Lix 2.95.4",
-  "systems": [ "aarch64-darwin", "x86_64-darwin", "aarch64-linux" ],
+  "systems": [ "aarch64-darwin", "aarch64-linux" ],
   "selectors": {
     "checks": {
       "aarch64-darwin": [ "aarch64-linux-devshell", "ast-grep-mcp", "dependency-cooldown", "deskflow-host-wiring", "deskflow-render", "fabro-sandbox-pinned", "fabro-tailscale-reconcile", "fabro-workflows-model-fallbacks", "fabro-workflows-validate", "fly-app-generator", "formatting", "gh-stack-mcp", "git-cache-clone", "git-cache-clone-package", "git-clone-isolation", "git-clone-isolation-package", "git-mcp", "github-mcp-server", "grep-app-mcp", "hammerspoon-brightness-ac-semantic", "hammerspoon-caffeinate-semantic", "hammerspoon-caffeinate-wiring", "hammerspoon-config-semantic", "hammerspoon-config-semantic-rejects-bogus", "hammerspoon-deskflow-watchdog-render", "hammerspoon-deskflow-watchdog-semantic", "hammerspoon-deskflow-watchdog-tests", "hammerspoon-deskflow-watchdog-wiring", "hammerspoon-host-wiring", "hammerspoon-keybindings", "hammerspoon-mic-mute-semantic", "hammerspoon-mic-mute-wiring", "hammerspoon-package", "hammerspoon-timezone-menubar-semantic", "hammerspoon-timezone-menubar-tests", "hammerspoon-timezone-menubar-wiring", "iii-agentmemory-isolation", "iii-packages", "kiro-spec", "kiro-spec-corpus", "kiro-spec-wiring", "litellm-affinity-bridge", "litellm-service", "nixtest-conformance", "nixtest-root-agentmemory-matrix", "nixtest-root-ast-grep", "nixtest-root-fly-source", "nixtest-root-gh-stack", "nixtest-root-git-mcp-signing", "nixtest-root-git-mcp-source", "nixtest-root-grep-app", "nixtest-root-lima", "nixtest-root-litellm-catalog", "nixtest-root-personal-tailscale", "nixtest-root-pi", "nixvim-config", "nixvim-integration", "nixvim-smoke", "nixvim-textobjects-keymaps", "pre-commit-check", "sops-store-closure", "sqlite-backup-tests" ],
-      "x86_64-darwin": [ "aarch64-linux-devshell", "ast-grep-mcp", "dependency-cooldown", "fabro-sandbox-pinned", "fabro-tailscale-reconcile", "fabro-workflows-model-fallbacks", "formatting", "git-cache-clone", "git-cache-clone-package", "git-clone-isolation", "git-clone-isolation-package", "git-mcp", "github-mcp-server", "grep-app-mcp", "hammerspoon-keybindings", "iii-agentmemory-isolation", "iii-packages", "kiro-spec", "kiro-spec-corpus", "kiro-spec-wiring", "litellm-affinity-bridge", "litellm-service", "nixtest-root-ast-grep", "nixtest-root-git-mcp-signing", "nixtest-root-git-mcp-source", "nixtest-root-grep-app", "nixtest-root-lima", "nixtest-root-litellm-catalog", "nixtest-root-personal-tailscale", "pre-commit-check", "sqlite-backup-tests" ],
       "aarch64-linux": [ "aarch64-linux-devshell", "ast-grep-mcp", "dependency-cooldown", "fabro-sandbox-pinned", "fabro-tailscale-reconcile", "fabro-workflows-model-fallbacks", "fabro-workflows-validate", "fly-app-deploy", "fly-app-generator", "fly-app-image", "fly-app-module", "formatting", "git-cache-clone", "git-cache-clone-package", "git-clone-isolation", "git-clone-isolation-package", "github-mcp-server", "grep-app-mcp", "hammerspoon-keybindings", "iii-agentmemory-isolation", "iii-packages", "litellm-affinity-bridge", "litellm-service", "nixtest-root-ast-grep", "nixtest-root-fly-source", "nixtest-root-grep-app", "nixtest-root-lima", "nixtest-root-litellm-catalog", "nixtest-root-personal-tailscale", "pre-commit-check", "sops-store-closure" ]
     },
     "apps": {
       "aarch64-darwin": [ "deploy-moodist", "git-cache-clone", "git-clone-isolation", "git-mcp-secure-enclave-acceptance", "mcp-sync-from-1password", "mcp-verify-secrets", "nixtest-eval-root-git-mcp-signing", "nixtest-eval-root-litellm-catalog", "nixtest-eval-root-litellm-service", "nixtest-eval-root-registration" ],
-      "x86_64-darwin": [ "git-cache-clone", "git-clone-isolation", "git-mcp-secure-enclave-acceptance", "mcp-sync-from-1password", "mcp-verify-secrets", "nixtest-eval-root-git-mcp-signing", "nixtest-eval-root-litellm-catalog", "nixtest-eval-root-litellm-service", "nixtest-eval-root-registration" ],
       "aarch64-linux": [ "deploy-moodist", "git-cache-clone", "git-clone-isolation", "git-mcp-secure-enclave-acceptance", "mcp-sync-from-1password", "mcp-verify-secrets", "nixtest-eval-root-git-mcp-signing", "nixtest-eval-root-litellm-catalog", "nixtest-eval-root-litellm-service", "nixtest-eval-root-registration" ]
     },
-    "devShells": { "aarch64-darwin": [ "default" ], "x86_64-darwin": [ "default" ], "aarch64-linux": [ "default" ] },
+    "devShells": { "aarch64-darwin": [ "default" ], "aarch64-linux": [ "default" ] },
     "packages": { "aarch64-darwin": [ "fly-app-deploy" ], "aarch64-linux": [ "fly-app-deploy" ] },
-    "formatter": [ "aarch64-darwin", "aarch64-linux", "x86_64-darwin" ],
+    "formatter": [ "aarch64-darwin", "aarch64-linux" ],
     "overlays": [ "custom-packages", "fabro", "fixed-packages", "tailscale", "unstable-packages" ],
     "lib": [ "flyAppModule", "mkFlyAppImage", "mkFlyApps" ]
   },
@@ -113,7 +111,6 @@
       { "id": "result", "runner": "ubuntu-latest", "name": "Required result", "needs": [ "dispatch", "commit-count", "size", "analyze", "prek", "gitleaks", "flake-check", "flake-check-linux", "lima-config", "scope-matrix", "area-checks", "fly-shell" ], "requiredCheck": true, "condition": "dispatch succeeds first; scoped/full requires a successful scope-matrix with valid outputs; every planned job must succeed and an explicitly omitted job may skip" }
     ],
     "exclusions": [
-      { "systems": [ "x86_64-darwin" ], "reason": "Current CI has no x86_64-darwin lane; the matrix records a named builder exception and does not build or report those checks as passed." },
       {
         "checks": [ "kiro-spec-cli", "sdd-packages" ],
         "systems": [ "aarch64-darwin" ],
@@ -171,7 +168,6 @@
       "reason": "fabro validate races build-directory cleanup in the filtered build; it is evaluated on main but not built there."
     },
     { "id": "ifd-main-only", "systems": [ "aarch64-darwin" ], "scope": "all", "checks": [], "lane": "flake-check", "command": "nix flake check --no-build", "reason": "nix flake check --no-build cannot realise import-from-derivation paths; main pushes force every drvPath before the no-build check." },
-    { "id": "x86_64-darwin-native-runner", "systems": [ "x86_64-darwin" ], "scope": "all", "checks": [], "lane": null, "command": "nix build .#checks.x86_64-darwin.<name>", "reason": "Current CI has no x86_64-darwin lane; the declared checks are evaluable but not built or reported as passed." },
     { "id": "aarch64-linux-native-runner", "systems": [ "aarch64-linux" ], "scope": "all", "checks": [], "lane": "area-checks/fly-shell", "command": "nix build .#checks.aarch64-linux.<name>", "reason": "The area matrix and Fly runtime shell use the native aarch64-linux runner ubuntu-24.04-arm; root selector checks still have no separate native ARM Linux build lane." },
     { "id": "ci-rollout-evidence", "systems": [ "aarch64-darwin" ], "scope": "all", "checks": [], "lane": null, "command": "GitHub Actions run for a Nixvim-only PR and a full-fallback PR, including a failed matrix child", "reason": "Live Actions evidence that the scoped planner and Required result failure propagation match the offline fixtures requires a pushed pull request; this offline change records the requirement as blocked." },
     { "id": "ci-required-result-ruleset", "systems": [ "aarch64-darwin" ], "scope": "all", "checks": [], "lane": null, "command": "gh api repos/DWSR/nix-config/rulesets/26275800", "reason": "The observed default-branch ruleset requires gitleaks, prek run --all-files, nix flake check, the size gate, and the commit-count gate instead of the single Required result check; update the ruleset as an operator step before relying on the scoped gate." },

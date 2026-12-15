@@ -37,7 +37,7 @@ FABRO_CHECKS = [
     "fabro-tailscale-reconcile",
     "nixtest-fabro-service",
 ]
-FABRO_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
+FABRO_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
 FABRO_VM_CHECKS = [
     "boot-image-fixture",
     "fabro-service-fixture",
@@ -55,7 +55,7 @@ AGENTMEMORY_CHECKS = [
     "nixtest-module-render",
     "nixtest-package-contract",
 ]
-AGENTMEMORY_SYSTEMS = ["aarch64-darwin", "x86_64-darwin"]
+AGENTMEMORY_SYSTEMS = ["aarch64-darwin"]
 HOME_BASE_CHECKS = [
     "git-cache-clone",
     "git-cache-clone-package",
@@ -65,16 +65,16 @@ HOME_BASE_CHECKS = [
     "nixtest-tailscale-serve",
     "shell-render",
 ]
-HOME_BASE_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
+HOME_BASE_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
 PACKAGES_CHECKS = ["overlay-metadata"]
-PACKAGES_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
+PACKAGES_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
 NIXVIM_CHECKS = [
     "nixvim-config-fixture",
     "nixvim-integration-fixture",
     "nixvim-smoke-fixture",
     "nixvim-textobjects-keymaps-fixture",
 ]
-NIXVIM_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
+NIXVIM_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
 MACOS_DESKTOP_DARWIN_CHECKS = [
     "deskflow-render",
     "hammerspoon-annotations",
@@ -91,25 +91,14 @@ MACOS_DESKTOP_DARWIN_CHECKS = [
     "hammerspoon-timezone-menubar-tests",
     "nixtest-hammerspoon-keybindings",
 ]
-MACOS_DESKTOP_X86_CHECKS = [
-    "deskflow-render",
-    "hammerspoon-annotations",
-    "hammerspoon-keybindings",
-    "hammerspoon-package",
-    "nixtest-hammerspoon-keybindings",
-]
 MACOS_DESKTOP_LINUX_CHECKS = [
     "deskflow-render",
     "hammerspoon-keybindings",
     "nixtest-hammerspoon-keybindings",
 ]
-MACOS_DESKTOP_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
+MACOS_DESKTOP_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
 SQLITE_BACKUP_DARWIN_CHECKS = [
     "litestream-runtime-pin",
-    "sqlite-backup-cli",
-    "sqlite-backup-tests",
-]
-SQLITE_BACKUP_X86_CHECKS = [
     "sqlite-backup-cli",
     "sqlite-backup-tests",
 ]
@@ -117,18 +106,11 @@ SQLITE_BACKUP_LINUX_CHECKS = [
     "litestream-runtime-pin",
     "sqlite-backup-cli",
 ]
-SQLITE_BACKUP_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
+SQLITE_BACKUP_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
 MCP_DARWIN_CHECKS = [
     "github-mcp-server",
     "git-mcp-fixture",
     "gh-stack-mcp-fixture",
-    "nixtest-packages",
-    "nixtest-module-render",
-    "nixtest-sops-bridge",
-]
-MCP_X86_CHECKS = [
-    "github-mcp-server",
-    "git-mcp-fixture",
     "nixtest-packages",
     "nixtest-module-render",
     "nixtest-sops-bridge",
@@ -140,14 +122,13 @@ MCP_LINUX_CHECKS = [
 ]
 MCP_CHECKS = {
     "aarch64-darwin": MCP_DARWIN_CHECKS,
-    "x86_64-darwin": MCP_X86_CHECKS,
     "aarch64-linux": MCP_LINUX_CHECKS,
 }
-MCP_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
+MCP_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
 SDD_CHECKS = ["kiro-spec-cli", "sdd-packages"]
-SDD_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
+SDD_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
 PI_CHECKS = ["nixtest-module-render", "pi-packages-fixture"]
-PI_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
+PI_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
 AGENTS_CHECKS = ["agents-assets"]
 AGENTS_SYSTEMS = ["aarch64-linux"]
 REX_CHECKS = {
@@ -166,14 +147,12 @@ LITELLM_DARWIN_CHECKS = [
     "litellm-gateway-fixture",
     "litellm-home-manager-fixture",
 ]
-LITELLM_X86_CHECKS = LITELLM_DARWIN_CHECKS[:3]
 LITELLM_LINUX_CHECKS = LITELLM_DARWIN_CHECKS + ["litellm-package-provenance"]
 LITELLM_CHECKS = {
     "aarch64-darwin": LITELLM_DARWIN_CHECKS,
-    "x86_64-darwin": LITELLM_X86_CHECKS,
     "aarch64-linux": LITELLM_LINUX_CHECKS,
 }
-LITELLM_SYSTEMS = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux"]
+LITELLM_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
 
 
 def load_module():
@@ -381,8 +360,7 @@ class MatrixEntrypointTests(unittest.TestCase):
         self.assertEqual(rows[("packages", "aarch64-linux")]["runner"], "ubuntu-24.04-arm")
         self.assertEqual(rows[("packages", "aarch64-darwin")]["runner"], "macos-latest")
         self.assertEqual(rows[("packages", "aarch64-linux")]["checks"], ["overlay-metadata"])
-        self.assertNotIn(("packages", "x86_64-darwin"), rows)
-        self.assertEqual([note["system"] for note in report["exceptions"]], ["x86_64-darwin"])
+        self.assertEqual(report["exceptions"], [])
         self.assertEqual(SCOPE.matrix_output(report), {"include": report["include"]})
 
     def test_unsupported_system_has_no_row_and_is_named(self):
@@ -468,12 +446,10 @@ class MatrixEntrypointTests(unittest.TestCase):
                         },
                         "macos-desktop": {
                             "aarch64-darwin": MACOS_DESKTOP_DARWIN_CHECKS,
-                            "x86_64-darwin": MACOS_DESKTOP_X86_CHECKS,
                             "aarch64-linux": MACOS_DESKTOP_LINUX_CHECKS,
                         },
                         "sqlite-backup": {
                             "aarch64-darwin": SQLITE_BACKUP_DARWIN_CHECKS,
-                            "x86_64-darwin": SQLITE_BACKUP_X86_CHECKS,
                             "aarch64-linux": SQLITE_BACKUP_LINUX_CHECKS,
                         },
                         "mcp": MCP_CHECKS,
@@ -852,12 +828,10 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(checks["nixvim"], {system: NIXVIM_CHECKS for system in NIXVIM_SYSTEMS})
         self.assertEqual(checks["macos-desktop"], {
             "aarch64-darwin": MACOS_DESKTOP_DARWIN_CHECKS,
-            "x86_64-darwin": MACOS_DESKTOP_X86_CHECKS,
             "aarch64-linux": MACOS_DESKTOP_LINUX_CHECKS,
         })
         self.assertEqual(checks["sqlite-backup"], {
             "aarch64-darwin": SQLITE_BACKUP_DARWIN_CHECKS,
-            "x86_64-darwin": SQLITE_BACKUP_X86_CHECKS,
             "aarch64-linux": SQLITE_BACKUP_LINUX_CHECKS,
         })
         self.assertEqual(checks["mcp"], MCP_CHECKS)
@@ -919,7 +893,6 @@ class InventoryCrossCheckTests(unittest.TestCase):
             flake_scope_inventory("macos-desktop"),
             {
                 "aarch64-darwin": MACOS_DESKTOP_DARWIN_CHECKS,
-                "x86_64-darwin": MACOS_DESKTOP_X86_CHECKS,
                 "aarch64-linux": MACOS_DESKTOP_LINUX_CHECKS,
             },
         )
@@ -927,7 +900,6 @@ class InventoryCrossCheckTests(unittest.TestCase):
             flake_scope_inventory("sqlite-backup"),
             {
                 "aarch64-darwin": SQLITE_BACKUP_DARWIN_CHECKS,
-                "x86_64-darwin": SQLITE_BACKUP_X86_CHECKS,
                 "aarch64-linux": SQLITE_BACKUP_LINUX_CHECKS,
             },
         )
@@ -1409,7 +1381,6 @@ class WorkflowContractTests(unittest.TestCase):
         # cover the composed Darwin wiring. The pilot check and app run on the
         # native ARM Linux row.
         self.assertNotIn(("home-base", "aarch64-darwin"), rows)
-        self.assertNotIn(("home-base", "x86_64-darwin"), rows)
 
         app = workflow_step_block(self.text, "Run the Home Base evaluator app")
         self.assertIn("if: matrix.area == 'home-base'", app)
@@ -2715,8 +2686,8 @@ class PlanTests(unittest.TestCase):
         for name in full["rootSelectorsLinux"]:
             self.assertEqual(catalog["selectors"][name]["system"],
                              "aarch64-linux", name)
-        # The Intel builder exception is an exception, never an emitted row.
-        self.assertNotIn("x86_64-darwin",
+        # Only the supported root systems can appear as emitted rows.
+        self.assertEqual({"aarch64-darwin", "aarch64-linux"},
                          {row["system"] for row in full["matrix"]["include"]})
         # A reviewed omission must carry its destination or reason and must
         # never appear as a selected row.

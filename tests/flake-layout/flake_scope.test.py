@@ -377,9 +377,10 @@ class FlakeScopeTests(unittest.TestCase):
                                   "no checks")
 
     def test_checks_on_an_undeclared_system_fail_by_name(self):
-        checks = json.loads(json.dumps(self.checks))
-        checks["home-base"]["x86_64-darwin"] = ["shell-render"]
-        self.assert_failure_names(self.validate(checks=checks), "home-base", "x86_64-darwin",
+        manifest = self.area_json("home-base")
+        manifest["systems"] = ["aarch64-darwin"]
+        self.save_area_json("home-base", manifest)
+        self.assert_failure_names(self.validate(), "home-base", "aarch64-linux",
                                   "does not declare")
 
     def test_unsupported_system_fails_by_name(self):
@@ -437,16 +438,11 @@ class FlakeScopeTests(unittest.TestCase):
         ]
         macos_desktop_linux = ["deskflow-render", "hammerspoon-keybindings"]
         sqlite_backup_darwin = ["litestream-runtime-pin", "sqlite-backup-cli", "sqlite-backup-tests"]
-        sqlite_backup_x86 = ["sqlite-backup-cli", "sqlite-backup-tests"]
         sqlite_backup_linux = ["litestream-runtime-pin", "sqlite-backup-cli"]
         mcp_darwin = [
             "github-mcp-server",
             "git-mcp-fixture",
             "gh-stack-mcp-fixture",
-        ]
-        mcp_x86 = [
-            "github-mcp-server",
-            "git-mcp-fixture",
         ]
         mcp_linux = [
             "github-mcp-server",
@@ -469,7 +465,6 @@ class FlakeScopeTests(unittest.TestCase):
             "litellm-gateway-fixture",
             "litellm-home-manager-fixture",
         ]
-        litellm_x86 = litellm_darwin[:3]
         litellm_linux = litellm_darwin + ["litellm-package-provenance"]
         agentmemory_checks = [
             "agentmemory-importer-fixture",
@@ -482,7 +477,7 @@ class FlakeScopeTests(unittest.TestCase):
                 },
                 "agentmemory": {
                     "aarch64-darwin": agentmemory_checks,
-                    "x86_64-darwin": agentmemory_checks,
+
                 },
                 "audiomxd-governor": {"aarch64-darwin": ["audiomxd-governor"]},
                 "builders": {
@@ -492,7 +487,7 @@ class FlakeScopeTests(unittest.TestCase):
                 "fabro": {
                     "aarch64-darwin": fabro_checks,
                     "aarch64-linux": fabro_checks,
-                    "x86_64-darwin": fabro_checks,
+
                 },
                 "fabro-vm": {
                     "aarch64-darwin": fabro_vm_checks,
@@ -502,47 +497,44 @@ class FlakeScopeTests(unittest.TestCase):
                 "home-base": {
                     "aarch64-darwin": home_base,
                     "aarch64-linux": home_base,
-                    "x86_64-darwin": home_base,
+
                 },
                 "nixvim": {
                     "aarch64-darwin": nixvim,
                     "aarch64-linux": nixvim,
-                    "x86_64-darwin": nixvim,
+
                 },
                 "macos-desktop": {
                     "aarch64-darwin": macos_desktop_darwin,
                     "aarch64-linux": macos_desktop_linux,
-                    "x86_64-darwin": macos_desktop_darwin,
+
                 },
                 "sqlite-backup": {
                     "aarch64-darwin": sqlite_backup_darwin,
                     "aarch64-linux": sqlite_backup_linux,
-                    "x86_64-darwin": sqlite_backup_x86,
                 },
                 "mcp": {
                     "aarch64-darwin": mcp_darwin,
                     "aarch64-linux": mcp_linux,
-                    "x86_64-darwin": mcp_x86,
                 },
                 "sdd": {
                     "aarch64-darwin": sdd_checks,
                     "aarch64-linux": sdd_checks,
-                    "x86_64-darwin": sdd_checks,
+
                 },
                 "pi": {
                     "aarch64-darwin": pi_checks,
                     "aarch64-linux": pi_checks,
-                    "x86_64-darwin": pi_checks,
+
                 },
                 "litellm": {
                     "aarch64-darwin": litellm_darwin,
                     "aarch64-linux": litellm_linux,
-                    "x86_64-darwin": litellm_x86,
                 },
                 "packages": {
                     "aarch64-darwin": packages,
                     "aarch64-linux": packages,
-                    "x86_64-darwin": packages,
+
                 },
                 "rex": {
                     "aarch64-darwin": ["rex-app", "rex-skill"],
@@ -605,15 +597,22 @@ class FlakeScopeTests(unittest.TestCase):
         self.assertTrue(any("packages" in failure and "nixpkgs" in failure
                             for failure in report["failures"]))
 
-    def test_x86_64_darwin_exception_names_the_missing_lane_without_a_pass(self):
-        report = SCOPE.matrix_rows(self.repo, checks=self.checks, dag=self.dag)
+    def test_runner_exception_records_a_note_and_no_row(self):
+        report = SCOPE.matrix_rows(
+            self.repo, checks=self.checks, dag=self.dag,
+            runners={"aarch64-linux": "ubuntu-24.04-arm"},
+            exceptions={"aarch64-darwin": "named builder exception: no Darwin lane"},
+        )
         self.assertEqual(report["status"], "pass", self.failures(report))
-        self.assertEqual([note["system"] for note in report["exceptions"]], ["x86_64-darwin"])
-        reason = report["exceptions"][0]["reason"]
-        self.assertIn("no x86_64-darwin lane", reason)
-        self.assertIn("not built or reported as passed", reason)
-        self.assertNotIn("root evaluation lane covers", reason)
-        self.assertNotIn("area pass", reason)
+        self.assertEqual(sorted(note["area"] for note in report["exceptions"]),
+                         ["home-base", "packages"])
+        self.assertIn("named builder exception", report["exceptions"][0]["reason"])
+        self.assertFalse(any(row["system"] == "aarch64-darwin" for row in report["include"]))
+
+    def test_system_without_a_runner_mapping_fails_by_name(self):
+        report = SCOPE.matrix_rows(self.repo, checks=self.checks, dag=self.dag,
+                                   runners={"aarch64-linux": "ubuntu-24.04-arm"})
+        self.assert_failure_names(report, "aarch64-darwin", "has no runner mapping")
 
     def test_matrix_area_filter_keeps_full_inventory_validation(self):
         report = SCOPE.matrix_rows(self.repo, checks=self.checks, dag=self.dag)
@@ -719,9 +718,6 @@ class FlakeScopeTests(unittest.TestCase):
             ({"schemaVersion": 1, "areas": {"home-base": {"systems": {
                 "riscv64-linux": {"run": False, "reason": "unsupported"}}}}},
              "not a supported root system"),
-            ({"schemaVersion": 1, "areas": {"home-base": {"systems": {
-                "x86_64-darwin": {"run": False, "reason": "not declared"}}}}},
-             "not declared by the area"),
             ({"schemaVersion": 1, "areas": {"home-base": {"checks": {
                 "aarch64-darwin": {"ghost": {"run": False, "coverage": "root"}}}}}},
              "not in the checks inventory"),
@@ -750,6 +746,16 @@ class FlakeScopeTests(unittest.TestCase):
                                            policy=policy)
                 self.assertEqual(report["status"], "fail")
                 self.assertIn(needle, self.failures(report))
+
+    def test_policy_rejects_a_system_the_area_does_not_declare(self):
+        manifest = self.area_json("home-base")
+        manifest["systems"] = ["aarch64-darwin"]
+        self.save_area_json("home-base", manifest)
+        policy = {"schemaVersion": 1, "areas": {"home-base": {"systems": {
+            "aarch64-linux": {"run": False, "coverage": "root checks"}}}}}
+        report = SCOPE.matrix_rows(self.repo, checks=self.checks, dag=self.dag, policy=policy)
+        self.assertEqual(report["status"], "fail")
+        self.assertIn("not declared by the area", self.failures(report))
 
     def test_validate_accepts_a_policy(self):
         policy = {
@@ -1141,9 +1147,6 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
             with self.subTest(area=area):
                 for system in self.manifests[area]["systems"]:
                     self.assertIn(f"`{system}`", systems_cell)
-                    if system == "x86_64-darwin":
-                        self.assertIn("evaluate-only", systems_cell)
-                        self.assertIn("Intel builder", systems_cell)
                 self.assertEqual(
                     set(re.findall(r"`([^`]+)`", checks_cell)),
                     {name for names in self.checks[area].values() for name in names},
@@ -1156,8 +1159,7 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
     def test_docs_record_known_builder_blockers_without_claiming_passes(self):
         for needle in (
             "Known builder blockers",
-            "no Intel builder",
-            "evaluate-only",
+            "`x86_64-darwin` is not a supported system",
             "ubuntu-24.04-arm",
             "linux-builder",
             "fly-app-deploy",

@@ -477,10 +477,6 @@ jobs:
               "fabro-tailscale-reconcile",
               "nixtest-fabro-service"
             ],
-            "x86_64-darwin": [
-              "fabro-tailscale-reconcile",
-              "nixtest-fabro-service"
-            ],
             "aarch64-linux": [
               "fabro-tailscale-reconcile",
               "nixtest-fabro-service"
@@ -515,24 +511,10 @@ jobs:
               "agentmemory-importer-fixture",
               "nixtest-module-render",
               "nixtest-package-contract"
-            ],
-            "x86_64-darwin": [
-              "agentmemory-importer-fixture",
-              "nixtest-module-render",
-              "nixtest-package-contract"
             ]
           },
           "home-base": {
             "aarch64-darwin": [
-              "git-cache-clone",
-              "git-cache-clone-package",
-              "git-clone-isolation",
-              "git-clone-isolation-package",
-              "nixtest-git-clone-isolation",
-              "nixtest-tailscale-serve",
-              "shell-render"
-            ],
-            "x86_64-darwin": [
               "git-cache-clone",
               "git-cache-clone-package",
               "git-clone-isolation",
@@ -555,21 +537,12 @@ jobs:
             "aarch64-darwin": [
               "overlay-metadata"
             ],
-            "x86_64-darwin": [
-              "overlay-metadata"
-            ],
             "aarch64-linux": [
               "overlay-metadata"
             ]
           },
           "nixvim": {
             "aarch64-darwin": [
-              "nixvim-config-fixture",
-              "nixvim-integration-fixture",
-              "nixvim-smoke-fixture",
-              "nixvim-textobjects-keymaps-fixture"
-            ],
-            "x86_64-darwin": [
               "nixvim-config-fixture",
               "nixvim-integration-fixture",
               "nixvim-smoke-fixture",
@@ -599,13 +572,6 @@ jobs:
               "hammerspoon-timezone-menubar-tests",
               "nixtest-hammerspoon-keybindings"
             ],
-            "x86_64-darwin": [
-              "deskflow-render",
-              "hammerspoon-annotations",
-              "hammerspoon-keybindings",
-              "hammerspoon-package",
-              "nixtest-hammerspoon-keybindings"
-            ],
             "aarch64-linux": [
               "deskflow-render",
               "hammerspoon-keybindings",
@@ -615,10 +581,6 @@ jobs:
           "sqlite-backup": {
             "aarch64-darwin": [
               "litestream-runtime-pin",
-              "sqlite-backup-cli",
-              "sqlite-backup-tests"
-            ],
-            "x86_64-darwin": [
               "sqlite-backup-cli",
               "sqlite-backup-tests"
             ],
@@ -636,13 +598,6 @@ jobs:
               "nixtest-module-render",
               "nixtest-sops-bridge"
             ],
-            "x86_64-darwin": [
-              "github-mcp-server",
-              "git-mcp-fixture",
-              "nixtest-packages",
-              "nixtest-module-render",
-              "nixtest-sops-bridge"
-            ],
             "aarch64-linux": [
               "github-mcp-server",
               "nixtest-packages",
@@ -654,10 +609,6 @@ jobs:
               "kiro-spec-cli",
               "sdd-packages"
             ],
-            "x86_64-darwin": [
-              "kiro-spec-cli",
-              "sdd-packages"
-            ],
             "aarch64-linux": [
               "kiro-spec-cli",
               "sdd-packages"
@@ -665,10 +616,6 @@ jobs:
           },
           "pi": {
             "aarch64-darwin": [
-              "nixtest-module-render",
-              "pi-packages-fixture"
-            ],
-            "x86_64-darwin": [
               "nixtest-module-render",
               "pi-packages-fixture"
             ],
@@ -683,11 +630,6 @@ jobs:
               "litellm-catalog-fixture",
               "litellm-gateway-fixture",
               "litellm-home-manager-fixture"
-            ],
-            "x86_64-darwin": [
-              "litellm-affinity-bridge-fixture",
-              "litellm-catalog-fixture",
-              "litellm-gateway-fixture"
             ],
             "aarch64-linux": [
               "litellm-affinity-bridge-fixture",
@@ -919,7 +861,7 @@ jobs:
       # Home Base row also runs the owner-scoped companion app on its native
       # runner. The valid control and the twelve fixed invalid-exposure
       # diagnostics are one complete run; a nonzero app exit fails the lane and
-      # is never masked. (The matrix emits no x86_64-darwin home-base row.)
+      # is never masked.
       - name: Run the Home Base evaluator app
         if: matrix.area == 'home-base'
         run: |
