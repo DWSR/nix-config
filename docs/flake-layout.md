@@ -44,7 +44,11 @@ that declares the input directly, and any rev literal left in an area
 `flake.nix`. `scripts/flake-scope.py` fails `scope-matrix` when an area's
 standalone identity for a shared input drifts from root (the error names the
 area and the pin), so an area input URL stays a bare ref such as
-`github:Mic92/sops-nix` and `flake.lock` holds the only pin. The Dependabot
+`github:Mic92/sops-nix` and `flake.lock` holds the only pin.
+`scripts/flake-scope.py` also rejects an area whose standalone input pins a
+shared pin by `rev` when root tracks it by bare or branch ref, with the
+reviewed, shrink-only `LEGACY_REV_PINNED_SHARED_PINS` baseline for pins not yet
+migrated. The Dependabot
 `nix` entry groups every directory into one pull request so a bump arrives with
 those locks already aligned; an out-of-band single-lock Dependabot PR cannot
 pass parity and is closed in favour of the grouped or hand-authored atomic bump.
