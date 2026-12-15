@@ -75,3 +75,11 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    # One grouped PR per weekly nix run. `flake-scope.py` requires every area's
+    # standalone lock identity to match root for shared inputs (nixpkgs,
+    # home-manager, sops-nix, ...), so a per-directory bump PR cannot merge on
+    # its own.
+    groups:
+      nix-shared-pins:
+        patterns:
+          - "*"
