@@ -17,8 +17,10 @@
     };
 
     # Terminal font size. Ghostty's Stylix target multiplies this by 4/3 on
-    # darwin, so 11 -> ~14.67 (slightly larger than the previous manual 14.0).
-    fonts.sizes.terminal = 11;
+    # darwin, so 10.875 -> exactly 14.5 (slightly larger than the previous
+    # manual 14.0). A size whose 4/3 scaling is an exact float avoids Nix's
+    # "Imprecise conversion from float to string" evaluation warning.
+    fonts.sizes.terminal = 10.875;
 
     # Install the fonts backing `stylix.fonts.*` via nix-darwin's
     # `fonts.packages`. This replaces the manual `fonts.packages` list in
