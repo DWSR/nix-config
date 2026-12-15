@@ -131,6 +131,15 @@
                       | jq -e --arg name ${lib.escapeShellArg name} '.name == $name' >/dev/null
                   '') profiles
                 )}
+
+                # Prove a future custom profile can inherit the vendored
+                # registry profile by sibling name.
+                cp ${profiles.pi} "$TMPDIR/pi.json"
+                printf '%s\n' '{"meta":{"name":"pi-local"},"extends":["pi"]}' \
+                  > "$TMPDIR/pi-local.json"
+                nono profile show "$TMPDIR/pi-local.json" --json --silent \
+                  | jq -e '.name == "pi-local" and (.filesystem.allow | index("$HOME/.pi"))' >/dev/null
+
                 touch "$out"
               '';
         }
