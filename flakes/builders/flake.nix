@@ -2,10 +2,10 @@
   description = "Portable Lima hosts, mac/Linux builder roles, dispatch renderer/smoke, and builder operator tools";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/24fa04fa841017cb27eb4c30b116ab36c6bc399d";
-    nixpkgs-unstable.url = "github:nixos/nixpkgs/478c8314389ef60a6286b825d8ab363ab62f73bd";
+    nixpkgs.url = "github:NixOS/nixpkgs/a9fa3df918792cfe4c63b20626d8ce511b9328b5";
+    nixpkgs-unstable.url = "github:nixos/nixpkgs/9166c1c574e359658c018c4a8a852ded7e553a18";
     home-manager = {
-      url = "github:nix-community/home-manager/475da2fb56cd614867ca5609822d0423463df245";
+      url = "github:nix-community/home-manager/5c6bfac978daf0f4a5654229381c03e61343229e";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     packages = {

@@ -2,14 +2,14 @@
   description = "Reusable shell, SSH, Git/GH/hook, Zellij, and Tailscale Serve Home Manager modules, the Git isolation CLI, and Zellij plug-ins";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/24fa04fa841017cb27eb4c30b116ab36c6bc399d";
-    nixpkgs-unstable.url = "github:nixos/nixpkgs/478c8314389ef60a6286b825d8ab363ab62f73bd";
+    nixpkgs.url = "github:NixOS/nixpkgs/a9fa3df918792cfe4c63b20626d8ce511b9328b5";
+    nixpkgs-unstable.url = "github:nixos/nixpkgs/9166c1c574e359658c018c4a8a852ded7e553a18";
     fenix = {
       url = "github:nix-community/fenix/0b88bfd10f819d000d35d296debe283db89b623b";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     home-manager = {
-      url = "github:nix-community/home-manager/475da2fb56cd614867ca5609822d0423463df245";
+      url = "github:nix-community/home-manager/5c6bfac978daf0f4a5654229381c03e61343229e";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     packages = {

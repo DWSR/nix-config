@@ -2,7 +2,7 @@
   description = "Headless audiomxd workaround for affected Apple Silicon Macs";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/24fa04fa841017cb27eb4c30b116ab36c6bc399d";
+    nixpkgs.url = "github:NixOS/nixpkgs/a9fa3df918792cfe4c63b20626d8ce511b9328b5";
     upstream = {
       url = "github:je4yfc/macos-audiomxd-governor-bugfix";
       flake = false;

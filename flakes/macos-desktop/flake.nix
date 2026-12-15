@@ -2,9 +2,9 @@
   description = "Hammerspoon packaging, keybinding and Deskflow renderers, and the macOS desktop modules";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/24fa04fa841017cb27eb4c30b116ab36c6bc399d";
+    nixpkgs.url = "github:NixOS/nixpkgs/a9fa3df918792cfe4c63b20626d8ce511b9328b5";
     home-manager = {
-      url = "github:nix-community/home-manager/475da2fb56cd614867ca5609822d0423463df245";
+      url = "github:nix-community/home-manager/5c6bfac978daf0f4a5654229381c03e61343229e";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     # Test-only Nixtest runner source (spec nixtest-area-contracts, task 2.5).
