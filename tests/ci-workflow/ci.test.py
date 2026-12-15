@@ -155,6 +155,11 @@ REX_CHECKS = {
     "aarch64-linux": ["rex-skill"],
 }
 REX_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
+NONO_CHECKS = {
+    "aarch64-darwin": ["nono-package", "nono-profiles"],
+    "aarch64-linux": ["nono-package", "nono-profiles"],
+}
+NONO_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
 LITELLM_DARWIN_CHECKS = [
     "litellm-affinity-bridge-fixture",
     "litellm-catalog-fixture",
@@ -477,6 +482,7 @@ class MatrixEntrypointTests(unittest.TestCase):
                         "agents": {system: AGENTS_CHECKS for system in AGENTS_SYSTEMS},
                         "litellm": LITELLM_CHECKS,
                         "rex": REX_CHECKS,
+                        "nono": NONO_CHECKS,
                     }
                 )
             )
@@ -496,6 +502,7 @@ class MatrixEntrypointTests(unittest.TestCase):
                 "packages": [],
                 "pi": ["packages", "agents"],
                 "rex": [],
+                "nono": [],
                 "sdd": ["packages"],
                 "sqlite-backup": ["packages"],
             }))
@@ -522,6 +529,7 @@ class MatrixEntrypointTests(unittest.TestCase):
              ("packages", "aarch64-darwin"), ("packages", "aarch64-linux"),
              ("pi", "aarch64-darwin"), ("pi", "aarch64-linux"),
              ("rex", "aarch64-darwin"), ("rex", "aarch64-linux"),
+             ("nono", "aarch64-darwin"), ("nono", "aarch64-linux"),
              ("sdd", "aarch64-darwin"), ("sdd", "aarch64-linux"),
              ("sqlite-backup", "aarch64-darwin"), ("sqlite-backup", "aarch64-linux")},
         )
@@ -857,6 +865,7 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(checks["pi"], {system: PI_CHECKS for system in PI_SYSTEMS})
         self.assertEqual(checks["litellm"], LITELLM_CHECKS)
         self.assertEqual(checks["rex"], REX_CHECKS)
+        self.assertEqual(checks["nono"], NONO_CHECKS)
         self.assertEqual(dag, {
             "agents": [],
             "agentmemory": ["packages"],
@@ -873,6 +882,7 @@ class InventoryCrossCheckTests(unittest.TestCase):
             "packages": [],
             "pi": ["packages", "agents"],
             "rex": [],
+            "nono": [],
             "sdd": ["packages"],
             "sqlite-backup": ["packages"],
         })
@@ -932,6 +942,9 @@ class InventoryCrossCheckTests(unittest.TestCase):
             flake_scope_inventory("agents"), {system: AGENTS_CHECKS for system in AGENTS_SYSTEMS}
         )
         self.assertEqual(flake_scope_inventory("litellm"), LITELLM_CHECKS)
+        self.assertEqual(
+            flake_scope_inventory("nono"), NONO_CHECKS
+        )
         fly = load(REPO / "flakes" / "fly" / "area.json")
         self.assertEqual(fly["systems"], ["aarch64-linux"])
         builders = load(REPO / "flakes" / "builders" / "area.json")
@@ -960,6 +973,8 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(pi["systems"], PI_SYSTEMS)
         litellm = load(REPO / "flakes" / "litellm" / "area.json")
         self.assertEqual(litellm["systems"], LITELLM_SYSTEMS)
+        nono = load(REPO / "flakes" / "nono" / "area.json")
+        self.assertEqual(nono["systems"], NONO_SYSTEMS)
 
 
 class RootCompanionCatalogTests(unittest.TestCase):
@@ -2212,7 +2227,7 @@ class PlanTests(unittest.TestCase):
         rows = {(row["area"], row["system"]) for row in full["matrix"]["include"]}
         self.assertNotIn(("sdd", "aarch64-darwin"), rows)
         self.assertNotIn(("fabro", "aarch64-darwin"), rows)
-        self.assertEqual(full["rowCount"], 22)
+        self.assertEqual(full["rowCount"], 24)
 
     def test_fabro_omits_the_darwin_area_row(self):
         result, plan = self.plan(["flakes/fabro/checks/default.nix"])
@@ -2439,7 +2454,7 @@ class PlanTests(unittest.TestCase):
         for path in ("flake.lock", "flake.nix", "flake/outputs.nix"):
             result, plan = self.plan([path])
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(plan["rowCount"], 22, path)
+            self.assertEqual(plan["rowCount"], 24, path)
             self.assertEqual(plan["rootMode"], "full", path)
             catalog = load(ROOT_CHECKS)["selectors"]
             darwin = [name for name, entry in catalog.items()
@@ -2461,7 +2476,7 @@ class PlanTests(unittest.TestCase):
     def test_unknown_path_and_broken_matrix_are_explicit(self):
         result, plan = self.plan(["unclassified/blob.bin"])
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(plan["rowCount"], 22)
+        self.assertEqual(plan["rowCount"], 24)
         self.assertEqual(plan["fallback"], "unclassified path")
 
         broken = json.loads(json.dumps(self.report))

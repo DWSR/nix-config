@@ -43,6 +43,7 @@ FINAL_AREAS = (
     "macos-desktop",
     "mcp",
     "nixvim",
+    "nono",
     "packages",
     "pi",
     "rex",
@@ -506,6 +507,10 @@ class FlakeScopeTests(unittest.TestCase):
                     "aarch64-darwin": ["rex-app", "rex-skill"],
                     "aarch64-linux": ["rex-skill"],
                 },
+                "nono": {
+                    "aarch64-darwin": ["nono-package", "nono-profiles"],
+                    "aarch64-linux": ["nono-package", "nono-profiles"],
+                },
             },
             "dag": {
                 "agents": [],
@@ -520,6 +525,7 @@ class FlakeScopeTests(unittest.TestCase):
                 "macos-desktop": [],
                 "nixvim": ["packages"],
                 "mcp": ["packages"],
+                "nono": [],
                 "packages": [],
                 "pi": ["packages", "agents"],
                 "rex": [],

@@ -705,10 +705,20 @@ jobs:
             "aarch64-linux": [
               "rex-skill"
             ]
+          },
+          "nono": {
+            "aarch64-darwin": [
+              "nono-package",
+              "nono-profiles"
+            ],
+            "aarch64-linux": [
+              "nono-package",
+              "nono-profiles"
+            ]
           }
         }
       AREA_DAG: |
-        {"agents": [], "agentmemory": ["packages"], "audiomxd-governor": [], "builders": ["packages"], "fabro": ["packages"], "fabro-vm": ["packages"], "fly": [], "home-base": ["packages"], "litellm": ["packages"], "macos-desktop": [], "mcp": ["packages"], "nixvim": ["packages"], "packages": [], "pi": ["packages", "agents"], "rex": [], "sdd": ["packages"], "sqlite-backup": ["packages"]}
+        {"agents": [], "agentmemory": ["packages"], "audiomxd-governor": [], "builders": ["packages"], "fabro": ["packages"], "fabro-vm": ["packages"], "fly": [], "home-base": ["packages"], "litellm": ["packages"], "macos-desktop": [], "mcp": ["packages"], "nixvim": ["packages"], "nono": [], "packages": [], "pi": ["packages", "agents"], "rex": [], "sdd": ["packages"], "sqlite-backup": ["packages"]}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1

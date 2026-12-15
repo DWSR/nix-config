@@ -1032,6 +1032,16 @@ in
                       "rex-skill"
                     ];
                   };
+                  nono = {
+                    aarch64-darwin = [
+                      "nono-package"
+                      "nono-profiles"
+                    ];
+                    aarch64-linux = [
+                      "nono-package"
+                      "nono-profiles"
+                    ];
+                  };
                   mcp = {
                     aarch64-darwin = [
                       "github-mcp-server"
@@ -1174,6 +1184,7 @@ in
                   sdd = [ "packages" ];
                   sqlite-backup = [ "packages" ];
                   rex = [ ];
+                  nono = [ ];
                 }
               );
             in

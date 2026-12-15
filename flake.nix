@@ -215,6 +215,15 @@
       inputs.rex.follows = "rex";
     };
 
+    # nono area: the capability-based sandbox package and reusable tool
+    # profiles live in `flakes/nono/`. Root composes the area with the shared
+    # nixpkgs pin; consumers read `inputs.area-nono.profiles.<system>` or
+    # `inputs.area-nono.lib.profileModels`.
+    area-nono = {
+      url = "path:./flakes/nono";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # LiteLLM area (spec flake-repository-layout, task 32): the catalog,
     # NixOS gateway and database modules, Home Manager agent, affinity
     # bridge, Prisma overlay, and schema/views live in `flakes/litellm/`.
