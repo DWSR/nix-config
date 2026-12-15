@@ -2,8 +2,8 @@
   description = "SDD package surface: kiro-spec CLI, cc-sdd scaffolder, Home Manager modules, and shared Kiro prompt assets";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/24fa04fa841017cb27eb4c30b116ab36c6bc399d";
-    nixpkgs-unstable.url = "github:nixos/nixpkgs/478c8314389ef60a6286b825d8ab363ab62f73bd";
+    nixpkgs.url = "github:NixOS/nixpkgs/a9fa3df918792cfe4c63b20626d8ce511b9328b5";
+    nixpkgs-unstable.url = "github:nixos/nixpkgs/9166c1c574e359658c018c4a8a852ded7e553a18";
     packages = {
       url = "path:../packages";
       inputs.nixpkgs.follows = "nixpkgs";

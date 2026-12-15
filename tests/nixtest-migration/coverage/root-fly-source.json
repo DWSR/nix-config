@@ -57,7 +57,7 @@
       "fixture": "none (actual lock files and composition source)",
       "gate": "checks.<system>.nixtest-root-fly-source parses the actual fixture and root lock files, compares rev/narHash with each other and with the root nixpkgs input passed by the check, and asserts flake/outputs.nix exports FLY_APP_FIXTURE_NIXPKGS, FLY_APP_FIXTURE_NIXPKGS_REV, FLY_APP_FIXTURE_NIXPKGS_NARHASH, fixturePinMatches, and the fixture lock path; it does not fetch the fixture or evaluate its flake",
       "expectedOutcome": "pass when the consumer fixture pin matches the root nixpkgs input and the composition exports that pin",
-      "expectedBehavior": "the fixture flake.lock and root flake.lock pin nixpkgs 24fa04fa841017cb27eb4c30b116ab36c6bc399d with narHash sha256-8heQn7gY8OhypjTV+yNDoFKHWIEHAaL4RbQdwBCEMTQ=; flake/outputs.nix exports \"${inputs.nixpkgs}\" plus fixturePin.rev/fixturePin.narHash and asserts fixturePin.rev == inputs.nixpkgs.rev and fixturePin.narHash == inputs.nixpkgs.narHash.",
+      "expectedBehavior": "the fixture flake.lock and root flake.lock pin nixpkgs a9fa3df918792cfe4c63b20626d8ce511b9328b5 with narHash sha256-5i7N3X8lGH6dNkBhJRWG6WWgQAtieWB7uSVisUzNGoc=; flake/outputs.nix exports \"${inputs.nixpkgs}\" plus fixturePin.rev/fixturePin.narHash and asserts fixturePin.rev == inputs.nixpkgs.rev and fixturePin.narHash == inputs.nixpkgs.narHash.",
       "runtimeDisposition": "port",
       "replacement": {
         "selector": "root/fly-source",

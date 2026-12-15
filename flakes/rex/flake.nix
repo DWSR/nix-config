@@ -2,7 +2,7 @@
   description = "Rex terminal multiplexer: packaged CLI, macOS app bundle, agent skill stub, and the wrapped Home Manager module";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/24fa04fa841017cb27eb4c30b116ab36c6bc399d";
+    nixpkgs.url = "github:NixOS/nixpkgs/a9fa3df918792cfe4c63b20626d8ce511b9328b5";
 
     # The vendor flake: the prebuilt release binary (packages.<system>.rex) and
     # the Home Manager/NixOS modules this area wraps. Root composes this edge as
