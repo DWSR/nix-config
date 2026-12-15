@@ -141,5 +141,13 @@ let
       };
       workdir.access = posture.workspaceAccess;
     };
+
+  # The published profile at
+  # https://registry.nono.sh/packages/nolabs-ai/pi (package v0.2.2, artifact
+  # sha256 165341179f5b2f5d8a7c01235059bef534e08d8592369c1987584776cd02e2c6),
+  # vendored under its local name so a custom profile can extend "pi".
+  registryProfiles = {
+    pi = builtins.fromJSON (builtins.readFile ./profiles/pi.json);
+  };
 in
-lib.genAttrs (builtins.attrNames postures) mkProfile
+(lib.genAttrs (builtins.attrNames postures) mkProfile) // registryProfiles
