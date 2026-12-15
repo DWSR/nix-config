@@ -37,6 +37,27 @@ The full root aggregate remains:
 nix flake check --no-build 'path:.'
 ```
 
+### Shared-pin updates
+
+A shared pin moves atomically: the root `flake.lock`, every area `flake.lock`
+that declares the input directly, and any rev literal left in an area
+`flake.nix`. `scripts/flake-scope.py` fails `scope-matrix` when an area's
+standalone identity for a shared input drifts from root (the error names the
+area and the pin), so an area input URL stays a bare ref such as
+`github:Mic92/sops-nix` and `flake.lock` holds the only pin. The Dependabot
+`nix` entry groups every directory into one pull request so a bump arrives with
+those locks already aligned; an out-of-band single-lock Dependabot PR cannot
+pass parity and is closed in favour of the grouped or hand-authored atomic bump.
+
+```sh
+nix flake update sops-nix                        # root
+(cd flakes/mcp && nix flake update sops-nix)     # each area that declares it
+python3 tests/flake-layout/flake_scope.test.py   # offline contract suite
+```
+
+The `scope-matrix` job is the authoritative gate: it validates the complete
+area inventory with `scripts/flake-scope.py` before filtering any row.
+
 | Area | Systems | Checks | Command |
 | --- | --- | --- | --- |
 | `agentmemory` | `aarch64-darwin`; `x86_64-darwin` evaluate-only (no Intel builder; the nixtest checks fail evaluation because the shared nixpkgs pin 26.11 dropped x86_64-darwin) | `agentmemory-importer-fixture`, `nixtest-module-render`, `nixtest-package-contract` | `nix build --no-link 'path:.?dir=flakes/agentmemory#checks.<system>.<check>'` |
