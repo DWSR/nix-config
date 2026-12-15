@@ -333,6 +333,22 @@
       },
       "parent": []
     },
+    "area-nono": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "path": "./flakes/nono",
+        "type": "path"
+      },
+      "original": {
+        "path": "./flakes/nono",
+        "type": "path"
+      },
+      "parent": []
+    },
     "area-packages": {
       "inputs": {
         "nixpkgs": [
@@ -1472,6 +1488,7 @@
         "area-macos-desktop": "area-macos-desktop",
         "area-mcp": "area-mcp",
         "area-nixvim": "area-nixvim",
+        "area-nono": "area-nono",
         "area-packages": "area-packages",
         "area-pi": "area-pi",
         "area-rex": "area-rex",

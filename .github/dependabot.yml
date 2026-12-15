@@ -66,6 +66,7 @@ updates:
       - /flakes/macos-desktop
       - /flakes/mcp
       - /flakes/nixvim
+      - /flakes/nono
       - /flakes/packages
       - /flakes/pi
       - /flakes/rex
