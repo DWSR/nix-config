@@ -64,6 +64,14 @@ MATRIX_LANE = "area"
 # Design "Lock handling" keeps these leaves distinct by design; only the
 # first three can appear as direct area inputs, the rest stay nested.
 DISTINCT_PINS = frozenset(("nixpkgs-image", "rsync34", "nix-stock"))
+# Reviewed, shrink-only baseline of shared pins that an area still pins by a
+# literal rev in its standalone input while root tracks the pin by bare or
+# branch ref. Remove a name only after every area that declares it uses the
+# root input spec; any other rev pin fails below.
+LEGACY_REV_PINNED_SHARED_PINS = frozenset((
+    "home-manager", "nix-snapshotter", "nixneovimplugins", "nixpkgs",
+    "nixpkgs-unstable", "nixvim", "stylix",
+))
 IDENTITY_KEYS = ("type", "owner", "repo", "url", "rev", "dir", "narHash")
 # The test-only Nixtest source every migrated area declares. Each area pin must
 # match the root pin and follow it in composition; the Fly consumer fixture
@@ -497,6 +505,37 @@ def shared_pin_errors(area_id, area_lock, root_lock):
             errors.append("area '{}': shared pin '{}' drift between standalone ({}) and root "
                           "({}) identity".format(area_id, name, describe_identity(standalone["identity"]),
                                              describe_identity(root_pin["identity"])))
+    return errors
+
+
+def original_spec(lock, node_name):
+    node = lock.get("nodes", {}).get(node_name)
+    original = node.get("original") if isinstance(node, dict) else None
+    return original if isinstance(original, dict) else None
+
+
+def rev_pinned_shared_pin_errors(area_id, area_lock, root_lock):
+    """Reject an area that pins a shared pin by rev where root tracks a ref."""
+    errors, root_names = [], set(direct_inputs(root_lock))
+    for name in sorted(direct_inputs(area_lock)):
+        if (not isinstance(name, str) or name.startswith(AREA_PREFIX)
+                or name in DISTINCT_PINS or name not in root_names
+                or name in LEGACY_REV_PINNED_SHARED_PINS):
+            continue
+        standalone = resolve_input(area_lock, area_lock.get("root", "root"), name)
+        root_pin = resolve_input(root_lock, root_lock.get("root", "root"), name)
+        if standalone.get("error") or root_pin.get("error"):
+            continue
+        area_spec = original_spec(area_lock, standalone["node"])
+        root_spec = original_spec(root_lock, root_pin["node"])
+        if not area_spec or not root_spec:
+            continue
+        rev = area_spec.get("rev")
+        if not rev or root_spec.get("rev"):
+            continue
+        errors.append(f"area '{area_id}': shared pin '{name}' pins rev '{rev}' in its "
+                      f"standalone input while root tracks '{name}' without a rev; use the root "
+                      f"input spec (bare ref or ref) so one lock update moves both")
     return errors
 
 
@@ -947,6 +986,7 @@ def validate_repo(root, checks=None, dag=None, systems=ROOT_SYSTEMS, dependabot=
             else:
                 failures.extend(graph_errors(area_lock, f"area '{area_id}' flake.lock"))
                 failures.extend(shared_pin_errors(area_id, area_lock, root_lock))
+                failures.extend(rev_pinned_shared_pin_errors(area_id, area_lock, root_lock))
                 area_report["nixtest"] = nixtest_identity(area_lock)
                 if area_id in registered:
                     failures.extend(nixtest_pin_errors(

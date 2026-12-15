@@ -182,6 +182,47 @@ class FlakeScopeTests(unittest.TestCase):
         self.save_root_lock(lock)
         self.assert_failure_names(self.validate(), "packages", "'nixpkgs'", "drift")
 
+    def test_rev_pinned_shared_pin_fails_with_owner_and_pin(self):
+        root, area = self.root_lock(), self.area_lock("packages")
+        for lock in (root, area):
+            lock["nodes"]["sops-nix"] = {
+                "locked": {"type": "github", "owner": "Mic92", "repo": "sops-nix",
+                           "rev": "sops-rev", "narHash": "sha256-sops"},
+                "original": {"type": "github", "owner": "Mic92", "repo": "sops-nix"},
+            }
+            lock["nodes"][lock["root"]]["inputs"]["sops-nix"] = "sops-nix"
+        self.save_root_lock(root)
+        area["nodes"]["sops-nix"]["original"]["rev"] = "sops-area-rev"
+        self.save_area_lock("packages", area)
+        self.assert_failure_names(self.validate(), "packages", "'sops-nix'",
+                                  "pins rev 'sops-area-rev'")
+
+    def test_legacy_rev_pinned_shared_pin_baseline_stays_quiet(self):
+        self.assertIn("nixpkgs", SCOPE.LEGACY_REV_PINNED_SHARED_PINS)
+        self.assertNotIn("sops-nix", SCOPE.LEGACY_REV_PINNED_SHARED_PINS)
+        area = self.area_lock("packages")
+        area["nodes"]["nixpkgs"]["original"] = {
+            "type": "github", "owner": "NixOS", "repo": "nixpkgs", "rev": "area-rev"}
+        self.save_area_lock("packages", area)
+        self.assertEqual(SCOPE.rev_pinned_shared_pin_errors("packages", area, self.root_lock()), [])
+
+    def test_rev_pinned_shared_pin_needs_a_ref_tracking_root(self):
+        root, area = self.root_lock(), self.area_lock("packages")
+        for lock in (root, area):
+            lock["nodes"]["sops-nix"] = {
+                "locked": {"type": "github", "owner": "Mic92", "repo": "sops-nix",
+                           "rev": "sops-rev", "narHash": "sha256-sops"},
+                "original": {"type": "github", "owner": "Mic92", "repo": "sops-nix"},
+            }
+            lock["nodes"][lock["root"]]["inputs"]["sops-nix"] = "sops-nix"
+        area["nodes"]["sops-nix"]["original"]["rev"] = "sops-area-rev"
+        errors = SCOPE.rev_pinned_shared_pin_errors("packages", area, root)
+        self.assertTrue(
+            any("packages" in error and "'sops-nix'" in error and "sops-area-rev" in error
+                for error in errors), errors)
+        root["nodes"]["sops-nix"]["original"]["rev"] = "sops-root-rev"
+        self.assertEqual(SCOPE.rev_pinned_shared_pin_errors("packages", area, root), [])
+
     def test_shared_pin_dir_drift_fails_with_owner_and_pin(self):
         root, area = self.root_lock(), self.area_lock("packages")
         original = {key: value for key, value in NIXTEST_PIN.items() if key != "narHash"}
