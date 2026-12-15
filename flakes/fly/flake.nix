@@ -7,11 +7,12 @@
       url = "github:pdtpartners/nix-snapshotter/8e875fb8eeb28947e2b4c3e7552f511d8d1f405a";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Match the root sops-nix pin so the standalone installer and the host
-    # module share one locked source. Root also forces this input to follow
-    # its own sops-nix through `area-fly.inputs.sops-nix`.
+    # The standalone installer and the host module share one locked source, and
+    # root also forces this input to follow its own sops-nix through
+    # `area-fly.inputs.sops-nix`. The pin lives in `flake.lock`, not in this
+    # URL, so the shared pin can move with one locked update.
     sops-nix = {
-      url = "github:Mic92/sops-nix/d5abe5e53200ad48254e8e6bd95e6cef94e66577";
+      url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };

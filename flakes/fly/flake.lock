@@ -122,7 +122,6 @@
       "original": {
         "owner": "Mic92",
         "repo": "sops-nix",
-        "rev": "d5abe5e53200ad48254e8e6bd95e6cef94e66577",
         "type": "github"
       }
     }
