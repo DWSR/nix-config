@@ -84,7 +84,9 @@ plans alike.
 | --- | --- |
 | `aarch64-darwin` | Supported; native root and area lane (`macos-latest`). |
 | `aarch64-linux` | Supported; native root and area lane (`ubuntu-24.04-arm`). |
-| `x86_64-darwin` | Evaluate-only, not a pass: the shared nixpkgs 26.11 pin dropped `x86_64-darwin` and CI has no Intel builder lane. |
+
+`x86_64-darwin` is not a supported system: the shared nixpkgs 26.11 pin dropped
+it, so no manifest or CI lane declares it.
 
 Every ledger records per-platform status under `platforms`: `selected`
 (executed on that system's lane), `excluded` (the reviewed area policy omits

@@ -227,12 +227,11 @@ class CommittedBaselineTests(unittest.TestCase):
         self.assertTrue(any("root check" in gate or "ci-root-checks" in gate
                             for gate in ci["gates"]))
         blockers = {blocker["id"]: blocker for blocker in self.baseline["runnerBlockers"]}
-        self.assertIn("x86_64-darwin-native-runner", blockers)
+        self.assertNotIn("x86_64-darwin-native-runner", blockers)
         self.assertIn("aarch64-linux-native-runner", blockers)
         self.assertIn("ci-rollout-evidence", blockers)
         self.assertIn("ci-required-result-ruleset", blockers)
         self.assertIn("Required result", blockers["ci-required-result-ruleset"]["reason"])
-        self.assertIn("no x86_64-darwin lane", blockers["x86_64-darwin-native-runner"]["reason"])
         self.assertIn("ubuntu-24.04-arm", blockers["aarch64-linux-native-runner"]["reason"])
 
     def test_baseline_records_engine_rollout(self):

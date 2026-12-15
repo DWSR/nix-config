@@ -38,7 +38,7 @@ mkdir -p "$HOME" "$XDG_CACHE_HOME"
 The repository gate that runs on this host is:
 
 1. `nix flake check --show-trace` — builds the `aarch64-linux` checks. The
-   `warning: The check omitted these incompatible systems: aarch64-darwin, x86_64-darwin`
+   `warning: The check omitted these incompatible systems: aarch64-darwin`
    line is expected.
 2. `nix develop --command prek run --all-files` — the `aarch64-linux` devShell supplies
    `prek` and the pinned `fabro` CLI.

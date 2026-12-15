@@ -116,8 +116,6 @@ in
         PYTHONPATH=${../.} python3 -m unittest discover -s tests -p 'test_*.py'
         touch "$out"
       '';
-}
-// lib.optionalAttrs (system != "x86_64-darwin") {
   litellm-home-manager-fixture =
     pkgs.runCommand "litellm-home-manager-fixture"
       {

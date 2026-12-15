@@ -6,8 +6,7 @@
   "check": "nixtest-root-git-mcp-source",
   "evaluatorApps": [],
   "systems": [
-    "aarch64-darwin",
-    "x86_64-darwin"
+    "aarch64-darwin"
   ],
   "rows": [
     {
@@ -28,8 +27,7 @@
         "case": "git-mcp check extraction accepts a parenthesized terminal result attrset"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -57,8 +55,7 @@
         "case": "git-mcp check extraction requires commands in its executable shell body"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -86,8 +83,7 @@
         "case": "git-mcp check extraction rejects commands in heredoc data"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -115,8 +111,7 @@
         "case": "git-mcp check extraction rejects commands after a space-indented heredoc delimiter"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -145,8 +140,7 @@
         "case": "git-mcp check extraction preserves <<- tab-only heredoc terminators"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -175,8 +169,7 @@
         "case": "git-mcp check extraction preserves exact heredoc tab terminators"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -204,8 +197,7 @@
         "case": "git-mcp check extraction rejects continued no-op commands"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -233,8 +225,7 @@
         "case": "git-mcp check extraction rejects carriage-return suffixed commands"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -262,8 +253,7 @@
         "case": "git-mcp check extraction requires direct native build inputs"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -291,8 +281,7 @@
         "case": "git-mcp check extraction ignores a complete block-comment decoy"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -320,8 +309,7 @@
         "case": "git-mcp check extraction ignores a complete double-string interpolation decoy"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -349,8 +337,7 @@
         "case": "git-mcp check extraction ignores a complete indented-string interpolation decoy"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -378,8 +365,7 @@
         "case": "git-mcp check extraction ignores a valid dotted nested decoy"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -407,8 +393,7 @@
         "case": "git-mcp check extraction ignores a valid local-let decoy"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -436,8 +421,7 @@
         "case": "git-mcp check extraction rejects duplicate direct candidates as ambiguous"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -465,8 +449,7 @@
         "case": "git-mcp check extraction rejects a missing local terminator"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -494,8 +477,7 @@
         "case": "git-mcp check extraction accepts blank lines after the binding"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -523,8 +505,7 @@
         "case": "git-mcp check extraction ignores unrelated following comments"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -552,8 +533,7 @@
         "case": "git-mcp check uses Nix Go to run both Go modules before isolated Node suites"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -582,8 +562,7 @@
         "case": "git-mcp check extraction parses valid fixture controls as Nix source"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -612,8 +591,7 @@
         "case": "git-mcp check extraction parses valid fixture controls as Nix source"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -642,8 +620,7 @@
         "case": "git-mcp check extraction parses valid fixture controls as Nix source"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -671,8 +648,7 @@
         "case": "git-mcp check runtime exposes its Git, SSH, proxy, and process tools"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained"
     }
@@ -690,11 +666,6 @@
       "status": "excluded",
       "routing": "the baseline records no native ARM Linux root git-mcp lane and the focused check is absent on Linux; the catalog routes the selector to the Darwin job only, so no Linux row builds it",
       "command": "nix build --no-link '.#checks.aarch64-linux.nixtest-root-git-mcp-source' (selector absent on aarch64-linux; the platform is never reported as a pass)"
-    },
-    "x86_64-darwin": {
-      "status": "blocked",
-      "command": "nix build --no-link '.#checks.x86_64-darwin.nixtest-root-git-mcp-source'",
-      "note": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin; CI has no x86_64-darwin lane, so the platform is never reported as passed"
     }
   },
   "outcomes": {

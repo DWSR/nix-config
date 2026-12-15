@@ -51,9 +51,7 @@ let
     hash = "sha256-6bCZpWZY4IYF5Vz/a65naqAa83IIPvmk2yuqet317n8=";
   };
 
-  # nixpkgs-unstable dropped x86_64-darwin, so only the stable package
-  # surface is exercised there. `mas` only exists on aarch64-darwin.
-  supportsUnstable = system != "x86_64-darwin";
+  # `mas` only exists on aarch64-darwin.
   supportsMas = system == "aarch64-darwin";
 in
 assert lib.assertMsg (
@@ -94,10 +92,10 @@ assert lib.assertMsg (
 assert lib.assertMsg (builtins.hasAttr "unstable" pkgs)
   "packages: unstable-packages must expose pkgs.unstable";
 assert lib.assertMsg (
-  !supportsUnstable || pkgs.unstable.gh-stack.version == "0.1.1"
+  pkgs.unstable.gh-stack.version == "0.1.1"
 ) "packages: unstable-packages must keep the gh-stack 0.1.1 pin";
 assert lib.assertMsg (
-  !supportsUnstable || pkgs.unstable.graphite-cli.dontFixup == true
+  pkgs.unstable.graphite-cli.dontFixup == true
 ) "packages: unstable-packages must keep the graphite-cli Darwin fixup override";
 assert lib.assertMsg (
   !supportsMas || pkgs.mas.drvPath == unstableBase.mas.drvPath
@@ -117,7 +115,7 @@ pkgs.runCommand "packages-overlay-metadata-${system}"
     tailscaleVersion = pkgs.tailscale.version;
     tailscaleSource = pkgs.tailscale.src.drvPath;
     direnvCheckDisabled = lib.boolToString (pkgs.direnv.doCheck == false);
-    unstableGhStack = lib.optionalString supportsUnstable pkgs.unstable.gh-stack.version;
+    unstableGhStack = pkgs.unstable.gh-stack.version;
     masVersion = lib.optionalString supportsMas pkgs.mas.version;
     darwinGhStack = darwinPkgs.unstable.gh-stack.version;
     darwinGraphiteFixup = lib.boolToString (darwinPkgs.unstable.graphite-cli.dontFixup == true);

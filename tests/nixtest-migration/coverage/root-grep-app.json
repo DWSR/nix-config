@@ -7,7 +7,6 @@
   "evaluatorApps": [],
   "systems": [
     "aarch64-darwin",
-    "x86_64-darwin",
     "aarch64-linux"
   ],
   "retainedRuntime": [
@@ -33,7 +32,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "retained",
@@ -61,7 +59,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -92,7 +89,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -118,11 +114,6 @@
       "status": "excluded",
       "routing": "aarch64-linux publishes nixtest-root-grep-app in the baseline inventory, but the root catalog routes the selector to the Darwin job only and the Linux selector list does not include it, so no Linux row builds it and it is never counted as a pass",
       "command": "nix build --no-link '.#checks.aarch64-linux.nixtest-root-grep-app'"
-    },
-    "x86_64-darwin": {
-      "status": "blocked",
-      "command": "nix build --no-link '.#checks.x86_64-darwin.nixtest-root-grep-app'",
-      "note": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin; CI has no x86_64-darwin lane, so the platform is never reported as passed"
     }
   },
   "outcomes": {

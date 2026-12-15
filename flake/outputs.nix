@@ -16,7 +16,6 @@ let
   # host configuration lives there.
   systems = [
     "aarch64-darwin"
-    "x86_64-darwin"
     "aarch64-linux"
   ];
 
@@ -31,7 +30,6 @@ let
   # Darwin-only packages or the personal host configuration.
   darwinSystems = [
     "aarch64-darwin"
-    "x86_64-darwin"
   ];
 
   forAllSystems = nixpkgs.lib.genAttrs systems;
@@ -864,28 +862,22 @@ in
         # Nix string context discarded; the native scanner compares the result
         # with an exact baseline so new direct references fail immediately.
         # Follow-up migrations remove their entries as they land.
-        security =
-          pkgs.lib.mergeAttrs
-            {
-              no-direct-sops-unit-paths = import ../checks/integration/systemd-credentials {
-                inherit pkgs nixpkgs;
-                inherit (pkgs) lib;
-                inherit (self) nixosConfigurations;
-                sopsModule = inputs.sops-nix.nixosModules.default;
-              };
-              sops-single-file-per-config = import ../checks/integration/sops-single-file-per-config.nix {
-                inherit pkgs self;
-                inherit (pkgs) lib;
-              };
-            }
-            (
-              pkgs.lib.optionalAttrs (system != "x86_64-darwin") {
-                sops-store-closure = import ../checks/integration/sops-store-closure.nix {
-                  inherit pkgs self;
-                  inherit (pkgs) lib;
-                };
-              }
-            );
+        security = {
+          no-direct-sops-unit-paths = import ../checks/integration/systemd-credentials {
+            inherit pkgs nixpkgs;
+            inherit (pkgs) lib;
+            inherit (self) nixosConfigurations;
+            sopsModule = inputs.sops-nix.nixosModules.default;
+          };
+          sops-single-file-per-config = import ../checks/integration/sops-single-file-per-config.nix {
+            inherit pkgs self;
+            inherit (pkgs) lib;
+          };
+          sops-store-closure = import ../checks/integration/sops-store-closure.nix {
+            inherit pkgs self;
+            inherit (pkgs) lib;
+          };
+        };
         # Root-only repository checks extracted to `checks/repo.nix`.
         # `fabro-workflows-validate` keeps its artifact gate in the
         # `fabro` origin below; the remaining selectors stay available on
@@ -918,23 +910,9 @@ in
                       "nixtest-module-render"
                       "nixtest-package-contract"
                     ];
-                    x86_64-darwin = [
-                      "agentmemory-importer-fixture"
-                      "nixtest-module-render"
-                      "nixtest-package-contract"
-                    ];
                   };
                   home-base = {
                     aarch64-darwin = [
-                      "git-cache-clone"
-                      "git-cache-clone-package"
-                      "git-clone-isolation"
-                      "git-clone-isolation-package"
-                      "nixtest-git-clone-isolation"
-                      "nixtest-tailscale-serve"
-                      "shell-render"
-                    ];
-                    x86_64-darwin = [
                       "git-cache-clone"
                       "git-cache-clone-package"
                       "git-clone-isolation"
@@ -955,17 +933,10 @@ in
                   };
                   packages = {
                     aarch64-darwin = [ "overlay-metadata" ];
-                    x86_64-darwin = [ "overlay-metadata" ];
                     aarch64-linux = [ "overlay-metadata" ];
                   };
                   nixvim = {
                     aarch64-darwin = [
-                      "nixvim-config-fixture"
-                      "nixvim-integration-fixture"
-                      "nixvim-smoke-fixture"
-                      "nixvim-textobjects-keymaps-fixture"
-                    ];
-                    x86_64-darwin = [
                       "nixvim-config-fixture"
                       "nixvim-integration-fixture"
                       "nixvim-smoke-fixture"
@@ -995,13 +966,6 @@ in
                       "hammerspoon-timezone-menubar-tests"
                       "nixtest-hammerspoon-keybindings"
                     ];
-                    x86_64-darwin = [
-                      "deskflow-render"
-                      "hammerspoon-annotations"
-                      "hammerspoon-keybindings"
-                      "hammerspoon-package"
-                      "nixtest-hammerspoon-keybindings"
-                    ];
                     aarch64-linux = [
                       "deskflow-render"
                       "hammerspoon-keybindings"
@@ -1011,10 +975,6 @@ in
                   sqlite-backup = {
                     aarch64-darwin = [
                       "litestream-runtime-pin"
-                      "sqlite-backup-cli"
-                      "sqlite-backup-tests"
-                    ];
-                    x86_64-darwin = [
                       "sqlite-backup-cli"
                       "sqlite-backup-tests"
                     ];
@@ -1051,13 +1011,6 @@ in
                       "nixtest-module-render"
                       "nixtest-sops-bridge"
                     ];
-                    x86_64-darwin = [
-                      "github-mcp-server"
-                      "git-mcp-fixture"
-                      "nixtest-packages"
-                      "nixtest-module-render"
-                      "nixtest-sops-bridge"
-                    ];
                     aarch64-linux = [
                       "github-mcp-server"
                       "nixtest-packages"
@@ -1069,10 +1022,6 @@ in
                       "kiro-spec-cli"
                       "sdd-packages"
                     ];
-                    x86_64-darwin = [
-                      "kiro-spec-cli"
-                      "sdd-packages"
-                    ];
                     aarch64-linux = [
                       "kiro-spec-cli"
                       "sdd-packages"
@@ -1080,10 +1029,6 @@ in
                   };
                   pi = {
                     aarch64-darwin = [
-                      "nixtest-module-render"
-                      "pi-packages-fixture"
-                    ];
-                    x86_64-darwin = [
                       "nixtest-module-render"
                       "pi-packages-fixture"
                     ];
@@ -1098,11 +1043,6 @@ in
                       "litellm-catalog-fixture"
                       "litellm-gateway-fixture"
                       "litellm-home-manager-fixture"
-                    ];
-                    x86_64-darwin = [
-                      "litellm-affinity-bridge-fixture"
-                      "litellm-catalog-fixture"
-                      "litellm-gateway-fixture"
                     ];
                     aarch64-linux = [
                       "litellm-affinity-bridge-fixture"
@@ -1124,10 +1064,6 @@ in
                   };
                   fabro = {
                     aarch64-darwin = [
-                      "fabro-tailscale-reconcile"
-                      "nixtest-fabro-service"
-                    ];
-                    x86_64-darwin = [
                       "fabro-tailscale-reconcile"
                       "nixtest-fabro-service"
                     ];
@@ -1597,27 +1533,14 @@ in
         # The pinned iii engine/worker catalog proof moved to the fabro-vm
         # area (spec flake-repository-layout, task 44; Requirements 2.2,
         # 2.4, 3.2, 4.1, 5.4). The published selector keeps its original
-        # three-system availability and aliases the area derivation in the
-        # root pin context on the area's supported systems. The area
-        # intentionally declares no x86_64-darwin lane (the engine only
-        # ships aarch64 artifacts), so that system keeps a root-context
-        # evaluation of the same area assertion builder instead of
-        # claiming an area pass; no VM host or AgentMemory engine is
-        # imported.
-        fabro-vm =
-          if system == "x86_64-darwin" then
-            {
-              iii-packages = inputs.area-fabro-vm.lib.mkIiiPackagesCheck {
-                inherit pkgs nixpkgs;
-                iiiOverlay = inputs.area-fabro-vm.overlays.iii;
-              };
-            }
-          else
-            compat.reExport {
-              origin = "fabro-vm";
-              names = [ "iii-packages" ];
-              source = inputs.area-fabro-vm.checks.${system};
-            };
+        # availability and aliases the area derivation in the root pin
+        # context on the area's supported systems; no VM host or
+        # AgentMemory engine is imported.
+        fabro-vm = compat.reExport {
+          origin = "fabro-vm";
+          names = [ "iii-packages" ];
+          source = inputs.area-fabro-vm.checks.${system};
+        };
         linux = pkgs.lib.optionalAttrs (system == "aarch64-linux") {
         /*nixfmt:disable*/
       # Fly app checks (spec nix-module-for-fly-io-app, task 5.4;

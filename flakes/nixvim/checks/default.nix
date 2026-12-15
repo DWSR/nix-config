@@ -14,22 +14,11 @@
 let
   inherit (nixpkgs) lib;
 
-  # nixpkgs-unstable no longer carries x86_64-darwin, where CI has no builder.
-  # The fixture only needs the plugins to exist so the x86 check evaluates; the
-  # real unstable package context is exercised on the supported systems.
-  unstableOverlay =
-    if system == "x86_64-darwin" then
-      final: _prev: {
-        unstable = final;
-      }
-    else
-      packages.overlays.unstable-packages;
-
   pkgs = import nixpkgs {
     inherit system;
     config.allowUnfree = true;
     overlays = [
-      unstableOverlay
+      packages.overlays.unstable-packages
       overlays.editor
       nixneovimplugins.overlays.default
     ];

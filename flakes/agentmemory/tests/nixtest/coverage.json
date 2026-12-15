@@ -20,8 +20,7 @@
         "case": "enabled rendering installs the runtime inventory and launchd service"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -49,8 +48,7 @@
         "case": "disabled rendering contributes no runtime files, packages, or service"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -78,8 +76,7 @@
         "case": "dependency manifest and lock retain the selected upstream package contract"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -107,8 +104,7 @@
         "case": "the runtime overlay keeps the patched source, npm tree, and passthru metadata"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -136,8 +132,7 @@
         "case": "iii-engine keeps its Darwin-only 0.11.5 pin and platform gate"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -165,8 +160,7 @@
         "case": "the obsidian importer dependency tree stays independent and vendored"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -194,8 +188,7 @@
         "case": "the runtime patch keeps iii exporters disabled and BM25 bounds enforced"
       },
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "ported",
       "evidence": {
@@ -219,8 +212,7 @@
       "runtimeDisposition": "retain",
       "replacement": null,
       "systems": [
-        "aarch64-darwin",
-        "x86_64-darwin"
+        "aarch64-darwin"
       ],
       "state": "retained",
       "reason": "Importer CLI and dry-run runtime behavior: the check executes the packaged importer's --help and --dry-run paths and inspects its launcher script, not declarative Nix module or package metadata."
@@ -256,13 +248,6 @@
       "job": "area-checks",
       "status": "selected",
       "routing": "AREA_CHECKS row for agentmemory; the migrated module-render and package-contract checks and the retained importer fixture run natively"
-    },
-    "x86_64-darwin": {
-      "runner": "macos-latest",
-      "job": "area-checks",
-      "status": "blocked",
-      "routing": "the AREA_CHECKS x86_64-darwin row has no runner (named builder exception) and drvPath evaluation fails with 'error: Nixpkgs 26.11 has dropped support for x86_64-darwin'; never reported as passed",
-      "command": "nix eval --raw 'path:.?dir=flakes/agentmemory#checks.x86_64-darwin.nixtest-module-render.drvPath'"
     }
   }
 }

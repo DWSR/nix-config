@@ -129,7 +129,7 @@ In a repository shaped like `DWSR/nix-config` the complete gate that runs on the
    platform-agnostic (for example `fabro-workflows-validate`, `formatting`,
    `aarch64-linux-devshell`), so a build failure there is a real failure. Nix still
    prints
-   `warning: The check omitted these incompatible systems: aarch64-darwin, x86_64-darwin`
+   `warning: The check omitted these incompatible systems: aarch64-darwin`
    because the Darwin-host checks stay gated; that warning is expected.
 2. For every touched package, its own suite: a package whose checkout has test files runs
    the command the flake or manifest defines for it (for example

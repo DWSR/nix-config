@@ -7,7 +7,6 @@
   "evaluatorApps": [],
   "systems": [
     "aarch64-darwin",
-    "x86_64-darwin",
     "aarch64-linux"
   ],
   "rows": [
@@ -30,7 +29,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -60,7 +58,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -90,7 +87,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -120,7 +116,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -150,7 +145,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -180,7 +174,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -210,7 +203,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -240,7 +232,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -270,7 +261,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -300,7 +290,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -330,7 +319,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -360,7 +348,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -390,7 +377,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -420,7 +406,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",
@@ -450,7 +435,6 @@
       },
       "systems": [
         "aarch64-darwin",
-        "x86_64-darwin",
         "aarch64-linux"
       ],
       "state": "ported",

@@ -249,11 +249,6 @@
       "status": "excluded",
       "routing": "the baseline publishes no nixtest-root-gh-stack on aarch64-linux and the root catalog routes the selector to the Darwin job only, so no Linux row builds it and it is never counted as a pass",
       "command": "nix build --no-link '.#checks.aarch64-linux.nixtest-root-gh-stack' (selector absent on aarch64-linux; the platform is never reported as a pass)"
-    },
-    "x86_64-darwin": {
-      "status": "blocked",
-      "command": "nix build --no-link '.#checks.x86_64-darwin.nixtest-root-gh-stack'",
-      "note": "blocked by the shared nixpkgs 26.11 pin, which dropped x86_64-darwin; CI has no x86_64-darwin lane, so the platform is never reported as passed"
     }
   },
   "outcomes": {

@@ -36,7 +36,7 @@ AREA_LEDGERS = sorted(glob.glob(str(REPO / "flakes" / "*" / "tests" / "nixtest" 
 ROOT_LEDGERS = sorted(glob.glob(str(HERE / "coverage" / "*.json")))
 ROOT_CHECKS = REPO / ".github" / "ci-root-checks.json"
 CI_WORKFLOW = REPO / ".github" / "workflows" / "ci.yml"
-SUPPORTED_SYSTEMS = ("aarch64-darwin", "x86_64-darwin", "aarch64-linux")
+SUPPORTED_SYSTEMS = ("aarch64-darwin", "aarch64-linux")
 STATES = frozenset(("ported", "retained", "blocked", "excluded", "out-of-scope"))
 # Reconciled by nixtest-ci-cutover task 2.1; extended by 2.2-2.7 and finally
 # required for every owner by task 4.

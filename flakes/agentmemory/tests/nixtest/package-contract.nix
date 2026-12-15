@@ -184,7 +184,6 @@ let
     ''pname = "iii-engine"''
     ''iiiVersion = "0.11.5"''
     "iii-aarch64-apple-darwin"
-    "iii-x86_64-apple-darwin"
     "Unsupported iii-engine system"
   ];
 
@@ -216,13 +215,8 @@ let
       inherit system;
       platforms = [
         "aarch64-darwin"
-        "x86_64-darwin"
       ];
-      sourceUrl =
-        if system == "aarch64-darwin" then
-          "https://github.com/iii-hq/iii/releases/download/iii/v0.11.5/iii-aarch64-apple-darwin.tar.gz"
-        else
-          "https://github.com/iii-hq/iii/releases/download/iii/v0.11.5/iii-x86_64-apple-darwin.tar.gz";
+      sourceUrl = "https://github.com/iii-hq/iii/releases/download/iii/v0.11.5/iii-aarch64-apple-darwin.tar.gz";
       linuxGateRejected = true;
     };
   };

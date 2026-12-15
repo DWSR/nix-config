@@ -33,7 +33,6 @@
         "aarch64-linux"
       ];
       forAllSystems = nixpkgs.lib.genAttrs systems;
-      forAllPackageSystems = nixpkgs.lib.genAttrs (systems ++ [ "x86_64-darwin" ]);
 
       pkgsFor =
         system:
@@ -63,7 +62,7 @@
         mkFabroDarwinBuildSmoke = args: import ./scripts/fabro-darwin-build-smoke.nix args;
       };
 
-      packages = forAllPackageSystems (
+      packages = forAllSystems (
         system:
         let
           pkgs = pkgsFor system;
