@@ -135,7 +135,6 @@ in
         "deskflow/homebrew-tap" = inputs.homebrew-deskflow;
         "cyrusradfar/homebrew-unf" = inputs.homebrew-unf;
         "darrylmorley/homebrew-whatcable" = inputs.homebrew-whatcable;
-        "abue-ammar/homebrew-tinycast" = inputs.homebrew-tinycast;
       };
     };
 
