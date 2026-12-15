@@ -51,7 +51,7 @@ let
       bash-language-server
       fish-lsp
       cmake-language-server
-      dockerfile-language-server-nodejs
+      dockerfile-language-server
       yaml-language-server
       vscode-langservers-extracted
       taplo
