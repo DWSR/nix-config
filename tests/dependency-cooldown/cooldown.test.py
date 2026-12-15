@@ -69,12 +69,14 @@ def parse_dependabot(text):
     """Parse ``.github/dependabot.yml`` into update entries.
 
     Only the block structure this file uses is interpreted (``updates`` list
-    items, ``directory``/``directories``, and ``cooldown``), which keeps the
-    policy check dependency-free inside the Nix sandbox.
+    items, ``directory``/``directories``, ``cooldown``, and the group names with
+    their ``patterns``), which keeps the policy check dependency-free inside the
+    Nix sandbox.
     """
     entries = []
     entry = None
     section = None
+    group = None
     for raw in text.splitlines():
         if not raw.strip() or raw.lstrip().startswith("#"):
             continue
@@ -88,11 +90,15 @@ def parse_dependabot(text):
                     "directories": [],
                     "directory": None,
                     "cooldown": {},
+                    "groups": {},
                 }
                 entries.append(entry)
                 section = None
+                group = None
             elif indent == 6 and section == "directories" and entry is not None:
                 entry["directories"].append(unquote(item))
+            elif indent == 10 and section == "groups" and entry is not None and group is not None:
+                entry["groups"][group].append(unquote(item))
             continue
         if entry is None:
             continue
@@ -104,9 +110,13 @@ def parse_dependabot(text):
                 section = None
             else:
                 section = key
+            group = None
             continue
         if indent == 6 and section == "cooldown":
             entry["cooldown"][key] = value
+        elif indent == 6 and section == "groups":
+            group = key
+            entry["groups"].setdefault(group, [])
     return entries
 
 
@@ -247,6 +257,19 @@ class DependencyCooldownTests(unittest.TestCase):
     def test_nix_flake_inputs_are_dependabot_covered(self):
         self.assertTrue((ROOT / "flake.nix").is_file(), "flake.nix is missing")
         self.assert_covers("nix", ROOT)
+
+    def test_nix_updates_are_grouped_into_one_pull_request(self):
+        """Shared pins must move in one PR: one lock per PR can never merge."""
+        entry = self.entry_for("nix", ROOT)
+        self.assertIsNotNone(entry, "/ is not covered by a Dependabot nix entry")
+        groups = (entry or {}).get("groups") or {}
+        patterns = [pattern for group in groups.values() for pattern in group]
+        self.assertIn(
+            "*",
+            patterns,
+            "the Dependabot nix entry declares no group covering every directory; "
+            "a shared pin bump would split into unmergeable per-lock PRs",
+        )
 
     def test_every_area_and_nested_lock_and_manifest_is_dependabot_covered(self):
         scope = load_flake_scope()
