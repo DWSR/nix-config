@@ -142,13 +142,16 @@ let
       extension 1
     );
     "pi-subagents is the third extension" = matches ".*pi-subagents-[^/]*/index\\.ts" (extension 2);
-    "rpiv-todo is the fourth extension" = matches ".*rpiv-todo-[^/]*/index\\.ts" (extension 3);
-    "rpiv-ask-user-question is the fifth extension" =
-      matches ".*rpiv-ask-user-question-[^/]*/index\\.ts" (extension 4);
-    "ponytail is the sixth extension" = matches ".*ponytail-[^/]*/pi-extension/index\\.js" (
-      extension 5
+    "pi-plan is the fourth extension" = matches ".*pi-plan-[^/]*/extensions/plan/index\\.ts" (
+      extension 3
     );
-    "pi-lens is the seventh extension" = matches ".*pi-lens-[^/]*/dist/index\\.js" (extension 6);
+    "rpiv-todo is the fifth extension" = matches ".*rpiv-todo-[^/]*/index\\.ts" (extension 4);
+    "rpiv-ask-user-question is the sixth extension" =
+      matches ".*rpiv-ask-user-question-[^/]*/index\\.ts" (extension 5);
+    "ponytail is the seventh extension" = matches ".*ponytail-[^/]*/pi-extension/index\\.js" (
+      extension 6
+    );
+    "pi-lens is the eighth extension" = matches ".*pi-lens-[^/]*/dist/index\\.js" (extension 7);
   };
 
   skillNames = map (skill: builtins.baseNameOf skill) enabledSummary.skills;
@@ -229,7 +232,7 @@ in
             };
           };
 
-        "exactly seven extensions are wired in order" = builtins.length enabledSummary.extensions == 7;
+        "exactly eight extensions are wired in order" = builtins.length enabledSummary.extensions == 8;
       }
       // extensionAssertions
       // {
