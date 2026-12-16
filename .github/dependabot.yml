@@ -30,12 +30,10 @@ updates:
   - package-ecosystem: npm
     directories:
       - /flakes/pi/extensions/pi-mcpproxy-go
-      - /flakes/agentmemory/pkgs/agentmemory-deps
       - /flakes/mcp/pkgs/gcloud-mcp
       - /flakes/mcp/pkgs/git-mcp-server
       - /flakes/litellm/litellm-prisma
       - /flakes/mcp/pkgs/observability-mcp
-      - /flakes/agentmemory/pkgs/obsidian-importer-deps
       - /flakes/mcp/pkgs/storage-mcp
       - /flakes/pi/pkgs/rpiv-todo
       - /flakes/home-base/tests/git-clone-isolation
@@ -45,6 +43,10 @@ updates:
       - /tests/litellm-routing
       - /tests/litellm-service
       - /tests/mac-nix-remote-builder
+    # /flakes/agentmemory/pkgs/{agentmemory,obsidian-importer}-deps are omitted
+    # on purpose: their lockfiles are hand-pinned against the patched fork
+    # (iii-sdk 0.19.7, see dcf55667), and a Dependabot bump breaks startup.
+    # tests/dependency-cooldown/cooldown.test.py enforces the omission.
     schedule:
       interval: weekly
     cooldown:
