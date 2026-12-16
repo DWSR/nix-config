@@ -5,7 +5,7 @@
     nixpkgs.url = "github:NixOS/nixpkgs/a9fa3df918792cfe4c63b20626d8ce511b9328b5";
     nixpkgs-unstable.url = "github:nixos/nixpkgs/9166c1c574e359658c018c4a8a852ded7e553a18";
     fenix = {
-      url = "github:nix-community/fenix/0b88bfd10f819d000d35d296debe283db89b623b";
+      url = "github:nix-community/fenix/02f06fe6040dc6b54603cb2fbb0eba6313248683";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     home-manager = {
