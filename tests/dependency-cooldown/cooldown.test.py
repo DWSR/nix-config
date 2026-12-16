@@ -14,6 +14,10 @@ picked up before the ecosystem has had time to notice it.
   must be covered by a Dependabot update entry whose
   ``cooldown.default-days`` is at least seven.
 
+Exception: the agentmemory vendored npm projects are hand-pinned against the
+patched fork (``PINNED_NPM_DIRECTORIES``), so they keep their ``.npmrc`` but
+must stay out of Dependabot's npm entries.
+
 Vendored lockfiles that have no manifest next to them (for example the
 upstream ``package-lock.json`` copies under ``flakes/pi/pkgs/pi-lens``) are pinned
 snapshots: nothing resolves a version there, so no package-manager config
@@ -34,6 +38,14 @@ DEPENDABOT = ROOT / ".github" / "dependabot.yml"
 ACTIONS_LOCK = ROOT / ".github" / "workflows" / "actions.lock"
 NPMRC_KEY = "min-release-age"
 COOLDOWN_DAYS = 7
+
+# Vendored npm projects whose lockfiles are hand-pinned against the patched
+# agentmemory fork (iii-sdk 0.19.7). They keep their .npmrc, but Dependabot must
+# not open version bumps for them, so they are exempt from npm coverage.
+PINNED_NPM_DIRECTORIES = frozenset((
+    "/flakes/agentmemory/pkgs/agentmemory-deps",
+    "/flakes/agentmemory/pkgs/obsidian-importer-deps",
+))
 
 # Directories that hold tool state or dependency trees rather than repository
 # manifests (``result``/``result-1`` symlink into the Nix store).
@@ -234,7 +246,18 @@ class DependencyCooldownTests(unittest.TestCase):
                     "%s does not set %s" % (posix(npmrc), NPMRC_KEY),
                 )
                 self.assertGreaterEqual(int(days), COOLDOWN_DAYS)
-                self.assert_covers("npm", project)
+                if posix(project) not in PINNED_NPM_DIRECTORIES:
+                    self.assert_covers("npm", project)
+
+    def test_pinned_npm_projects_are_not_dependabot_covered(self):
+        """Hand-pinned agentmemory locks must stay out of Dependabot's npm entries."""
+        for directory in sorted(PINNED_NPM_DIRECTORIES):
+            with self.subTest(directory=directory):
+                self.assertIsNone(
+                    self.entry_for("npm", ROOT / directory.lstrip("/")),
+                    "%s is hand-pinned but still covered by a Dependabot npm entry"
+                    % directory,
+                )
 
     def test_every_cargo_manifest_is_dependabot_covered(self):
         manifests = list(walk_manifests("Cargo.toml"))
