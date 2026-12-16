@@ -13,6 +13,7 @@ let
     src = ../extensions/pi-mcpproxy-go;
   };
   piSubagents = pkgs.callPackage ../pkgs/pi-subagents.nix { };
+  piPlan = pkgs.callPackage ../pkgs/pi-plan.nix { };
   rpivTodo = pkgs.callPackage ../pkgs/rpiv-todo.nix { };
   piNord = pkgs.callPackage ../pkgs/pi-nord.nix { };
   ponytail = pkgs.callPackage ../pkgs/ponytail.nix { };
@@ -149,6 +150,7 @@ in
       piAgentMemory
       "${piMcpproxyGo}/index.ts"
       "${piSubagents}/index.ts"
+      "${piPlan}/extensions/plan/index.ts"
       "${rpivTodo}/index.ts"
       "${rpivAskUserQuestion}/index.ts"
       "${ponytail}/pi-extension/index.js"

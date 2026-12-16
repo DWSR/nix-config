@@ -1,6 +1,7 @@
 {
   "pi-mcpproxy-go": { "pname": "pi-mcpproxy-go", "version": "0.1.0", "srcName": "pi-mcpproxy-go" },
   "pi-subagents": { "pname": "pi-subagents", "version": "0.90.0", "owner": "nicobailon", "repo": "pi-subagents", "rev": "f8248a7d0851df3dec8313764bd0be89d261003d", "url": "https://github.com/nicobailon/pi-subagents/archive/f8248a7d0851df3dec8313764bd0be89d261003d.tar.gz" },
+  "pi-plan": { "pname": "pi-plan", "version": "0.2.0", "url": "https://registry.npmjs.org/pi-plan/-/pi-plan-0.2.0.tgz", "outputHash": "sha512-SsxL8QL6+dA6WXTcXsCltQFyVcF3NZowtM1zdr2Qvi2vNq44HGhSjYE1c6WQ2NAPkAC9XdXGAs/9zff+5TFmoQ==" },
   "pi-nord": { "pname": "pi-nord", "version": "1.0.0", "url": "https://registry.npmjs.org/@maddeye/pi-nord/-/pi-nord-1.0.0.tgz", "outputHash": "sha512-6kp1GLdS3akX7AEh4+1/7OrCW3PXU5dXr8snz57cELYQrh79GV1MUdPjjMmENKQW1Rt/vAoKXrZK+u+pFXBlWw==" },
   "pi-lens": { "pname": "pi-lens", "version": "4.4.11", "url": "https://registry.npmjs.org/pi-lens/-/pi-lens-4.4.11.tgz", "outputHash": "sha256-IQzUX4Shb3Szjxjr7671+GVrQOZqadwFi26I97PG9SQ=" },
   "rpiv-todo": { "pname": "rpiv-todo", "version": "2.10.1", "url": "https://registry.npmjs.org/@juicesharp/rpiv-todo/-/rpiv-todo-2.10.1.tgz", "outputHash": "sha256-a1tVGhYwgRZFab8V6Za7/oanrCeeyWJgEsL3P06Yn04=" },
