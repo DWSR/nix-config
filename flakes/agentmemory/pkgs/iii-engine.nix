@@ -11,13 +11,13 @@ let
     else
       throw "Unsupported iii-engine system: ${system}";
 
-  # AgentMemory main's compatible iii-engine v0.11.5 release.
-  iiiVersion = "0.11.5";
+  # AgentMemory pinned compatible iii-engine v0.19.7 release.
+  iiiVersion = "0.19.7";
   iiiRevision = "iii/v${iiiVersion}";
   iiiSources = {
     "aarch64-darwin" = final.fetchurl {
       url = "https://github.com/iii-hq/iii/releases/download/${iiiRevision}/iii-aarch64-apple-darwin.tar.gz";
-      hash = "sha256-RZ9XrYI1xXl/HT3PjkMzvzRrb3gbqF6hga8cA2OkDvg=";
+      hash = "sha256-0MdG3DfgE872JGnsPqJitj49Ygf4N3aJ2AFs0ncXpVU=";
     };
   };
 

@@ -85,7 +85,7 @@
       "subject": "flake/outputs.nix agentMemoryPackage = pkgs.agentmemory, overlays/default.nix, flakes/agentmemory/pkgs/agentmemory.nix, flakes/agentmemory/modules/agentmemory.nix, and the actual root package selection",
       "fixture": "none (actual root flake/overlay sources and evaluated package selection)",
       "gate": "checks.aarch64-darwin.nixtest-root-agentmemory-matrix compares the actual selected package metadata and patch file names, verifies the module default and composition selection resolve to the same derivation, and checks the declarative flake/overlay source wiring; it does not build the package, read built package files, read lockfile contents, or read patch contents",
-      "expectedOutcome": "pass when agentMemoryPackage is pkgs.agentmemory with pname agentmemory, the upstream version, sourceRevision 0d9306db408b1243a5b27dfa0d0c3c2790d9f6a6, iiiVersion 0.11.5, iiiRevision iii/v0.11.5, and the four declared patch file names",
+      "expectedOutcome": "pass when agentMemoryPackage is pkgs.agentmemory with pname agentmemory, the upstream version, sourceRevision 03b171b1424fd48940265308e89dcfd1d005ea3f, iiiVersion 0.19.7, iiiRevision iii/v0.19.7, and the four declared patch file names",
       "expectedBehavior": "the composition selects pkgs.agentmemory, the module default selects the same derivation, the flake pins github:DWSR/agentmemory, the root overlay selects the area AgentMemory overlay and applies it, and the package overlay retains overrideAttrs plus the importNpmLock package.json/package-lock wiring; dependency manifest/lock contents and patch runtime behavior are not re-read here.",
       "runtimeDisposition": "port",
       "replacement": {
@@ -114,8 +114,8 @@
       "subject": "flakes/agentmemory/pkgs/iii-engine.nix evaluated for both Darwin release selections plus the actual root iii-engine package selection",
       "fixture": "none (actual iii-engine overlay source and pure values probe for aarch64-darwin/x86_64-darwin)",
       "gate": "checks.aarch64-darwin.nixtest-root-agentmemory-matrix evaluates the actual aarch64-darwin pkgs.iii-engine metadata and applies the real iii-engine overlay to a pure fetchurl/mkDerivation stand-in for both Darwin systems; it does not build the engine, read built package files, or import the unsupported x86_64-darwin nixpkgs",
-      "expectedOutcome": "pass when the overlay defines only iii-engine, pins both iii-aarch64-apple-darwin and iii-x86_64-apple-darwin 0.11.5 release URLs with sha256 hashes, and contains no second AgentMemory definition",
-      "expectedBehavior": "aarch64-darwin and x86_64-darwin probes both report pname iii-engine, version 0.11.5, sourceRevision iii/v0.11.5, the correct release URL, and a sha256 hash; the actual root aarch64-darwin selection matches the overlay metadata and URL; the overlay output has no agentmemory attr and its source has no buildNpmPackage or agentmemory binding.",
+      "expectedOutcome": "pass when the overlay defines only iii-engine, pins both iii-aarch64-apple-darwin and iii-x86_64-apple-darwin 0.19.7 release URLs with sha256 hashes, and contains no second AgentMemory definition",
+      "expectedBehavior": "aarch64-darwin and x86_64-darwin probes both report pname iii-engine, version 0.19.7, sourceRevision iii/v0.19.7, the correct release URL, and a sha256 hash; the actual root aarch64-darwin selection matches the overlay metadata and URL; the overlay output has no agentmemory attr and its source has no buildNpmPackage or agentmemory binding.",
       "runtimeDisposition": "port",
       "replacement": {
         "selector": "root/agentmemory-matrix",

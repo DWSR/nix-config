@@ -118,7 +118,7 @@ let
     AGENTMEMORY_BM25_MAX_ENTRIES = "100000";
     AGENTMEMORY_BM25_PERSIST_MAX_ENTRIES = "50000";
     AGENTMEMORY_AUTO_COMPRESS = "false";
-    AGENTMEMORY_III_VERSION = "0.11.5";
+    AGENTMEMORY_III_VERSION = "0.19.7";
     OTEL_ENABLED = "false";
     OTEL_METRICS_ENABLED = "false";
     III_REST_PORT = "3111";
@@ -148,7 +148,7 @@ let
       "AGENTMEMORY_BM25_MAX_ENTRIES=100000"
       "AGENTMEMORY_BM25_PERSIST_MAX_ENTRIES=50000"
       "AGENTMEMORY_AUTO_COMPRESS=false"
-      "AGENTMEMORY_III_VERSION=0.11.5"
+      "AGENTMEMORY_III_VERSION=0.19.7"
       "OTEL_ENABLED=false"
       "OTEL_METRICS_ENABLED=false"
       "III_REST_PORT=3111"
@@ -241,7 +241,7 @@ let
 
   sourcePinsTheDarwinRelease =
     hasInfix "iii-aarch64-apple-darwin" iiiOverlaySource
-    && hasInfix "iiiVersion = \"0.11.5\"" iiiOverlaySource
+    && hasInfix "iiiVersion = \"0.19.7\"" iiiOverlaySource
     && hasInfix "iiiRevision = " iiiOverlaySource;
   sourceHasNoSecondAgentMemoryDefinition =
     !(search "buildNpmPackage" iiiOverlaySource)
@@ -336,9 +336,9 @@ in
       expected = {
         pname = "agentmemory";
         version = upstreamVersion;
-        sourceRevision = "0d9306db408b1243a5b27dfa0d0c3c2790d9f6a6";
-        iiiVersion = "0.11.5";
-        iiiRevision = "iii/v0.11.5";
+        sourceRevision = "03b171b1424fd48940265308e89dcfd1d005ea3f";
+        iiiVersion = "0.19.7";
+        iiiRevision = "iii/v0.19.7";
         patches = [
           "bm25-index-cap.patch"
           "disable-otel.patch"
@@ -381,17 +381,17 @@ in
           definitions = [ "iii-engine" ];
           definesAgentMemory = false;
           pname = "iii-engine";
-          version = "0.11.5";
-          sourceRevision = "iii/v0.11.5";
-          srcUrl = "https://github.com/iii-hq/iii/releases/download/iii/v0.11.5/iii-aarch64-apple-darwin.tar.gz";
+          version = "0.19.7";
+          sourceRevision = "iii/v0.19.7";
+          srcUrl = "https://github.com/iii-hq/iii/releases/download/iii/v0.19.7/iii-aarch64-apple-darwin.tar.gz";
           srcHashIsSha256 = true;
         };
         rootOverlay = {
           pname = "iii-engine";
-          version = "0.11.5";
-          sourceRevision = "iii/v0.11.5";
+          version = "0.19.7";
+          sourceRevision = "iii/v0.19.7";
           srcNameHasArm = true;
-          srcUrl = "https://github.com/iii-hq/iii/releases/download/iii/v0.11.5/iii-aarch64-apple-darwin.tar.gz";
+          srcUrl = "https://github.com/iii-hq/iii/releases/download/iii/v0.19.7/iii-aarch64-apple-darwin.tar.gz";
         };
         sourcePinsTheDarwinRelease = true;
         sourceHasNoSecondAgentMemoryDefinition = true;

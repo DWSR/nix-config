@@ -17,9 +17,9 @@ final: _prev: {
           builtins.filter (input: (input.name or "") != "npm-config-hook") (old.nativeBuildInputs or [ ])
           ++ [ final.importNpmLock.npmConfigHook ];
         passthru = (old.passthru or { }) // {
-          sourceRevision = "0d9306db408b1243a5b27dfa0d0c3c2790d9f6a6";
-          iiiVersion = "0.11.5";
-          iiiRevision = "iii/v0.11.5";
+          sourceRevision = "03b171b1424fd48940265308e89dcfd1d005ea3f";
+          iiiVersion = "0.19.7";
+          iiiRevision = "iii/v0.19.7";
         };
       });
 }

@@ -2,7 +2,7 @@
 # check package set, the nixpkgs input, the repository overlay chain, and the
 # aarch64-darwin check set (for the host-matrix presence assertion);
 # `flake/outputs.nix` keeps the selector name and systems. It is a
-# pure-evaluation check keeping AgentMemory's pinned iii 0.11.5 runtime
+# pure-evaluation check keeping AgentMemory's pinned iii 0.19.7 runtime
 # untouched (spec iii-engine-on-the-fabro-host, task 4.3; requirements
 # 3.1–3.8, 7.5; design "C5: Verification" and "Testing Strategy →
 # AgentMemory isolation check"). It instantiates the repository overlay chain
@@ -33,15 +33,15 @@ let
   # table next to the assertions: a bump must update it here.
   expectedEngine = {
     pname = "iii-engine";
-    version = "0.11.5";
+    version = "0.19.7";
     platforms = [
       "aarch64-darwin"
     ];
   };
   # Expected AgentMemory passthru metadata (3.8).
   expectedPassthru = {
-    iiiVersion = "0.11.5";
-    iiiRevision = "iii/v0.11.5";
+    iiiVersion = "0.19.7";
+    iiiRevision = "iii/v0.19.7";
   };
   # Mirror the checks package set: the overlay chain host configs
   # use, plus unfree packages.
