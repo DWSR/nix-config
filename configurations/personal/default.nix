@@ -57,9 +57,11 @@
       "aarch64-linux"
       "x86_64-linux"
     ];
-    # A hung guest build fails after ten minutes instead of pinning the
-    # builder forever.
-    timeout = 600;
+    # A hung guest build fails after half an hour instead of pinning the
+    # builder forever. Ten minutes was not enough for the squashfs/ISO
+    # assembly of a NixOS installer image under Rosetta; ordinary package
+    # builds never come close to this ceiling.
+    timeout = 1800;
     # Bytes, not MiB: the module passes this straight to
     # `--memory-size <bytes>`, whose own default is 8 GiB.
     memorySize = 8589934592;

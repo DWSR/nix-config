@@ -10,7 +10,8 @@
 # Convention: the YAML anchor `&host_<name>` corresponds to the age public
 # key of the host whose darwinConfiguration / nixosConfiguration shares the
 # same role short-name (`personal` → Brandons-MacBook-Pro; `fabro` → the
-# fabro-vm NixOS guest). Each
+# fabro-vm NixOS guest; `hephaestus` → the physical Beelink Mini S that
+# carries the linux-builder role). Each
 # `creation_rule` lists exactly one recipient (the target host) so that
 # compromise of one host's age private key cannot decrypt the other host's
 # secrets — see requirements.md sections 2.1, 2.2, 2.4. The Linux builder's
@@ -26,6 +27,13 @@ keys:
   - &host_personal age158am3rk8z2msgnx08e03f9x2dumgqqj3rfhkdj7fcffp5g99tfsstagvlp
   - &host_fabro age13dg3prj95p7gxtql8m8zr5jwfm7a550js5mm9l2tc9n8n9rft5ys3gke7z
   - &host_mac_builder age10puuz9e0nj3u9va2mg7uaad5m5v2sdfs73e97tgsd3r4cykk2gcsk5laq5
+  # hephaestus: the physical Beelink Mini S that carries the linux-builder
+  # role. Its age private key is op://Private/sops-age-key-hephaestus/notesPlain
+  # and is installed at /var/lib/sops-nix/key.txt on the host. The recipient
+  # value sits on its own line only to keep the anchor line within the line
+  # length limit; it is the same scalar the alias refers to.
+  - &host_hephaestus
+    age10lvqvdw3sez9frwgy7l40axxsplsdplqyq9c6kve9h30wjc6ru8slennj4
   # The linux-builder age identity is operator-provisioned at
   # op://Private/sops-age-key-linux-builder/notesPlain (design's
   # `## Operator Provisioning`). Its public recipient is deliberately not
@@ -52,7 +60,16 @@ creation_rules:
     key_groups:
       - age:
           - *host_mac_builder
-  # The linux-builder host's own store: its SSH host private key, authorized
+  # hephaestus, the physical Beelink Mini S carrying the linux-builder role:
+  # its own SSH host private key (pinned at certificates/hephaestus), the
+  # authorized client keys, and the Tailscale OAuth credential. Encrypted to
+  # the host's own recipient only; refreshed by
+  # flakes/builders/scripts/hephaestus-sync-from-1password.nix.
+  - path_regex: secrets/hephaestus\.yaml$
+    key_groups:
+      - age:
+          - *host_hephaestus
+  # The linux-builder Lima guest's store: its SSH host private key, authorized
   # client public keys, and Tailscale OAuth credential. The static recipient
   # list is empty on purpose. No `host_linux_builder` recipient is known at
   # commit time, so config-only encryption fails closed with "empty key group provided"

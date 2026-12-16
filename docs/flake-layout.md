@@ -90,8 +90,8 @@ runtime itself is host-native and also published as
 
 The `nixtest-lima-vm` check covers `limaVM` and `limaLinuxBuilder` from the
 area modules. The host-side Lima instances those modules configured are gone
-(their physical replacements are not instantiated yet), so root publishes no
-mac-guest render check.
+(the physical `hephaestus` linux-builder host is instantiated, the
+mac-builder replacement is not), so root publishes no mac-guest render check.
 `nixtest-builder-roles` renders the Linux builder role with neutral values,
 checks the mac builder public-cache policy's negative assertions, and evaluates
 the portable operator packages without credentials.
@@ -378,7 +378,7 @@ edit therefore runs no desktop Darwin row.
   the system to root `systems`, the affected area manifests and their checks,
   and a runner mapping in `scripts/flake-scope.py`.
 - `aarch64-linux` area checks require the native `ubuntu-24.04-arm` runner or a
-  reachable `linux-builder`; root selector checks still have no separate native
+  reachable `aarch64-linux` builder; root selector checks still have no separate native
   ARM Linux build lane. Fly's `aarch64-linux` area checks are built only on that
   native target; its aarch64-darwin deploy package and generator check run on
   the macOS root flake-check job.
@@ -432,18 +432,22 @@ edit therefore runs no desktop Darwin row.
 ### Representative host and root consumers
 
 The baseline inventory records the personal host
-(`darwinConfigurations.Brandons-MacBook-Pro`) and the Fly root selectors
-(`fly-app-generator`, `fly-app-image`, `fly-app-module`, `fly-app-deploy`,
-`deploy-moodist`). It is the only instantiated host: the three VM guests are
-gone, their physical replacements are not instantiated yet, and the Mac builds
-its own Darwin derivations locally (`max-jobs = "auto"`, no `builders`
-record). The Fly deploy host and image target are distinct:
+(`darwinConfigurations.Brandons-MacBook-Pro`), the physical Linux builder host
+and its systemd-repart disk image (`nixosConfigurations.hephaestus`,
+`x86_64-linux`), and the Fly root selectors (`fly-app-generator`,
+`fly-app-image`, `fly-app-module`, `fly-app-deploy`, `deploy-moodist`). The Mac is the only instantiated Darwin
+host: the three VM guests are gone, the fabro and mac-builder physical
+replacements are not instantiated yet, and the Mac builds its own Darwin
+derivations locally (`max-jobs = "auto"`, no `builders` record). The Fly
+deploy host and image target are distinct:
 `packages.aarch64-darwin.fly-app-deploy` and its generator check
 (`checks.aarch64-darwin.fly-app-generator`) run natively, while
 derivation-backed images remain `aarch64-linux` artifacts. Resolve them with:
 
 ```sh
 nix eval --raw --no-write-lock-file 'path:.#darwinConfigurations.Brandons-MacBook-Pro.config.system.build.toplevel.drvPath'
+nix eval --raw --no-write-lock-file 'path:.#nixosConfigurations.hephaestus.config.system.build.toplevel.drvPath'
+nix eval --raw --no-write-lock-file 'path:.#nixosConfigurations.hephaestus.config.system.build.image.drvPath'
 nix eval --raw --no-write-lock-file 'path:.#checks.aarch64-darwin.fly-app-generator.drvPath'
 nix eval --raw --no-write-lock-file 'path:.#packages.aarch64-darwin.fly-app-deploy.drvPath'
 nix eval --raw --no-write-lock-file 'path:.#apps.aarch64-darwin.deploy-moodist.program'

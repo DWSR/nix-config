@@ -42,5 +42,15 @@ in
       default = "/run/secrets/builder-tailscale-oauth-secret";
       description = "Runtime path of the Tailscale OAuth client secret.";
     };
+
+    tailscaleEphemeral = mkOption {
+      type = types.bool;
+      default = true;
+      description = ''
+        Join the tailnet with `ephemeral=true`. Correct for a disposable VM
+        that re-enrolls on every boot; a physical host sets this to false so
+        its node and address survive service restarts and reimages.
+      '';
+    };
   };
 }

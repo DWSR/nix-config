@@ -12,29 +12,6 @@ in
 
   networking.hostName = cfg.hostName;
 
-  # Keep Lima's cidata initialization and guest-agent service after switching
-  # from the nixos-lima base image to this host configuration.
-  services.lima.enable = true;
-
-  boot.loader.grub = {
-    enable = true;
-    device = "nodev";
-    efiSupport = true;
-    efiInstallAsRemovable = true;
-    # The Lima ESP is only 249 MiB and GRUB copies a kernel plus initrd per
-    # generation into /boot/kernels. Keep the menu and copies to the current
-    # and previous generations so a deploy cannot fill the ESP.
-    configurationLimit = 2;
-  };
-  fileSystems."/" = {
-    device = "/dev/disk/by-label/nixos";
-    fsType = "ext4";
-  };
-  fileSystems."/boot" = {
-    device = "/dev/disk/by-label/ESP";
-    fsType = "vfat";
-  };
-
   nix.enable = true;
   nix.settings = {
     experimental-features = [
@@ -82,16 +59,13 @@ in
     };
   };
 
-  # Keep SSH closed globally while permitting Lima's host-agent on the instance
-  # NIC and remote build clients on the Tailscale interface. The nixos-lima
-  # image renames the NIC to eth0 during first-boot cloud-init; once the custom
-  # configuration takes over, the kernel's predictable name (enp0s1 on vz) is
-  # what the firewall sees, so both names must be allowed.
-  networking.firewall.interfaces = {
-    eth0.allowedTCPPorts = [ 22 ];
-    enp0s1.allowedTCPPorts = [ 22 ];
-    "${config.services.tailscale.interfaceName}".allowedTCPPorts = [ 22 ];
-  };
+  # Keep SSH closed globally while permitting remote build clients on the
+  # Tailscale interface. Lima's instance-NIC exceptions live in
+  # ./linux-builder-lima.nix, which a VM guest imports alongside this role; a
+  # physical host never opens SSH on its LAN NIC.
+  networking.firewall.interfaces."${config.services.tailscale.interfaceName}".allowedTCPPorts = [
+    22
+  ];
 
   systemd.services.builder-authorized-keys = {
     description = "Install the SOPS-managed builder SSH authorized keys";
@@ -160,7 +134,9 @@ in
       fi
 
       until ${config.services.tailscale.package}/bin/tailscale up \
-        --auth-key="$(cat "$credential_file")?ephemeral=true&preauthorized=true" \
+        --auth-key="$(cat "$credential_file")?${
+          if cfg.tailscaleEphemeral then "ephemeral=true&" else ""
+        }preauthorized=true" \
         --hostname=${lib.escapeShellArg cfg.hostName} \
         --advertise-tags=${lib.escapeShellArg cfg.tailscaleTag} \
         --accept-dns=false; do

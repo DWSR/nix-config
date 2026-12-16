@@ -134,19 +134,17 @@ def host_expression(repo):
     instantiates: the builder guest instantiations are being removed, and the
     personal Darwin host pulls import-from-derivation through its desktop
     modules, which cannot build in a diverted store. Evaluating the retained
-    `configurations/linux-builder` module against the flake's own locked
-    inputs keeps the same subject under test -- a real NixOS host derivation --
-    while staying evaluable on both runners.
+    `configurations/hephaestus` module against the flake's own locked inputs
+    keeps the same subject under test -- a real NixOS host derivation -- while
+    staying evaluable on both runners. Its hardware profile supplies
+    `nixpkgs.hostPlatform` (x86_64-linux), so no `system` argument is passed.
     """
     return (
         f'let flake = builtins.getFlake "path:{repo}"; inputs = flake.inputs; '
         "in (inputs.nixpkgs.lib.nixosSystem {"
-        ' system = "aarch64-linux";'
         " specialArgs = { inherit inputs; };"
         " modules = ["
-        " inputs.nixos-lima.nixosModules.lima"
-        " inputs.sops-nix.nixosModules.default"
-        f' "{repo}/configurations/linux-builder"'
+        f' "{repo}/configurations/hephaestus"'
         " ]; }).config.system.build.toplevel.drvPath"
     )
 

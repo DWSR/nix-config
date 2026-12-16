@@ -1666,13 +1666,23 @@ in
 
   overlays = import ../overlays { inherit inputs; };
 
-  # Host configurations. `Brandons-MacBook-Pro` runs nix-darwin. The fabro
-  # software-factory host and the two remote builders are the next physical
-  # machines: their reusable modules live in configurations/ and flakes/,
-  # and their flake outputs appear here once the hardware does. The empty
-  # attribute set keeps the output name present for the root inventory
-  # readers (`checks/integration/sops-*.nix`, the flake-layout baseline).
-  nixosConfigurations = { };
+  # Host configurations. `Brandons-MacBook-Pro` runs nix-darwin.
+  # `hephaestus` is the physical Beelink Mini S box carrying the linux-builder
+  # role (configurations/hephaestus, importing the shared hardware profile
+  # configurations/hardware/beelink-mini-s.nix and the portable role from
+  # flakes/builders), and through configurations/hardware/repart-image.nix its
+  # flashable systemd-repart disk image at `config.system.build.image`. The
+  # fabro software-factory host and the mac builder are the remaining physical
+  # machines; their reusable modules live in configurations/ and flakes/ and
+  # their flake outputs appear here once the hardware does. The name stays
+  # visible to the root inventory readers (`checks/integration/sops-*.nix`, the
+  # flake-layout baseline).
+  nixosConfigurations = {
+    hephaestus = nixpkgs.lib.nixosSystem {
+      specialArgs = { inherit inputs outputs; };
+      modules = [ ../configurations/hephaestus ];
+    };
+  };
 
   # Per-app Fly deployment runtime (spec nix-module-for-fly-io-app).
   # `lib.mkFlyApps` wraps this package as one `deploy-<app>` flake app per
