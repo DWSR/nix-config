@@ -46,7 +46,7 @@
       # CLI release the flake input pins, so it carries its own pin.
       # Bumps: update `version` and `src.url`, set `hash` to `lib.fakeHash`,
       # rebuild, and paste the reported SRI hash back.
-      rexAppVersion = "1.0.0-2275";
+      rexAppVersion = "1.0.1-2429";
 
       mkRexApp =
         pkgs:
@@ -56,7 +56,7 @@
 
           src = pkgs.fetchurl {
             url = "https://dl.superlogical.com/public/rex-app/stable/Rex-${rexAppVersion}.dmg";
-            hash = "sha256-bDkZ7sG1zKglqY/LvMSTadlmOuCRzz7IHbShTUCkbb0=";
+            hash = "sha256-5WWGNllGURn83C4hlQsKJSRF2Il62rI+CQrVJ9HIDKM=";
           };
 
           # `undmg` installs an unpack hook that turns the DMG into a plain
