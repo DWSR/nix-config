@@ -105,7 +105,7 @@ let
       type = "module";
       license = "Apache-2.0";
       repositoryUrl = "https://github.com/DWSR/agentmemory";
-      iiiSdk = "0.26.0";
+      iiiSdk = "0.19.7";
       missingFiles = [ ];
     };
     lockfileVersion = 3;
@@ -120,7 +120,7 @@ let
         }) lockRootKeys
       );
     };
-    iiiSdkVersion = "0.26.0";
+    iiiSdkVersion = "0.19.7";
   };
 
   agentmemoryOverlaySource = builtins.readFile ../../pkgs/agentmemory.nix;
@@ -163,9 +163,9 @@ let
     packages = {
       pname = "agentmemory";
       version = upstreamVersion;
-      sourceRevision = "0d9306db408b1243a5b27dfa0d0c3c2790d9f6a6";
-      iiiVersion = "0.11.5";
-      iiiRevision = "iii/v0.11.5";
+      sourceRevision = "03b171b1424fd48940265308e89dcfd1d005ea3f";
+      iiiVersion = "0.19.7";
+      iiiRevision = "iii/v0.19.7";
       inherit upstreamVersion;
       patches = [
         "bm25-index-cap.patch"
@@ -182,7 +182,7 @@ let
   iiiOverlayNeedles = [
     "iii-engine = iiiEngine"
     ''pname = "iii-engine"''
-    ''iiiVersion = "0.11.5"''
+    ''iiiVersion = "0.19.7"''
     "iii-aarch64-apple-darwin"
     "Unsupported iii-engine system"
   ];
@@ -210,13 +210,13 @@ let
     forbidsAgentmemoryAssignment = true;
     engine = {
       pname = "iii-engine";
-      version = "0.11.5";
-      sourceRevision = "iii/v0.11.5";
+      version = "0.19.7";
+      sourceRevision = "iii/v0.19.7";
       inherit system;
       platforms = [
         "aarch64-darwin"
       ];
-      sourceUrl = "https://github.com/iii-hq/iii/releases/download/iii/v0.11.5/iii-aarch64-apple-darwin.tar.gz";
+      sourceUrl = "https://github.com/iii-hq/iii/releases/download/iii/v0.19.7/iii-aarch64-apple-darwin.tar.gz";
       linuxGateRejected = true;
     };
   };
@@ -307,7 +307,7 @@ in
       actual = runtimeActual;
     }
     {
-      name = "iii-engine keeps its Darwin-only 0.11.5 pin and platform gate";
+      name = "iii-engine keeps its Darwin-only 0.19.7 pin and platform gate";
       type = "unit";
       expected = iiiExpected;
       actual = iiiActual;

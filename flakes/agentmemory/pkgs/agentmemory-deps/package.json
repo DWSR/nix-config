@@ -65,7 +65,7 @@
     "@anthropic-ai/sdk": "^0.100.1",
     "@clack/prompts": "^1.2.0",
     "dotenv": "^18.0.9",
-    "iii-sdk": "0.26.0",
+    "iii-sdk": "0.19.7",
     "picocolors": "^1.1.1",
     "zod": "^4.0.0"
   },
@@ -85,9 +85,7 @@
   "overrides": {
     "qs": "^6.15.2",
     "ws": "^8.21.0",
-    "protobufjs": "^7.5.8",
-    "@opentelemetry/core": "^2.8.0",
-    "@opentelemetry/propagator-jaeger": "2.12.0"
+    "protobufjs": "^7.5.8"
   },
   "engines": {
     "node": ">=20.0.0"

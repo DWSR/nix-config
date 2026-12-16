@@ -9,7 +9,7 @@ let
   inherit (lib) mkOption types;
 
   cfg = config.programs.agentmemory;
-  iiiVersion = cfg.package.iiiVersion or "0.11.5";
+  iiiVersion = cfg.package.iiiVersion or "0.19.7";
   iiiRevision = cfg.package.iiiRevision or "iii/v${iiiVersion}";
   keychainPath = "${config.home.homeDirectory}/Library/Keychains/login.keychain-db";
   runtimeInputs = [
