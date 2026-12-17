@@ -1471,9 +1471,13 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("old.name +", script)
 
     def test_auto_merge_is_separate_and_never_checks_out_pull_request_code(self):
-        self.assertNotIn("pull_request_target", self.text)
+        # GitHub blocks pull_request_target by default in public repositories.
+        self.assertNotIn("pull_request_target:", self.text)
         workflow = AUTO_MERGE.read_text()
-        self.assertIn("pull_request_target:", workflow)
+        self.assertIn("\n  pull_request:\n", workflow)
+        self.assertNotIn("pull_request_target:", workflow)
+        self.assertIn("github.event.pull_request.user.login == 'dependabot[bot]'", workflow)
+        self.assertIn("head.repo.full_name == github.repository", workflow)
         self.assertNotIn("actions/checkout", workflow)
 
     def aggregate(self, needs):
