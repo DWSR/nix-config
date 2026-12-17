@@ -4,7 +4,7 @@
       url = "path:../../..";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    nixpkgs.url = "github:NixOS/nixpkgs/a9fa3df918792cfe4c63b20626d8ce511b9328b5";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-26.11";
   };
 
   outputs =

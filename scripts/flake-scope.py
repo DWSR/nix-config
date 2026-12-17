@@ -62,12 +62,9 @@ MATRIX_LANE = "area"
 DISTINCT_PINS = frozenset(("nixpkgs-image", "rsync34", "nix-stock"))
 # Reviewed, shrink-only baseline of shared pins that an area still pins by a
 # literal rev in its standalone input while root tracks the pin by bare or
-# branch ref. Remove a name only after every area that declares it uses the
-# root input spec; any other rev pin fails below.
-LEGACY_REV_PINNED_SHARED_PINS = frozenset((
-    "home-manager", "nix-snapshotter", "nixneovimplugins", "nixpkgs",
-    "nixpkgs-unstable", "nixvim", "stylix",
-))
+# branch ref. Every area now uses the root input spec, so the baseline is empty
+# and any rev-pinned shared pin fails below.
+LEGACY_REV_PINNED_SHARED_PINS = frozenset()
 IDENTITY_KEYS = ("type", "owner", "repo", "url", "rev", "dir", "narHash")
 # The test-only Nixtest source every migrated area declares. Each area pin must
 # match the root pin and follow it in composition; the Fly consumer fixture

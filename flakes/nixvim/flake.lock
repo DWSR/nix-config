@@ -195,8 +195,8 @@
       },
       "original": {
         "owner": "nix-community",
+        "ref": "release-26.11",
         "repo": "home-manager",
-        "rev": "5c6bfac978daf0f4a5654229381c03e61343229e",
         "type": "github"
       }
     },
@@ -241,7 +241,6 @@
       "original": {
         "owner": "NixNeovim",
         "repo": "NixNeovimPlugins",
-        "rev": "dd07264612a192c24095cfff9550959ad4e3b265",
         "type": "github"
       }
     },
@@ -256,8 +255,8 @@
       },
       "original": {
         "owner": "NixOS",
+        "ref": "nixpkgs-26.11",
         "repo": "nixpkgs",
-        "rev": "a9fa3df918792cfe4c63b20626d8ce511b9328b5",
         "type": "github"
       }
     },
@@ -272,8 +271,8 @@
       },
       "original": {
         "owner": "nixos",
+        "ref": "nixpkgs-unstable",
         "repo": "nixpkgs",
-        "rev": "9166c1c574e359658c018c4a8a852ded7e553a18",
         "type": "github"
       }
     },
@@ -295,8 +294,8 @@
       },
       "original": {
         "owner": "nix-community",
+        "ref": "nixos-26.11",
         "repo": "nixvim",
-        "rev": "ab37930d067069ce5ae18d656a5b4a6d0633e207",
         "type": "github"
       }
     },
@@ -410,8 +409,8 @@
       },
       "original": {
         "owner": "nix-community",
+        "ref": "release-26.11",
         "repo": "stylix",
-        "rev": "3482216365d1a373c31b5d500a8671ff78f66a10",
         "type": "github"
       }
     },
