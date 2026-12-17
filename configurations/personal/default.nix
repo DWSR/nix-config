@@ -57,9 +57,9 @@
       "aarch64-linux"
       "x86_64-linux"
     ];
-    # A hung guest build fails after ten minutes instead of pinning the
+    # A hung guest build fails after thirty minutes instead of pinning the
     # builder forever.
-    timeout = 600;
+    timeout = 1800;
     # Bytes, not MiB: the module passes this straight to
     # `--memory-size <bytes>`, whose own default is 8 GiB.
     memorySize = 8589934592;
