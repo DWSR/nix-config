@@ -12,4 +12,16 @@
   ];
 
   system.stateVersion = "26.11";
+
+  # systemd-boot on the layout's ESP. Kept as systemd-boot because lanzaboote
+  # (planned, for Secure Boot) builds on it; switching later means
+  # `systemd-boot.enable = lib.mkForce false;` plus `boot.lanzaboote.enable`.
+  boot.loader = {
+    systemd-boot = {
+      enable = true;
+      # Bound the generation count so the 512M ESP cannot fill.
+      configurationLimit = 3;
+    };
+    efi.canTouchEfiVariables = true;
+  };
 }
