@@ -6,7 +6,7 @@
 #   nixos-a-verity raw   512M          dm-verity hash tree for slot A
 #   nixos-b        raw   16G           root data slot B
 #   nixos-b-verity raw   512M          dm-verity hash tree for slot B
-#   state          LUKS2 ext4 1G  /var persistent state, build scratch image,
+#   state          LUKS2 ext4 64M /var persistent state, build scratch image,
 #                                         swapfile (/dev/mapper/crypt-state)
 #                                         (min size; boot repart grows it)
 #
@@ -100,9 +100,10 @@ let
       order = "30";
       label = "state";
       format = "ext4";
-      # Flash images start with a 1G state partition; boot-time repart grows
-      # it to fill the real disk before cryptsetup opens it.
-      sizeMin = "1G";
+      # Flash images start with the smallest state partition repart can
+      # format (LUKS2 metadata + minimal ext4); boot-time repart grows it to
+      # fill the real disk before cryptsetup opens it.
+      sizeMin = "64M";
       sizeMax = null;
       repartType = "var";
       luks = "crypt-state";
@@ -128,8 +129,9 @@ in
       losetup = "${config.boot.initrd.systemd.package.util-linux}/bin/losetup";
       systemd-growfs = "${config.boot.initrd.systemd.package}/lib/systemd/systemd-growfs";
     };
-    # Grow the 1G state partition to the real disk before cryptsetup opens it;
-    # the first boot of a minimal flash image has nothing else to resize with.
+    # Grow the minimal state partition to the real disk before cryptsetup
+    # opens it; the first boot of a minimal flash image has nothing else to
+    # resize with.
     repart.enable = true;
     services.systemd-repart.before = [ "systemd-cryptsetup@crypt-state.service" ];
     services.initrd-scratch-overlay = {
