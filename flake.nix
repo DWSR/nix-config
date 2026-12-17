@@ -483,12 +483,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Declarative disk partitioning: the same layout module feeds disko
-    # (nixos-anywhere installs) and the systemd-repart partition definitions.
-    disko = {
-      url = "github:nix-community/disko";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    # Declarative GPT partition definitions for physical hosts: the layout
+    # module exports `systemd.repart.partitions`, consumed by systemd-repart
+    # for base-disk images, boot-time creation, and sysupdate partition slots.
 
   };
 

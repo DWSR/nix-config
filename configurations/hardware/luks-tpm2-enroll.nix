@@ -39,13 +39,8 @@
 let
   credentialName = "luks-recovery";
   credentialPath = "/boot/${credentialName}.cred";
-  # Partition device nodes come from the disko partition definitions. With the
-  # verity-root layout that is only the encrypted state partition.
-  luksDevices = lib.mapAttrsToList (_: p: p.device) (
-    lib.filterAttrs (_: p: p.content != null && p.content.type == "luks") (
-      config.disko.devices.disk.main.content.partitions
-    )
-  );
+  # The only LUKS2 partition in the layout is the state partition.
+  luksDevices = [ "/dev/disk/by-partlabel/state" ];
 in
 {
   # The null-key credential is accepted on first boot only (or without a TPM2);

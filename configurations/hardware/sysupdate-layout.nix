@@ -33,39 +33,23 @@
 # ESP-credential tofu workflow), and the crypttab `tpm2-device=auto` option
 # makes later boots prompt-free.
 #
-# One layout, two consumers:
-#
-#   * `systemd.repart.partitions` -> the `/etc/repart.d` definitions that
-#     `systemd-repart` uses to carve an empty disk (or an image): root slots
-#     are raw `_empty` placeholders, sysupdate fills them with artifacts.
-#   * `disko.devices.disk.main` -> the same slots plus the state LUKS
-#     filesystem, for `disko-install`-style provisioning of everything the
-#     artifacts do not carry (disko has no dm-verity support, so the root
-#     slots stay raw until sysupdate writes them).
+# The single consumer is `systemd.repart.partitions` -> the `/etc/repart.d`
+# definitions that `systemd-repart` uses to carve an empty disk (or the base
+# disk image): root slots are raw `_empty` placeholders, sysupdate fills them
+# with the verity artifacts, and state gets the LUKS container.
 {
   config,
   lib,
-  inputs,
   ...
 }:
 let
-  rootType = "root-x86-64";
-  rootVerityType = "root-x86-64-verity";
-
-  # GPT type GUIDs from the Discoverable Partitions Specification, the same
-  # types systemd-repart names esp/root-x86-64/root-verity-x86-64/var.
-  rootGuid = "4F68BCE3-E8CD-4DB1-96E7-FBCAF984B709";
-  rootVerityGuid = "2C7357ED-EBD2-46D9-AEC1-23D437EC2BF5";
-
   layout = {
     esp = {
       order = "00";
       label = "ESP";
       format = "vfat";
       size = "512M";
-      mountpoint = "/boot";
       repartType = "esp";
-      diskoType = "C12A7328-F81F-11D2-BA4B-00A0C93EC93B";
       luks = null;
     };
     nixos-a = {
@@ -73,9 +57,7 @@ let
       label = "_empty";
       format = null;
       size = "16G";
-      mountpoint = null;
-      repartType = rootType;
-      diskoType = rootGuid;
+      repartType = "root-x86-64";
       luks = null;
     };
     nixos-a-verity = {
@@ -83,9 +65,7 @@ let
       label = "_empty";
       format = null;
       size = "512M";
-      mountpoint = null;
-      repartType = rootVerityType;
-      diskoType = rootVerityGuid;
+      repartType = "root-x86-64-verity";
       luks = null;
     };
     nixos-b = {
@@ -93,9 +73,7 @@ let
       label = "_empty";
       format = null;
       size = "16G";
-      mountpoint = null;
-      repartType = rootType;
-      diskoType = rootGuid;
+      repartType = "root-x86-64";
       luks = null;
     };
     nixos-b-verity = {
@@ -103,9 +81,7 @@ let
       label = "_empty";
       format = null;
       size = "512M";
-      mountpoint = null;
-      repartType = rootVerityType;
-      diskoType = rootVerityGuid;
+      repartType = "root-x86-64-verity";
       luks = null;
     };
     state = {
@@ -114,31 +90,15 @@ let
       format = "ext4";
       # No upper bound: takes the rest of the disk.
       size = null;
-      mountpoint = "/var";
       repartType = "var";
-      diskoType = "4D21B016-B534-45C2-A9FB-5C16E091FD2D";
       luks = "crypt-state";
     };
   };
-
-  filesystem = p: {
-    type = "filesystem";
-    format = p.format;
-    mountpoint = p.mountpoint;
-  };
 in
 {
-  imports = [ inputs.disko.nixosModules.disko ];
-
-  # The root is a verity mapper set up from the UKI cmdline, so it must stay
-  # out of `fileSystems` and `boot.initrd.luks.devices`; disko's derived
-  # config is off and the non-root entries are declared here.
-  disko.enableConfig = false;
-
-  # Mount the verity root from `roothash=`/`systemd.verity_root_data=` on the
-  # UKI cmdline and `systemd.volatile=overlay` (the systemd-volatile-root
-  # service in the initrd overlays the read-only root with a tmpfs so NixOS
-  # activation can populate /etc).
+  # The root is a verity mapper set up from the UKI cmdline, so it stays out
+  # of `fileSystems` and `boot.initrd.luks.devices`; only the ESP and the
+  # persistent state partition are declared there.
   boot.initrd.systemd = {
     root = null;
     dmVerity.enable = true;
@@ -184,34 +144,4 @@ in
       // lib.optionalAttrs (p.luks != null) { Encrypt = "key-file"; };
     }) layout
   );
-
-  disko.devices.disk.main = {
-    type = "disk";
-    # Placeholder: `nixos-anywhere --disk main /dev/sdX` (or disko-install)
-    # substitutes the target disk at install time.
-    device = lib.mkDefault "/dev/sda";
-    content = {
-      type = "gpt";
-      partitions = lib.mapAttrs (_: p: {
-        type = p.diskoType;
-        label = p.label;
-        size = if p.size == null then "100%" else p.size;
-        # Root slots stay raw placeholders until sysupdate writes the verity
-        # data/hash artifacts into them; state and ESP are provisioned here.
-        content =
-          if p.luks != null then
-            {
-              type = "luks";
-              name = p.luks;
-              # Used by the disko script while installing/mounting.
-              settings.allowDiscards = true;
-              content = filesystem p;
-            }
-          else if p.format != null then
-            filesystem p
-          else
-            null;
-      }) layout;
-    };
-  };
 }
