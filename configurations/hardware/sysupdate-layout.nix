@@ -1,10 +1,10 @@
 # GPT layout for a physical host that boots A/B system images with
 # systemd-sysupdate:
 #
-#   esp      vfat  512M   /boot   systemd-boot, kernels, initrds
-#   nixos-a  ext4  16G    /       active system
-#   nixos-b  ext4  16G    -       sysupdate target, formatted but unmounted
-#   state    ext4  rest   /var    persistent state
+#   esp      vfat  512M   /boot   systemd-boot/Lanzaboote, kernels, initrds
+#   nixos-a  LUKS2 ext4 16G /     active system   (/dev/mapper/crypt-a)
+#   nixos-b  LUKS2 ext4 16G -     sysupdate target, formatted but unmounted
+#   state    LUKS2 ext4 rest /var persistent state (/dev/mapper/crypt-state)
 #
 # One layout, two consumers, so an installed disk and a rebuild can never
 # describe different partitions:
@@ -15,11 +15,13 @@
 #     systemd-sysupdate matches to pick the active and inactive root.
 #   * `disko.devices.disk.main` -> `nixos-anywhere --disk main /dev/sdX` /
 #     `disko-install`, which creates, formats and mounts the disk. The disko
-#     module also derives `fileSystems` from the mountpoints below.
+#     module derives `fileSystems` (via the mapper devices) and the
+#     `boot.initrd.luks.devices` entries from the mountpoints below.
 #
-# FDE is deliberately out of scope: when it lands, wrap the nixos-a,
-# nixos-b and state contents in disko `luks` and add `Encrypt=` to the
-# matching repart entries. Sizes, labels and order stay as they are.
+# The ESP stays plaintext: the firmware reads it. The three data partitions
+# are LUKS2 with the recovery passphrase as their keyslot; TPM2 keyslots are
+# enrolled on first boot by `luks-tpm2-enroll.nix`, which needs the initrd
+# `tpm2-device=auto` crypttab option set here to unlock them without a prompt.
 {
   lib,
   inputs,
@@ -37,6 +39,7 @@ let
       mountpoint = "/boot";
       repartType = "esp";
       diskoType = "C12A7328-F81F-11D2-BA4B-00A0C93EC93B";
+      luks = null;
     };
     nixos-a = {
       order = "10";
@@ -46,6 +49,7 @@ let
       mountpoint = "/";
       repartType = "root-x86-64";
       diskoType = "4F68BCE3-E8CD-4DB1-96E7-FBCAF984B709";
+      luks = "crypt-a";
     };
     nixos-b = {
       order = "20";
@@ -55,6 +59,10 @@ let
       mountpoint = null;
       repartType = "root-x86-64";
       diskoType = "4F68BCE3-E8CD-4DB1-96E7-FBCAF984B709";
+      luks = "crypt-b";
+      # The inactive slot is unlocked by sysupdate when it writes a new
+      # system, not on every boot.
+      initrdUnlock = false;
     };
     state = {
       order = "30";
@@ -65,7 +73,14 @@ let
       mountpoint = "/var";
       repartType = "var";
       diskoType = "4D21B016-B534-45C2-A9FB-5C16E091FD2D";
+      luks = "crypt-state";
     };
+  };
+
+  filesystem = p: {
+    type = "filesystem";
+    format = p.format;
+    mountpoint = p.mountpoint;
   };
 in
 {
@@ -81,7 +96,11 @@ in
         Label = p.label;
         SizeMinBytes = if p.size == null then "1G" else p.size;
       }
-      // lib.optionalAttrs (p.size != null) { SizeMaxBytes = p.size; };
+      // lib.optionalAttrs (p.size != null) { SizeMaxBytes = p.size; }
+      # repart creates the LUKS2 container when it has to make the partition
+      # itself (image builds, later sysupdate/repart provisioning); an
+      # existing partition is left alone. The key comes from `--key-file`.
+      // lib.optionalAttrs (p.luks != null) { Encrypt = "key-file"; };
     }) layout
   );
 
@@ -96,11 +115,23 @@ in
         type = p.diskoType;
         label = p.label;
         size = if p.size == null then "100%" else p.size;
-        content = {
-          type = "filesystem";
-          format = p.format;
-          mountpoint = p.mountpoint;
-        };
+        content =
+          if p.luks == null then
+            filesystem p
+          else
+            {
+              type = "luks";
+              name = p.luks;
+              initrdUnlock = p.initrdUnlock or true;
+              settings = {
+                # SSD: pass TRIM through the mapping.
+                allowDiscards = true;
+                # The TPM2 keyslot (enrolled on first boot) unlocks without
+                # a prompt; a missing token falls back to the passphrase.
+                crypttabExtraOpts = [ "tpm2-device=auto" ];
+              };
+              content = filesystem p;
+            };
       }) layout;
     };
   };
