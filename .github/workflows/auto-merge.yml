@@ -1,7 +1,10 @@
 name: auto-merge
 
+# GitHub blocks pull_request_target by default in public repositories since
+# 2026-12-02, so this uses pull_request. Dependabot branches live in this
+# repository, and the permissions below elevate the Dependabot token.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions:
@@ -15,7 +18,9 @@ concurrency:
 jobs:
   auto-merge:
     name: Enable auto-merge
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
