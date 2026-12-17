@@ -1,5 +1,5 @@
-# First-boot TPM2 keyslot enrollment for the LUKS2 partitions of a host using
-# `sysupdate-layout.nix`.
+# First-boot TPM2 keyslot enrollment for the LUKS2 state partition of a host
+# using `sysupdate-layout.nix`.
 #
 # The install passphrase stays a keyslot in every LUKS2 header as the recovery
 # key. For the one unattended enrollment step it is delivered as a systemd
@@ -29,7 +29,7 @@
 #
 # Boot 1 still asks for the recovery passphrase at the initrd prompt because no
 # TPM2 token exists yet; from boot 2 on the layout's `tpm2-device=auto` crypttab
-# option unlocks root and /var without prompting.
+# option unlocks /var without prompting.
 {
   config,
   lib,
@@ -39,8 +39,8 @@
 let
   credentialName = "luks-recovery";
   credentialPath = "/boot/${credentialName}.cred";
-  # Partition device nodes come from the disko partition definitions, so the
-  # roots follow their fixed by-partuuid links across sysupdate relabeling.
+  # Partition device nodes come from the disko partition definitions. With the
+  # verity-root layout that is only the encrypted state partition.
   luksDevices = lib.mapAttrsToList (_: p: p.device) (
     lib.filterAttrs (_: p: p.content != null && p.content.type == "luks") (
       config.disko.devices.disk.main.content.partitions
