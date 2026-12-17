@@ -41,32 +41,64 @@
     enable = true;
     pkiBundle = "/var/lib/sbctl";
     autoGenerateKeys.enable = true;
+    # Match both lanzaboote's per-generation UKIs (`nixos-generation-*`) and
+    # sysupdate's versioned/boot-counted UKIs (`nixos_<version>+3-0.efi`).
+    settings.default = "nixos*";
   };
+
+  # gpt-auto's root cryptsetup only enables TPM2 unlocking when the boot
+  # chain reports measured OS; lanzaboote's stub does not set the EFI marker
+  # systemd checks, so declare it.
+  boot.kernelParams = [ "systemd.tpm2_measured_os=1" ];
 
   # IMAGE_VERSION feeds `%A` in sysupdate's ProtectVersion, so the running
   # system's slot (`nixos_<label>`) is never overwritten or removed.
   system.image.version = config.system.nixos.label;
 
-  # A/B root updates: the raw, already-LUKS2 root image `nixos_<version>.root`
-  # is dropped into the state partition's staging directory; sysupdate
-  # writes it into the root partition labeled `_empty` and relabels that slot
-  # `nixos_<version>`. Anything that downloads or seeds artifacts is out of
-  # scope for now.
+  # A/B updates from the state partition's staging directory. `10-root` writes
+  # the raw, already-LUKS2 root image `nixos_<version>.root` into the root
+  # partition labeled `_empty` and relabels that slot `nixos_<version>`;
+  # `20-uki` then installs the matching signed UKI as
+  # `/EFI/Linux/nixos_<version>+3-0.efi` with boot counting. Both files carry
+  # the same version, so sysupdate updates them as one set; gpt-auto boots the
+  # newest labeled root and systemd-boot boots the newest UKI, falling back
+  # through the boot-counting tries when it fails. Anything that downloads or
+  # seeds artifacts is out of scope for now.
   systemd.sysupdate = {
     enable = true;
-    transfers."10-root" = {
-      Transfer.ProtectVersion = "%A";
-      Source = {
-        Type = "regular-file";
-        Path = "/var/lib/sysupdate";
-        MatchPattern = "nixos_@v.root";
+    transfers = {
+      "10-root" = {
+        Transfer.ProtectVersion = "%A";
+        Source = {
+          Type = "regular-file";
+          Path = "/var/lib/sysupdate";
+          MatchPattern = "nixos_@v.root";
+        };
+        Target = {
+          Type = "partition";
+          Path = "auto";
+          MatchPattern = "nixos_@v";
+          MatchPartitionType = "root-x86-64";
+          InstancesMax = 2;
+        };
       };
-      Target = {
-        Type = "partition";
-        Path = "auto";
-        MatchPattern = "nixos_@v";
-        MatchPartitionType = "root-x86-64";
-        InstancesMax = 2;
+      "20-uki" = {
+        Transfer.ProtectVersion = "%A";
+        Source = {
+          Type = "regular-file";
+          Path = "/var/lib/sysupdate";
+          MatchPattern = "nixos_@v.efi";
+        };
+        Target = {
+          Type = "regular-file";
+          Path = "/EFI/Linux";
+          PathRelativeTo = "boot";
+          MatchPattern = "nixos_@v+@l-@d.efi nixos_@v+@l.efi nixos_@v.efi";
+          Mode = "0444";
+          TriesLeft = 3;
+          TriesDone = 0;
+          InstancesMax = 2;
+        };
       };
     };
   };

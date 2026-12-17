@@ -2,18 +2,22 @@
 # systemd-sysupdate:
 #
 #   esp      vfat  512M   /boot   systemd-boot/Lanzaboote, kernels, initrds
-#   nixos-a  LUKS2 ext4 16G /     active system   (/dev/mapper/crypt-a)
-#   nixos-b  LUKS2 ext4 16G -     sysupdate target, formatted but unmounted
-#   state    LUKS2 ext4 rest /var persistent state (/dev/mapper/crypt-state)
+#   nixos-a  LUKS2 ext4 16G (root) active system, picked by gpt-auto
+#   nixos-b  LUKS2 ext4 16G -      sysupdate target, empty slot
+#   state    LUKS2 ext4 rest /var  persistent state (/dev/mapper/crypt-state)
 #
 # Root partition labels follow the sysupdate convention: the running slot
 # carries `nixos_<version>` (version = the image/system label) and the free
 # slot carries `_empty`, which is what systemd-sysupdate treats as a
-# candidate target and relabels to `nixos_<new version>` once written. Both
-# root partitions therefore keep a fixed GPT partition UUID (`uuid` below),
-# and everything that must survive relabeling (crypttab and so the initrd
-# unlock) addresses them by `/dev/disk/by-partuuid`, which disko derives
-# from the fixed UUID. The state partition never changes label or slot.
+# candidate target and relabels to `nixos_<new version>` once written. Root
+# discovery is systemd-gpt-auto (`boot.initrd.systemd.root = "gpt-auto"`):
+# it ignores `_empty` partitions and, among root-x86-64 partitions, picks
+# the highest version label, so whichever slot sysupdate wrote boots next
+# without any static mount entry. It unlocks the chosen LUKS root as
+# `/dev/mapper/root`, which is why there is no `/` fileSystem and no
+# `crypt-a` crypttab entry here. Both roots keep a fixed GPT partition UUID
+# anyway, so external tooling can address a slot by `/dev/disk/by-partuuid`.
+# The state partition never changes label or slot.
 #
 # One layout, two consumers, so an installed disk and a rebuild can never
 # describe different partitions:
@@ -24,13 +28,15 @@
 #     matches to pick the active and inactive root.
 #   * `disko.devices.disk.main` -> `nixos-anywhere --disk main /dev/sdX` /
 #     `disko-install`, which creates, formats and mounts the disk. The disko
-#     module derives `fileSystems` (via the mapper devices) and the
-#     `boot.initrd.luks.devices` entries from the mountpoints below.
+#     module's own NixOS config derivation is off (`enableConfig = false`);
+#     the filesystems and crypttab below are declared here so the root can
+#     stay omitted for gpt-auto.
 #
 # The ESP stays plaintext: the firmware reads it. The three data partitions
 # are LUKS2 with the recovery passphrase as their keyslot; TPM2 keyslots are
-# enrolled on first boot by `luks-tpm2-enroll.nix`, which needs the initrd
-# `tpm2-device=auto` crypttab option set here to unlock them without a prompt.
+# enrolled on first boot by `luks-tpm2-enroll.nix`, which needs
+# `tpm2-device=auto` to unlock them without a prompt (crypttab below for
+# state, the gpt-auto cryptsetup for root).
 {
   config,
   lib,
@@ -81,9 +87,6 @@ let
       repartType = "root-x86-64";
       diskoType = "4F68BCE3-E8CD-4DB1-96E7-FBCAF984B709";
       luks = "crypt-b";
-      # The inactive slot is unlocked by sysupdate when it writes a new
-      # system, not on every boot.
-      initrdUnlock = false;
     };
     state = {
       order = "30";
@@ -107,6 +110,34 @@ let
 in
 {
   imports = [ inputs.disko.nixosModules.disko ];
+
+  # The root must stay out of `fileSystems` and `boot.initrd.luks.devices` so
+  # gpt-auto can pick and unlock it; disko's derived NixOS config would add
+  # both, so it is turned off and the non-root entries are declared here.
+  disko.enableConfig = false;
+
+  boot.initrd.systemd.root = "gpt-auto";
+  boot.initrd.supportedFilesystems = [ "ext4" ];
+
+  boot.initrd.luks.devices.crypt-state = {
+    device = "/dev/disk/by-partlabel/state";
+    # SSD: pass TRIM through the mapping.
+    allowDiscards = true;
+    # The TPM2 keyslot (enrolled on first boot) unlocks without a prompt; a
+    # missing token falls back to the passphrase.
+    crypttabExtraOpts = [ "tpm2-device=auto" ];
+  };
+
+  fileSystems = {
+    "/boot" = {
+      device = "/dev/disk/by-partlabel/ESP";
+      fsType = "vfat";
+    };
+    "/var" = {
+      device = "/dev/mapper/crypt-state";
+      fsType = "ext4";
+    };
+  };
 
   systemd.repart.enable = true;
   systemd.repart.partitions = lib.listToAttrs (
@@ -148,14 +179,8 @@ in
             {
               type = "luks";
               name = p.luks;
-              initrdUnlock = p.initrdUnlock or true;
-              settings = {
-                # SSD: pass TRIM through the mapping.
-                allowDiscards = true;
-                # The TPM2 keyslot (enrolled on first boot) unlocks without
-                # a prompt; a missing token falls back to the passphrase.
-                crypttabExtraOpts = [ "tpm2-device=auto" ];
-              };
+              # Used by the disko script while installing/mounting.
+              settings.allowDiscards = true;
               content = filesystem p;
             };
       }) layout;
