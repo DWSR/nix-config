@@ -490,14 +490,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Secure Boot for NixOS: signs UKIs and installs them through
-    # systemd-boot's external-bootloader hook. `boot.lanzaboote` replaces
-    # `boot.loader.systemd-boot` on the host that enables it.
-    lanzaboote = {
-      url = "github:nix-community/lanzaboote";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
   };
 
   outputs =

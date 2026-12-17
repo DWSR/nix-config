@@ -1,7 +1,7 @@
 # GPT layout for a physical host that boots A/B dm-verity system images with
 # systemd-sysupdate:
 #
-#   esp            vfat  512M  /boot   Lanzaboote UKIs, signed kernels/initrds
+#   esp            vfat  512M  /boot   signed systemd-boot + boot-counted UKIs
 #   nixos-a        raw   16G           root data slot A (read-only ext4 image)
 #   nixos-a-verity raw   512M          dm-verity hash tree for slot A
 #   nixos-b        raw   16G           root data slot B

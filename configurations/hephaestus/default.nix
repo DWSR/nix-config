@@ -1,14 +1,18 @@
 # NixOS host: hephaestus, the physical Beelink Mini S.
 #
-# The hardware profile, the A/B sysupdate disk layout with LUKS + first-boot
-# TPM2 enrollment, Lanzaboote on the ESP, systemd-sysupdate, the nixpkgs
-# minimal profile, and the state version; the host's role (services, secrets)
-# has not been decided yet.
+# The hardware profile, the A/B dm-verity sysupdate disk layout, LUKS +
+# first-boot TPM2 enrollment on the state partition, systemd-sysupdate, the
+# nixpkgs minimal profile, and the state version; the host's role (services,
+# secrets) has not been decided yet.
+#
+# The boot chain is not installed by NixOS: the signed systemd-boot binaries,
+# loader.conf and boot-counted UKIs are produced outside (the UKIs carry the
+# per-artifact verity roothash and partition UUIDs) and land on the ESP via
+# the update artifacts. Secure Boot keys are generated with sbctl and enrolled
+# from the firmware setup console; see the sysupdate transfer notes below.
 {
   config,
   modulesPath,
-  lib,
-  inputs,
   ...
 }:
 {
@@ -17,34 +21,14 @@
     ../hardware/beelink-mini-s
     ../hardware/sysupdate-layout.nix
     ../hardware/luks-tpm2-enroll.nix
-    inputs.lanzaboote.nixosModules.lanzaboote
   ];
 
   system.stateVersion = "26.11";
 
-  # Lanzaboote signs UKIs and installs them via systemd-boot's external loader
-  # hook, so the plain systemd-boot install must be off; the generation limit
-  # is still read from the systemd-boot options.
-  boot.loader = {
-    systemd-boot = {
-      enable = lib.mkForce false;
-      # Bound the generation count so the 512M ESP cannot fill.
-      configurationLimit = 3;
-    };
-    efi.canTouchEfiVariables = true;
-  };
-
-  # Keys are generated on first boot if absent; installing the signed artifacts
-  # into the firmware (`sbctl enroll-keys`) is still a deliberate manual step,
-  # so `autoEnrollKeys` stays off.
-  boot.lanzaboote = {
-    enable = true;
-    pkiBundle = "/var/lib/sbctl";
-    autoGenerateKeys.enable = true;
-    # Match both lanzaboote's per-generation UKIs (`nixos-generation-*`) and
-    # sysupdate's versioned/boot-counted UKIs (`nixos_<version>+3-0.efi`).
-    settings.default = "nixos*";
-  };
+  # No bootloader is installed or managed by the system: the ESP contents are
+  # a signed artifact. Turning GRUB off (its default) is enough; nothing here
+  # writes EFI variables or loader entries.
+  boot.loader.grub.enable = false;
 
   # The verity root image is immutable; give NixOS a writable tmpfs overlay
   # over it (activation writes /etc there) while all real state lives on the
