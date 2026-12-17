@@ -6,7 +6,8 @@
 #   nixos-a-verity raw   512M          dm-verity hash tree for slot A
 #   nixos-b        raw   16G           root data slot B
 #   nixos-b-verity raw   512M          dm-verity hash tree for slot B
-#   state          LUKS2 ext4 rest /var persistent state (/dev/mapper/crypt-state)
+#   state          LUKS2 ext4 rest /var persistent state, build scratch image,
+#                                         swapfile (/dev/mapper/crypt-state)
 #
 # The root slots are immutable dm-verity pairs: sysupdate writes a plain
 # ext4 image into a `root-x86-64` partition and its verity hash tree into the
@@ -17,16 +18,20 @@
 #   roothash=<hex>
 #   systemd.verity_root_data=/dev/disk/by-partuuid/<data partition UUID>
 #   systemd.verity_root_hash=/dev/disk/by-partuuid/<hash partition UUID>
-#   rootfstype=ext4 systemd.volatile=overlay
+#   rootfstype=ext4
 #
 # and the artifact file names carry those partition UUIDs (`@u`) so sysupdate
 # stamps them onto the target partitions it fills. `root=`, `root=gpt-auto`
 # and `boot.initrd.luks.devices` all stay out of the root path: with
 # `roothash=` on the cmdline, systemd-veritysetup-generator sets up
-# `/dev/mapper/root`, systemd-fstab-generator mounts it as `/sysroot`, and
-# `systemd.volatile=overlay` gives NixOS the writable tmpfs overlay root it
-# needs for activation while the disk image stays read-only and verified
-# (all mutable state lives on `state` under /var).
+# `/dev/mapper/root` and systemd-fstab-generator mounts it as `/sysroot`.
+#
+# The immutable root needs a writable upper for activation and builds. The
+# initrd (`initrd-scratch-overlay.service`) mounts the encrypted state
+# partition, re-formats a fixed-size scratch ext4 image on it every boot, and
+# overlays `/sysroot` with that fresh scratch as the upper layer. All mutable
+# state lives on the state partition, while the executable base stays the
+# verified verity image (the scratch filesystem is discarded on reboot).
 #
 # `state` stays LUKS2 with the recovery passphrase as its keyslot; TPM2
 # enrollment happens on first boot via `luks-tpm2-enroll.nix` (the existing
@@ -40,6 +45,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 let
@@ -99,13 +105,85 @@ in
   # The root is a verity mapper set up from the UKI cmdline, so it stays out
   # of `fileSystems` and `boot.initrd.luks.devices`; only the ESP and the
   # persistent state partition are declared there.
+  boot.initrd = {
+    supportedFilesystems = [ "ext4" ];
+    availableKernelModules = [ "loop" ];
+    kernelModules = [ "loop" ];
+  };
+
   boot.initrd.systemd = {
     root = null;
     dmVerity.enable = true;
-    additionalUpstreamUnits = [ "systemd-volatile-root.service" ];
-    storePaths = [ "${config.boot.initrd.systemd.package}/lib/systemd/systemd-volatile-root" ];
+    initrdBin = [ pkgs.e2fsprogs ];
+    extraBin = {
+      losetup = "${config.boot.initrd.systemd.package.util-linux}/bin/losetup";
+    };
+    services.initrd-scratch-overlay = {
+      description = "Mount fresh state scratch and overlay the immutable root";
+      unitConfig = {
+        DefaultDependencies = false;
+      };
+      after = [
+        "systemd-modules-load.service"
+        "cryptsetup.target"
+        "sysroot.mount"
+      ];
+      requires = [ "sysroot.mount" ];
+      before = [
+        "initrd-root-fs.target"
+        "initrd-find-nixos-closure.service"
+        "initrd-nixos-activation.service"
+        "shutdown.target"
+      ];
+      conflicts = [ "shutdown.target" ];
+      wantedBy = [ "initrd-root-fs.target" ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+      };
+      script = ''
+        set -euo pipefail
+
+        state_root=/run/state
+        scratch_img="$state_root/lib/volatile-scratch.img"
+        scratch_root=/run/scratch
+
+        mkdir -p "$state_root"
+        mount -t ext4 -o rw,noatime /dev/mapper/crypt-state "$state_root"
+        mkdir -p "$state_root/lib"
+
+        # Fixed-size, bounded upper filesystem; recreated fresh every boot.
+        truncate -s 16G "$scratch_img"
+        mkfs.ext4 -q -F -L nixos-scratch \
+          -E lazy_itable_init=1,lazy_journal_init=1 \
+          "$scratch_img"
+
+        mkdir -p "$scratch_root"
+        loop_dev="$(losetup --find --show "$scratch_img")"
+        mount -t ext4 -o rw,noatime "$loop_dev" "$scratch_root"
+        mkdir -p "$scratch_root/upper" "$scratch_root/work"
+
+        # Preserve the original root partition for sysupdate/repart, which
+        # cannot see the verity root through the overlay.
+        root_data=
+        for arg in $(</proc/cmdline); do
+          case "$arg" in
+            systemd.verity_root_data=*) root_data="''${arg#*=}" ;;
+          esac
+        done
+        if [ -z "$root_data" ]; then
+          echo "initrd-scratch-overlay: no systemd.verity_root_data= on cmdline" >&2
+          exit 1
+        fi
+        mkdir -p /run/systemd
+        ln -sfn "$root_data" /run/systemd/volatile-root
+
+        mount -t overlay overlay \
+          -o "lowerdir=/sysroot,upperdir=$scratch_root/upper,workdir=$scratch_root/work" \
+          /sysroot
+      '';
+    };
   };
-  boot.initrd.supportedFilesystems = [ "ext4" ];
 
   boot.initrd.luks.devices.crypt-state = {
     device = "/dev/disk/by-partlabel/state";

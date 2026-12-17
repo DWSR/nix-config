@@ -2,8 +2,8 @@
 #
 # The hardware profile, the A/B dm-verity sysupdate disk layout, LUKS +
 # first-boot TPM2 enrollment on the state partition, systemd-sysupdate, the
-# nixpkgs minimal profile, and the state version; the host's role (services,
-# secrets) has not been decided yet.
+# nixpkgs minimal profile, swap/zram tuning for the remote-builder role, and
+# the state version; the host's role services/secrets have not been decided yet.
 #
 # The boot chain is not installed by NixOS: the signed systemd-boot binaries,
 # loader.conf and boot-counted UKIs are produced outside (the UKIs carry the
@@ -30,17 +30,32 @@
   # writes EFI variables or loader entries.
   boot.loader.grub.enable = false;
 
-  # The verity root image is immutable; give NixOS a writable tmpfs overlay
-  # over it (activation writes /etc there) while all real state lives on the
-  # encrypted /var partition.
-  boot.kernelParams = [ "systemd.volatile=overlay" ];
+  # The verity root is immutable; the initrd overlays a fresh disk-backed
+  # scratch filesystem from the encrypted state partition so builds and
+  # activation writes get real disk capacity without a RAM-only tmpfs.
+  # Swap and compressed zram complement the 8GB of RAM.
+  swapDevices = [
+    {
+      device = "/var/lib/swapfile";
+      size = 8192;
+      priority = 10;
+      # The state partition is LUKS2 without dm-integrity; random per-boot
+      # encryption keeps a stale/tampered swapfile from being trusted.
+      randomEncryption.enable = true;
+    }
+  ];
+
+  zramSwap = {
+    enable = true;
+    priority = 100;
+  };
 
   # IMAGE_VERSION feeds `%A` in sysupdate's ProtectVersion, so the running
   # system's slot (`nixos_<label>`) is never overwritten or removed.
   system.image.version = config.system.nixos.label;
 
   # A/B updates from the state partition's staging directory. Each version is
-  # a set of four files:
+  # a set of three files:
   #
   #   nixos_<version>_<data uuid>.root      ext4 root image -> root-x86-64 slot
   #   nixos_<version>_<hash uuid>.verity    verity hash tree -> root-verity-uuid
@@ -51,13 +66,13 @@
   # `nixos_<version>` / `nixos_<version>_verity`; `30-uki` runs last so the
   # UKI is the single boot switch point. The artifact UKI cmdline contract is
   # `roothash=<hex> systemd.verity_root_data=/dev/disk/by-partuuid/<data uuid>
-  # systemd.verity_root_hash=/dev/disk/by-partuuid/<hash uuid> rootfstype=ext4
-  # systemd.volatile=overlay`: with `roothash=` on the cmdline there is no
-  # `root=` at all — systemd-veritysetup-generator assembles
-  # `/dev/mapper/root`, fstab-generator mounts it as /sysroot, and boot
-  # counting falls back to the previous UKI if the new root fails to verify.
-  # Anything that builds, downloads or seeds artifacts is out of scope for
-  # now.
+  # systemd.verity_root_hash=/dev/disk/by-partuuid/<hash uuid> rootfstype=ext4`:
+  # with `roothash=` on the cmdline there is no `root=` at all —
+  # systemd-veritysetup-generator assembles `/dev/mapper/root`,
+  # fstab-generator mounts it as /sysroot, the initrd overlays the state
+  # scratch upper, and boot counting falls back to the previous UKI if the
+  # new root fails to verify. Anything that builds, downloads or seeds
+  # artifacts is out of scope for now.
   systemd.sysupdate = {
     enable = true;
     transfers = {
