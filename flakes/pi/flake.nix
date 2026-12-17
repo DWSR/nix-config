@@ -2,10 +2,10 @@
   description = "Active Pi coding-agent wrapper, instructions, extensions, and RPIV packages";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/a9fa3df918792cfe4c63b20626d8ce511b9328b5";
-    nixpkgs-unstable.url = "github:nixos/nixpkgs/9166c1c574e359658c018c4a8a852ded7e553a18";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-26.11";
+    nixpkgs-unstable.url = "github:nixos/nixpkgs/nixpkgs-unstable";
     home-manager = {
-      url = "github:nix-community/home-manager/5c6bfac978daf0f4a5654229381c03e61343229e";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     # Official Pi flake. It packages the CLI from source and exports no Home

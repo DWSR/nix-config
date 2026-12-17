@@ -97,7 +97,6 @@
       "original": {
         "owner": "pdtpartners",
         "repo": "nix-snapshotter",
-        "rev": "8e875fb8eeb28947e2b4c3e7552f511d8d1f405a",
         "type": "github"
       }
     },
@@ -112,8 +111,8 @@
       },
       "original": {
         "owner": "NixOS",
+        "ref": "nixpkgs-26.11",
         "repo": "nixpkgs",
-        "rev": "a9fa3df918792cfe4c63b20626d8ce511b9328b5",
         "type": "github"
       }
     },

@@ -2,8 +2,8 @@
   description = "Fabro VM guest area: boot/image and sandbox wiring, iii engine/worker catalog, Fabro service, shared Postgres, API bridge, and iii projects";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/a9fa3df918792cfe4c63b20626d8ce511b9328b5";
-    nixpkgs-unstable.url = "github:nixos/nixpkgs/9166c1c574e359658c018c4a8a852ded7e553a18";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-26.11";
+    nixpkgs-unstable.url = "github:nixos/nixpkgs/nixpkgs-unstable";
     packages = {
       url = "path:../packages";
       inputs.nixpkgs.follows = "nixpkgs";

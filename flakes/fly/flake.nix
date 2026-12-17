@@ -2,9 +2,9 @@
   description = "Fly app declaration module, image helpers, and deployment runtime";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/a9fa3df918792cfe4c63b20626d8ce511b9328b5";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-26.11";
     nix-snapshotter = {
-      url = "github:pdtpartners/nix-snapshotter/8e875fb8eeb28947e2b4c3e7552f511d8d1f405a";
+      url = "github:pdtpartners/nix-snapshotter";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     # The standalone installer and the host module share one locked source, and

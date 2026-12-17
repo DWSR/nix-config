@@ -197,14 +197,16 @@ class FlakeScopeTests(unittest.TestCase):
         self.assert_failure_names(self.validate(), "packages", "'sops-nix'",
                                   "pins rev 'sops-area-rev'")
 
-    def test_legacy_rev_pinned_shared_pin_baseline_stays_quiet(self):
-        self.assertIn("nixpkgs", SCOPE.LEGACY_REV_PINNED_SHARED_PINS)
-        self.assertNotIn("sops-nix", SCOPE.LEGACY_REV_PINNED_SHARED_PINS)
+    def test_legacy_rev_pinned_shared_pin_baseline_is_empty(self):
+        self.assertEqual(SCOPE.LEGACY_REV_PINNED_SHARED_PINS, frozenset())
         area = self.area_lock("packages")
         area["nodes"]["nixpkgs"]["original"] = {
             "type": "github", "owner": "NixOS", "repo": "nixpkgs", "rev": "area-rev"}
         self.save_area_lock("packages", area)
-        self.assertEqual(SCOPE.rev_pinned_shared_pin_errors("packages", area, self.root_lock()), [])
+        errors = SCOPE.rev_pinned_shared_pin_errors("packages", area, self.root_lock())
+        self.assertTrue(
+            any("packages" in error and "'nixpkgs'" in error and "area-rev" in error
+                for error in errors), errors)
 
     def test_rev_pinned_shared_pin_needs_a_ref_tracking_root(self):
         root, area = self.root_lock(), self.area_lock("packages")

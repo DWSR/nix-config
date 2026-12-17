@@ -1,7 +1,7 @@
 {
   description = "Agent skills, instructions, and prompts in AGENTS.md-compatible formats";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/a9fa3df918792cfe4c63b20626d8ce511b9328b5";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-26.11";
 
   outputs =
     { nixpkgs, ... }:
