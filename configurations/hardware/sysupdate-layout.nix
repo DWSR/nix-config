@@ -6,8 +6,9 @@
 #   nixos-a-verity raw   512M          dm-verity hash tree for slot A
 #   nixos-b        raw   16G           root data slot B
 #   nixos-b-verity raw   512M          dm-verity hash tree for slot B
-#   state          LUKS2 ext4 rest /var persistent state, build scratch image,
+#   state          LUKS2 ext4 1G  /var persistent state, build scratch image,
 #                                         swapfile (/dev/mapper/crypt-state)
+#                                         (min size; boot repart grows it)
 #
 # The root slots are immutable dm-verity pairs: sysupdate writes a plain
 # ext4 image into a `root-x86-64` partition and its verity hash tree into the
@@ -54,7 +55,8 @@ let
       order = "00";
       label = "ESP";
       format = "vfat";
-      size = "512M";
+      sizeMin = "512M";
+      sizeMax = "512M";
       repartType = "esp";
       luks = null;
     };
@@ -62,7 +64,8 @@ let
       order = "10";
       label = "_empty";
       format = null;
-      size = "16G";
+      sizeMin = "16G";
+      sizeMax = "16G";
       repartType = "root-x86-64";
       luks = null;
     };
@@ -70,7 +73,8 @@ let
       order = "11";
       label = "_empty";
       format = null;
-      size = "512M";
+      sizeMin = "512M";
+      sizeMax = "512M";
       repartType = "root-x86-64-verity";
       luks = null;
     };
@@ -78,7 +82,8 @@ let
       order = "20";
       label = "_empty";
       format = null;
-      size = "16G";
+      sizeMin = "16G";
+      sizeMax = "16G";
       repartType = "root-x86-64";
       luks = null;
     };
@@ -86,7 +91,8 @@ let
       order = "21";
       label = "_empty";
       format = null;
-      size = "512M";
+      sizeMin = "512M";
+      sizeMax = "512M";
       repartType = "root-x86-64-verity";
       luks = null;
     };
@@ -94,8 +100,10 @@ let
       order = "30";
       label = "state";
       format = "ext4";
-      # No upper bound: takes the rest of the disk.
-      size = null;
+      # Flash images start with a 1G state partition; boot-time repart grows
+      # it to fill the real disk before cryptsetup opens it.
+      sizeMin = "1G";
+      sizeMax = null;
       repartType = "var";
       luks = "crypt-state";
     };
@@ -115,9 +123,15 @@ in
     root = null;
     dmVerity.enable = true;
     initrdBin = [ pkgs.e2fsprogs ];
+    storePaths = [ "${config.boot.initrd.systemd.package}/lib/systemd/systemd-growfs" ];
     extraBin = {
       losetup = "${config.boot.initrd.systemd.package.util-linux}/bin/losetup";
+      systemd-growfs = "${config.boot.initrd.systemd.package}/lib/systemd/systemd-growfs";
     };
+    # Grow the 1G state partition to the real disk before cryptsetup opens it;
+    # the first boot of a minimal flash image has nothing else to resize with.
+    repart.enable = true;
+    services.systemd-repart.before = [ "systemd-cryptsetup@crypt-state.service" ];
     services.initrd-scratch-overlay = {
       description = "Mount fresh state scratch and overlay the immutable root";
       unitConfig = {
@@ -125,10 +139,14 @@ in
       };
       after = [
         "systemd-modules-load.service"
+        "systemd-repart.service"
         "cryptsetup.target"
         "sysroot.mount"
       ];
-      requires = [ "sysroot.mount" ];
+      requires = [
+        "sysroot.mount"
+        "systemd-repart.service"
+      ];
       before = [
         "initrd-root-fs.target"
         "initrd-find-nixos-closure.service"
@@ -150,6 +168,10 @@ in
 
         mkdir -p "$state_root"
         mount -t ext4 -o rw,noatime /dev/mapper/crypt-state "$state_root"
+
+        # Boot repart grew the partition; grow the LUKS mapping and ext4 to
+        # the full partition before asking for a 16G scratch image inside it.
+        systemd-growfs "$state_root"
         mkdir -p "$state_root/lib"
 
         # Fixed-size, bounded upper filesystem; recreated fresh every boot.
@@ -212,9 +234,9 @@ in
       value = {
         Type = p.repartType;
         Label = p.label;
-        SizeMinBytes = if p.size == null then "1G" else p.size;
+        SizeMinBytes = p.sizeMin;
       }
-      // lib.optionalAttrs (p.size != null) { SizeMaxBytes = p.size; }
+      // lib.optionalAttrs (p.sizeMax != null) { SizeMaxBytes = p.sizeMax; }
       // lib.optionalAttrs (p.format != null) { Format = p.format; }
       # repart creates the LUKS2 container when it has to make the partition
       # itself; an existing partition is left alone. The key comes from
