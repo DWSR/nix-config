@@ -22,6 +22,7 @@ let
     extraModule:
     mkNixos [
       ../../modules/linux-builder.nix
+      ../../modules/linux-builder-lima.nix
       {
         options.services.lima.enable = nixpkgs.lib.mkEnableOption "fixture Lima service options";
       }
@@ -33,6 +34,28 @@ let
           hostKeyPath = "/run/secrets/test-host-key";
           tailscaleTag = "tag:test-builder";
           tailscaleOAuthPath = "/run/secrets/test-oauth";
+        };
+      }
+      extraModule
+    ];
+
+  mkPhysicalLinuxBuilder =
+    extraModule:
+    mkNixos [
+      ../../modules/linux-builder.nix
+      {
+        fileSystems."/" = {
+          device = "/dev/disk/by-label/nixos";
+          fsType = "ext4";
+        };
+        linuxBuilder = {
+          hostName = "builder-test";
+          builderUser = "builder";
+          authorizedKeysPath = "/run/secrets/test-authorized-keys";
+          hostKeyPath = "/run/secrets/test-host-key";
+          tailscaleTag = "tag:test-builder";
+          tailscaleOAuthPath = "/run/secrets/test-oauth";
+          tailscaleEphemeral = false;
         };
       }
       extraModule
@@ -61,6 +84,20 @@ let
     );
 
   linuxBuilder = mkLinuxBuilder { };
+
+  physical = mkPhysicalLinuxBuilder { };
+
+  physicalLinux = {
+    hostName = physical.networking.hostName;
+    # GRUB's own enable defaults to true in NixOS; the Lima module is what
+    # pins the ESP layout (device=nodev, removable EFI, generation cap).
+    grubDevice = physical.boot.loader.grub.device;
+    grubEfiInstallAsRemovable = physical.boot.loader.grub.efiInstallAsRemovable;
+    interfaceNames = builtins.attrNames physical.networking.firewall.interfaces;
+    tailscaleAllowedTCPPorts =
+      physical.networking.firewall.interfaces.${physical.services.tailscale.interfaceName}.allowedTCPPorts;
+    tailscaleAuthScript = physical.systemd.services.builder-tailscale-auth.script;
+  };
 
   macSubstituters = mkMacSubstituters { };
 
@@ -133,6 +170,7 @@ let
     macBuilderSync = (pkgs.callPackage ../../scripts/mac-builder-sync-from-1password.nix { }).name;
     macBuilderTailscaleAuth = (pkgs.callPackage ../../scripts/mac-builder-tailscale-auth.nix { }).name;
     linuxBuilderSync = (pkgs.callPackage ../../scripts/linux-builder-sync-from-1password.nix { }).name;
+    hephaestusSync = (pkgs.callPackage ../../scripts/hephaestus-sync-from-1password.nix { }).name;
     linuxBuilderLiveValidate =
       (pkgs.callPackage ../../scripts/linux-builder-live-validate.nix { }).name;
     darwinMachines =
@@ -254,6 +292,21 @@ in
       };
     }
     {
+      name = "physical linux builder role leaves the Lima defaults off and stays persistent";
+      type = "assertions";
+      assertions = {
+        "the physical fixture renders the neutral host name" = physicalLinux.hostName == "builder-test";
+        "the Lima GRUB ESP layout is not configured" =
+          physicalLinux.grubDevice == "" && !physicalLinux.grubEfiInstallAsRemovable;
+        "only the Tailscale interface allows SSH" =
+          physicalLinux.interfaceNames == [ physical.services.tailscale.interfaceName ]
+          && physicalLinux.tailscaleAllowedTCPPorts == [ 22 ];
+        "a physical host joins the tailnet persistently" =
+          lib.hasInfix "preauthorized=true" physicalLinux.tailscaleAuthScript
+          && !lib.hasInfix "ephemeral=true" physicalLinux.tailscaleAuthScript;
+      };
+    }
+    {
       name = "portable builder operator tools resolve from the area";
       type = "unit";
       expected = {
@@ -262,6 +315,7 @@ in
         macBuilderSync = "mac-builder-sync-from-1password";
         macBuilderTailscaleAuth = "mac-builder-tailscale-auth";
         linuxBuilderSync = "linux-builder-sync-from-1password";
+        hephaestusSync = "hephaestus-sync-from-1password";
         linuxBuilderLiveValidate = "linux-builder-live-validate";
         darwinMachines = "fabro-darwin-machines";
         darwinBuildSmoke = "fabro-darwin-build-smoke";
