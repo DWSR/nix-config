@@ -39,9 +39,9 @@
 let
   credentialName = "luks-recovery";
   credentialPath = "/boot/${credentialName}.cred";
-  # Device node by GPT partition label: the layout labels the LUKS partitions
-  # nixos-a, nixos-b and state.
-  luksDevices = lib.mapAttrsToList (_: p: "/dev/disk/by-partlabel/${p.label}") (
+  # Partition device nodes come from the disko partition definitions, so the
+  # roots follow their fixed by-partuuid links across sysupdate relabeling.
+  luksDevices = lib.mapAttrsToList (_: p: p.device) (
     lib.filterAttrs (_: p: p.content != null && p.content.type == "luks") (
       config.disko.devices.disk.main.content.partitions
     )
