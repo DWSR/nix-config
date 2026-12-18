@@ -92,6 +92,8 @@
   # The verity root is immutable, bootc/composefs-style: `/etc`, `/home` and
   # `/root` are symlinks into the persistent encrypted `/var` state partition;
   # `/tmp` is tmpfs and `/opt` stays read-only image content.
+  # For the remote-builder role, `/nix/store` and `/nix/var` get writable
+  # disk-backed scratch overlays on `/var` that are reset every boot.
   # Swap and compressed zram complement the 8GB of RAM.
   boot.tmp.useTmpfs = true;
   swapDevices = [

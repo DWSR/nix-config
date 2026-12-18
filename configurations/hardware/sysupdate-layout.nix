@@ -31,10 +31,14 @@
 # writable root overlay. Persistent mutable state lives on the encrypted state
 # partition mounted at `/var`; `/etc`, `/home` and `/root` are relative
 # symlinks into `/var/etc`, `/var/home` and `/var/roothome` baked into the root
-# image. The initrd (`initrd-state-prepare.service`) grows the state filesystem
-# and ensures those state directories exist before `/var` is mounted and NixOS
-# activation runs. `/tmp` is tmpfs; `/opt` remains immutable read-only image
-# content.
+# image. The initrd (`initrd-state-prepare.service`) grows the state filesystem,
+# ensures those directories exist, and creates a disk-backed scratch ext4
+# image on the state partition. That scratch filesystem is recreated each boot
+# and provides writable overlay uppers for `/nix/store` and `/nix/var`, so the
+# host can act as a Nix remote builder without a RAM-bound root overlay; the
+# writable store/state is discarded on reboot while the verity image remains
+# the immutable lower layer. `/tmp` is tmpfs; `/opt` remains immutable
+# read-only image content.
 #
 # `state` stays LUKS2 with the recovery passphrase as its keyslot; TPM2
 # enrollment happens on first boot via `luks-tpm2-enroll.nix` (the existing
@@ -126,9 +130,10 @@ in
 
   boot.initrd = {
     supportedFilesystems = [ "ext4" ];
-    # The state partition is LUKS2 ext4; no loop/overlay is needed in initrd.
-    availableKernelModules = [ ];
-    kernelModules = [ ];
+    # loop backs the disk-backed Nix store/state scratch; overlay mounts the
+    # writable scratch upper over the read-only image store and Nix state.
+    availableKernelModules = [ "loop" "overlay" ];
+    kernelModules = [ "loop" "overlay" ];
   };
 
   boot.initrd.systemd = {
@@ -137,6 +142,7 @@ in
     initrdBin = [ pkgs.e2fsprogs ];
     storePaths = [ "${config.boot.initrd.systemd.package}/lib/systemd/systemd-growfs" ];
     extraBin = {
+      losetup = "${config.boot.initrd.systemd.package.util-linux}/bin/losetup";
       systemd-growfs = "${config.boot.initrd.systemd.package}/lib/systemd/systemd-growfs";
     };
     # Grow the minimal state partition to the real disk before cryptsetup
@@ -145,7 +151,7 @@ in
     repart.enable = true;
     services.systemd-repart.before = [ "systemd-cryptsetup@crypt-state.service" ];
     services.initrd-state-prepare = {
-      description = "Grow state filesystem and create persistent FHS directories";
+      description = "Prepare persistent state and disk-backed Nix scratch overlays";
       unitConfig = {
         DefaultDependencies = false;
       };
@@ -177,6 +183,9 @@ in
         set -euo pipefail
 
         state_root=/run/state
+        scratch_img="$state_root/lib/nix-scratch.img"
+        scratch_root=/run/nix-scratch
+
         mkdir -p "$state_root"
         mount -t ext4 -o rw,noatime /dev/mapper/crypt-state "$state_root"
 
@@ -187,7 +196,27 @@ in
         # /etc, /home and /root are symlinks into these persistent directories.
         mkdir -p "$state_root/etc" "$state_root/home" "$state_root/roothome" "$state_root/lib"
 
-        umount "$state_root"
+        # Ephemeral disk-backed scratch on the encrypted state partition. The
+        # upper filesystems for /nix/store and /nix/var share this image so
+        # their lifetimes (and Nix DB/store consistency) match across reboots.
+        truncate -s 48G "$scratch_img"
+        mkfs.ext4 -q -F -L nix-scratch \
+          -E lazy_itable_init=1,lazy_journal_init=1 \
+          "$scratch_img"
+
+        mkdir -p "$scratch_root"
+        loop_dev="$(losetup --find --show "$scratch_img")"
+        mount -t ext4 -o rw,noatime "$loop_dev" "$scratch_root"
+        mkdir -p \
+          "$scratch_root/store/upper" "$scratch_root/store/work" \
+          "$scratch_root/var/upper" "$scratch_root/var/work"
+
+        mount -t overlay overlay \
+          -o "lowerdir=/sysroot/nix/store,upperdir=$scratch_root/store/upper,workdir=$scratch_root/store/work" \
+          /sysroot/nix/store
+        mount -t overlay overlay \
+          -o "lowerdir=/sysroot/nix/var,upperdir=$scratch_root/var/upper,workdir=$scratch_root/var/work" \
+          /sysroot/nix/var
       '';
     };
   };
