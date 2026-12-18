@@ -239,6 +239,10 @@ def flake_scope_inventory(area):
     text = (REPO / "flake" / "outputs.nix").read_text()
     block = text.split('pkgs.writeText "flake-layout-checks.json"', 1)[1]
     block = block.split('pkgs.writeText "flake-layout-dag.json"', 1)[0]
+    shared = re.search(r"\n\s+%s = both \[(.*?)\n\s+\];" % re.escape(area), block, re.S)
+    if shared is not None:
+        names = re.findall(r'"([^"]+)"', shared.group(1))
+        return {system: list(names) for system in ("aarch64-darwin", "aarch64-linux")}
     match = re.search(r"\n\s+%s = \{(.*?)\n\s+\};" % re.escape(area), block, re.S)
     if match is None:
         raise AssertionError("no root flake-layout-scope checks entry for %r" % area)
