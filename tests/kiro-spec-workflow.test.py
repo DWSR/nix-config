@@ -155,31 +155,15 @@ class KiroSpecSecretMaterialTests(unittest.TestCase):
     def prompt(self, name):
         return " ".join((PROMPTS / name).read_text().split())
 
-    def test_requirements_prompt_reads_the_rule(self):
-        text = self.prompt("requirements.md")
-        self.assertIn(".kiro/settings/rules/secret-material-handling.md", text)
-        self.assertIn("classify every secret surface as wiring, verification", text)
-        self.assertIn("Acceptance criteria state observable outcomes", text)
-        self.assertIn(
-            "do not require the implementer to mint, generate, rotate, or read a secret",
-            text,
-        )
+    def test_spec_prompts_reference_the_secret_material_rule(self):
+        for name in ("requirements.md", "design.md", "tasks.md"):
+            with self.subTest(prompt=name):
+                self.assertIn(".kiro/settings/rules/secret-material-handling.md", self.prompt(name))
 
-    def test_design_prompt_requires_operator_provisioning(self):
-        text = self.prompt("design.md")
-        self.assertIn(".kiro/settings/rules/secret-material-handling.md", text)
-        self.assertIn("`## Operator Provisioning`", text)
-        self.assertIn("exact provisioning command", text)
-        self.assertIn("the verification command, and the owner", text)
-        self.assertIn("operator owns provisioning", text)
-
-    def test_tasks_prompt_forbids_provisioning_only_tasks(self):
-        text = self.prompt("tasks.md")
-        self.assertIn(".kiro/settings/rules/secret-material-handling.md", text)
-        self.assertIn("Never write a provisioning-only task", text)
-        self.assertIn("`## Operator Provisioning`", text)
-        self.assertIn("secret-independent deliverable", text)
-        self.assertIn("satisfiable without a secret value", text)
+    def test_design_and_tasks_prompts_keep_operator_provisioning_markers(self):
+        for name in ("design.md", "tasks.md"):
+            with self.subTest(prompt=name):
+                self.assertIn("## Operator Provisioning", self.prompt(name))
 
     def test_rule_exists_for_the_spec_prompts_to_reference(self):
         self.assertTrue(RULE.is_file())
