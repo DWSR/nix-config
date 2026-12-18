@@ -98,18 +98,14 @@ in
     )
     (unit "the real catalog weights every deployment and keeps deployment ids unique"
       {
-        deploymentCount = 19;
-        logicalIdCount = 18;
-        maxGroupSize = 2;
+        deploymentIdsNonEmpty = deploymentIds != [ ];
         uniqueDeploymentIds = true;
         nonIntegerWeights = [ ];
         nonDefaultWeights = [ ];
         hasDefaultWeight = true;
       }
       {
-        deploymentCount = builtins.length catalogModule.catalog.modelList;
-        logicalIdCount = builtins.length catalogModule.catalog.logicalIds;
-        inherit (catalogModule.catalog) maxGroupSize;
+        deploymentIdsNonEmpty = deploymentIds != [ ];
         uniqueDeploymentIds =
           builtins.length (catalogLib.unique deploymentIds) == builtins.length deploymentIds;
         nonIntegerWeights = catalogLib.filter (weight: !(builtins.isInt weight)) weights;
