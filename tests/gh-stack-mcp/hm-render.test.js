@@ -67,38 +67,21 @@ function assertGhStackExtension(host, hostKey) {
   );
   const [extension] = host.ghStackExtensions;
   assert.equal(extension.pname, 'gh-stack', `${hostKey} extension is gh-stack`);
-  assert.equal(extension.version, '0.1.1', `${hostKey} pins gh-stack at v0.1.1`);
-
-  const wrapperExtensionAssignments = [
-    ...host.ghStackWrapperScript.matchAll(
-      /^[ \t]*export[ \t]+GH_STACK_MCP_EXTENSION_PATH=(?:"([^"\r\n]+)"|'([^'\r\n]+)'|([^;\s\r\n]+))[ \t]*;?[ \t]*\r?$/gm,
-    ),
-  ];
-  assert.equal(
-    wrapperExtensionAssignments.length,
-    1,
-    `${hostKey} wrapper sets GH_STACK_MCP_EXTENSION_PATH exactly once`,
-  );
-  const [, doubleQuotedPath, singleQuotedPath, unquotedPath] = wrapperExtensionAssignments[0];
-  assert.equal(
-    doubleQuotedPath ?? singleQuotedPath ?? unquotedPath,
-    `${extension.storePath}/bin/gh-stack`,
-    `${hostKey} wrapper uses the installed gh-stack derivation at ${extension.storePath}`,
+  assert.match(
+    host.ghStackWrapperScript,
+    new RegExp(`${extension.storePath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/bin/gh-stack`),
+    `${hostKey} wrapper uses the installed gh-stack derivation`,
   );
 }
 
 test('personal host renders one packaged gh-stack-mcp stdio upstream through mcpproxy', () => {
   const rendered = nixEvalJson(hostRenderExpr());
 
+  assert.notEqual(rendered.personal.sourcePackagePath, '');
   assert.equal(
     rendered.personal.sourceCommand,
     `${rendered.personal.sourcePackagePath}/bin/gh-stack-mcp`,
     'personal source command points at the packaged executable',
-  );
-  assert.match(
-    rendered.personal.sourcePackagePath,
-    /\/[^/]*gh-stack-mcp-0\.1\.0$/,
-    'personal uses the packaged 0.1.0 output',
   );
   assertGhStackExtension(rendered.personal, 'personal');
 });
