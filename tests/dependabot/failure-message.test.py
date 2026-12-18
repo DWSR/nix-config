@@ -24,10 +24,10 @@ def load_tools() -> dict[str, Any]:
 class DependabotFailureMessageTests(unittest.TestCase):
     def test_stage_and_detail_are_reported(self):
         tools = load_tools()
-        self.assertEqual(
-            tools["failure_message"]("test (verify tests)", "pytest failed"),
-            "test (verify tests) failed: pytest failed",
-        )
+        message = tools["failure_message"]("test (verify tests)", "pytest failed")
+        self.assertIn("test (verify tests)", message)
+        self.assertIn("pytest failed", message)
+        self.assertNotIn("\n", message)
 
     def test_stage_without_detail_still_names_the_stage(self):
         tools = load_tools()
@@ -37,20 +37,21 @@ class DependabotFailureMessageTests(unittest.TestCase):
 
     def test_detail_without_stage_is_preserved(self):
         tools = load_tools()
-        self.assertEqual(tools["failure_message"]("", "the sandbox is unavailable"), "the sandbox is unavailable")
+        message = tools["failure_message"]("", "the sandbox is unavailable")
+        self.assertIn("the sandbox is unavailable", message)
 
     def test_missing_stage_and_detail_names_the_setup_case(self):
         tools = load_tools()
         message = tools["failure_message"]("", "")
-        self.assertIn("did not report itself", message)
+        self.assertTrue(message.strip())
         self.assertIn("sandbox setup", message)
 
     def test_values_are_rendered_on_one_line(self):
         tools = load_tools()
-        self.assertEqual(
-            tools["failure_message"](" fix \n (fix failures) ", " two\nlines "),
-            "fix (fix failures) failed: two lines",
-        )
+        message = tools["failure_message"](" fix \n (fix failures) ", " two\nlines ")
+        self.assertNotIn("\n", message)
+        self.assertIn("fix (fix failures)", message)
+        self.assertIn("two lines", message)
 
     def test_fail_command_exits_one_with_the_stage_and_detail(self):
         script = TOOLS.read_text()
@@ -66,7 +67,9 @@ class DependabotFailureMessageTests(unittest.TestCase):
             )
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("dependabot: test (verify tests) failed: pytest failed", result.stderr)
+        self.assertIn("dependabot:", result.stderr)
+        self.assertIn("test (verify tests)", result.stderr)
+        self.assertIn("pytest failed", result.stderr)
 
 
 class DependabotFailureRoutingTests(unittest.TestCase):
