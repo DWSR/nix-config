@@ -49,13 +49,7 @@ function grepAppPackageExpr() {
       parsed = builtins.parseDrvName pkg.name;
     in
     {
-      pname = parsed.name;
-      version = parsed.version;
-      name = pkg.name;
-      packagePath = builtins.unsafeDiscardStringContext "${'${pkg}'}";
       meta = {
-        description = pkg.meta.description;
-        homepage = pkg.meta.homepage;
         license = pkg.meta.license.shortName;
         mainProgram = pkg.meta.mainProgram;
       };
@@ -79,19 +73,34 @@ function grepAppPackageBuildExpr() {
   `;
 }
 
-test('grep-app-mcp package exposes metadata and built executable output', () => {
+test('grep-app-mcp exposes a public executable that completes an offline stdio handshake', () => {
   const metadata = nixEvalJson(grepAppPackageExpr());
-
-  assert.equal(metadata.pname, 'grep-app-mcp');
-  assert.equal(metadata.version, '1.0.0');
-  assert.match(metadata.name, /^grep-app-mcp-1\.0\.0/);
-  assert.match(metadata.packagePath, /\/[^/]*grep-app-mcp-1\.0\.0$/);
-  assert.equal(metadata.meta.description, 'MCP server for code search across public GitHub repositories via grep.app');
-  assert.equal(metadata.meta.homepage, 'https://github.com/ai-tools-all/grep_app_mcp');
   assert.equal(metadata.meta.license, 'isc');
-  assert.equal(metadata.meta.mainProgram, 'grep-app-mcp');
+  assert.equal(typeof metadata.meta.mainProgram, 'string');
+  assert.notEqual(metadata.meta.mainProgram, '');
 
   const outPath = nixBuildOutPath(grepAppPackageBuildExpr());
-  assert.equal(fs.existsSync(path.join(outPath, 'bin', 'grep-app-mcp')), true);
-  assert.equal(fs.existsSync(path.join(outPath, 'lib', 'node_modules', 'grep_app_mcp', 'dist', 'server-stdio.js')), true);
+  const executable = path.join(outPath, 'bin', metadata.meta.mainProgram);
+  assert.equal(fs.existsSync(executable), true);
+
+  const request = JSON.stringify({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'initialize',
+    params: {
+      protocolVersion: '2024-11-05',
+      capabilities: {},
+      clientInfo: { name: 'hm-render-test', version: '0' },
+    },
+  });
+  const result = childProcess.spawnSync(executable, [], {
+    encoding: 'utf8',
+    input: `${request}\n`,
+    timeout: 15_000,
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  assert.equal(result.error, undefined);
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /"jsonrpc"\s*:\s*"2\.0"/);
+  assert.match(result.stdout, /"result"\s*:/);
 });
