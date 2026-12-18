@@ -24,7 +24,7 @@
   src,
 }:
 let
-  adapter = import ../lib/nixtest.nix { inherit pkgs nixtest lib; };
+  adapter = import ../../flakes/nixtest-support/lib/nixtest.nix { inherit pkgs nixtest lib; };
   selector = "root/agentmemory-matrix";
   manifest = adapter.mkManifest {
     inherit selector;

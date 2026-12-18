@@ -113,6 +113,7 @@
               pkgs
               nixpkgs
               nixtest
+              nixtest-support
               system
               ;
             homeManager = home-manager;

@@ -103,7 +103,12 @@
         }
         // {
           nixtest-hammerspoon-keybindings = import ./checks/nixtest-hammerspoon-keybindings.nix {
-            inherit pkgs nixpkgs nixtest;
+            inherit
+              pkgs
+              nixpkgs
+              nixtest
+              nixtest-support
+              ;
           };
         }
       );

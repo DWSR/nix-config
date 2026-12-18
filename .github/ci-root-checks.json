@@ -323,76 +323,76 @@
     "nixtest-conformance": {
       "lane": "root",
       "owner": "checks/nixtest-conformance.nix",
-      "triggers": ["flake.lock", "flake/outputs.nix", "checks/lib/nixtest.nix", "checks/lib/nixtest-observe.py", "checks/lib/nixtest-root.nix", "checks/lib/nixtest-root-probe.py", "checks/lib/nixtest-root-litellm-catalog.py", "checks/lib/nixtest-root-litellm-catalog.nix", "checks/lib/nixtest-root-litellm-service.py", "checks/lib/nixtest-root-litellm-service.nix", "checks/lib/nixtest-root-git-mcp-signing.py", "checks/lib/nixtest-root-git-mcp-signing.nix", "checks/lib/nixtest-root-git-mcp-source.py", "checks/nixtest-conformance.nix", "tests/nixtest-migration/**", "tests/nixtest-migration/root/litellm-service-app.test.py", "tests/nixtest-migration/root/fixtures/litellm-service/**", "tests/nixtest-migration/root/git-mcp-signing-app.test.py", "tests/nixtest-migration/root/fixtures/git-mcp-signing/**", "tests/git-mcp/**", "tests/litellm-routing/**", "tests/litellm-service/**"],
+      "triggers": ["flake.lock", "flake/outputs.nix", "flakes/nixtest-support/lib/nixtest.nix", "flakes/nixtest-support/lib/nixtest-observe.py", "checks/lib/nixtest-root.nix", "checks/lib/nixtest-root-probe.py", "checks/lib/nixtest-root-litellm-catalog.py", "checks/lib/nixtest-root-litellm-catalog.nix", "checks/lib/nixtest-root-litellm-service.py", "checks/lib/nixtest-root-litellm-service.nix", "checks/lib/nixtest-root-git-mcp-signing.py", "checks/lib/nixtest-root-git-mcp-signing.nix", "checks/lib/nixtest-root-git-mcp-source.py", "checks/nixtest-conformance.nix", "tests/nixtest-migration/**", "tests/nixtest-migration/root/litellm-service-app.test.py", "tests/nixtest-migration/root/fixtures/litellm-service/**", "tests/nixtest-migration/root/git-mcp-signing-app.test.py", "tests/nixtest-migration/root/fixtures/git-mcp-signing/**", "tests/git-mcp/**", "tests/litellm-routing/**", "tests/litellm-service/**"],
       "companions": ["nixtest-eval-root-registration"]
     },
     "nixtest-root-agentmemory-matrix": {
       "lane": "root",
       "owner": "checks/integration/root-agentmemory-matrix.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flake.lock", "flake/**", "checks/integration/root-agentmemory-matrix.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/agentmemory-matrix.nix", "flakes/agentmemory/**", "overlays/default.nix", "home-manager/**", "configurations/personal/**"]
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-agentmemory-matrix.nix", "checks/lib/nixtest*", "flakes/nixtest-support/**", "tests/nixtest-migration/root/agentmemory-matrix.nix", "flakes/agentmemory/**", "overlays/default.nix", "home-manager/**", "configurations/personal/**"]
     },
     "nixtest-root-ast-grep": {
       "lane": "root",
       "owner": "checks/integration/root-ast-grep.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flake.lock", "flake/**", "checks/integration/root-ast-grep.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/ast-grep.nix", "flakes/mcp/**", "tests/ast-grep-mcp/**", "home-manager/**", "configurations/personal/**"]
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-ast-grep.nix", "checks/lib/nixtest*", "flakes/nixtest-support/**", "tests/nixtest-migration/root/ast-grep.nix", "flakes/mcp/**", "tests/ast-grep-mcp/**", "home-manager/**", "configurations/personal/**"]
     },
     "nixtest-root-litellm-catalog": {
       "lane": "root",
       "owner": "checks/integration/root-litellm-catalog.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flake.lock", "flake/**", "checks/integration/root-litellm-catalog.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/litellm-catalog.nix", "tests/nixtest-migration/root/litellm-catalog-app.test.py", "tests/nixtest-migration/root/fixtures/litellm-catalog/**", "flakes/litellm/**", "tests/litellm-routing/**"],
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-litellm-catalog.nix", "checks/lib/nixtest*", "flakes/nixtest-support/**", "tests/nixtest-migration/root/litellm-catalog.nix", "tests/nixtest-migration/root/litellm-catalog-app.test.py", "tests/nixtest-migration/root/fixtures/litellm-catalog/**", "flakes/litellm/**", "tests/litellm-routing/**"],
       "companions": ["nixtest-eval-root-litellm-catalog"]
     },
     "nixtest-root-fly-source": {
       "lane": "root",
       "owner": "checks/integration/root-fly-source.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flake.lock", "flake/**", "checks/integration/root-fly-source.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/fly-source.nix", "tests/nixtest-migration/coverage/root-fly-source.json", "tests/fly-app/**", "flakes/fly/**", "fly-apps/**"]
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-fly-source.nix", "checks/lib/nixtest*", "flakes/nixtest-support/**", "tests/nixtest-migration/root/fly-source.nix", "tests/nixtest-migration/coverage/root-fly-source.json", "tests/fly-app/**", "flakes/fly/**", "fly-apps/**"]
     },
     "nixtest-root-gh-stack": {
       "lane": "root",
       "owner": "checks/integration/root-gh-stack.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flake.lock", "flake/**", "checks/integration/root-gh-stack.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/gh-stack.nix", "flakes/mcp/**", "tests/gh-stack-mcp/**", "home-manager/**", "configurations/personal/**"]
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-gh-stack.nix", "checks/lib/nixtest*", "flakes/nixtest-support/**", "tests/nixtest-migration/root/gh-stack.nix", "flakes/mcp/**", "tests/gh-stack-mcp/**", "home-manager/**", "configurations/personal/**"]
     },
     "nixtest-root-git-mcp-signing": {
       "lane": "root",
       "owner": "checks/integration/root-git-mcp-signing.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flake.lock", "flake/**", "checks/integration/root-git-mcp-signing.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/git-mcp-signing.nix", "tests/nixtest-migration/root/git-mcp-signing-app.test.py", "tests/nixtest-migration/root/fixtures/git-mcp-signing/**", "flakes/mcp/**", "tests/git-mcp/**", "configurations/personal/**", "home-manager/**"],
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-git-mcp-signing.nix", "checks/lib/nixtest*", "flakes/nixtest-support/**", "tests/nixtest-migration/root/git-mcp-signing.nix", "tests/nixtest-migration/root/git-mcp-signing-app.test.py", "tests/nixtest-migration/root/fixtures/git-mcp-signing/**", "flakes/mcp/**", "tests/git-mcp/**", "configurations/personal/**", "home-manager/**"],
       "companions": ["nixtest-eval-root-git-mcp-signing"]
     },
     "nixtest-root-git-mcp-source": {
       "lane": "root",
       "owner": "checks/integration/root-git-mcp-source.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flake.lock", "flake/**", "checks/integration/root-git-mcp-source.nix", "checks/lib/nixtest-root-git-mcp-source.py", "checks/lib/nixtest*", "tests/nixtest-migration/root/git-mcp-source.nix", "tests/nixtest-migration/root/git-mcp-source-scanner.test.py", "tests/nixtest-migration/root/fixtures/git-mcp-source/**", "tests/git-mcp/**"]
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-git-mcp-source.nix", "checks/lib/nixtest-root-git-mcp-source.py", "checks/lib/nixtest*", "flakes/nixtest-support/**", "tests/nixtest-migration/root/git-mcp-source.nix", "tests/nixtest-migration/root/git-mcp-source-scanner.test.py", "tests/nixtest-migration/root/fixtures/git-mcp-source/**", "tests/git-mcp/**"]
     },
     "nixtest-root-grep-app": {
       "lane": "root",
       "owner": "checks/integration/root-grep-app.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flake.lock", "flake/**", "checks/integration/root-grep-app.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/grep-app.nix", "flakes/mcp/**", "tests/grep-app-mcp/**", "home-manager/**", "configurations/personal/**"]
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-grep-app.nix", "checks/lib/nixtest*", "flakes/nixtest-support/**", "tests/nixtest-migration/root/grep-app.nix", "flakes/mcp/**", "tests/grep-app-mcp/**", "home-manager/**", "configurations/personal/**"]
     },
     "nixtest-root-lima": {
       "lane": "root",
       "owner": "checks/integration/root-lima.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flake.lock", "flake/**", "checks/integration/root-lima.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/**", "tests/lima-vm/**", "flakes/builders/**", "home-manager/**", "configurations/personal/**", "secrets/Brandons-MacBook-Pro.yaml"]
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-lima.nix", "checks/lib/nixtest*", "flakes/nixtest-support/**", "tests/nixtest-migration/root/**", "tests/lima-vm/**", "flakes/builders/**", "home-manager/**", "configurations/personal/**", "secrets/Brandons-MacBook-Pro.yaml"]
     },
     "nixtest-root-personal-tailscale": {
       "lane": "root",
       "owner": "checks/integration/root-personal-tailscale.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flake.lock", "flake/**", "checks/integration/root-personal-tailscale.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/**", "flakes/home-base/**", "home-manager/**", "configurations/personal/**"]
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-personal-tailscale.nix", "checks/lib/nixtest*", "flakes/nixtest-support/**", "tests/nixtest-migration/root/**", "flakes/home-base/**", "home-manager/**", "configurations/personal/**"]
     },
     "nixtest-root-pi": {
       "lane": "root",
       "owner": "checks/integration/root-pi.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flake.lock", "flake/**", "checks/integration/root-pi.nix", "checks/lib/nixtest*", "tests/nixtest-migration/root/pi.nix", "flakes/pi/**", "home-manager/**", "configurations/personal/**"]
+      "triggers": ["flake.lock", "flake/**", "checks/integration/root-pi.nix", "checks/lib/nixtest*", "flakes/nixtest-support/**", "tests/nixtest-migration/root/pi.nix", "flakes/pi/**", "home-manager/**", "configurations/personal/**"]
     },
     "nixvim-config": {
       "lane": "root",

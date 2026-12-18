@@ -3,10 +3,11 @@
   nixpkgs,
   home-manager,
   nixtest,
+  nixtest-support,
 }:
 let
   pkgs = import nixpkgs { inherit system; };
-  adapter = import ./lib/nixtest.nix { inherit pkgs nixtest; };
+  adapter = nixtest-support.lib.adapter { inherit pkgs nixtest; };
 in
 adapter.mkContractCheck {
   selector = "home-base/tailscale-serve";

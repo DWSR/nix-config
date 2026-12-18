@@ -1,13 +1,14 @@
 {
   pkgs,
   nixtest,
+  nixtest-support,
   system,
   nix-darwin,
   sops-nix,
   ...
 }:
 let
-  adapter = import ./lib/nixtest.nix { inherit pkgs nixtest; };
+  adapter = nixtest-support.lib.adapter { inherit pkgs nixtest; };
 in
 adapter.mkContractCheck {
   selector = "mcp/sops-bridge";

@@ -13,14 +13,14 @@
   system ? pkgs.stdenv.hostPlatform.system,
 }:
 let
-  adapter = import ./lib/nixtest.nix { inherit pkgs nixtest; };
+  adapter = import ../flakes/nixtest-support/lib/nixtest.nix { inherit pkgs nixtest; };
   conformanceDir = ../tests/nixtest-migration/conformance;
   observeFixture = conformanceDir + "/fixtures/observe/slot.nix";
   observeObservations = conformanceDir + "/fixtures/observe/passing.json";
 
   rootFamilies = import ../tests/nixtest-migration/root/families.nix;
   root = import ./lib/nixtest-root.nix {
-    inherit pkgs nixtest;
+    inherit pkgs adapter;
     harnessPath = "${../flakes/nixtest-support/lib}";
     inherit (rootFamilies) cases companions;
   };
@@ -98,11 +98,11 @@ pkgs.runCommand "nixtest-conformance"
     NIXPKGS_PATH = "${pkgs.path}";
     NIXTEST_LIB_PATH = nixtest.outPath;
     NIXTEST_SOURCE_PATH = nixtest.sourceInfo.outPath;
-    ADAPTER_PATH = "${./lib/nixtest.nix}";
+    ADAPTER_PATH = "${../flakes/nixtest-support/lib/nixtest.nix}";
     RUNNER = "${adapter.mkRunner { selector = "conformance/runner"; }}";
     SYSTEM = system;
     NIX_TEST_STORE = if pkgs.stdenv.hostPlatform.isDarwin then "local?read-only=true" else "";
-    NIXTEST_OBSERVE_PY = "${./lib/nixtest-observe.py}";
+    NIXTEST_OBSERVE_PY = "${../flakes/nixtest-support/lib/nixtest-observe.py}";
     NIXTEST_OBSERVE_FIXTURES = "${conformanceDir}/fixtures/observe";
     NIXTEST_OBSERVE_ADAPTER_LITERAL = "${passingLiteral}";
     NIXTEST_OBSERVE_ADAPTER_PATH = "${passingPath}";

@@ -1,6 +1,7 @@
 {
   pkgs,
   nixtest,
+  nixtest-support,
   darwinPkgs,
   homeManager,
   system,
@@ -10,7 +11,7 @@
   ...
 }:
 let
-  adapter = import ./lib/nixtest.nix { inherit pkgs nixtest; };
+  adapter = nixtest-support.lib.adapter { inherit pkgs nixtest; };
 in
 adapter.mkContractCheck {
   selector = "pi/module-render";

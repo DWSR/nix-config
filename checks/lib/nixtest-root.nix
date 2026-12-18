@@ -5,14 +5,13 @@
 # forcing one family never evaluates another family's modules or probe fixture.
 {
   pkgs,
-  nixtest,
   cases,
   companions ? { },
   harnessPath,
+  adapter,
   lib ? pkgs.lib,
 }:
 let
-  adapter = import ./nixtest.nix { inherit pkgs nixtest lib; };
 
   mkCheck =
     _name: case:

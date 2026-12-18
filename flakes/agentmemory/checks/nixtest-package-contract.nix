@@ -1,6 +1,7 @@
 {
   pkgs,
   nixtest,
+  nixtest-support,
   nixpkgs,
   overlay,
   upstreamVersion,
@@ -8,7 +9,7 @@
   ...
 }:
 let
-  adapter = import ./lib/nixtest.nix { inherit pkgs nixtest; };
+  adapter = nixtest-support.lib.adapter { inherit pkgs nixtest; };
 in
 adapter.mkContractCheck {
   selector = "agentmemory/package-contract";

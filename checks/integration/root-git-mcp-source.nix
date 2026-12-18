@@ -15,7 +15,7 @@
   lib ? pkgs.lib,
 }:
 let
-  adapter = import ../lib/nixtest.nix { inherit pkgs nixtest lib; };
+  adapter = import ../../flakes/nixtest-support/lib/nixtest.nix { inherit pkgs nixtest lib; };
   selector = "root/git-mcp-source";
   fixtures = ../../tests/nixtest-migration/root/fixtures/git-mcp-source;
   manifest = adapter.mkManifest {
@@ -44,7 +44,7 @@ let
 in
 pkgs.runCommand "nixtest-root-git-mcp-source" { } ''
   work=$(mktemp -d)
-  ${pkgs.python3}/bin/python3 ${../lib/nixtest-observe.py} \
+  ${pkgs.python3}/bin/python3 ${../../flakes/nixtest-support/lib/nixtest-observe.py} \
     --manifest ${manifestFile} \
     --observations ${observations} \
     --output "$work/manifest.json"

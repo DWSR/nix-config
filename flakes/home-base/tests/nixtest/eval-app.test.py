@@ -26,7 +26,12 @@ HARNESS_DIR = pathlib.Path(
 if str(HARNESS_DIR) not in sys.path:
     sys.path.insert(0, str(HARNESS_DIR))
 APP_PATH = AREA_ROOT / "scripts" / "nixtest-eval-tailscale-serve.py"
-COLLECTOR_PATH = AREA_ROOT / "checks" / "lib" / "nixtest-observe.py"
+COLLECTOR_PATH = pathlib.Path(
+    os.environ.get(
+        "NIXTEST_OBSERVE_PY",
+        HERE.parents[3] / "flakes" / "nixtest-support" / "lib" / "nixtest-observe.py",
+    )
+)
 FIXTURE_DIR = HERE / "fixtures"
 VALID_FIXTURE = FIXTURE_DIR / "tailscale-serve-valid-control.nix"
 

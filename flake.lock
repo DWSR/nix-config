@@ -37,6 +37,9 @@
         "nixtest": [
           "nixtest"
         ],
+        "nixtest-support": [
+          "area-nixtest-support"
+        ],
         "packages": [
           "area-packages"
         ]
@@ -97,6 +100,9 @@
         ],
         "nixtest": [
           "nixtest"
+        ],
+        "nixtest-support": [
+          "area-nixtest-support"
         ],
         "packages": [
           "area-packages"
@@ -294,6 +300,9 @@
         "nixtest": [
           "nixtest"
         ],
+        "nixtest-support": [
+          "area-nixtest-support"
+        ],
         "packages": [
           "area-packages"
         ],
@@ -412,6 +421,9 @@
         ],
         "nixtest": [
           "nixtest"
+        ],
+        "nixtest-support": [
+          "area-nixtest-support"
         ],
         "nono": [
           "area-nono"

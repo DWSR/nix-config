@@ -27,7 +27,12 @@ HARNESS_DIR = pathlib.Path(
 if str(HARNESS_DIR) not in sys.path:
     sys.path.insert(0, str(HARNESS_DIR))
 APP_PATH = AREA_ROOT / "scripts" / "nixtest-eval-sandbox-pin.py"
-COLLECTOR_PATH = AREA_ROOT / "checks" / "lib" / "nixtest-observe.py"
+COLLECTOR_PATH = pathlib.Path(
+    os.environ.get(
+        "NIXTEST_OBSERVE_PY",
+        HERE.parents[3] / "flakes" / "nixtest-support" / "lib" / "nixtest-observe.py",
+    )
+)
 FIXTURE_DIR = AREA_ROOT / "tests" / "sandbox" / "fixtures"
 
 PINNED_REV = "8e875fb8eeb28947e2b4c3e7552f511d8d1f405a"

@@ -135,6 +135,7 @@
       inputs.sops-nix.follows = "sops-nix";
       inputs.packages.follows = "area-packages";
       inputs.nixtest.follows = "nixtest";
+      inputs.nixtest-support.follows = "area-nixtest-support";
     };
 
     # Agents area: the agent-facing prose this repo installs — global and
@@ -173,6 +174,7 @@
       inputs.packages.follows = "area-packages";
       inputs.agentmemory.follows = "agentmemory";
       inputs.nixtest.follows = "nixtest";
+      inputs.nixtest-support.follows = "area-nixtest-support";
     };
 
     # Pi area (task 28): active `programs.pi.coding-agent` wrapper, assets,
@@ -188,6 +190,7 @@
       inputs.agents.follows = "area-agents";
       inputs.nono.follows = "area-nono";
       inputs.nixtest.follows = "nixtest";
+      inputs.nixtest-support.follows = "area-nixtest-support";
     };
 
     # Builders area (task 29): portable Lima launcher modules and their
@@ -200,6 +203,7 @@
       inputs.home-manager.follows = "home-manager";
       inputs.packages.follows = "area-packages";
       inputs.nixtest.follows = "nixtest";
+      inputs.nixtest-support.follows = "area-nixtest-support";
     };
 
     area-audiomxd-governor = {
