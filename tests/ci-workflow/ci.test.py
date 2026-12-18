@@ -401,9 +401,9 @@ class InventoryCrossCheckTests(unittest.TestCase):
                 self.assertTrue(pattern.match(name), name)
         # Deliberate pin: adding or removing a root selector is a reviewed
         # routing change, so this count must be updated in the same slice.
-        self.assertEqual(len(root), 65)
+        self.assertEqual(len(root), 64)
         self.assertEqual(sum(1 for system in root.values()
-                             if system == "aarch64-darwin"), 59)
+                             if system == "aarch64-darwin"), 58)
         self.assertEqual(sum(1 for system in root.values()
                              if system == "aarch64-linux"), 6)
         self.assertIn("dependency-cooldown", root)
@@ -419,7 +419,6 @@ class InventoryCrossCheckTests(unittest.TestCase):
         self.assertEqual(root["nixtest-root-grep-app"], "aarch64-darwin")
         self.assertEqual(root["nixtest-root-litellm-catalog"], "aarch64-darwin")
         self.assertEqual(root["nixtest-root-git-mcp-signing"], "aarch64-darwin")
-        self.assertEqual(root["nixtest-root-git-mcp-source"], "aarch64-darwin")
         self.assertEqual(root["nixtest-root-pi"], "aarch64-darwin")
         for name in (
             "nixtest-root-personal-tailscale",
