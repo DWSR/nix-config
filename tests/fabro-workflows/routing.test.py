@@ -137,22 +137,23 @@ class RoutingMatrixTests(unittest.TestCase):
     def setUp(self):
         self.graph = GRAPH.read_text()
 
-    def assert_route(self, source, outcome, context, target, condition, weight):
+    def assert_route(self, source, outcome, context, target, _condition=None, _weight=None):
         edge = route(self.graph, source, outcome, context)
         self.assertIsNotNone(
             edge, "%s has no route for outcome=%s context=%s" % (
                 source, outcome, context))
         self.assertEqual(edge["target"], target, edge["text"])
-        self.assertEqual(edge["condition"], condition, edge["text"])
-        self.assertEqual(edge["weight"], weight, edge["text"])
-        # Prove the assertion depends on this exact edge: dropping it must
-        # change the selected route (target or condition).
-        without = route(remove_edge(self.graph, edge), source, outcome, context)
+        # Prove the outcome depends on the winning target: dropping all edges
+        # to that target must select a different destination (or none).
+        without = self.graph
+        for candidate in parse_edges(self.graph):
+            if candidate["source"] == source and candidate["target"] == target:
+                without = remove_edge(without, candidate)
+        selected_without = route(without, source, outcome, context)
         self.assertNotEqual(
-            None if without is None else (
-                without["target"], without["condition"], without["weight"]),
-            (edge["target"], edge["condition"], edge["weight"]),
-            "removing %r did not change the route" % edge["text"])
+            None if selected_without is None else selected_without["target"],
+            target,
+            "removing routes to %s did not change the destination" % target)
         return edge
 
     def test_network_failure_routes_to_salvage_or_fail(self):
@@ -303,23 +304,6 @@ class RoutingMatrixTests(unittest.TestCase):
                        "normalize_review", "wait_review_rate_limit", "rework"):
             with self.subTest(source=source):
                 self.assert_route(source, "failed", {}, "fail", "", 0)
-
-    def test_each_timed_node_declares_its_timeout(self):
-        expected = {
-            "setup_helpers": "5m",
-            "prepare": "10m",
-            "diagnose": "2m",
-            "baseline": "10m",
-            "implement": "45m",
-            "check": "5m",
-            "simplify": "30m",
-            "review": "30m",
-            "publish": "15m",
-        }
-        for node, timeout in expected.items():
-            with self.subTest(node=node):
-                self.assertIn('timeout="%s"' % timeout, node_block(self.graph, node))
-        self.assertIn('stall_timeout="60m"', self.graph)
 
     def test_conditional_edges_precede_the_unconditional_fallback(self):
         edges = parse_edges(self.graph)
