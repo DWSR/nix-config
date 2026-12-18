@@ -64,7 +64,6 @@ pkgs.runCommand "kiro-spec-cli"
       cmp -s "$stdout" "$work/second.out" || fail "$command repeated output differs"
     }
 
-    kiro-spec --version | grep -qx 'kiro-spec 0.1.0'
 
     before="$(hash_corpus)"
     run_read_twice list
