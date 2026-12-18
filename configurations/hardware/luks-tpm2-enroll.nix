@@ -72,29 +72,12 @@ in
     }
     "${stateCryptsetupScript}"
   ];
-  boot.initrd.systemd.mounts = [
-    {
-      what = "/dev/disk/by-partlabel/ESP";
-      where = "/run/esp";
-      type = "vfat";
-      options = "ro";
-      conflicts = [ "umount.target" ];
-      unitConfig = {
-        DefaultDependencies = false;
-        After = [ "systemd-modules-load.service" ];
-      };
-    }
-  ];
-
   boot.initrd.systemd.services.initrd-luks-recovery-key = {
     description = "Provision the state LUKS key from the ESP credential";
-    unitConfig = {
-      DefaultDependencies = false;
-      ConditionPathExists = initrdCredentialPath;
-    };
-    requires = [ "run-esp.mount" ];
+    unitConfig.DefaultDependencies = false;
+    requires = [ "dev-disk-by\\x2dpartlabel-ESP.device" ];
     after = [
-      "run-esp.mount"
+      "dev-disk-by\\x2dpartlabel-ESP.device"
       "systemd-modules-load.service"
     ];
     before = [ "systemd-cryptsetup@crypt\\x2dstate.service" ];
@@ -105,6 +88,13 @@ in
     };
     script = ''
       set -euo pipefail
+      mkdir -p /run/esp
+      ${config.boot.initrd.systemd.package.util-linux}/bin/mount \
+        -t vfat -o ro /dev/disk/by-partlabel/ESP /run/esp
+      trap '${config.boot.initrd.systemd.package.util-linux}/bin/umount /run/esp || true' EXIT
+      if [ ! -f ${initrdCredentialPath} ]; then
+        exit 0
+      fi
       umask 077
       ${config.boot.initrd.systemd.package}/bin/systemd-creds \
         decrypt --allow-null --name=${credentialName} \
@@ -115,12 +105,15 @@ in
   # The cryptsetup unit is generated from /etc/crypttab; systemd escapes the
   # instance name `crypt-state` to `crypt\x2dstate`, so match that name. Order
   # it after the initrd key helper; when the credential is absent (boot 2+) the
-  # helper is skipped by its condition and cryptsetup uses its TPM2 token.
+  # helper mounts the ESP, sees no credential, and cryptsetup uses its TPM2 token.
   boot.initrd.systemd.services."systemd-cryptsetup@crypt\\x2dstate" = {
     overrideStrategy = "asDropin";
     wants = [ "initrd-luks-recovery-key.service" ];
     after = [ "initrd-luks-recovery-key.service" ];
     serviceConfig.ExecStart = [ "" "${stateCryptsetupScript}" ];
+    # Do not let the initrd unit's ExecStop detach the mapper when systemd
+    # cleans up serialized initrd units after switching root.
+    serviceConfig.ExecStop = [ "" ];
   };
 
   systemd.services.luks-tpm2-enroll = {

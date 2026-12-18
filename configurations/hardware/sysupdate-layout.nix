@@ -114,10 +114,19 @@ in
   # The root is a verity mapper set up from the UKI cmdline, so it stays out
   # of `fileSystems` and `boot.initrd.luks.devices`; only the ESP and the
   # persistent state partition are declared there.
+  # Stage2 mounts the ESP at /boot; load vfat explicitly so mount does not
+  # depend on kernel request_module before activation has configured modprobe.
+  boot.kernelModules = [
+    "vfat"
+    "nls_cp437"
+    "nls_iso8859-1"
+  ];
+
   boot.initrd = {
     supportedFilesystems = [ "ext4" ];
-    availableKernelModules = [ "loop" ];
-    kernelModules = [ "loop" ];
+    # loop backs the state scratch image; overlay merges it over /sysroot.
+    availableKernelModules = [ "loop" "overlay" ];
+    kernelModules = [ "loop" "overlay" ];
   };
 
   boot.initrd.systemd = {
@@ -154,6 +163,11 @@ in
         "initrd-find-nixos-closure.service"
         "initrd-nixos-activation.service"
         "shutdown.target"
+        # The overlay must be in place before the real root's /run and /var
+        # mounts stack on top of it; otherwise the overlay hides them and the
+        # initrd udev database + decrypted state mount never reach stage 2.
+        "sysroot-run.mount"
+        "sysroot-var.mount"
       ];
       conflicts = [ "shutdown.target" ];
       wantedBy = [ "initrd-root-fs.target" ];
