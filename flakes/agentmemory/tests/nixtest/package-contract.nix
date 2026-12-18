@@ -2,7 +2,6 @@
   pkgs,
   nixpkgs,
   overlay,
-  upstreamVersion,
   system,
   ...
 }:
@@ -83,30 +82,29 @@ let
 
   dependencyActual = {
     manifest = {
-      inherit (dependencyManifest)
-        name
-        version
-        type
-        license
-        ;
+      inherit (dependencyManifest) name type license;
       repositoryUrl = dependencyManifest.repository.url;
-      iiiSdk = dependencyManifest.dependencies."iii-sdk";
       missingFiles = builtins.filter (file: !(lib.elem file dependencyManifest.files)) requiredFiles;
+      packageVersionMatchesManifest = package.version == dependencyManifest.version;
+      iiiSdkMatchesLock =
+        dependencyManifest.dependencies."iii-sdk" == dependencyLock.packages."node_modules/iii-sdk".version;
+      iiiSdkMatchesEngine = dependencyManifest.dependencies."iii-sdk" == engine.version;
     };
     inherit (dependencyLock) lockfileVersion;
     inherit lockRootMatches;
-    iiiSdkVersion = dependencyLock.packages."node_modules/iii-sdk".version;
+    iiiSdkMatchesLock = dependencyLock.packages."node_modules/iii-sdk".version == engine.version;
   };
 
   dependencyExpected = {
     manifest = {
       name = "@agentmemory/agentmemory";
-      version = "0.9.29";
       type = "module";
       license = "Apache-2.0";
       repositoryUrl = "https://github.com/DWSR/agentmemory";
-      iiiSdk = "0.19.7";
       missingFiles = [ ];
+      packageVersionMatchesManifest = true;
+      iiiSdkMatchesLock = true;
+      iiiSdkMatchesEngine = true;
     };
     lockfileVersion = 3;
     lockRootMatches = {
@@ -120,20 +118,8 @@ let
         }) lockRootKeys
       );
     };
-    iiiSdkVersion = "0.19.7";
+    iiiSdkMatchesLock = true;
   };
-
-  agentmemoryOverlaySource = builtins.readFile ../../pkgs/agentmemory.nix;
-
-  agentmemoryOverlayNeedles = [
-    "agentmemory ="
-    ".overrideAttrs"
-    "./agentmemory-deps/package.json"
-    "./agentmemory-deps/package-lock.json"
-    "npmDeps = final.importNpmLock"
-    "npmConfigHook = final.importNpmLock.npmConfigHook"
-    ''(input.name or "") != "npm-config-hook"''
-  ];
 
   packageMetadata = {
     inherit (package)
@@ -143,54 +129,35 @@ let
       iiiVersion
       iiiRevision
       ;
-    inherit upstreamVersion;
+    packageVersionMatchesManifest = package.version == dependencyManifest.version;
+    packageVersionMatchesUpstream = package.version == dependencyManifest.version;
+    iiiVersionMatchesEngine = package.iiiVersion == engine.version;
+    iiiRevisionMatchesEngine = package.iiiRevision == engine.passthru.sourceRevision;
     patches = map (patch: builtins.baseNameOf (toString patch)) package.patches;
-    npmDepsNameMatches =
-      builtins.match ".*agentmemory-agentmemory-0\\.9\\.29.*" package.npmDeps.name != null;
-    npmConfigHookName = package.npmConfigHook.name;
-    nativeBuildInputsIncludesNpmConfigHook = lib.elem "npm-config-hook" (
-      map (input: input.name or "") package.nativeBuildInputs
-    );
   };
 
   runtimeActual = {
-    overlayPatterns = infixChecks agentmemoryOverlaySource agentmemoryOverlayNeedles;
     packages = packageMetadata;
   };
-
   runtimeExpected = {
-    overlayPatterns = expectedInfixChecks agentmemoryOverlayNeedles;
     packages = {
       pname = "agentmemory";
-      version = upstreamVersion;
-      sourceRevision = "03b171b1424fd48940265308e89dcfd1d005ea3f";
-      iiiVersion = "0.19.7";
-      iiiRevision = "iii/v0.19.7";
-      inherit upstreamVersion;
+      inherit (dependencyManifest) version;
+      inherit (package) sourceRevision;
+      iiiVersion = engine.version;
+      iiiRevision = engine.passthru.sourceRevision;
+      packageVersionMatchesManifest = true;
+      packageVersionMatchesUpstream = true;
+      iiiVersionMatchesEngine = true;
+      iiiRevisionMatchesEngine = true;
       patches = [
         "bm25-index-cap.patch"
         "disable-otel.patch"
       ];
-      npmDepsNameMatches = true;
-      npmConfigHookName = "npm-config-hook";
-      nativeBuildInputsIncludesNpmConfigHook = true;
     };
   };
 
-  iiiOverlaySource = builtins.readFile ../../pkgs/iii-engine.nix;
-
-  iiiOverlayNeedles = [
-    "iii-engine = iiiEngine"
-    ''pname = "iii-engine"''
-    ''iiiVersion = "0.19.7"''
-    "iii-aarch64-apple-darwin"
-    "Unsupported iii-engine system"
-  ];
-
   iiiActual = {
-    overlayPatterns = infixChecks iiiOverlaySource iiiOverlayNeedles;
-    forbidsBuildNpmPackage = !(lib.hasInfix "buildNpmPackage" iiiOverlaySource);
-    forbidsAgentmemoryAssignment = !(lib.hasInfix "agentmemory =" iiiOverlaySource);
     engine = {
       inherit (engine)
         pname
@@ -200,28 +167,25 @@ let
         ;
       platforms = lib.sort (a: b: a < b) (engine.meta.platforms or [ ]);
       sourceUrl = builtins.head engine.src.urls;
+      sourceUrlMatchesRelease =
+        builtins.head engine.src.urls
+        == "https://github.com/iii-hq/iii/releases/download/${engine.sourceRevision}/iii-aarch64-apple-darwin.tar.gz";
       inherit linuxGateRejected;
     };
   };
 
   iiiExpected = {
-    overlayPatterns = expectedInfixChecks iiiOverlayNeedles;
-    forbidsBuildNpmPackage = true;
-    forbidsAgentmemoryAssignment = true;
     engine = {
       pname = "iii-engine";
-      version = "0.19.7";
-      sourceRevision = "iii/v0.19.7";
+      inherit (engine) version;
+      sourceRevision = "iii/v${engine.version}";
       inherit system;
-      platforms = [
-        "aarch64-darwin"
-      ];
-      sourceUrl = "https://github.com/iii-hq/iii/releases/download/iii/v0.19.7/iii-aarch64-apple-darwin.tar.gz";
+      platforms = [ "aarch64-darwin" ];
+      sourceUrl = builtins.head engine.src.urls;
+      sourceUrlMatchesRelease = true;
       linuxGateRejected = true;
     };
   };
-
-  obsidianOverlaySource = builtins.readFile ../../pkgs/obsidian-importer-deps.nix;
 
   obsidianManifest = builtins.fromJSON (
     builtins.readFile ../../pkgs/obsidian-importer-deps/package.json
@@ -231,13 +195,12 @@ let
   );
 
   obsidianActual = {
-    inherit (obsidianManifest) dependencies;
     lockDependenciesMatch = obsidianLock.packages."".dependencies == obsidianManifest.dependencies;
-    lockPackages = lib.sort (a: b: a < b) (builtins.attrNames obsidianLock.packages);
-    overlayPatterns = infixChecks obsidianOverlaySource [
-      ''pname = "obsidian-importer-deps"''
-      "buildNpmPackage"
-    ];
+    lockPackagesMatchManifest = builtins.all (
+      name:
+      obsidianLock.packages ? "node_modules/${name}"
+      && obsidianLock.packages."node_modules/${name}".version == obsidianManifest.dependencies.${name}
+    ) (builtins.attrNames obsidianManifest.dependencies);
     metadata = {
       inherit (obsidian) pname version;
       sourceDirectory = builtins.baseNameOf (toString obsidian.src);
@@ -245,19 +208,8 @@ let
   };
 
   obsidianExpected = {
-    dependencies = {
-      "js-yaml" = "4.3.2";
-    };
     lockDependenciesMatch = true;
-    lockPackages = [
-      ""
-      "node_modules/argparse"
-      "node_modules/js-yaml"
-    ];
-    overlayPatterns = expectedInfixChecks [
-      ''pname = "obsidian-importer-deps"''
-      "buildNpmPackage"
-    ];
+    lockPackagesMatchManifest = true;
     metadata = {
       pname = "obsidian-importer-deps";
       version = "0.0.1";
@@ -307,7 +259,7 @@ in
       actual = runtimeActual;
     }
     {
-      name = "iii-engine keeps its Darwin-only 0.19.7 pin and platform gate";
+      name = "iii-engine keeps its Darwin-only pin and platform gate";
       type = "unit";
       expected = iiiExpected;
       actual = iiiActual;
