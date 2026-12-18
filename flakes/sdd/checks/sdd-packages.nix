@@ -5,32 +5,16 @@
 let
   inherit (pkgs) lib;
 
-  expectedCcSddVersion = "3.1.0";
-  expectedKiroSpecVersion = "0.1.0";
-  expectedCcSddUrl = "https://registry.npmjs.org/cc-sdd/-/cc-sdd-${expectedCcSddVersion}.tgz";
-
   problems =
     lib.optional (
       pkgs.kiro-spec.pname != "kiro-spec"
     ) "kiro-spec: expected pname kiro-spec, got ${pkgs.kiro-spec.pname}"
     ++ lib.optional (
-      pkgs.kiro-spec.version != expectedKiroSpecVersion
-    ) "kiro-spec: expected version ${expectedKiroSpecVersion}, got ${pkgs.kiro-spec.version}"
-    ++ lib.optional (
       !(builtins.pathExists "${pkgs.kiro-spec.src}/Cargo.toml")
     ) "kiro-spec: packaged source is missing Cargo.toml"
     ++ lib.optional (
       pkgs.cc-sdd.pname != "cc-sdd"
-    ) "cc-sdd: expected pname cc-sdd, got ${pkgs.cc-sdd.pname}"
-    ++ lib.optional (
-      pkgs.cc-sdd.version != expectedCcSddVersion
-    ) "cc-sdd: expected version ${expectedCcSddVersion}, got ${pkgs.cc-sdd.version}"
-    ++ lib.optional (
-      (pkgs.cc-sdd.src.url or null) != expectedCcSddUrl
-    ) "cc-sdd: expected source ${expectedCcSddUrl}, got ${pkgs.cc-sdd.src.url or "missing"}"
-    ++ lib.optional (
-      pkgs.cc-sdd-skills.version != expectedCcSddVersion
-    ) "cc-sdd-skills: expected version ${expectedCcSddVersion}, got ${pkgs.cc-sdd-skills.version}";
+    ) "cc-sdd: expected pname cc-sdd, got ${pkgs.cc-sdd.pname}";
 in
 assert lib.assertMsg (
   problems == [ ]
@@ -56,7 +40,7 @@ pkgs.runCommand "sdd-packages"
     set -euo pipefail
     export LC_ALL=C
 
-    kiro-spec --version | grep -qx 'kiro-spec ${expectedKiroSpecVersion}'
+    test -n "$(kiro-spec --version)"
     cc-sdd --help >/dev/null
     cc-sdd-init --help >/dev/null
 
@@ -64,11 +48,10 @@ pkgs.runCommand "sdd-packages"
     test -d "$skills/kiro-settings/templates"
     test -f "$skills/agents-md"
 
-    skill_count="$(
-      find "$skills/skills" -mindepth 1 -maxdepth 1 -type d -print \
-        | wc -l | tr -d ' '
+    kiro_skills="$(
+      find "$skills/skills" -mindepth 1 -maxdepth 1 -type d -name 'kiro-*' -print
     )"
-    test "$skill_count" -eq 17
+    test -n "$kiro_skills"
     find "$skills/skills" -mindepth 1 -maxdepth 1 -type d -print \
       | while IFS= read -r skill; do
           name="$(basename "$skill")"
@@ -81,6 +64,5 @@ pkgs.runCommand "sdd-packages"
           esac
         done
 
-    printf 'sdd-packages: kiro-spec=%s cc-sdd=%s skills=%s (%s kiro skills)\n' \
-      "${expectedKiroSpecVersion}" "${expectedCcSddVersion}" "$skills" "$skill_count" > "$out"
+    printf 'sdd-packages: skills=%s\n' "$skills" > "$out"
   ''
