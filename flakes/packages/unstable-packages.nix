@@ -39,6 +39,22 @@ final: _prev: {
           postInstall = "";
         });
       })
+
+      # nixpkgs-unstable's openai 3.14.1 leaves a `Stream._iter_events` async
+      # generator to be closed by GC; on Python 3.14 that close raises out of
+      # the collector, and pytest's unraisable-exception hook fails whichever
+      # test happens to be running (`test_async_redirect_origin` in the
+      # observed build). The warning is timing-dependent and not tied to that
+      # test, so disable the check for this dependency on the unstable pin.
+      (_ufinal: uprev: {
+        pythonPackagesExtensions = (uprev.pythonPackagesExtensions or [ ]) ++ [
+          (_pyfinal: pyprev: {
+            openai = pyprev.openai.overridePythonAttrs (_: {
+              doCheck = false;
+            });
+          })
+        ];
+      })
     ];
   };
 }
