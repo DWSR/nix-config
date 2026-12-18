@@ -171,12 +171,18 @@
   # ChatGPT-backed gpt-6-luna target instead of ending the run. The
   # same offline check also runs the oneshot workflow unit tests.
   fabro-workflows-model-fallbacks =
+    let
+      inherit (import ../flakes/litellm/catalog.nix { inherit (pkgs) lib; }) catalog;
+    in
     pkgs.runCommand "fabro-workflows-model-fallbacks"
       {
         nativeBuildInputs = [
           pkgs.git
           pkgs.python3
         ];
+        FABRO_MODEL_CATALOG_FILE = "${pkgs.writeText "litellm-model-catalog.json" (
+          builtins.toJSON catalog
+        )}";
       }
       ''
         export HOME=$(mktemp -d)
