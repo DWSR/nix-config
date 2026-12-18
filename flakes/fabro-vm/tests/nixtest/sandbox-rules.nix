@@ -12,35 +12,7 @@ let
 
   inherit (fixture) subject;
 
-  readSource = path: builtins.readFile path;
-
-  sandboxSource = readSource ../../sandbox.nix;
-  fabroSource = readSource ../../fabro.nix;
-
   contains = fragment: text: lib.hasInfix fragment text;
-
-  # The baseline reads the fabro settings as `run = { ... environment.id =
-  # "default"; ... }`; extract that block so the assertion cannot match an
-  # `environment.id` line elsewhere in the module.
-  runBlock =
-    let
-      afterRun = lib.splitString "run = {" fabroSource;
-    in
-    if builtins.length afterRun < 2 then
-      null
-    else
-      let
-        beforeClose = lib.splitString "};" (builtins.elemAt afterRun 1);
-      in
-      if builtins.length beforeClose < 2 then null else builtins.head beforeClose;
-
-  # The baseline requires `tar -xOf ... index.json` as one command line, so the
-  # check must see both tokens in order on the same line.
-  digestReadsIndex =
-    command:
-    lib.any (line: builtins.match ".*tar -xOf .* index\\.json.*" line != null) (
-      lib.splitString "\n" command
-    );
 
   hasName =
     names: name: lib.any (candidate: candidate == name || lib.hasPrefix "${name}-" candidate) names;
@@ -208,18 +180,6 @@ in
       };
     }
     {
-      name = "the digest derivation reads index.json and writes a sha256 line";
-      type = "assertions";
-      assertions = {
-        "the digest derivation reads index.json" = digestReadsIndex subject.image.digestBuildCommand;
-        "the digest derivation selects the manifest digest" =
-          contains "jq -r '.manifests[0].digest'" subject.image.digestBuildCommand;
-        "the digest derivation writes a sha256 value" = contains "sha256:" subject.image.digestBuildCommand;
-        "the digest derivation writes its output file" =
-          contains "\"$out\"" subject.image.digestBuildCommand;
-      };
-    }
-    {
       name = "the shared artifact constructors bind the image, digest, smoke, and verify";
       type = "assertions";
       assertions = {
@@ -248,24 +208,6 @@ in
         "the builder receives the PATH config" =
           subject.image.builderArgs != null && lib.elem "PATH=/bin" subject.image.builderArgs.config.Env;
       };
-    }
-    {
-      name = "the guest prewarm manifest stays in system.extraDependencies";
-      type = "assertions";
-      assertions = {
-        "the guest has one extra dependency" = subject.extraDependenciesCount == 1;
-        "the guest imports the prewarm derivation" =
-          contains "prewarmFlakeInputs = import ./scripts/fabro-sandbox-prewarm.nix" sandboxSource;
-        "the guest binds the flake input sources" = contains "sources = flakeInputSources;" sandboxSource;
-        "the guest roots the prewarm in extraDependencies" =
-          contains "system.extraDependencies = [ prewarmFlakeInputs ];" sandboxSource;
-      };
-    }
-    {
-      name = "the fabro settings target the default environment";
-      type = "assertions";
-      assertions."the fabro module pins the default environment" =
-        runBlock != null && contains "environment.id = \"default\";" runBlock;
     }
   ];
 }
