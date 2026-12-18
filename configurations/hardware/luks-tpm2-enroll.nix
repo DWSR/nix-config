@@ -97,7 +97,7 @@ in
       "run-esp.mount"
       "systemd-modules-load.service"
     ];
-    before = [ "systemd-cryptsetup@crypt-state.service" ];
+    before = [ "systemd-cryptsetup@crypt\\x2dstate.service" ];
     path = [ pkgs.coreutils ];
     serviceConfig = {
       Type = "oneshot";
@@ -112,10 +112,11 @@ in
     '';
   };
 
-  # The cryptsetup unit is generated from /etc/crypttab. Order it after the
-  # initrd key helper; when the credential is absent (boot 2+) the helper is
-  # skipped by its condition and cryptsetup proceeds with its TPM2 token.
-  boot.initrd.systemd.services."systemd-cryptsetup@crypt-state" = {
+  # The cryptsetup unit is generated from /etc/crypttab; systemd escapes the
+  # instance name `crypt-state` to `crypt\x2dstate`, so match that name. Order
+  # it after the initrd key helper; when the credential is absent (boot 2+) the
+  # helper is skipped by its condition and cryptsetup uses its TPM2 token.
+  boot.initrd.systemd.services."systemd-cryptsetup@crypt\\x2dstate" = {
     overrideStrategy = "asDropin";
     wants = [ "initrd-luks-recovery-key.service" ];
     after = [ "initrd-luks-recovery-key.service" ];
