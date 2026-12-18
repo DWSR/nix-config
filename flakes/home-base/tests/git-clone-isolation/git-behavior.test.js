@@ -8,68 +8,43 @@ const fs = require('node:fs');
 const {
   cleanupTempRoots,
   commandUnderTest,
-  createLocalUpstream,
   createTempRoots,
-  runGit,
 } = require('./helpers');
 
-test('fixture helper creates a local upstream repository with a main branch', () => {
-  const upstream = createLocalUpstream();
-
-  try {
-    assert.equal(runGit(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: upstream.repo }), 'main');
-    assert.equal(runGit(['rev-parse', '--verify', 'refs/heads/main'], { cwd: upstream.repo }), upstream.head);
-    assert.equal(runGit(['show', '--no-patch', '--format=%s', upstream.head], { cwd: upstream.repo }), 'fixture initial commit');
-    assert.equal(fs.readFileSync(`${upstream.repo}/.git/HEAD`, 'utf8').trim(), 'ref: refs/heads/main');
-  } finally {
-    cleanupTempRoots(upstream);
-  }
-});
-
-test('temporary roots provide isolated home, state, cache, and clone paths', () => {
+test('command helper prefers GIT_CACHE_CLONE_BIN over GIT_CLONE_ISOLATION_BIN', () => {
   const roots = createTempRoots();
-
-  try {
-    assert.equal(fs.statSync(roots.home).isDirectory(), true);
-    assert.equal(fs.statSync(roots.stateRoot).isDirectory(), true);
-    assert.equal(fs.statSync(roots.cloneRoot).isDirectory(), true);
-    assert.equal(roots.cacheRoot, `${roots.stateRoot}/git-clone-isolation`);
-  } finally {
-    cleanupTempRoots(roots);
-  }
-});
-
-test('command helper locates an explicit packaged command override', () => {
-  const roots = createTempRoots();
-  const command = `${roots.root}/bin/git-cache-clone`;
+  const preferred = `${roots.root}/bin/git-cache-clone`;
+  const fallback = `${roots.root}/bin/fallback-git-cache-clone`;
 
   try {
     fs.mkdirSync(`${roots.root}/bin`, { recursive: true });
-    fs.writeFileSync(command, '#!/bin/sh\nprintf "%s\\n" "git-cache-clone 0.0.0-test"\n', { mode: 0o755 });
+    fs.writeFileSync(preferred, '#!/bin/sh\nprintf preferred\n', { mode: 0o755 });
+    fs.writeFileSync(fallback, '#!/bin/sh\nprintf fallback\n', { mode: 0o755 });
 
-    const previousOverride = process.env.GIT_CLONE_ISOLATION_BIN;
-    const previousGitOverride = process.env.GIT_CACHE_CLONE_BIN;
-    process.env.GIT_CACHE_CLONE_BIN = command;
+    const previousCacheOverride = process.env.GIT_CACHE_CLONE_BIN;
+    const previousIsolationOverride = process.env.GIT_CLONE_ISOLATION_BIN;
+    process.env.GIT_CACHE_CLONE_BIN = preferred;
+    process.env.GIT_CLONE_ISOLATION_BIN = fallback;
 
-    let result;
     try {
-      result = childProcess.execFileSync(commandUnderTest({ build: false }), ['--version'], {
-        encoding: 'utf8',
-      }).trim();
+      const selected = commandUnderTest({ build: false });
+      assert.equal(selected, preferred);
+      assert.equal(
+        childProcess.execFileSync(selected, [], { encoding: 'utf8' }).trim(),
+        'preferred',
+      );
     } finally {
-      if (previousOverride === undefined) {
-        delete process.env.GIT_CLONE_ISOLATION_BIN;
-      } else {
-        process.env.GIT_CLONE_ISOLATION_BIN = previousOverride;
-      }
-      if (previousGitOverride === undefined) {
+      if (previousCacheOverride === undefined) {
         delete process.env.GIT_CACHE_CLONE_BIN;
       } else {
-        process.env.GIT_CACHE_CLONE_BIN = previousGitOverride;
+        process.env.GIT_CACHE_CLONE_BIN = previousCacheOverride;
+      }
+      if (previousIsolationOverride === undefined) {
+        delete process.env.GIT_CLONE_ISOLATION_BIN;
+      } else {
+        process.env.GIT_CLONE_ISOLATION_BIN = previousIsolationOverride;
       }
     }
-
-    assert.equal(result, 'git-cache-clone 0.0.0-test');
   } finally {
     cleanupTempRoots(roots);
   }

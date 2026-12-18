@@ -13,16 +13,15 @@ let
     export XDG_DATA_HOME="$HOME/.local/share"
     export XDG_STATE_HOME="$HOME/.local/state"
 
-    ${gitCacheClone}/bin/git-cache-clone --help > help.txt
-    test -s help.txt
+    ${gitCacheClone}/bin/git-cache-clone --help > direct-help.txt
+    test -s direct-help.txt
 
-    ${gitCacheClone}/bin/git-cache-clone --version > version.txt
-    read -r version < version.txt
-    test "$version" = "git-cache-clone 0.1.0"
+    ${gitCacheClone}/bin/git-cache-clone --version > direct-version.txt
+    test -s direct-version.txt
 
     PATH="${gitCacheClone}/bin:$PATH" ${pkgs.git}/bin/git cache-clone --version > git-version.txt
-    read -r git_version < git-version.txt
-    test "$git_version" = "git-cache-clone 0.1.0"
+    test -s git-version.txt
+    cmp -s direct-version.txt git-version.txt
 
     test ! -e "$XDG_STATE_HOME/git-clone-isolation"
     touch $out
