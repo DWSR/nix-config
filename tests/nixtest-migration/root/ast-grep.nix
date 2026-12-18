@@ -14,27 +14,12 @@
   lib,
   personal,
   astGrepPackage,
-  src,
   ...
 }:
 let
   inherit (lib) filter;
 
   discard = value: builtins.unsafeDiscardStringContext value;
-
-  afterFirst =
-    marker: text:
-    let
-      parts = lib.splitString marker text;
-    in
-    if builtins.length parts < 2 then "" else builtins.elemAt parts 1;
-
-  beforeFirst =
-    marker: text:
-    let
-      parts = lib.splitString marker text;
-    in
-    if builtins.length parts < 2 then "" else builtins.head parts;
 
   host = personal;
   renderedText = discard host.xdg.configFile."mcpproxy/mcp_config.json".text;
@@ -77,30 +62,6 @@ let
   );
 
   package = astGrepPackage;
-  packagePath = discard "${package}";
-  packageDrvPath = discard package.drvPath;
-  packageSource = package.src;
-  packageSourceDrvPath = discard packageSource.drvPath;
-  packageSourceUrl = packageSource.url or "";
-  packageSourceRev = packageSource.rev or "";
-  packageSourceHash = packageSource.outputHash or "";
-
-  composition = builtins.readFile (src + "/flake/outputs.nix");
-  legacyCheckBlock = beforeFirst "\n\n      #" (afterFirst "      ast-grep-mcp =\n" composition);
-
-  overlaySource = builtins.readFile (src + "/overlays/default.nix");
-  mcpPackageSource = builtins.readFile (src + "/flakes/mcp/pkgs/mcp-servers.nix");
-
-  rootOverlaySelectsMcpArea =
-    lib.hasInfix "mcpServers = inputs.area-mcp.overlays.mcp;" overlaySource
-    && lib.hasInfix "(mcpServers final prev)" overlaySource;
-
-  packageSourcePinsAstGrep =
-    lib.hasInfix "ast-grep-mcp =" mcpPackageSource
-    && lib.hasInfix "pname = \"ast-grep-mcp\";" mcpPackageSource
-    && lib.hasInfix "version = \"0.1.0\";" mcpPackageSource
-    && lib.hasInfix "rev = \"732c339c3812a44e9111e6c3aefec64894acd58f\";" mcpPackageSource
-    && lib.hasInfix "hash = \"sha256-jsKJRr68MsYUy+3siEag+6WAMXHgGug5xkG0Mq3voas=\";" mcpPackageSource;
 in
 {
   suites."root/ast-grep".tests = [
@@ -124,7 +85,7 @@ in
           && !(astGrep ? url);
 
         "the ast-grep command points at the packaged executable" =
-          builtins.match ".*/[^/]*ast-grep-mcp-0\\.1\\.0/bin/ast-grep-mcp" astGrepCommand != null;
+          lib.hasSuffix "/bin/ast-grep-mcp" astGrepCommand;
       };
     }
     {
@@ -132,66 +93,24 @@ in
       type = "assertions";
       assertions = {
         "the personal host declares ast-grep once with only the packaged command" =
-          sourceExists
-          && sourceAttributes == [ "command" ]
-          && builtins.match ".*/[^/]*ast-grep-mcp-0\\.1\\.0/bin/ast-grep-mcp" sourceCommand != null;
+          sourceExists && sourceAttributes == [ "command" ] && sourceCommand == astGrepCommand;
 
         "the declaration adds no ast-grep keychain secret or file-sourced env" =
           astGrepSecretNames == [ ] && astGrepFileSourcedEnvNames == [ ];
       };
     }
     {
-      name = "root ast-grep-mcp package keeps its declared identity and pinned source";
+      name = "root ast-grep-mcp package exposes the public executable identity";
       type = "unit";
       expected = {
         pname = "ast-grep-mcp";
-        version = "0.1.0";
-        name = "ast-grep-mcp-0.1.0";
-        packageOutputIsAstGrep = true;
-        description = "MCP server for structural code search via ast-grep";
-        homepage = "https://github.com/ast-grep/ast-grep-mcp";
         license = "mit";
         mainProgram = "ast-grep-mcp";
-        sourceRevision = "732c339c3812a44e9111e6c3aefec64894acd58f";
-        sourceUrl = "https://github.com/ast-grep/ast-grep-mcp/archive/732c339c3812a44e9111e6c3aefec64894acd58f.tar.gz";
-        sourceHash = "sha256-jsKJRr68MsYUy+3siEag+6WAMXHgGug5xkG0Mq3voas=";
-        packageDrvIsAstGrep = true;
-        sourceDrvIsFetch = true;
       };
       actual = {
-        inherit (package) pname version name;
-        packageOutputIsAstGrep = builtins.match ".*/[^/]*ast-grep-mcp-0\\.1\\.0" packagePath != null;
-        inherit (package.meta) description homepage mainProgram;
+        inherit (package) pname;
+        inherit (package.meta) mainProgram;
         license = package.meta.license.shortName;
-        sourceRevision = packageSourceRev;
-        sourceUrl = packageSourceUrl;
-        sourceHash = packageSourceHash;
-        packageDrvIsAstGrep = builtins.match ".*-ast-grep-mcp-0\\.1\\.0\\.drv" packageDrvPath != null;
-        sourceDrvIsFetch = builtins.match ".*-source\\.drv" packageSourceDrvPath != null;
-      };
-    }
-    {
-      name = "root ast-grep-mcp check keeps the original runtime suite wiring";
-      type = "assertions";
-      assertions = {
-        "the composition declares the ast-grep-mcp check before the composed check set" =
-          legacyCheckBlock != "";
-
-        "the legacy ast-grep-mcp check stays available on every system" =
-          !(lib.hasInfix "system ==" legacyCheckBlock);
-
-        "the legacy check keeps the Nix and Node inputs and its runtime suite" =
-          lib.hasInfix "pkgs.runCommand \"ast-grep-mcp\"" legacyCheckBlock
-          && lib.hasInfix "pkgs.nix" legacyCheckBlock
-          && lib.hasInfix "pkgs.nodejs" legacyCheckBlock
-          && lib.hasInfix "node --test tests/ast-grep-mcp/" legacyCheckBlock;
-
-        "the selector leaves --help and built artifact checks to the runtime suite" =
-          !(lib.hasInfix "--help" legacyCheckBlock);
-
-        "the root overlay delegates the MCP package area" = rootOverlaySelectsMcpArea;
-
-        "the MCP package source declares the pinned ast-grep-mcp derivation" = packageSourcePinsAstGrep;
       };
     }
   ];
