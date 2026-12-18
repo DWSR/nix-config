@@ -19,17 +19,21 @@
 # with `system.etc.overlay.enable` the empty /etc/machine-id placeholder makes
 # systemd report "not first boot", and tofu would reject the credential.)
 #
-# The oneshot below enrolls one TPM2 keyslot per LUKS partition, wiping any
-# previous TPM2 slot first so a re-injection re-binds to the current boot chain
+# Boot 1 uses the credential in the initrd: the ESP is mounted read-only and
+# `initrd-luks-recovery-key.service` decrypts it through
+# `LoadCredentialEncrypted=` into systemd-cryptsetup's standard
+# `/run/cryptsetup-keys.d/crypt-state.key` discovery path. The stage2 oneshot
+# below then enrolls one TPM2 keyslot per LUKS partition, wiping any previous
+# TPM2 slot first so a re-injection re-binds to the current boot chain
 # (PCR 7 = Secure Boot policy: enable Secure Boot or update the firmware db and
 # you must re-enroll). It only deletes the credential from the ESP after every
 # device enrolled. Because of the tofu policy this credential is a boot-1-only
 # bootstrap: re-enrollment after that runs `systemd-cryptenroll` by hand with
 # the recovery passphrase at the console.
 #
-# Boot 1 still asks for the recovery passphrase at the initrd prompt because no
-# TPM2 token exists yet; from boot 2 on the layout's `tpm2-device=auto` crypttab
-# option unlocks /var without prompting.
+# From boot 2 on the ESP credential is gone, the state LUKS2 token unlocks from
+# the TPM2 keyslot (`tpm2-device=auto` in the layout), and no prompt or
+# credential is needed.
 {
   config,
   lib,
@@ -38,7 +42,8 @@
 }:
 let
   credentialName = "luks-recovery";
-  credentialPath = "/boot/${credentialName}.cred";
+  efiCredentialPath = "/boot/${credentialName}.cred";
+  initrdCredentialPath = "/run/esp/${credentialName}.cred";
   # The only LUKS2 partition in the layout is the state partition.
   luksDevices = [ "/dev/disk/by-partlabel/state" ];
 in
@@ -47,13 +52,65 @@ in
   # see the header comment.
   boot.kernelParams = [ "systemd.credentials_boot_policy=tofu" ];
 
+  # Read the bootstrap credential from the ESP before systemd-cryptsetup opens
+  # the state partition. vfat support is required for this initrd mount.
+  boot.initrd.supportedFilesystems = [ "vfat" ];
+  boot.initrd.systemd.mounts = [
+    {
+      what = "/dev/disk/by-partlabel/ESP";
+      where = "/run/esp";
+      type = "vfat";
+      options = "ro";
+      conflicts = [ "umount.target" ];
+      unitConfig = {
+        DefaultDependencies = false;
+        After = [ "systemd-modules-load.service" ];
+      };
+    }
+  ];
+
+  boot.initrd.systemd.services.initrd-luks-recovery-key = {
+    description = "Provision the state LUKS key from the ESP credential";
+    unitConfig = {
+      DefaultDependencies = false;
+      ConditionPathExists = initrdCredentialPath;
+    };
+    requires = [ "run-esp.mount" ];
+    after = [
+      "run-esp.mount"
+      "systemd-modules-load.service"
+    ];
+    before = [ "systemd-cryptsetup@crypt-state.service" ];
+    path = [ pkgs.coreutils ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      LoadCredentialEncrypted = "${credentialName}:${initrdCredentialPath}";
+    };
+    script = ''
+      set -euo pipefail
+      umask 077
+      mkdir -p /run/cryptsetup-keys.d
+      cat "$CREDENTIALS_DIRECTORY/${credentialName}" > /run/cryptsetup-keys.d/crypt-state.key
+    '';
+  };
+
+  # The cryptsetup unit is generated from /etc/crypttab. Order it after the
+  # initrd key helper; when the credential is absent (boot 2+) the helper is
+  # skipped by its condition and cryptsetup proceeds with its TPM2 token.
+  boot.initrd.systemd.services."systemd-cryptsetup@crypt-state" = {
+    overrideStrategy = "asDropin";
+    wants = [ "initrd-luks-recovery-key.service" ];
+    after = [ "initrd-luks-recovery-key.service" ];
+  };
+
   systemd.services.luks-tpm2-enroll = {
     description = "Enroll TPM2 keyslots and remove the ESP bootstrap credential";
     wantedBy = [ "multi-user.target" ];
     # The credential lives on the ESP, so /boot (local-fs.target) must be
     # mounted first.
     after = [ "local-fs.target" ];
-    unitConfig.ConditionPathExists = credentialPath;
+    unitConfig.ConditionPathExists = efiCredentialPath;
     path = [
       config.systemd.package
       pkgs.coreutils
@@ -61,7 +118,7 @@ in
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
-      LoadCredentialEncrypted = "${credentialName}:${credentialPath}";
+      LoadCredentialEncrypted = "${credentialName}:${efiCredentialPath}";
     };
     script = ''
       set -euo pipefail
@@ -74,7 +131,7 @@ in
           "$dev"
       done
       sync
-      rm -f ${credentialPath}
+      rm -f ${efiCredentialPath}
       sync
     '';
   };
