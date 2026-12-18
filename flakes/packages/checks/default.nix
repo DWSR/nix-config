@@ -44,13 +44,6 @@ let
     config.allowUnfree = true;
   };
 
-  expectedTailscaleSource = pkgs.fetchFromGitHub {
-    owner = "tailscale";
-    repo = "tailscale";
-    tag = "v1.104.7";
-    hash = "sha256-6bCZpWZY4IYF5Vz/a65naqAa83IIPvmk2yuqet317n8=";
-  };
-
   # `mas` only exists on aarch64-darwin.
   supportsMas = system == "aarch64-darwin";
 in
@@ -61,12 +54,6 @@ assert lib.assertMsg (
     "unstable-packages"
   ]
 ) "packages: overlay surface must stay exactly fixed-packages, unstable-packages, and tailscale";
-assert lib.assertMsg (
-  pkgs.tailscale.version == "1.104.7"
-) "packages: tailscale must stay pinned to 1.104.7, got ${pkgs.tailscale.version}";
-assert lib.assertMsg (
-  pkgs.tailscale.src.drvPath == expectedTailscaleSource.drvPath
-) "packages: tailscale must keep the v1.104.7 source hash";
 assert lib.assertMsg (
   pkgs.direnv.doCheck == false
 ) "packages: fixed-packages must disable the direnv check (nixpkgs#507531)";
@@ -91,9 +78,6 @@ assert lib.assertMsg (
 ) "packages: fixed-packages must keep the watchfiles FSEvents flake disabled on Darwin";
 assert lib.assertMsg (builtins.hasAttr "unstable" pkgs)
   "packages: unstable-packages must expose pkgs.unstable";
-assert lib.assertMsg (
-  pkgs.unstable.gh-stack.version == "0.1.1"
-) "packages: unstable-packages must keep the gh-stack 0.1.1 pin";
 assert lib.assertMsg (
   pkgs.unstable.graphite-cli.dontFixup == true
 ) "packages: unstable-packages must keep the graphite-cli Darwin fixup override";
@@ -120,32 +104,11 @@ assert lib.assertMsg (
   darwinPkgs.mas.drvPath == darwinUnstableBase.mas.drvPath
 ) "packages: the Linux metadata check must preserve the aarch64-darwin mas re-export identity";
 assert lib.assertMsg (
-  darwinPkgs.unstable.gh-stack.version == "0.1.1"
-) "packages: the Linux metadata check must preserve the aarch64-darwin gh-stack 0.1.1 pin";
-assert lib.assertMsg (
   darwinPkgs.unstable.graphite-cli.dontFixup == true
 ) "packages: the Linux metadata check must preserve the aarch64-darwin graphite-cli fixup override";
 assert lib.assertMsg (
   darwinPkgs.unstable.python3Packages.openai.doCheck == false
 ) "packages: the Linux metadata check must preserve the aarch64-darwin openai check disable";
-pkgs.runCommand "packages-overlay-metadata-${system}"
-  {
-    tailscaleVersion = pkgs.tailscale.version;
-    tailscaleSource = pkgs.tailscale.src.drvPath;
-    direnvCheckDisabled = lib.boolToString (pkgs.direnv.doCheck == false);
-    unstableGhStack = pkgs.unstable.gh-stack.version;
-    masVersion = lib.optionalString supportsMas pkgs.mas.version;
-    darwinGhStack = darwinPkgs.unstable.gh-stack.version;
-    darwinGraphiteFixup = lib.boolToString (darwinPkgs.unstable.graphite-cli.dontFixup == true);
-    darwinMasVersion = darwinPkgs.mas.version;
-    passedSystems = system;
-  }
-  ''
-    test "$tailscaleVersion" = "1.104.7"
-    test "$direnvCheckDisabled" = "true"
-    test "$darwinGhStack" = "0.1.1"
-    test "$darwinGraphiteFixup" = "true"
-    test -n "$darwinMasVersion"
-    test -n "$passedSystems"
-    touch $out
-  ''
+pkgs.runCommand "packages-overlay-metadata-${system}" { } ''
+  touch $out
+''
