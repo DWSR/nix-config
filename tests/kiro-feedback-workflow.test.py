@@ -1,22 +1,34 @@
-import contextlib, http.server, io, json, os, pathlib, subprocess, tempfile, threading, unittest
-from typing import Any
+import contextlib
+import http.server
+import io
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from typing import Any, Optional
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CHILD_WORKFLOW = ROOT / ".fabro/workflows/kiro-feedback/workflow.fabro"
 CHILD_TOOLS = ROOT / ".fabro/workflows/kiro-feedback/scripts/tools.py"
 IMPL_WORKFLOW = ROOT / ".fabro/workflows/kiro-impl/workflow.fabro"
 GIT_ENV = dict(os.environ, GIT_AUTHOR_NAME="Test", GIT_AUTHOR_EMAIL="test@example.com",
-               GIT_COMMITTER_NAME="Test", GIT_COMMITTER_EMAIL="test@example.com")
+               GIT_COMMITTER_NAME="Test", GIT_COMMITTER_EMAIL="test@example.com",
+               GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
 
 
-def load_feedback_tools(api_base: str | None = None) -> dict[str, Any]:
+def load_feedback_tools(api_base: Optional[str] = None) -> dict[str, Any]:
     text = CHILD_TOOLS.read_text()
     previous = os.environ.get("KIRO_FEEDBACK_GITHUB_API_BASE")
     if api_base:
         os.environ["KIRO_FEEDBACK_GITHUB_API_BASE"] = api_base
     try:
         namespace: dict[str, Any] = {"__name__": "kiro_feedback_tools_test"}
-        exec(compile(text, str(CHILD_TOOLS), "exec"), namespace)
+        exec(compile(text, str(CHILD_TOOLS), "exec"), namespace)  # noqa: S102
         return namespace
     finally:
         if previous is None:
@@ -27,7 +39,7 @@ def load_feedback_tools(api_base: str | None = None) -> dict[str, Any]:
 
 def read_script(label: str) -> str:
     text = IMPL_WORKFLOW.read_text()
-    at = text.index('label="%s"' % label)
+    at = text.index(f'label="{label}"')
     start = text.index('script="', at) + len('script="')
     i, raw = start, []
     while True:
@@ -45,7 +57,7 @@ def read_script(label: str) -> str:
 def run_stage(label: str, cwd: pathlib.Path, env: dict[str, str], **values: str) -> str:
     source = read_script(label)
     for name, value in values.items():
-        source = source.replace("{{ %s }}" % name, json.dumps(value))
+        source = source.replace(f"{{{{ {name} }}}}", json.dumps(value))
     stdout, stderr = io.StringIO(), io.StringIO()
     previous_cwd, previous_env = os.getcwd(), dict(os.environ)
     os.chdir(cwd)
@@ -53,7 +65,7 @@ def run_stage(label: str, cwd: pathlib.Path, env: dict[str, str], **values: str)
     try:
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
             try:
-                exec(compile(source, str(IMPL_WORKFLOW) + ":" + label, "exec"), {"__name__": "__main__"})
+                exec(compile(source, str(IMPL_WORKFLOW) + ":" + label, "exec"), {"__name__": "__main__"})  # noqa: S102
             except SystemExit as exc:
                 if exc.code not in (0, None):
                     raise
@@ -67,7 +79,7 @@ def run_stage(label: str, cwd: pathlib.Path, env: dict[str, str], **values: str)
 def git(cwd: pathlib.Path, *args: str) -> str:
     result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, env=GIT_ENV)
     if result.returncode != 0:
-        raise AssertionError("git %s failed: %s" % (" ".join(args), result.stderr))
+        raise AssertionError(f"git {' '.join(args)} failed: {result.stderr}")
     return result.stdout.strip()
 
 
@@ -86,24 +98,32 @@ class FakeBridge:
                 self.wfile.write(body)
 
             def do_GET(self) -> None:
-                self.reply(200, self.server.pr)
+                self.reply(200, getattr(self.server, "pr"))
 
             def do_POST(self) -> None:
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
                 calls.append((self.path, body))
                 self.reply(201 if self.path == "/api/v1/runs" else 200,
-                           {"id": "child-%d" % len(calls)})
+                           {"id": f"child-{len(calls)}"})
 
-            def log_message(self, *_args: object) -> None:
+            def log_message(self, format: str, *args: object) -> None:
                 pass
 
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.server.pr = {}
+        setattr(self.server, "pr", {})
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
     @property
+    def pr(self) -> dict[str, Any]:
+        return getattr(self.server, "pr")
+
+    @pr.setter
+    def pr(self, value: dict[str, Any]) -> None:
+        setattr(self.server, "pr", value)
+
+    @property
     def base(self) -> str:
-        return "http://127.0.0.1:%d/api/v1" % self.server.server_address[1]
+        return f"http://127.0.0.1:{self.server.server_address[1]}/api/v1"
 
     def close(self) -> None:
         self.server.shutdown()
@@ -140,13 +160,42 @@ class KiroFeedbackToolsTests(unittest.TestCase):
         self.assertEqual([thread["id"] for thread in tools["unresolved_threads"]("acme/repo", 7)], ["t1"])
 
     def test_workflow_waits_for_green_ci_and_bounds_rework(self):
-        text = CHILD_WORKFLOW.read_text()
-        self.assertIn('label="Address feedback"', text)
-        self.assertIn('await_ci -> finish [condition="outcome=succeeded && context.ci_result=success"]', text)
-        self.assertIn('await_ci -> rework [condition="outcome=succeeded && context.ci_result=failed"]', text)
-        self.assertIn('rework -> fix [condition="outcome=succeeded && context.fix_round <= 2"]', text)
-        self.assertIn("rework -> fail\n", text)
-        self.assertLessEqual(load_feedback_tools()["MAX_FIX_ROUNDS"], 2)
+        graph = CHILD_WORKFLOW.read_text()
+        edges = {}
+        for match in re.finditer(
+            r'(?m)^\s*([A-Za-z_][\w-]*)\s*->\s*([A-Za-z_][\w-]*)(?:\s*\[condition="([^"]*)"[^\]]*\])?\s*$',
+            graph,
+        ):
+            source, target, condition = match.groups()
+            edges.setdefault(source, {}).setdefault(target, []).append(condition or "")
+
+        await_ci = edges["await_ci"]
+        self.assertTrue(any("ci_result=success" in c for c in await_ci["finish"]))
+        self.assertTrue(any("ci_result=failed" in c for c in await_ci["rework"]))
+        self.assertIn("fail", await_ci)
+        self.assertTrue(any("fix_round" in c for c in edges["rework"]["fix"]))
+
+        tools = load_feedback_tools()
+        self.assertGreaterEqual(tools["MAX_FIX_ROUNDS"], 1)
+        self.assertLessEqual(tools["MAX_FIX_ROUNDS"], 2)
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, ".git"))
+            pathlib.Path(tmp, ".git", "kiro-feedback-state.json").write_text(
+                json.dumps({"fix_round": tools["MAX_FIX_ROUNDS"]})
+            )
+            previous_cwd, previous_stdin = os.getcwd(), sys.stdin
+            os.chdir(tmp)
+            sys.stdin = io.StringIO(str(tools["MAX_FIX_ROUNDS"]))
+            stdout = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(io.StringIO()):
+                    tools["rework"]([])
+            finally:
+                os.chdir(previous_cwd)
+                sys.stdin = previous_stdin
+        result = json.loads(stdout.getvalue())
+        self.assertEqual(result["context_updates"]["fix_round"], str(tools["MAX_FIX_ROUNDS"] + 1))
+        self.assertIn("stage_failure", result["context_updates"])
 
 
 class KiroImplFeedbackDispatchTests(unittest.TestCase):
@@ -236,14 +285,22 @@ class KiroFeedbackGitTests(unittest.TestCase):
         self.work = self.root / "work"
         git(self.root, "clone", str(self.origin), str(self.work))
         git(self.work, "remote", "set-url", "origin", "https://github.com/acme/repo.git")
-        git(self.work, "config", "url.file://%s.insteadOf" % self.origin, "https://github.com/acme/repo.git")
-        self.bridge.server.pr = {
+        git(self.work, "config", f"url.file://{self.origin}.insteadOf", "https://github.com/acme/repo.git")
+        self.bridge.pr = {
             "number": 11, "state": "open", "merged": False,
             "head": {"ref": "stack/example/1-one", "repo": {"full_name": "acme/repo"}},
             "base": {"ref": "main"},
         }
         os.environ["GITHUB_TOKEN"] = "test-token"
         self.addCleanup(os.environ.pop, "GITHUB_TOKEN", None)
+        for key, value in (("GIT_CONFIG_GLOBAL", os.devnull), ("GIT_CONFIG_NOSYSTEM", "1")):
+            previous = os.environ.get(key)
+            os.environ[key] = value
+            self.addCleanup(
+                lambda key=key, previous=previous: os.environ.pop(key, None)
+                if previous is None
+                else os.environ.__setitem__(key, previous)
+            )
 
     def test_prepare_rebases_the_layer_and_amend_pushes_it(self):
         tools = load_feedback_tools(self.bridge.base)
