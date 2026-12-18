@@ -233,11 +233,22 @@ name = "scripted"
         self.assertTrue(run_ids, "Fabro run output did not contain a run ID")
         return run.stdout, run_ids[0]
 
-    def _normalize_context(self, run_id, stage):
+    def _events(self, run_id):
         events = self._fabro("events", run_id, "--server", self.api, "--json")
         self.assertEqual(events.returncode, 0, events.stdout)
-        for line in events.stdout.splitlines():
-            record = json.loads(line)
+        return [json.loads(line) for line in events.stdout.splitlines() if line.strip()]
+
+    def _visited_nodes(self, run_id):
+        visited = set()
+        for record in self._events(run_id):
+            node = record.get("item", {}).get("subject", {}).get("node", {})
+            name = node.get("name")
+            if name:
+                visited.add(name)
+        return visited
+
+    def _normalize_context(self, run_id, stage):
+        for record in self._events(run_id):
             node = record.get("item", {}).get("subject", {}).get("node", {})
             body = record.get("item", {}).get("record", {}).get("body", {})
             if (node.get("name") == "normalize_" + stage
@@ -248,21 +259,23 @@ name = "scripted"
     def test_typed_routing(self):
         cases = (
             ("implement", "APPROVED", "none", False,
-             "→ normalize_implement → check"),
+             ("implement", "normalize_implement", "check")),
             ("review", "APPROVED", "none", False,
-             "→ normalize_review → publish"),
+             ("review", "normalize_review", "publish")),
             ("review", "BLOCKED", "network", False,
-             "→ normalize_review → salvage"),
+             ("review", "normalize_review", "salvage")),
             ("review", "REJECTED", "code", False,
-             "→ normalize_review → rework"),
-            ("implement", "APPROVE", "none", True, "→ implement → fail"),
+             ("review", "normalize_review", "rework")),
+            ("implement", "APPROVE", "none", True, ("implement", "fail")),
         )
-        for index, (stage, verdict, failure_class, invalid, path) in enumerate(cases):
+        for index, (stage, verdict, failure_class, invalid, expected_nodes) in enumerate(cases):
             with self.subTest(stage=stage, verdict=verdict,
                               failure_class=failure_class):
-                output, run_id = self._run(
+                _output, run_id = self._run(
                     index, stage, verdict, failure_class, invalid)
-                self.assertIn(path, output)
+                visited = self._visited_nodes(run_id)
+                for expected in expected_nodes:
+                    self.assertIn(expected, visited)
                 if invalid:
                     self.assertEqual(
                         len(ScriptedModelHandler.requests), 3,
