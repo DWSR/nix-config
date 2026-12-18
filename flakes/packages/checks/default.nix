@@ -97,6 +97,8 @@ assert lib.assertMsg (
 assert lib.assertMsg (
   pkgs.unstable.graphite-cli.dontFixup == true
 ) "packages: unstable-packages must keep the graphite-cli Darwin fixup override";
+assert lib.assertMsg (pkgs.unstable.python3Packages.openai.doCheck == false)
+  "packages: unstable-packages must disable the openai test suite (GC unraisable warning on Python 3.14)";
 assert lib.assertMsg (
   !supportsMas || pkgs.mas.drvPath == unstableBase.mas.drvPath
 ) "packages: fixed-packages must re-export mas from the same nixpkgs-unstable pin";
@@ -110,6 +112,9 @@ assert lib.assertMsg (
 assert lib.assertMsg (
   darwinPkgs.unstable.graphite-cli.dontFixup == true
 ) "packages: the Linux metadata check must preserve the aarch64-darwin graphite-cli fixup override";
+assert lib.assertMsg (
+  darwinPkgs.unstable.python3Packages.openai.doCheck == false
+) "packages: the Linux metadata check must preserve the aarch64-darwin openai check disable";
 pkgs.runCommand "packages-overlay-metadata-${system}"
   {
     tailscaleVersion = pkgs.tailscale.version;
