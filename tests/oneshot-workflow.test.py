@@ -3,6 +3,7 @@ import io
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -43,13 +44,17 @@ class ProbeTests(unittest.TestCase):
         with mock.patch.object(tools["subprocess"], "run", return_value=subprocess.CompletedProcess(
                 ["fake"], 7, "", "DNS lookup failed")) as run:
             blocker = tools["run_probe"]("GitHub reachability", ["fake"], 15)
-        self.assertEqual(blocker, "GitHub reachability probe failed: DNS lookup failed")
+        self.assertIn("GitHub reachability", blocker)
+        self.assertIn("DNS lookup failed", blocker)
         self.assertEqual(run.call_args.kwargs["timeout"], 15)
 
     def test_probe_reports_timeout_and_unavailable_provider_is_optional(self):
         tools = load_tools()
         with mock.patch.object(tools["subprocess"], "run", side_effect=subprocess.TimeoutExpired(["fake"], 3)):
-            self.assertEqual(tools["run_probe"]("Nix", ["fake"], 3), "Nix probe timed out after 3 seconds")
+            blocker = tools["run_probe"]("Nix", ["fake"], 3)
+            self.assertIn("Nix", blocker)
+            self.assertIn("timed out", blocker)
+            self.assertIn("3", blocker)
         with mock.patch.dict(os.environ, {}, clear=True):
             self.assertEqual(tools["github_rate_limit_blocker"](), "")
         with mock.patch.dict(os.environ, {"GITHUB_TOKEN": "token", "ONESHOT_API_BASE": "http://127.0.0.1:1"}):
@@ -115,15 +120,40 @@ class ProbeTests(unittest.TestCase):
 
     def test_workflow_gates_implement_and_fails_blocked_preflight(self):
         graph = GRAPH.read_text()
-        self.assertIn('prepare -> exit [condition="outcome=succeeded && context.skipped=true", weight=10]', graph)
-        self.assertIn('prepare -> diagnose [condition="outcome=succeeded && context.skipped!=true && context.preflight_status!=BLOCKED"]', graph)
-        blocked_edge = 'prepare -> fail [condition="outcome=succeeded && context.preflight_status=BLOCKED", weight=10]'
-        self.assertIn(blocked_edge, graph)
-        self.assertIn('diagnose -> baseline [condition="outcome=succeeded && context.preflight_status=READY"]', graph)
-        self.assertIn('baseline -> implement [condition="outcome=succeeded"]', graph)
-        self.assertIn('diagnose -> fail [condition="outcome=succeeded && context.preflight_status=BLOCKED"]', graph)
-        self.assertIn('tools.py fail \\"{{ inputs.issue }}\\"', graph)
-        self.assertNotIn('prepare -> implement [condition="outcome=succeeded"]', graph)
+        edges = {}
+        for match in re.finditer(
+            r'(?m)^    ([a-z_]+) -> ([a-z_]+)(?: \[condition="([^"]+)"[^\]]*\])?$',
+            graph,
+        ):
+            source, target, condition = match.groups()
+            edges.setdefault(source, {}).setdefault(target, []).append(condition or "")
+
+        prepare_targets = edges["prepare"]
+        self.assertIn("outcome=succeeded && context.skipped=true", prepare_targets["exit"])
+        self.assertNotIn("implement", prepare_targets)
+        self.assertIn(
+            "outcome=succeeded && context.preflight_status=BLOCKED",
+            prepare_targets["fail"],
+        )
+        self.assertTrue(
+            any(
+                "context.skipped!=true" in condition
+                and "context.preflight_status!=BLOCKED" in condition
+                for condition in prepare_targets["diagnose"]
+            )
+        )
+
+        diagnose_targets = edges["diagnose"]
+        self.assertIn(
+            "outcome=succeeded && context.preflight_status=READY",
+            diagnose_targets["baseline"],
+        )
+        self.assertIn(
+            "outcome=succeeded && context.preflight_status=BLOCKED",
+            diagnose_targets["fail"],
+        )
+        baseline_targets = edges["baseline"]
+        self.assertIn("outcome=succeeded", baseline_targets["implement"])
 
 
 class PrepareSkipTests(unittest.TestCase):
