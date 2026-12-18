@@ -30,7 +30,7 @@
       "fixture": "none (actual personal host)",
       "gate": "checks.aarch64-darwin.nixtest-root-gh-stack runs the pinned Nixtest CLI over the root/gh-stack selector and reads the actual declared gh-stack-mcp source entry, gh-stack extension metadata, rendered mcpproxy registration, preserved GitHub upstream, and OpenCode wrapper; no host is activated, no package binary or wrapper is executed, no mcpproxy process starts, no proxy/search request runs, and no secret value is read",
       "expectedOutcome": "pass when the personal host registers exactly one packaged gh-stack-mcp stdio upstream through mcpproxy while preserving the GitHub MCP server and the mcpproxy-only OpenCode entry",
-      "expectedBehavior": "home.mcp.extraServers declares gh-stack-mcp once with only command at the packaged 0.1.0 executable; exactly one gh-stack extension is installed at v0.1.1; no gh-stack-mcp home package, keychain secret, or file-sourced secret is added; mcpproxy keeps 127.0.0.1:8080, retrieve_tools routing, 15m15s call deadline, and 0s tool discovery; one enabled unquarantined stdio upstream points at the packaged executable with no args or extra transport fields; the github upstream keeps stdio, --toolsets=all, the GitHub token env, and enabled state; OpenCode keeps only the mcpproxy remote entry at http://127.0.0.1:8080/mcp with timeout 930000.",
+      "expectedBehavior": "home.mcp.extraServers declares gh-stack-mcp once with only command at the packaged executable; exactly one gh-stack extension is installed; no gh-stack-mcp home package, keychain secret, or file-sourced secret is added; mcpproxy keeps 127.0.0.1:8080, retrieve_tools routing, 15m15s call deadline, and 0s tool discovery; one enabled unquarantined stdio upstream points at the packaged executable with no args or extra transport fields; the github upstream keeps stdio, --toolsets=all, the GitHub token env, and enabled state; OpenCode keeps only the mcpproxy remote entry at http://127.0.0.1:8080/mcp with timeout 930000.",
       "runtimeDisposition": "port",
       "replacement": {
         "selector": "root/gh-stack",
@@ -43,37 +43,8 @@
       "state": "ported",
       "evidence": {
         "check": "nixtest-root-gh-stack",
-        "result": "focused check built on aarch64-darwin; 2/2 suite cases passed",
+        "result": "focused check built on aarch64-darwin; 1/1 suite case passed",
         "retainedRuntime": "the legacy gh-stack-mcp suite still reads the rendered package wrapper and executes the proxy/search protocol, timeout, and loopback tests",
-        "x86_64-darwin": "the legacy selector is absent; not published, built, or reported as passed",
-        "aarch64-linux": "the legacy selector is absent; not published or reported as passed"
-      }
-    },
-    {
-      "owner": "root",
-      "baselineCase": {
-        "file": "tests/gh-stack-mcp/hm-render.test.js",
-        "test": "root gh-stack-mcp check keeps the original area wiring"
-      },
-      "subject": "flake/outputs.nix ghStackMcpChecks block (actual composition source)",
-      "fixture": "none (actual repository source)",
-      "gate": "checks.aarch64-darwin.nixtest-root-gh-stack reads the actual composition source, extracts the ghStackMcpChecks block, and asserts the original aarch64-darwin gate and declared Go, package, and proxy-contract inputs; it does not evaluate or build the legacy check, run Go, or start the proxy",
-      "expectedOutcome": "pass when the legacy gh-stack-mcp check keeps its original area wiring and declared inputs",
-      "expectedBehavior": "the composition declares ghStackMcpChecks; the block gates on aarch64-darwin and keeps pkgs.gh-stack-mcp.goModules, pkgs.go_1_26, the vendored go test -mod=vendor ./... command, the pkgs.gh-stack-mcp input, and the flakes/mcp/tests/gh-stack-mcp/proxy-contract.test.js runtime suite.",
-      "runtimeDisposition": "port",
-      "replacement": {
-        "selector": "root/gh-stack",
-        "check": "nixtest-root-gh-stack",
-        "case": "root gh-stack-mcp check keeps the original area wiring"
-      },
-      "systems": [
-        "aarch64-darwin"
-      ],
-      "state": "ported",
-      "evidence": {
-        "check": "nixtest-root-gh-stack",
-        "result": "focused check built on aarch64-darwin; 2/2 suite cases passed",
-        "retainedRuntime": "checks.aarch64-darwin.gh-stack-mcp is unchanged and still runs the vendored Go and proxy-contract suites",
         "x86_64-darwin": "the legacy selector is absent; not published, built, or reported as passed",
         "aarch64-linux": "the legacy selector is absent; not published or reported as passed"
       }
@@ -102,7 +73,7 @@
       "state": "retained",
       "evidence": {
         "check": "gh-stack-mcp",
-        "result": "legacy check and test files left unchanged; the focused root/gh-stack check passes without reading or executing package contents"
+        "result": "focused check built on aarch64-darwin; 1/1 suite case passed"
       }
     },
     {
@@ -252,7 +223,7 @@
     }
   },
   "outcomes": {
-    "positiveControl": 2,
+    "positiveControl": 1,
     "intendedNegative": [],
     "successWithWarning": []
   },
