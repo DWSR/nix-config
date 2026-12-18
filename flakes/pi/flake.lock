@@ -103,6 +103,22 @@
         "type": "gitlab"
       }
     },
+    "nono": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "path": "../nono",
+        "type": "path"
+      },
+      "original": {
+        "path": "../nono",
+        "type": "path"
+      },
+      "parent": []
+    },
     "packages": {
       "inputs": {
         "nixpkgs": [
@@ -151,6 +167,7 @@
         "nixpkgs": "nixpkgs",
         "nixpkgs-unstable": "nixpkgs-unstable",
         "nixtest": "nixtest",
+        "nono": "nono",
         "packages": "packages",
         "pi": "pi"
       }

@@ -1116,6 +1116,7 @@ in
                   pi = [
                     "packages"
                     "agents"
+                    "nono"
                   ];
                   sdd = [ "packages" ];
                   sqlite-backup = [ "packages" ];

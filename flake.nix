@@ -184,6 +184,7 @@
       inputs.pi.follows = "pi";
       inputs.packages.follows = "area-packages";
       inputs.agents.follows = "area-agents";
+      inputs.nono.follows = "area-nono";
       inputs.nixtest.follows = "nixtest";
     };
 
