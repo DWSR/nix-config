@@ -11,7 +11,7 @@
     # Official Pi flake. It packages the CLI from source and exports no Home
     # Manager module, so `modules/coding-agent.nix` owns the wrapper.
     pi = {
-      url = "github:earendil-works/pi/v1.10.0";
+      url = "github:earendil-works/pi/v1.9.1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     packages = {
