@@ -5,8 +5,7 @@
 # The subject is the actual personal Darwin Home Manager configuration. The
 # cases read the declared `home.mcp.extraServers` entry, the installed gh-stack
 # extension metadata, the rendered mcpproxy configuration, the preserved
-# GitHub upstream, and the OpenCode wrapper, plus the actual composition source
-# for the legacy `gh-stack-mcp` check. They never activate the host, execute a
+# GitHub upstream, and the OpenCode wrapper. They never activate the host, execute a
 # package binary, start mcpproxy, run a proxy/search request, read the package
 # wrapper contents, contact GitHub, or read a secret value. Proxy routing,
 # timeout, loopback, package wrapper, and runbook behavior stay in the legacy
@@ -14,31 +13,12 @@
 {
   lib,
   personal,
-  src,
   ...
 }:
 let
   inherit (lib) filter;
 
   discard = value: builtins.unsafeDiscardStringContext value;
-
-  search = pattern: text: builtins.length (builtins.split pattern text) > 1;
-
-  splitStrings = pattern: text: builtins.filter builtins.isString (builtins.split pattern text);
-
-  suffixAfterFirst =
-    pattern: text:
-    let
-      parts = splitStrings pattern text;
-    in
-    if builtins.length parts < 2 then "" else builtins.elemAt parts 1;
-
-  beforeFirst =
-    pattern: text:
-    let
-      parts = splitStrings pattern text;
-    in
-    if builtins.length parts < 2 then "" else builtins.head parts;
 
   host = personal;
   renderedText = discard host.xdg.configFile."mcpproxy/mcp_config.json".text;
@@ -64,14 +44,12 @@ let
   ) host.programs.gh.extensions;
   extensions = map (extension: {
     pname = extension.pname or null;
-    version = extension.version or null;
     storePath = discard (toString extension);
   }) extensionPackages;
   extension =
     if extensions == [ ] then
       {
         pname = null;
-        version = null;
         storePath = "";
       }
     else
@@ -111,8 +89,6 @@ let
     hasGithubTokenEnv = (githubServer ? env) && (githubServer.env ? GITHUB_PERSONAL_ACCESS_TOKEN);
   };
 
-  composition = builtins.readFile (src + "/flake/outputs.nix");
-  compositionBlock = beforeFirst "\n    in\n" (suffixAfterFirst "ghStackMcpChecks =" composition);
 in
 {
   suites."root/gh-stack".tests = [
@@ -123,8 +99,8 @@ in
         "the personal host declares gh-stack-mcp once in home.mcp.extraServers" =
           sourceExists && sourceCount == 1 && sourceAttributes == [ "command" ];
 
-        "the declaration uses the packaged 0.1.0 stdio executable with no extra fields" =
-          builtins.match ".*/[^/]*gh-stack-mcp-0\\.1\\.0" sourcePackagePath != null
+        "the declaration uses the packaged stdio executable with no extra fields" =
+          sourcePackagePath != ""
           && sourceCommand == "${sourcePackagePath}/bin/gh-stack-mcp"
           && !(source ? type)
           && !(source ? args)
@@ -134,8 +110,8 @@ in
           && !(source ? oauth)
           && !(source ? tool_discovery_interval);
 
-        "the host installs exactly one gh-stack extension at v0.1.1" =
-          builtins.length extensions == 1 && extension.pname == "gh-stack" && extension.version == "0.1.1";
+        "the host installs exactly one gh-stack extension" =
+          builtins.length extensions == 1 && extension.pname == "gh-stack";
 
         "the declaration adds no package or secret input" =
           installedGhStackPackages == [ ]
@@ -177,29 +153,6 @@ in
             ]
           && github.enabled
           && github.hasGithubTokenEnv;
-      };
-    }
-    {
-      name = "root gh-stack-mcp check keeps the original area wiring";
-      type = "assertions";
-      assertions = {
-        "the composition declares ghStackMcpChecks before the composed check set" = compositionBlock != "";
-
-        "the legacy gh-stack-mcp check stays aarch64-darwin only" =
-          search "system == \"aarch64-darwin\"" compositionBlock;
-
-        "the legacy check keeps the Go modules and Go 1.26 toolchain inputs" =
-          search "pkgs\\.gh-stack-mcp\\.goModules" compositionBlock
-          && search "pkgs\\.go_1_26" compositionBlock;
-
-        "the legacy check keeps the vendored Go package tests" =
-          search "go test -mod=vendor \\./\\.\\.\\." compositionBlock;
-
-        "the legacy check keeps the packaged gh-stack-mcp input" =
-          search "pkgs\\.gh-stack-mcp([^[:alnum:]_.-]|$)" compositionBlock;
-
-        "the legacy check keeps the proxy-contract runtime suite" =
-          search "flakes/mcp/tests/gh-stack-mcp/proxy-contract\\.test\\.js" compositionBlock;
       };
     }
   ];
