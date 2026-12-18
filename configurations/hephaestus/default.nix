@@ -25,19 +25,20 @@
 
   system.stateVersion = "26.11";
 
-  # Users are created at boot by systemd-sysusers from declarative config;
-  # /etc is part of the rebuilt scratch overlay, so the account database is
-  # regenerated on every boot.
+  # Users are created by systemd-sysusers from declarative config; /etc is a
+  # symlink into the persistent /var/etc directory, so the account database
+  # and machine-id persist on the encrypted state partition.
   systemd.sysusers.enable = true;
 
   # Console-only recovery account from 1Password `op://Infrastructure/Linux Recovery User`.
-  # The fixed SHA-512 crypt hash is applied by systemd-sysusers on each boot.
+  # The fixed SHA-512 crypt hash is declared for systemd-sysusers; the resulting
+  # account database lives in the persistent /var/etc directory.
   users.groups.chestnut = { };
   users.users.chestnut = {
     description = "Linux recovery user";
     isSystemUser = true;
     group = "chestnut";
-    home = "/home/chestnut";
+    home = "/var/home/chestnut";
     createHome = true;
     useDefaultShell = true;
     initialHashedPassword = "$6$M1nklJ8EV7Ce83zq$wsv54VN.buwdwKYuXMWQM.2cbhdXdGCkEXZ/1skxxsafMdVynGGVtr9iNf2HCW4Twzq8CEn9k60WomE1lXlE4/";
@@ -59,8 +60,8 @@
   ];
 
   # SSH is enabled for administration; the recovery account is explicitly
-  # denied. Host keys live on the encrypted state partition (`/var`) instead of
-  # the ephemeral scratch overlay so they survive reboots.
+  # denied. Host keys live on the encrypted state partition (`/var`) so they
+  # survive reboots.
   services.openssh = {
     enable = true;
     hostKeys = [
@@ -88,10 +89,11 @@
   # writes EFI variables or loader entries.
   boot.loader.grub.enable = false;
 
-  # The verity root is immutable; the initrd overlays a fresh disk-backed
-  # scratch filesystem from the encrypted state partition so builds and
-  # activation writes get real disk capacity without a RAM-only tmpfs.
+  # The verity root is immutable, bootc/composefs-style: `/etc`, `/home` and
+  # `/root` are symlinks into the persistent encrypted `/var` state partition;
+  # `/tmp` is tmpfs and `/opt` stays read-only image content.
   # Swap and compressed zram complement the 8GB of RAM.
+  boot.tmp.useTmpfs = true;
   swapDevices = [
     {
       device = "/var/lib/swapfile";
@@ -127,8 +129,8 @@
   # systemd.verity_root_hash=/dev/disk/by-partuuid/<hash uuid> rootfstype=ext4`:
   # with `roothash=` on the cmdline there is no `root=` at all —
   # systemd-veritysetup-generator assembles `/dev/mapper/root`,
-  # fstab-generator mounts it as /sysroot, the initrd overlays the state
-  # scratch upper, and boot counting falls back to the previous UKI if the
+  # fstab-generator mounts it as /sysroot, the initrd prepares the persistent
+  # state directories, and boot counting falls back to the previous UKI if the
   # new root fails to verify. Anything that builds, downloads or seeds
   # artifacts is out of scope for now.
   systemd.sysupdate = {
@@ -184,5 +186,10 @@
       };
     };
   };
-  systemd.tmpfiles.rules = [ "d /var/lib/sysupdate 0755 root root -" ];
+  systemd.tmpfiles.rules = [
+    "d /var/lib/sysupdate 0755 root root -"
+    "d /var/home 0755 root root -"
+    "d /var/roothome 0700 root root -"
+    "d /var/etc 0755 root root -"
+  ];
 }

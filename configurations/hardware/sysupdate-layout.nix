@@ -6,8 +6,8 @@
 #   nixos-a-verity raw   512M          dm-verity hash tree for slot A
 #   nixos-b        raw   16G           root data slot B
 #   nixos-b-verity raw   512M          dm-verity hash tree for slot B
-#   state          LUKS2 ext4 64M /var persistent state, build scratch image,
-#                                         swapfile (/dev/mapper/crypt-state)
+#   state          LUKS2 ext4 64M /var persistent state, including /var/etc,
+#                                         /var/home, /var/roothome, swapfile
 #                                         (min size; boot repart grows it)
 #
 # The root slots are immutable dm-verity pairs: sysupdate writes a plain
@@ -27,12 +27,14 @@
 # `roothash=` on the cmdline, systemd-veritysetup-generator sets up
 # `/dev/mapper/root` and systemd-fstab-generator mounts it as `/sysroot`.
 #
-# The immutable root needs a writable upper for activation and builds. The
-# initrd (`initrd-scratch-overlay.service`) mounts the encrypted state
-# partition, re-formats a fixed-size scratch ext4 image on it every boot, and
-# overlays `/sysroot` with that fresh scratch as the upper layer. All mutable
-# state lives on the state partition, while the executable base stays the
-# verified verity image (the scratch filesystem is discarded on reboot).
+# The root image is immutable like a bootc/composefs deployment: there is no
+# writable root overlay. Persistent mutable state lives on the encrypted state
+# partition mounted at `/var`; `/etc`, `/home` and `/root` are relative
+# symlinks into `/var/etc`, `/var/home` and `/var/roothome` baked into the root
+# image. The initrd (`initrd-state-prepare.service`) grows the state filesystem
+# and ensures those state directories exist before `/var` is mounted and NixOS
+# activation runs. `/tmp` is tmpfs; `/opt` remains immutable read-only image
+# content.
 #
 # `state` stays LUKS2 with the recovery passphrase as its keyslot; TPM2
 # enrollment happens on first boot via `luks-tpm2-enroll.nix` (the existing
@@ -124,9 +126,9 @@ in
 
   boot.initrd = {
     supportedFilesystems = [ "ext4" ];
-    # loop backs the state scratch image; overlay merges it over /sysroot.
-    availableKernelModules = [ "loop" "overlay" ];
-    kernelModules = [ "loop" "overlay" ];
+    # The state partition is LUKS2 ext4; no loop/overlay is needed in initrd.
+    availableKernelModules = [ ];
+    kernelModules = [ ];
   };
 
   boot.initrd.systemd = {
@@ -135,7 +137,6 @@ in
     initrdBin = [ pkgs.e2fsprogs ];
     storePaths = [ "${config.boot.initrd.systemd.package}/lib/systemd/systemd-growfs" ];
     extraBin = {
-      losetup = "${config.boot.initrd.systemd.package.util-linux}/bin/losetup";
       systemd-growfs = "${config.boot.initrd.systemd.package}/lib/systemd/systemd-growfs";
     };
     # Grow the minimal state partition to the real disk before cryptsetup
@@ -143,8 +144,8 @@ in
     # resize with.
     repart.enable = true;
     services.systemd-repart.before = [ "systemd-cryptsetup@crypt-state.service" ];
-    services.initrd-scratch-overlay = {
-      description = "Mount fresh state scratch and overlay the immutable root";
+    services.initrd-state-prepare = {
+      description = "Grow state filesystem and create persistent FHS directories";
       unitConfig = {
         DefaultDependencies = false;
       };
@@ -163,9 +164,6 @@ in
         "initrd-find-nixos-closure.service"
         "initrd-nixos-activation.service"
         "shutdown.target"
-        # The overlay must be in place before the real root's /run and /var
-        # mounts stack on top of it; otherwise the overlay hides them and the
-        # initrd udev database + decrypted state mount never reach stage 2.
         "sysroot-run.mount"
         "sysroot-var.mount"
       ];
@@ -179,46 +177,17 @@ in
         set -euo pipefail
 
         state_root=/run/state
-        scratch_img="$state_root/lib/volatile-scratch.img"
-        scratch_root=/run/scratch
-
         mkdir -p "$state_root"
         mount -t ext4 -o rw,noatime /dev/mapper/crypt-state "$state_root"
 
         # Boot repart grew the partition; grow the LUKS mapping and ext4 to
-        # the full partition before asking for a 16G scratch image inside it.
+        # the full partition before mounting /var in stage 2.
         systemd-growfs "$state_root"
-        mkdir -p "$state_root/lib"
 
-        # Fixed-size, bounded upper filesystem; recreated fresh every boot.
-        truncate -s 16G "$scratch_img"
-        mkfs.ext4 -q -F -L nixos-scratch \
-          -E lazy_itable_init=1,lazy_journal_init=1 \
-          "$scratch_img"
+        # /etc, /home and /root are symlinks into these persistent directories.
+        mkdir -p "$state_root/etc" "$state_root/home" "$state_root/roothome" "$state_root/lib"
 
-        mkdir -p "$scratch_root"
-        loop_dev="$(losetup --find --show "$scratch_img")"
-        mount -t ext4 -o rw,noatime "$loop_dev" "$scratch_root"
-        mkdir -p "$scratch_root/upper" "$scratch_root/work"
-
-        # Preserve the original root partition for sysupdate/repart, which
-        # cannot see the verity root through the overlay.
-        root_data=
-        for arg in $(</proc/cmdline); do
-          case "$arg" in
-            systemd.verity_root_data=*) root_data="''${arg#*=}" ;;
-          esac
-        done
-        if [ -z "$root_data" ]; then
-          echo "initrd-scratch-overlay: no systemd.verity_root_data= on cmdline" >&2
-          exit 1
-        fi
-        mkdir -p /run/systemd
-        ln -sfn "$root_data" /run/systemd/volatile-root
-
-        mount -t overlay overlay \
-          -o "lowerdir=/sysroot,upperdir=$scratch_root/upper,workdir=$scratch_root/work" \
-          /sysroot
+        umount "$state_root"
       '';
     };
   };
