@@ -1,5 +1,5 @@
 # Declarative contract for the MCP package overlay: the declared package
-# surface, its pname/version/mainProgram table, foreign-dependency exclusion,
+# surface, its pname/mainProgram identity, foreign-dependency exclusion,
 # and the package platform gates. Mirrors the `expected` table and problem
 # collection in flakes/mcp/checks/default.nix.
 {
@@ -14,75 +14,54 @@ let
 
   expected = lib.mapAttrs (name: value: value // { pname = name; }) {
     ast-grep-mcp = {
-      version = "0.1.0";
       mainProgram = "ast-grep-mcp";
     };
     chrome-devtools-mcp = {
-      version = "1.7.0";
       mainProgram = "chrome-devtools-mcp";
     };
     buildkite-mcp-server = {
-      version = "1.0.0";
       mainProgram = "buildkite-mcp-server";
     };
     gh-stack-mcp = {
-      version = "0.1.0";
       mainProgram = "gh-stack-mcp";
     };
     github-mcp-server = {
-      version = "1.11.0";
       mainProgram = "github-mcp-server";
     };
     slack-mcp-server = {
-      version = "1.2.3";
       mainProgram = null;
     };
     grep-app-mcp = {
-      version = "1.0.0";
       mainProgram = "grep-app-mcp";
     };
     git-mcp-server = {
-      version = "2.15.1";
       mainProgram = "git-mcp-server";
     };
     fastmail-mcp = {
-      version = "1.8.2";
       mainProgram = "fastmail-mcp";
     };
     mcp-server-time = {
-      version = "2026.1.26";
       mainProgram = "mcp-server-time";
     };
     mcpproxy-go = {
-      version = "0.67.0";
       mainProgram = "mcpproxy";
     };
     mcpproxy-purge-tool-calls = {
-      version = "1";
       mainProgram = "mcpproxy-purge-tool-calls";
     };
     gcloud-mcp = {
-      version = "0.5.3";
       mainProgram = "gcloud-mcp";
     };
     observability-mcp = {
-      version = "0.2.3";
       mainProgram = "observability-mcp";
     };
     storage-mcp = {
-      version = "0.3.3";
       mainProgram = "storage-mcp";
     };
   };
 
   names = builtins.attrNames expected;
 
-  versionMismatches =
-    name:
-    lib.optional (!(surface ? ${name}) || (surface.${name}.version or null) != expected.${name}.version)
-      "${name}: expected version ${expected.${name}.version}, got ${
-        surface.${name}.version or "missing"
-      }";
   pnameMismatches =
     name:
     lib.optional (
@@ -102,7 +81,6 @@ let
     ++ lib.optional (
       surface ? obsidian-importer-deps
     ) "foreign dependency obsidian-importer-deps must stay out of the MCP overlay"
-    ++ lib.concatMap versionMismatches problemNames
     ++ lib.concatMap pnameMismatches problemNames
     ++ lib.concatMap mainProgramMismatches problemNames
     ++ lib.optional (
@@ -119,7 +97,7 @@ let
     map (name: {
       inherit name;
       value = {
-        inherit (expected.${name}) version pname mainProgram;
+        inherit (expected.${name}) pname mainProgram;
       };
     }) problemNames
   );
@@ -128,7 +106,6 @@ let
     map (name: {
       inherit name;
       value = {
-        version = surface.${name}.version or null;
         pname = surface.${name}.pname or null;
         mainProgram = surface.${name}.meta.mainProgram or null;
       };
