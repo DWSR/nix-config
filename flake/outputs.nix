@@ -82,6 +82,7 @@ in
       rootNixtest = import ../checks/lib/nixtest-root.nix {
         inherit pkgs;
         inherit (inputs) nixtest;
+        harnessPath = inputs.area-nixtest-support.lib.pythonPath;
         inherit (import ../tests/nixtest-migration/root/families.nix) cases companions;
       };
       rootLitellmCatalog = import ../checks/lib/nixtest-root-litellm-catalog.nix {
@@ -1050,6 +1051,9 @@ in
                     "sandbox-pin-fixture"
                     "sandbox-rules-fixture"
                   ];
+                  nixtest-support = both [
+                    "nixtest-harness"
+                  ];
                 }
               );
               dag = pkgs.writeText "flake-layout-dag.json" (
@@ -1059,11 +1063,20 @@ in
                   fly = [ ];
                   agentmemory = [ "packages" ];
                   audiomxd-governor = [ ];
-                  fabro = [ "packages" ];
-                  fabro-vm = [ "packages" ];
-                  home-base = [ "packages" ];
+                  fabro = [
+                    "packages"
+                    "nixtest-support"
+                  ];
+                  fabro-vm = [
+                    "packages"
+                    "nixtest-support"
+                  ];
+                  home-base = [
+                    "packages"
+                    "nixtest-support"
+                  ];
                   litellm = [ "packages" ];
-                  macos-desktop = [ ];
+                  macos-desktop = [ "nixtest-support" ];
                   mcp = [ "packages" ];
                   nixvim = [ "packages" ];
                   packages = [ ];
@@ -1076,6 +1089,7 @@ in
                   sqlite-backup = [ "packages" ];
                   rex = [ ];
                   nono = [ ];
+                  nixtest-support = [ ];
                 }
               );
             in

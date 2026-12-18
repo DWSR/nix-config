@@ -20,12 +20,22 @@ import argparse
 import json
 import os
 import re
-import subprocess
+import subprocess  # noqa: F401 - unit tests patch MODULE.subprocess.Popen
 import sys
-import tempfile
+
+from nixtest_harness import (
+    EvalFailure as ServiceFailure,
+    add_common_arguments,
+    excerpt,
+    matched_patterns,
+    nix_string,
+    remove_output,
+    resolve_timeout,
+    run_process,
+    write_observation,
+)
 
 DEFAULT_TIMEOUT_SECONDS = 300.0
-MAX_STREAM_CHARS = 65536
 
 SUITE = "root/litellm-service"
 FIXTURE_DIR = "tests/nixtest-migration/root/fixtures/litellm-service"
@@ -114,18 +124,8 @@ UNRELATED_REGEXES = tuple(
 )
 
 
-class ServiceFailure(Exception):
-    """A reported failure that should not include a traceback."""
-
-
-def nix_string(value):
-    return json.dumps(value, ensure_ascii=True)
-
-
 def unrelated_patterns(stderr):
-    return [
-        pattern.pattern for pattern in UNRELATED_REGEXES if pattern.search(stderr)
-    ]
+    return matched_patterns(UNRELATED_REGEXES, stderr)
 
 
 def reject_unrelated(stderr):
@@ -180,20 +180,6 @@ in
     )
 
 
-def read_tail(handle):
-    handle.seek(0, os.SEEK_END)
-    size = handle.tell()
-    handle.seek(max(0, size - MAX_STREAM_CHARS))
-    return handle.read().decode("utf-8", "replace")
-
-
-def excerpt(text, limit=2000):
-    text = text.strip()
-    if len(text) > limit:
-        return "..." + text[-limit:]
-    return text
-
-
 def run_nix(nix_bin, expression, repo, timeout):
     argv = [
         nix_bin,
@@ -210,30 +196,7 @@ def run_nix(nix_bin, expression, repo, timeout):
         "--expr",
         expression,
     ]
-    env = dict(os.environ)
-    with tempfile.TemporaryFile() as stdout_file, tempfile.TemporaryFile() as stderr_file:
-        try:
-            process = subprocess.Popen(
-                argv,
-                cwd=repo,
-                env=env,
-                stdin=subprocess.DEVNULL,
-                stdout=stdout_file,
-                stderr=stderr_file,
-            )
-        except OSError as error:
-            raise ServiceFailure("cannot start nix %r: %s" % (nix_bin, error))
-        try:
-            status = process.wait(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait()
-            raise ServiceFailure("nix evaluation timed out after %g seconds" % timeout)
-        if status < 0:
-            raise ServiceFailure(
-                "nix evaluation was terminated by signal %d" % (-status)
-            )
-        return status, read_tail(stdout_file), read_tail(stderr_file)
+    return run_process(argv, repo, dict(os.environ), timeout)
 
 
 def fixture_path(repo, name):
@@ -321,37 +284,6 @@ def collect_observations(repo, nix_bin, timeout):
     return observations
 
 
-def write_observation(observations, output):
-    payload = json.dumps(observations, ensure_ascii=True) + "\n"
-    if output is None:
-        sys.stdout.write(payload)
-        return
-    try:
-        with open(output, "w", encoding="utf-8") as handle:
-            handle.write(payload)
-    except OSError as error:
-        raise ServiceFailure("cannot write observation %s: %s" % (output, error))
-
-
-def remove_output(output):
-    if output is None:
-        return
-    try:
-        os.remove(output)
-    except OSError:
-        pass
-
-
-def default_timeout():
-    raw = os.environ.get("NIXTEST_TIMEOUT")
-    if raw is None:
-        return DEFAULT_TIMEOUT_SECONDS
-    try:
-        return float(raw)
-    except ValueError:
-        raise ServiceFailure("NIXTEST_TIMEOUT is not a number: %r" % raw)
-
-
 def parse_args(argv):
     parser = argparse.ArgumentParser(
         description="Evaluate the fixed root LiteLLM service diagnostics."
@@ -366,26 +298,9 @@ def parse_args(argv):
         default=os.environ.get("NIXTEST_NIX_BIN", "nix"),
         help="nix executable (default: $NIXTEST_NIX_BIN or nix)",
     )
-    parser.add_argument(
-        "--timeout",
-        type=float,
-        default=None,
-        help="evaluation timeout in seconds (default: %g)" % DEFAULT_TIMEOUT_SECONDS,
-    )
-    parser.add_argument(
-        "--output",
-        default=None,
-        help="observation JSON file (default: stdout)",
-    )
+    add_common_arguments(parser, DEFAULT_TIMEOUT_SECONDS)
     args = parser.parse_args(argv)
-    if args.timeout is None:
-        try:
-            args.timeout = default_timeout()
-        except ServiceFailure as error:
-            parser.error(str(error))
-    if args.timeout <= 0:
-        parser.error("--timeout must be positive")
-    return args
+    return resolve_timeout(parser, args, DEFAULT_TIMEOUT_SECONDS)
 
 
 def requested_output(argv):

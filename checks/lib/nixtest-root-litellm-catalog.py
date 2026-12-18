@@ -21,12 +21,22 @@ import argparse
 import json
 import os
 import re
-import subprocess
+import subprocess  # noqa: F401 - unit tests patch MODULE.subprocess.Popen
 import sys
-import tempfile
+
+from nixtest_harness import (
+    EvalFailure as CatalogFailure,
+    add_common_arguments,
+    excerpt,
+    matched_patterns,
+    nix_string,
+    remove_output,
+    resolve_timeout,
+    run_process,
+    write_observation,
+)
 
 DEFAULT_TIMEOUT_SECONDS = 300.0
-MAX_STREAM_CHARS = 65536
 
 SUITE = "root/litellm-catalog"
 FIXTURE_DIR = "tests/nixtest-migration/root/fixtures/litellm-catalog"
@@ -166,18 +176,8 @@ UNRELATED_REGEXES = tuple(
 )
 
 
-class CatalogFailure(Exception):
-    """A reported failure that should not include a traceback."""
-
-
-def nix_string(value):
-    return json.dumps(value, ensure_ascii=True)
-
-
 def unrelated_patterns(stderr):
-    return [
-        pattern.pattern for pattern in UNRELATED_REGEXES if pattern.search(stderr)
-    ]
+    return matched_patterns(UNRELATED_REGEXES, stderr)
 
 
 def reject_unrelated(stderr):
@@ -198,20 +198,6 @@ def evaluation_expression(fixture_path, nixpkgs_path):
     )
 
 
-def read_tail(handle):
-    handle.seek(0, os.SEEK_END)
-    size = handle.tell()
-    handle.seek(max(0, size - MAX_STREAM_CHARS))
-    return handle.read().decode("utf-8", "replace")
-
-
-def excerpt(text, limit=2000):
-    text = text.strip()
-    if len(text) > limit:
-        return "..." + text[-limit:]
-    return text
-
-
 def run_nix(nix_bin, expression, repo, timeout):
     argv = [
         nix_bin,
@@ -224,30 +210,7 @@ def run_nix(nix_bin, expression, repo, timeout):
         "--expr",
         expression,
     ]
-    env = dict(os.environ)
-    with tempfile.TemporaryFile() as stdout_file, tempfile.TemporaryFile() as stderr_file:
-        try:
-            process = subprocess.Popen(
-                argv,
-                cwd=repo,
-                env=env,
-                stdin=subprocess.DEVNULL,
-                stdout=stdout_file,
-                stderr=stderr_file,
-            )
-        except OSError as error:
-            raise CatalogFailure("cannot start nix %r: %s" % (nix_bin, error))
-        try:
-            status = process.wait(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait()
-            raise CatalogFailure("nix evaluation timed out after %g seconds" % timeout)
-        if status < 0:
-            raise CatalogFailure(
-                "nix evaluation was terminated by signal %d" % (-status)
-            )
-        return status, read_tail(stdout_file), read_tail(stderr_file)
+    return run_process(argv, repo, dict(os.environ), timeout)
 
 
 def fixture_path(repo, name):
@@ -349,37 +312,6 @@ def collect_observations(repo, nix_bin, nixpkgs_path, timeout):
     return observations
 
 
-def write_observation(observations, output):
-    payload = json.dumps(observations, ensure_ascii=True) + "\n"
-    if output is None:
-        sys.stdout.write(payload)
-        return
-    try:
-        with open(output, "w", encoding="utf-8") as handle:
-            handle.write(payload)
-    except OSError as error:
-        raise CatalogFailure("cannot write observation %s: %s" % (output, error))
-
-
-def remove_output(output):
-    if output is None:
-        return
-    try:
-        os.remove(output)
-    except OSError:
-        pass
-
-
-def default_timeout():
-    raw = os.environ.get("NIXTEST_TIMEOUT")
-    if raw is None:
-        return DEFAULT_TIMEOUT_SECONDS
-    try:
-        return float(raw)
-    except ValueError:
-        raise CatalogFailure("NIXTEST_TIMEOUT is not a number: %r" % raw)
-
-
 def default_nixpkgs():
     value = os.environ.get(NIXPKGS_ENV)
     if not value:
@@ -409,25 +341,9 @@ def parse_args(argv):
         default=None,
         help="locked nixpkgs source (default: $%s)" % NIXPKGS_ENV,
     )
-    parser.add_argument(
-        "--timeout",
-        type=float,
-        default=None,
-        help="evaluation timeout in seconds (default: %g)" % DEFAULT_TIMEOUT_SECONDS,
-    )
-    parser.add_argument(
-        "--output",
-        default=None,
-        help="observation JSON file (default: stdout)",
-    )
+    add_common_arguments(parser, DEFAULT_TIMEOUT_SECONDS)
     args = parser.parse_args(argv)
-    if args.timeout is None:
-        try:
-            args.timeout = default_timeout()
-        except CatalogFailure as error:
-            parser.error(str(error))
-    if args.timeout <= 0:
-        parser.error("--timeout must be positive")
+    resolve_timeout(parser, args, DEFAULT_TIMEOUT_SECONDS)
     if args.nixpkgs is None:
         try:
             args.nixpkgs = default_nixpkgs()

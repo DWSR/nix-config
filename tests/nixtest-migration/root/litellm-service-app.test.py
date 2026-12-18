@@ -18,6 +18,7 @@ import os
 import pathlib
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr
@@ -25,6 +26,11 @@ from unittest import mock
 
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parents[2]
+HARNESS_DIR = pathlib.Path(
+    os.environ.get("NIXTEST_HARNESS_DIR", REPO / "flakes" / "nixtest-support" / "lib")
+)
+if str(HARNESS_DIR) not in sys.path:
+    sys.path.insert(0, str(HARNESS_DIR))
 APP = pathlib.Path(
     os.environ.get("NIXTEST_ROOT_LITELLM_SERVICE_APP")
     or REPO / "checks" / "lib" / "nixtest-root-litellm-service.py"

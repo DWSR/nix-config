@@ -8,6 +8,7 @@
   nixtest,
   cases,
   companions ? { },
+  harnessPath,
   lib ? pkgs.lib,
 }:
 let
@@ -31,6 +32,7 @@ let
   mkCompanion =
     _name: companion:
     pkgs.writeShellScript companion.program ''
+      export PYTHONPATH=${harnessPath}''${PYTHONPATH:+:$PYTHONPATH}
       export NIXTEST_ROOT_SUITE=${lib.escapeShellArg companion.suite}
       export NIXTEST_ROOT_CASE=${lib.escapeShellArg companion.case}
       export NIXTEST_ROOT_FIXTURE=${lib.escapeShellArg "${companion.fixture}"}
