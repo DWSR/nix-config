@@ -55,7 +55,6 @@ RECONCILED_RECORDS = (
     "tests/nixtest-migration/coverage/root-fly-source.json",
     "tests/nixtest-migration/coverage/root-gh-stack.json",
     "tests/nixtest-migration/coverage/root-git-mcp-signing.json",
-    "tests/nixtest-migration/coverage/root-git-mcp-source.json",
     "tests/nixtest-migration/coverage/root-grep-app.json",
     "tests/nixtest-migration/coverage/root-lima.json",
     "tests/nixtest-migration/coverage/root-litellm-catalog.json",
