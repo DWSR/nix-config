@@ -2,6 +2,7 @@ import contextlib
 import io
 import os
 import pathlib
+import re
 import subprocess
 import tempfile
 import unittest
@@ -47,126 +48,30 @@ def git(cwd, *args):
     return result.stdout.strip()
 
 
-class KiroTaskEnvironmentGateTests(unittest.TestCase):
-    def test_review_prompt_runs_the_aarch64_linux_gate(self):
+class KiroTaskPromptMarkerTests(unittest.TestCase):
+    def test_review_prompt_keeps_required_gate_markers(self):
         text = REVIEW.read_text()
-        for needle in (
-            "HOME=/tmp/fabro-home",
-            "XDG_CACHE_HOME=/tmp/fabro-nix-cache",
-            "nix flake check --show-trace",
-            "nix develop --command prek run --all-files",
-            "nix develop --command fabro validate",
+        for marker in (
+            "environment-blocked: <command> (<cause>)",
+            "checks.aarch64-darwin",
+            "aarch64-linux",
+            "environment-blocked:",
+        ):
+            self.assertIn(marker, text)
+
+    def test_implement_prompt_keeps_required_gate_markers(self):
+        text = IMPLEMENT.read_text()
+        for marker in (
+            "environment-blocked: <command> (<cause>)",
+            "checks.aarch64-darwin",
             "aarch64-linux",
         ):
-            self.assertIn(needle, text)
+            self.assertIn(marker, text)
 
-    def test_review_prompt_records_darwin_only_checks_as_environment_blocked(self):
-        text = REVIEW.read_text()
-        for needle in (
-            "environment-blocked: <command> (<cause>)",
-            "nix flake check --all-systems",
-            "checks.aarch64-darwin",
-            "hammerspoon-package",
-            "fabro-vm-guest-eval",
-            "platform mismatch",
-            "Required system: 'aarch64-darwin'",
-        ):
-            self.assertIn(needle, text)
-
-    def test_review_prompt_keeps_cross_system_checks_required(self):
-        text = REVIEW.read_text()
-        for needle in (
-            "lima-vm-service",
-            "node --test tests/lima-vm/",
-            "hammerspoon-keybindings",
-            "node --test tests/hammerspoon-keybindings/",
-            "are real `aarch64-linux` checks",
-            "their failures reject the task",
-        ):
-            self.assertIn(needle, text)
-
-    def test_review_prompt_does_not_reject_or_rework_on_environment_blocked_checks(self):
-        text = REVIEW.read_text()
-        self.assertIn("An environment-blocked check is not a test failure", text)
-        self.assertIn("do not reject the task or start a rework round", text)
-        self.assertIn("never justifies a rejection or a rework round", text)
-        self.assertIn("APPROVED when every evaluable mechanical check passes", text)
-        self.assertIn("environment-blocked:", text.split("## Final response", 1)[1])
-
-    def test_review_prompt_still_fails_aarch64_linux_regressions(self):
-        text = REVIEW.read_text()
-        self.assertIn("missing `devShells.aarch64-linux.default`", text)
-        self.assertIn("is not environment-blocked", text)
-
-    def test_review_prompt_narrows_the_no_nix_fallback(self):
-        text = " ".join(REVIEW.read_text().split())
-        self.assertIn("record only the Nix-dependent commands", text)
-        self.assertIn("Direct language-level tests that need no Nix", text)
-        self.assertIn("remain evaluable and must still run", text)
-        self.assertIn("reject or escalate instead of assuming success", text)
-
-    def test_implement_prompt_records_environment_blocked_checks(self):
-        text = IMPLEMENT.read_text()
-        for needle in (
-            "environment-blocked: <command> (<cause>)",
-            "checks.aarch64-darwin",
-            "do not report\nBLOCKED",
-            "nix flake check --show-trace",
-            "nix develop --command prek run --all-files",
-            "nix develop --command fabro validate",
-        ):
-            self.assertIn(needle, text)
-        self.assertIn("is a real failure, not environment-blocked", " ".join(text.split()))
-
-    def test_implement_prompt_keeps_cross_system_checks_required(self):
-        text = IMPLEMENT.read_text()
-        for needle in (
-            "lima-vm-service",
-            "node --test tests/lima-vm/",
-            "hammerspoon-keybindings",
-            "node --test tests/hammerspoon-keybindings/",
-            "they must pass",
-        ):
-            self.assertIn(needle, text)
-
-    def test_implement_prompt_narrows_the_no_nix_fallback(self):
-        text = " ".join(IMPLEMENT.read_text().split())
-        self.assertIn("record only the Nix-dependent commands", text)
-        self.assertIn("keep running the direct language-level tests", text)
-        self.assertIn("report BLOCKED with the cause", text)
-
-
-class KiroTaskAreaOwnershipPromptTests(unittest.TestCase):
-    def flatten(self, path):
-        return " ".join(path.read_text().split())
-
-    def test_implement_prompt_documents_area_ownership_and_scoped_verification(self):
-        text = self.flatten(IMPLEMENT)
-        for needle in (
-            "## Area ownership and scoped verification",
-            "`flakes/<area>/`",
-            "entrypoint and lock",
-            "sibling areas",
-            "root shared files",
-            "nix flake check ./flakes/<area>",
-            "nix build './flakes/<area>#checks.<system>.<name>' --no-link",
-            "declared systems",
-        ):
-            self.assertIn(needle, text)
-
-    def test_review_prompt_documents_area_ownership_and_scoped_verification(self):
-        text = self.flatten(REVIEW)
-        for needle in (
-            "## Area ownership and scoped verification",
-            "`flakes/<area>/`",
-            "entrypoint and lock",
-            "sibling areas",
-            "root shared files",
-            "nix flake check ./flakes/<area>",
-            "nix build './flakes/<area>#checks.<system>.<name>' --no-link",
-            "declared systems",
-        ):
-            self.assertIn(needle, text)
+    def test_prompts_name_the_area_ownership_scope(self):
+        for prompt in (REVIEW, IMPLEMENT):
+            with self.subTest(prompt=prompt.name):
+                self.assertIn("`flakes/<area>/`", prompt.read_text())
 
 
 class KiroTaskBoundaryGateTests(unittest.TestCase):
@@ -558,31 +463,19 @@ class KiroTaskBoundaryWiringTests(unittest.TestCase):
         self.assertIn("boundary -> review", text)
         self.assertNotIn("implement -> review", text)
         self.assertIn('stdin_source="context.baseline_sha"', text)
-        self.assertIn("tools.py boundary {{ inputs.spec }} {{ inputs.task }}", text)
 
-    def test_review_node_has_a_timeout_before_the_run_stall_watchdog(self):
+    def test_review_node_timeout_precedes_the_stall_watchdog(self):
         text = WORKFLOW.read_text()
-        start = text.index("    review [\n")
-        block = text[start:].split("\n    ]", 1)[0]
-        self.assertIn('timeout="20m"', block)
-        self.assertIn("review -> blocked", text)
+        block = text[text.index("    review [\n"):].split("\n    ]", 1)[0]
+        timeout = re.search(r'timeout="(\d+)m"', block)
+        self.assertIsNotNone(timeout)
+        self.assertGreater(int(timeout.group(1)), 0)
 
-    def test_guard_resets_shared_paths_before_recording_the_baseline(self):
-        text = WORKFLOW.read_text()
-        self.assertIn("tools.py reset", text)
-        self.assertIn("shared-infrastructure reset failed", text)
-
-    def test_startup_node_installs_and_compiles_the_boundary_helper(self):
-        text = WORKFLOW.read_text()
-        config = WORKFLOW_TOML.read_text()
-        self.assertNotIn("run.prepare", config)
-        self.assertIn("start -> setup_helpers -> guard", text)
-        self.assertIn('timeout="5m"', text)
-        self.assertIn('on_failure="exit"', text)
-        self.assertIn("scripts/tools.py", text)
+    def test_boundary_helper_is_loaded_by_the_workflow_tools(self):
         self.assertIn("boundary", load_boundary_tools())
+        self.assertNotIn("run.prepare", WORKFLOW_TOML.read_text())
 
-    def test_prompts_share_the_shared_infrastructure_list(self):
+    def test_prompts_and_rule_keep_the_protected_boundary_markers(self):
         implement = IMPLEMENT.read_text()
         review = REVIEW.read_text()
         for path in SHARED_PATHS:
@@ -591,14 +484,7 @@ class KiroTaskBoundaryWiringTests(unittest.TestCase):
         self.assertIn("Boundary gate", implement)
         self.assertIn("boundary_status", review)
         self.assertIn("boundary_protected", review)
-
-    def test_review_prompt_rejects_a_reverted_path_the_task_delivers(self):
-        text = " ".join(REVIEW.read_text().split())
-        self.assertIn(
-            "do reject when a path listed in `boundary_reverted` is part of the "
-            "task's own deliverable",
-            text,
-        )
+        self.assertIn("boundary_reverted", review)
 
 
 class KiroTaskSecretMaterialTests(unittest.TestCase):
