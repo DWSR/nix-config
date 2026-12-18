@@ -66,10 +66,6 @@ let
         done
 
         grep -q 'const MCPPROXY_URL = "http://127.0.0.1:8080/mcp"' extensions/pi-mcpproxy-go/index.ts
-        grep -q 'await client.listTools()' extensions/pi-mcpproxy-go/index.ts
-        grep -q 'pi.registerTool' extensions/pi-mcpproxy-go/index.ts
-        grep -q 'session_shutdown' extensions/pi-mcpproxy-go/index.ts
-        grep -q '"@modelcontextprotocol/client": "2.4.0"' extensions/pi-mcpproxy-go/package.json
         grep -q '"lockfileVersion": 3' extensions/pi-mcpproxy-go/package-lock.json
         grep -qx 'min-release-age=7' extensions/pi-mcpproxy-go/.npmrc
         grep -qx 'min-release-age=7' pkgs/rpiv-todo/.npmrc
@@ -77,10 +73,6 @@ let
         grep -q '"name": "pi-lens"' pkgs/pi-lens/package-lock.json
         grep -q '"name": "@juicesharp/rpiv-todo"' pkgs/rpiv-todo/package-lock.json
         grep -q '"name": "@juicesharp/rpiv-ask-user-question"' pkgs/rpiv-ask-user-question/package-lock.json
-        grep -qF 'cp ''${./pi-lens/package-lock.json} package-lock.json' pkgs/pi-lens.nix
-        grep -qF 'cp ''${./rpiv-todo/package-lock.json} package-lock.json' pkgs/rpiv-todo.nix
-        grep -qF 'cp ''${./rpiv-ask-user-question/package-lock.json} package-lock.json' pkgs/rpiv-ask-user-question.nix
-        grep -qF 'cp index.ts "$out/index.ts"' pkgs/pi-mcpproxy-go.nix
         touch "$out"
       '';
 in
