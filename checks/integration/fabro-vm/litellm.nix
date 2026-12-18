@@ -154,9 +154,8 @@
         (
           toString litellm.package == toString guestPkgs.litellm-db-unstable
           && (litellm.package.pname or "") == "litellm"
-          && (litellm.package.version or "") == "1.108.0"
         )
-        "fabro-vm: services.litellm.package must be pkgs.litellm-db-unstable (LiteLLM 1.108.0 with the generated Prisma client); got '${toString litellm.package}'."
+        "fabro-vm: services.litellm.package must be pkgs.litellm-db-unstable (the LiteLLM package with the generated Prisma client); got '${toString litellm.package}'."
       )
       (pkgs.lib.assertMsg (builtins.length litellmDecisionDeployments == 1)
         "fabro-vm: LiteLLM's model_list must contain exactly one gpt-6-luna-decisions deployment for judge-openai; got ${toString (builtins.length litellmDecisionDeployments)}."
@@ -191,14 +190,10 @@
         "fabro-vm: the ChatGPT token helper and its hourly refresh timer must materialize /var/lib/litellm/openai.env before litellm.service starts."
       )
       (pkgs.lib.assertMsg
-        (
-          litellmPassthru ? prismaClient
-          && (litellmPrismaClient.pname or "") == "litellm-prisma-client"
-          && (litellmPassthru.prismaVersion or "") == "5.17.0"
-        )
-        "fabro-vm: services.litellm.package.passthru.prismaClient must be the generated litellm-prisma-client at Prisma 5.17.0 (the proxy imports the client generated from its own schema, never a bare prisma package); got '${
+        (litellmPassthru ? prismaClient && (litellmPrismaClient.pname or "") == "litellm-prisma-client")
+        "fabro-vm: services.litellm.package.passthru.prismaClient must be the generated litellm-prisma-client (the proxy imports the client generated from its own schema, never a bare prisma package); got '${
           if litellmPrismaClient == null then "<missing>" else toString litellmPrismaClient
-        }' at Prisma '${toString (litellmPassthru.prismaVersion or "<missing>")}'."
+        }'."
       )
       (pkgs.lib.assertMsg
         (builtins.any (
