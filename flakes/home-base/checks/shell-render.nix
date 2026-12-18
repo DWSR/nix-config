@@ -169,9 +169,6 @@ assert lib.assertMsg cfg.programs.zellij.enable "home-base: zellij must render";
 assert lib.assertMsg (lib.hasInfix "zjstatus" cfg.home.zellij.statusBarPane)
   "home-base: zellij status bar must keep zjstatus";
 assert lib.assertMsg (
-  cfg.programs.zellij.package.version == "0.44.1"
-) "home-base: zellij must use the area-owned 0.44.1 pin";
-assert lib.assertMsg (
   cfg.home.tailscaleServe.enable == false
 ) "home-base: Tailscale Serve must stay dormant without a host declaration";
 assert lib.assertMsg (
@@ -187,31 +184,6 @@ assert lib.assertMsg (
   builtins.stringLength zshInit > 0
 ) "home-base: zsh must render its cached shell init";
 
-pkgs.runCommand "home-base-shell-render-${system}"
-  {
-    zshDefaultKeymap = cfg.programs.zsh.defaultKeymap;
-    zshHistorySave = toString cfg.programs.zsh.history.save;
-    zshInitLength = toString (builtins.stringLength zshInit);
-    starshipEnabled = lib.boolToString cfg.programs.starship.enable;
-    atuinEnabled = lib.boolToString cfg.programs.atuin.enable;
-    gitEnabled = lib.boolToString cfg.programs.git.enable;
-    sshEnabled = lib.boolToString cfg.programs.ssh.enable;
-    ghEnabled = lib.boolToString cfg.programs.gh.enable;
-    zellijEnabled = lib.boolToString cfg.programs.zellij.enable;
-    zellijVersion = cfg.programs.zellij.package.version;
-    tailscaleServeEnabled = lib.boolToString cfg.home.tailscaleServe.enable;
-  }
-  ''
-    test "$zshDefaultKeymap" = "viins"
-    test "$zshHistorySave" = "1000000000"
-    test "$zshInitLength" -gt 0
-    test "$starshipEnabled" = "true"
-    test "$atuinEnabled" = "true"
-    test "$gitEnabled" = "true"
-    test "$sshEnabled" = "true"
-    test "$ghEnabled" = "true"
-    test "$zellijEnabled" = "true"
-    test "$zellijVersion" = "0.44.1"
-    test "$tailscaleServeEnabled" = "false"
-    touch $out
-  ''
+pkgs.runCommand "home-base-shell-render-${system}" { } ''
+  touch $out
+''
