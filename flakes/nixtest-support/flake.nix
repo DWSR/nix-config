@@ -13,10 +13,17 @@
       forAllSystems = nixpkgs.lib.genAttrs systems;
     in
     {
-      # System-independent path export: consumers put this directory on
-      # PYTHONPATH so a companion app imports the shared harness without
-      # importing the root repository.
-      lib.pythonPath = ./lib;
+      # System-independent exports so an area consumes the shared contract
+      # adapter and observation collector as a flake input without importing
+      # the root repository.
+      lib = {
+        # Evaluator companion-app harness directory for PYTHONPATH.
+        pythonPath = ./lib;
+        # `{ pkgs, nixtest, lib ? pkgs.lib }: adapter` for contract checks.
+        adapter = import ./lib/nixtest.nix;
+        # Observation collector script used by the adapter.
+        observe = ./lib/nixtest-observe.py;
+      };
 
       checks = forAllSystems (
         system:

@@ -668,7 +668,7 @@ jobs:
           }
         }
       AREA_DAG: |
-        {"agents": [], "agentmemory": ["packages"], "audiomxd-governor": [], "builders": ["packages"], "fabro": ["packages", "nixtest-support"], "fabro-vm": ["packages", "nixtest-support"], "fly": [], "home-base": ["packages", "nixtest-support"], "litellm": ["packages"], "macos-desktop": ["nixtest-support"], "mcp": ["packages"], "nixtest-support": [], "nixvim": ["packages"], "nono": [], "packages": [], "pi": ["packages", "agents", "nono"], "rex": [], "sdd": ["packages"], "sqlite-backup": ["packages"]}
+        {"agents": [], "agentmemory": ["packages", "nixtest-support"], "audiomxd-governor": [], "builders": ["packages", "nixtest-support"], "fabro": ["packages", "nixtest-support"], "fabro-vm": ["packages", "nixtest-support"], "fly": [], "home-base": ["packages", "nixtest-support"], "litellm": ["packages"], "macos-desktop": ["nixtest-support"], "mcp": ["packages", "nixtest-support"], "nixtest-support": [], "nixvim": ["packages"], "nono": [], "packages": [], "pi": ["packages", "agents", "nono", "nixtest-support"], "rex": [], "sdd": ["packages"], "sqlite-backup": ["packages"]}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1

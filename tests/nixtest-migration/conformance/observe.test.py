@@ -25,7 +25,10 @@ HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 
 OBSERVER = pathlib.Path(
-    os.environ.get("NIXTEST_OBSERVE_PY", REPO / "checks" / "lib" / "nixtest-observe.py")
+    os.environ.get(
+        "NIXTEST_OBSERVE_PY",
+        REPO / "flakes" / "nixtest-support" / "lib" / "nixtest-observe.py",
+    )
 )
 FIXTURES = pathlib.Path(
     os.environ.get("NIXTEST_OBSERVE_FIXTURES", HERE / "fixtures" / "observe")

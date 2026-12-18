@@ -59,8 +59,9 @@ let
     sourceInfo.outPath = (/. + %s);
   };
   families = import (/. + %s);
+  adapter = import (/. + %s) { inherit pkgs nixtest; };
   root = import (/. + %s) {
-    inherit pkgs nixtest;
+    inherit pkgs adapter;
     harnessPath = (/. + %s);
     cases = families.cases // {
       poisoned = {
@@ -88,6 +89,7 @@ in
         nix_string(env("NIXTEST_LIB_PATH")),
         nix_string(env("NIXTEST_SOURCE_PATH")),
         nix_string(env("NIXTEST_ROOT_FAMILIES")),
+        nix_string(env("NIXTEST_HARNESS_DIR") + "/nixtest.nix"),
         nix_string(env("NIXTEST_ROOT_HELPER")),
         nix_string(env("NIXTEST_HARNESS_DIR")),
         nix_string(env("NIXTEST_ROOT_POISONED_HOST")),

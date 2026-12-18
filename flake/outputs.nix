@@ -81,7 +81,10 @@ in
       # listing it does not evaluate another family's host modules or probe.
       rootNixtest = import ../checks/lib/nixtest-root.nix {
         inherit pkgs;
-        inherit (inputs) nixtest;
+        adapter = inputs.area-nixtest-support.lib.adapter {
+          inherit pkgs;
+          inherit (inputs) nixtest;
+        };
         harnessPath = inputs.area-nixtest-support.lib.pythonPath;
         inherit (import ../tests/nixtest-migration/root/families.nix) cases companions;
       };
@@ -1058,10 +1061,16 @@ in
               );
               dag = pkgs.writeText "flake-layout-dag.json" (
                 builtins.toJSON {
-                  builders = [ "packages" ];
+                  builders = [
+                    "packages"
+                    "nixtest-support"
+                  ];
                   agents = [ ];
                   fly = [ ];
-                  agentmemory = [ "packages" ];
+                  agentmemory = [
+                    "packages"
+                    "nixtest-support"
+                  ];
                   audiomxd-governor = [ ];
                   fabro = [
                     "packages"
@@ -1077,13 +1086,17 @@ in
                   ];
                   litellm = [ "packages" ];
                   macos-desktop = [ "nixtest-support" ];
-                  mcp = [ "packages" ];
+                  mcp = [
+                    "packages"
+                    "nixtest-support"
+                  ];
                   nixvim = [ "packages" ];
                   packages = [ ];
                   pi = [
                     "packages"
                     "agents"
                     "nono"
+                    "nixtest-support"
                   ];
                   sdd = [ "packages" ];
                   sqlite-backup = [ "packages" ];

@@ -21,6 +21,13 @@
     # Keep this standalone pin at the same immutable revision and `dir=lib`
     # as the root pin; the composed root edge follows the root `nixtest`.
     nixtest.url = "gitlab:TECHNOFAB/nixtest/c4ab29d7964ac1fabca4960aad12fe8c71242077?dir=lib";
+    # Shared Nixtest evaluator harness, observer, and adapter
+    # (flakes/nixtest-support). Local input so the area stays evaluable
+    # without the root repository.
+    nixtest-support = {
+      url = "path:../nixtest-support";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -29,6 +36,7 @@
       home-manager,
       agentmemory,
       nixtest,
+      nixtest-support,
       ...
     }@inputs:
     let
@@ -99,6 +107,7 @@
               pkgs
               nixpkgs
               nixtest
+              nixtest-support
               system
               ;
             homeManager = home-manager;
@@ -109,6 +118,7 @@
               pkgs
               nixpkgs
               nixtest
+              nixtest-support
               system
               ;
             overlay = overlays.agentmemory;

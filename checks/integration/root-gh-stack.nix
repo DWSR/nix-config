@@ -18,7 +18,7 @@
   src,
 }:
 let
-  adapter = import ../lib/nixtest.nix { inherit pkgs nixtest lib; };
+  adapter = import ../../flakes/nixtest-support/lib/nixtest.nix { inherit pkgs nixtest lib; };
   selector = "root/gh-stack";
   manifest = adapter.mkManifest {
     inherit selector;

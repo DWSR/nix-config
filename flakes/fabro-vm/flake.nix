@@ -128,6 +128,7 @@
               pkgs
               nixpkgs
               nixtest
+              nixtest-support
               ;
           };
           nixtest-sandbox-pin = import ./checks/nixtest-sandbox-pin.nix {
@@ -135,6 +136,7 @@
               pkgs
               nixpkgs
               nixtest
+              nixtest-support
               ;
           };
           nixtest-sandbox-rules = import ./checks/nixtest-sandbox-rules.nix {
@@ -142,6 +144,7 @@
               pkgs
               nixpkgs
               nixtest
+              nixtest-support
               ;
           };
         }

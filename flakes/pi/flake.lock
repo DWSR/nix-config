@@ -103,6 +103,22 @@
         "type": "gitlab"
       }
     },
+    "nixtest-support": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "path": "../nixtest-support",
+        "type": "path"
+      },
+      "original": {
+        "path": "../nixtest-support",
+        "type": "path"
+      },
+      "parent": []
+    },
     "nono": {
       "inputs": {
         "nixpkgs": [
@@ -167,6 +183,7 @@
         "nixpkgs": "nixpkgs",
         "nixpkgs-unstable": "nixpkgs-unstable",
         "nixtest": "nixtest",
+        "nixtest-support": "nixtest-support",
         "nono": "nono",
         "packages": "packages",
         "pi": "pi"

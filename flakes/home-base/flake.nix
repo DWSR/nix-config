@@ -129,6 +129,7 @@
               nixpkgs
               home-manager
               nixtest
+              nixtest-support
               ;
           };
 
@@ -138,6 +139,7 @@
               nixpkgs
               home-manager
               nixtest
+              nixtest-support
               ;
           };
         }

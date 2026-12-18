@@ -17,7 +17,7 @@
   personal,
 }:
 let
-  adapter = import ../lib/nixtest.nix { inherit pkgs nixtest lib; };
+  adapter = import ../../flakes/nixtest-support/lib/nixtest.nix { inherit pkgs nixtest lib; };
   selector = "root/personal-tailscale";
   manifest = adapter.mkManifest {
     inherit selector;

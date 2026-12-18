@@ -21,7 +21,7 @@
   guestSystem,
 }:
 let
-  adapter = import ../lib/nixtest.nix { inherit pkgs nixtest lib; };
+  adapter = import ../../flakes/nixtest-support/lib/nixtest.nix { inherit pkgs nixtest lib; };
 
   guestPkgs = import nixpkgs {
     system = guestSystem;

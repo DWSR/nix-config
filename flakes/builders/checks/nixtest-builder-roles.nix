@@ -3,9 +3,10 @@
   nixpkgs,
   homeManager,
   nixtest,
+  nixtest-support,
 }:
 let
-  adapter = import ./lib/nixtest.nix { inherit pkgs nixtest; };
+  adapter = nixtest-support.lib.adapter { inherit pkgs nixtest; };
 in
 adapter.mkContractCheck {
   selector = "builders/builder-roles";
