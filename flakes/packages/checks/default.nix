@@ -99,6 +99,19 @@ assert lib.assertMsg (
 ) "packages: unstable-packages must keep the graphite-cli Darwin fixup override";
 assert lib.assertMsg (pkgs.unstable.python3Packages.openai.doCheck == false)
   "packages: unstable-packages must disable the openai test suite (GC unraisable warning on Python 3.14)";
+assert lib.assertMsg (lib.all
+  (test: builtins.elem test pkgs.unstable.python3Packages.httpcore2.disabledTests)
+  [
+    "test_connection_pool_timeout_during_request"
+    "test_connection_pool_timeout_during_response"
+    "test_connection_pool_cancellation_during_waiting_for_connection"
+    "test_h11_timeout_during_request"
+    "test_h11_timeout_during_response"
+    "test_h2_timeout_during_handshake"
+    "test_h2_timeout_during_request"
+    "test_h2_timeout_during_response"
+  ]
+) "packages: unstable-packages must keep the httpcore2 10ms cancellation-timing tests disabled";
 assert lib.assertMsg (
   !supportsMas || pkgs.mas.drvPath == unstableBase.mas.drvPath
 ) "packages: fixed-packages must re-export mas from the same nixpkgs-unstable pin";

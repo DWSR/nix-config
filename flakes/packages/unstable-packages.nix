@@ -52,6 +52,26 @@ final: _prev: {
             openai = pyprev.openai.overridePythonAttrs (_: {
               doCheck = false;
             });
+            # nixpkgs-unstable's httpcore2 2.13.1 gates two HTTP/2 timeout tests
+            # behind isRiscV64 because their 10ms `anyio.move_on_after` window
+            # is timing-dependent. Under the saturation of a full host build the
+            # deadline can expire before the request coroutine even starts, so
+            # every sibling 10ms cancellation test in
+            # `tests/httpcore2/test_cancellations.py` flakes (observed:
+            # `test_h11_timeout_during_response` asserts `conn.is_closed()`).
+            # Extend the skip to all of them on every platform.
+            httpcore2 = pyprev.httpcore2.overridePythonAttrs (old: {
+              disabledTests = (old.disabledTests or [ ]) ++ [
+                "test_connection_pool_timeout_during_request"
+                "test_connection_pool_timeout_during_response"
+                "test_connection_pool_cancellation_during_waiting_for_connection"
+                "test_h11_timeout_during_request"
+                "test_h11_timeout_during_response"
+                "test_h2_timeout_during_handshake"
+                "test_h2_timeout_during_request"
+                "test_h2_timeout_during_response"
+              ];
+            });
           })
         ];
       })
