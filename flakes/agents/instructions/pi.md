@@ -77,5 +77,6 @@ process-group cleanup for cancellation, timeout, and session shutdown.
 
 ## Sandbox rollback
 
-Use `PI_NONO=disabled pi` only for explicit rollback. It is a reported
-unsandboxed fallback for one launch, not the default.
+Set `PI_NONO=1 pi` (any value except the disabled set) to launch Pi under the
+managed nono profile. Leave `PI_NONO` unset or use `PI_NONO=disabled pi` for an
+explicit unsandboxed fallback for one launch.

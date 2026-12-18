@@ -149,5 +149,116 @@ let
   registryProfiles = {
     pi = builtins.fromJSON (builtins.readFile ./profiles/pi.json);
   };
+
+  # Extends the vendored official Pi profile with the documented Codex-style
+  # device-auth OAuth capture setup so login token responses stay phantom-only
+  # inside the sandbox.
+  customProfiles = {
+    pi-oauth = {
+      extends = [ "pi" ];
+      meta = {
+        name = "pi-oauth";
+        version = "1.0.0";
+        description = "Pi profile with sandboxed Codex OAuth device-auth capture";
+        author = "DWSR";
+      };
+      filesystem.allow = [
+        "$HOME/.codex-nono-oauth"
+        "$HOME/.agents"
+      ];
+      environment = {
+        deny_vars = [
+          "CODEX_*"
+          "OPENAI_*"
+        ];
+        set_vars.CODEX_HOME = "$HOME/.codex-nono-oauth";
+      };
+      network = {
+        block = false;
+        allow_domain = [ ];
+        tls_intercept.ca_env_vars = [ "CODEX_CA_CERTIFICATE" ];
+      };
+      credential_providers.codex_openai = {
+        type = "oauth_capture";
+        token_endpoints = [
+          {
+            host = "https://auth.openai.com";
+            path = "/api/accounts/deviceauth/token";
+            response_fields = [
+              {
+                path = "access_token";
+                kind = "opaque";
+              }
+              {
+                path = "refresh_token";
+                kind = "opaque";
+              }
+              {
+                path = "id_token";
+                kind = "jwt";
+              }
+            ];
+            request_body = "form";
+            request_nonce_fields = [ "refresh_token" ];
+          }
+          {
+            host = "https://auth.openai.com";
+            path = "/oauth/token";
+            response_fields = [
+              {
+                path = "access_token";
+                kind = "opaque";
+              }
+              {
+                path = "refresh_token";
+                kind = "opaque";
+              }
+              {
+                path = "id_token";
+                kind = "jwt";
+              }
+            ];
+            request_body = "form";
+            request_nonce_fields = [ "refresh_token" ];
+          }
+        ];
+        api_hosts = [
+          "https://api.openai.com"
+          "https://auth.openai.com"
+          "https://chatgpt.com"
+        ];
+        credential_store = {
+          type = "file_json";
+          path = "$HOME/.codex-nono-oauth/auth.json";
+          phantom_fields = [
+            "tokens.id_token"
+            "tokens.access_token"
+            "tokens.refresh_token"
+          ];
+        };
+        helpers = {
+          status = [
+            "codex"
+            "login"
+            "status"
+          ];
+          login = [
+            "codex"
+            "login"
+          ];
+          logout = [
+            "codex"
+            "logout"
+          ];
+        };
+      };
+      credential_routes = [
+        {
+          name = "codex_openai_oauth";
+          provider = "codex_openai";
+        }
+      ];
+    };
+  };
 in
-(lib.genAttrs (builtins.attrNames postures) mkProfile) // registryProfiles
+(lib.genAttrs (builtins.attrNames postures) mkProfile) // registryProfiles // customProfiles

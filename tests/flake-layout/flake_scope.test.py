@@ -562,7 +562,7 @@ class FlakeScopeTests(unittest.TestCase):
                 "mcp": ["packages"],
                 "nono": [],
                 "packages": [],
-                "pi": ["packages", "agents"],
+                "pi": ["packages", "agents", "nono"],
                 "rex": [],
                 "sdd": ["packages"],
                 "sqlite-backup": ["packages"],

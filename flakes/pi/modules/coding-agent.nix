@@ -11,6 +11,7 @@
   lib,
   pkgs,
   piFlake,
+  nonoFlake,
   ...
 }:
 let
@@ -86,21 +87,36 @@ let
     fi
   '';
 
-  wrapped = pkgs.writeShellScriptBin "pi" ''
+  piExecutable = lib.getExe cfg.package;
+  nonoPackage = nonoFlake.packages.${pkgs.stdenv.hostPlatform.system}.nono;
+  nonoProfile = nonoFlake.profiles.${pkgs.stdenv.hostPlatform.system}.pi-oauth;
+
+  wrapperScript = ''
     ${envPrelude}
     ${settingsPrelude}
 
-    case "''${1-}" in
-      install | remove | uninstall | update | list | config | auth | mcp)
-        exec ${lib.escapeShellArg (lib.getExe cfg.package)} "$@"
+    case "''${PI_NONO:-}" in
+      "" | 0 | disabled | false | no | off)
+        nonoPrefix=()
         ;;
       *)
-        exec ${lib.escapeShellArg (lib.getExe cfg.package)} ${
+        nonoPrefix=(${lib.escapeShellArg (lib.getExe nonoPackage)} run --profile ${lib.escapeShellArg nonoProfile} --allow-cwd --)
+        ;;
+    esac
+
+    case "''${1-}" in
+      install | remove | uninstall | update | list | config | auth | mcp)
+        exec "''${nonoPrefix[@]}" ${lib.escapeShellArg piExecutable} "$@"
+        ;;
+      *)
+        exec "''${nonoPrefix[@]}" ${lib.escapeShellArg piExecutable} ${
           lib.concatMapStringsSep " " lib.escapeShellArg resourceArgs
         } "$@"
         ;;
     esac
   '';
+
+  wrapped = pkgs.writeShellScriptBin "pi" wrapperScript;
 
   environmentValue = lib.types.attrTag {
     file = lib.mkOption {
@@ -199,6 +215,12 @@ in
       internal = true;
       readOnly = true;
     };
+
+    finalScript = lib.mkOption {
+      type = lib.types.str;
+      internal = true;
+      readOnly = true;
+    };
   };
 
   config = lib.mkMerge [
@@ -207,6 +229,7 @@ in
         finalRules = rulesPath;
         finalArgs = resourceArgs;
         finalPackage = wrapped;
+        finalScript = wrapperScript;
       };
     }
     (lib.mkIf cfg.enable {

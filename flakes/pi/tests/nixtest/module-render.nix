@@ -87,6 +87,7 @@ let
     {
       inherit (cfg) enable;
       packageName = cfg.finalPackage.name or null;
+      wrapperScript = cfg.finalScript;
       rules =
         if cfg.rules == null then
           null
@@ -193,6 +194,10 @@ in
       assertions = {
         "the fixture is enabled" = enabledSummary.enable == true;
         "the wrapped pi package is installed" = lib.elem "pi" enabledSummary.packageNames;
+        "the wrapper conditionally enables nono from PI_NONO" =
+          hasPattern "PI_NONO" enabledSummary.wrapperScript;
+        "the wrapper runs Pi under the custom pi-oauth nono profile" =
+          hasPattern "run --profile .*pi-oauth\\.json --allow-cwd --" enabledSummary.wrapperScript;
         "csharp-ls follows the aarch64-linux host package set" =
           enabledSummary.hasCsharpLs == (system == "aarch64-linux");
         "the Darwin-target package set omits csharp-ls" = darwinSummary.hasCsharpLs == false;

@@ -385,6 +385,9 @@
         "nixtest": [
           "nixtest"
         ],
+        "nono": [
+          "area-nono"
+        ],
         "packages": [
           "area-packages"
         ],

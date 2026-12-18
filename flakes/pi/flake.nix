@@ -26,6 +26,10 @@
       url = "path:../agents";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    nono = {
+      url = "path:../nono";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     # Test-only Nixtest runner source (spec nixtest-area-contracts, task 2.7).
     # Keep this standalone pin at the same immutable revision and `dir=lib`
     # as the root pin; the composed root edge follows the root `nixtest`.
@@ -39,6 +43,7 @@
       pi,
       packages,
       agents,
+      nono,
       nixtest,
       ...
     }:
@@ -66,6 +71,7 @@
           ./modules/pi.nix
         ];
         _module.args.piFlake = pi;
+        _module.args.nonoFlake = nono;
         _module.args.agentInstructions = agents.lib.instructions.pi;
         _module.args.kiroSpecOrchestrator = agents.lib.agents.kiro-spec-orchestrator;
       };

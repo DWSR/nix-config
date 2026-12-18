@@ -69,17 +69,31 @@
         };
 
       profileModels = import ./profiles.nix { inherit lib; };
+
+      # Keep every profile in one directory so sibling `extends` names resolve.
+      mkProfileFiles =
+        pkgs:
+        let
+          files = lib.mapAttrs (
+            name: model: pkgs.writeText "${name}.json" (builtins.toJSON model)
+          ) profileModels;
+          directory = pkgs.runCommand "nono-profiles" { } (
+            ''
+              mkdir -p "$out"
+            ''
+            + lib.concatStringsSep "" (
+              lib.mapAttrsToList (name: file: ''
+                cp ${file} "$out/${name}.json"
+              '') files
+            )
+          );
+        in
+        lib.mapAttrs (name: _: "${directory}/${name}.json") profileModels;
     in
     {
       # Reusable nono profile documents, keyed by profile name. Consumers pass
       # the rendered JSON path to `nono run --profile <path> -- <tool>`.
-      profiles = forAllSystems (
-        system:
-        let
-          pkgs = pkgsFor system;
-        in
-        lib.mapAttrs (name: model: pkgs.writeText "${name}.json" (builtins.toJSON model)) profileModels
-      );
+      profiles = forAllSystems (system: mkProfileFiles (pkgsFor system));
 
       lib = {
         inherit profileModels;
@@ -101,9 +115,7 @@
         let
           pkgs = pkgsFor system;
           nono = mkNono pkgs;
-          profiles = lib.mapAttrs (
-            name: model: pkgs.writeText "${name}.json" (builtins.toJSON model)
-          ) profileModels;
+          profiles = mkProfileFiles pkgs;
         in
         {
           nono-package = pkgs.runCommand "nono-package-check" { } ''
@@ -139,6 +151,24 @@
                   > "$TMPDIR/pi-local.json"
                 nono profile show "$TMPDIR/pi-local.json" --json --silent \
                   | jq -e '.name == "pi-local" and (.filesystem.allow | index("$HOME/.pi"))' >/dev/null
+
+                # The custom Pi OAuth profile extends the official profile and
+                # keeps the documented Codex device-auth capture configuration.
+                nono profile show ${profiles.pi-oauth} --json --silent \
+                  | jq -e '
+                    .name == "pi-oauth"
+                    and (.filesystem.allow | index("$HOME/.pi") != null)
+                    and (.filesystem.allow | index("$HOME/.codex-nono-oauth") != null)
+                  ' >/dev/null
+                jq -e '
+                  .extends == ["pi"]
+                  and .network.tls_intercept.ca_env_vars == ["CODEX_CA_CERTIFICATE"]
+                  and .environment.set_vars.CODEX_HOME == "$HOME/.codex-nono-oauth"
+                  and (.credential_providers.codex_openai.token_endpoints | length) == 2
+                  and (.credential_providers.codex_openai.token_endpoints[1].response_fields
+                    | map(.path) | index("id_token") != null)
+                  and any(.credential_routes[]; .name == "codex_openai_oauth")
+                ' ${profiles.pi-oauth} >/dev/null
 
                 touch "$out"
               '';
