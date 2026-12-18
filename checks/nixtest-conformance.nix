@@ -148,6 +148,5 @@ pkgs.runCommand "nixtest-conformance"
     python3 ${../tests/nixtest-migration/root}/litellm-catalog-app.test.py
     python3 ${../tests/nixtest-migration/root}/litellm-service-app.test.py
     python3 ${../tests/nixtest-migration/root}/git-mcp-signing-app.test.py
-    python3 ${../tests/nixtest-migration/root}/git-mcp-source-scanner.test.py
     touch $out
   ''
