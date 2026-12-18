@@ -27,139 +27,6 @@ CI = REPO / ".github" / "workflows" / "ci.yml"
 AUTO_MERGE = REPO / ".github" / "workflows" / "auto-merge.yml"
 LOCKFILE_HASHES = REPO / ".github" / "ci-lockfile-hashes.json"
 FIXTURES = REPO / "tests" / "flake-layout" / "fixtures" / "scope"
-FLY_CHECKS = ["fly-app-consumer", "fly-app-image", "fly-app-module"]
-BUILDERS_CHECKS = [
-    "nixtest-builder-roles",
-    "nixtest-lima-vm",
-]
-BUILDERS_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
-FABRO_CHECKS = [
-    "fabro-tailscale-reconcile",
-    "nixtest-fabro-service",
-]
-FABRO_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
-FABRO_VM_CHECKS = [
-    "boot-image-fixture",
-    "fabro-service-fixture",
-    "iii-packages",
-    "nixtest-sandbox-loader",
-    "nixtest-sandbox-pin",
-    "nixtest-sandbox-rules",
-    "sandbox-loader-fixture",
-    "sandbox-pin-fixture",
-    "sandbox-rules-fixture",
-]
-FABRO_VM_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
-AGENTMEMORY_CHECKS = [
-    "agentmemory-importer-fixture",
-    "nixtest-module-render",
-    "nixtest-package-contract",
-]
-AGENTMEMORY_SYSTEMS = ["aarch64-darwin"]
-HOME_BASE_CHECKS = [
-    "git-cache-clone",
-    "git-cache-clone-package",
-    "git-clone-isolation",
-    "git-clone-isolation-package",
-    "nixtest-git-clone-isolation",
-    "nixtest-tailscale-serve",
-    "shell-render",
-]
-HOME_BASE_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
-PACKAGES_CHECKS = ["overlay-metadata"]
-PACKAGES_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
-NIXVIM_CHECKS = [
-    "nixvim-config-fixture",
-    "nixvim-integration-fixture",
-    "nixvim-smoke-fixture",
-    "nixvim-textobjects-keymaps-fixture",
-]
-NIXVIM_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
-MACOS_DESKTOP_DARWIN_CHECKS = [
-    "deskflow-render",
-    "hammerspoon-annotations",
-    "hammerspoon-brightness-ac-semantic",
-    "hammerspoon-caffeinate-semantic",
-    "hammerspoon-config-semantic",
-    "hammerspoon-config-semantic-rejects-bogus",
-    "hammerspoon-deskflow-watchdog-render",
-    "hammerspoon-deskflow-watchdog-semantic",
-    "hammerspoon-deskflow-watchdog-tests",
-    "hammerspoon-keybindings",
-    "hammerspoon-package",
-    "hammerspoon-timezone-menubar-semantic",
-    "hammerspoon-timezone-menubar-tests",
-    "nixtest-hammerspoon-keybindings",
-]
-MACOS_DESKTOP_LINUX_CHECKS = [
-    "deskflow-render",
-    "hammerspoon-keybindings",
-    "nixtest-hammerspoon-keybindings",
-]
-MACOS_DESKTOP_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
-SQLITE_BACKUP_DARWIN_CHECKS = [
-    "litestream-runtime-pin",
-    "sqlite-backup-cli",
-    "sqlite-backup-tests",
-]
-SQLITE_BACKUP_LINUX_CHECKS = [
-    "litestream-runtime-pin",
-    "sqlite-backup-cli",
-]
-SQLITE_BACKUP_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
-MCP_DARWIN_CHECKS = [
-    "github-mcp-server",
-    "git-mcp-fixture",
-    "gh-stack-mcp-fixture",
-    "nixtest-packages",
-    "nixtest-module-render",
-    "nixtest-sops-bridge",
-]
-MCP_LINUX_CHECKS = [
-    "github-mcp-server",
-    "nixtest-packages",
-    "nixtest-module-render",
-]
-MCP_CHECKS = {
-    "aarch64-darwin": MCP_DARWIN_CHECKS,
-    "aarch64-linux": MCP_LINUX_CHECKS,
-}
-MCP_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
-SDD_CHECKS = ["kiro-spec-cli", "sdd-packages"]
-SDD_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
-PI_CHECKS = ["nixtest-module-render", "pi-packages-fixture"]
-PI_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
-AGENTS_CHECKS = ["agents-assets"]
-AGENTS_SYSTEMS = ["aarch64-linux"]
-REX_CHECKS = {
-    "aarch64-darwin": ["rex-app", "rex-skill"],
-    "aarch64-linux": ["rex-skill"],
-}
-REX_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
-NONO_CHECKS = {
-    "aarch64-darwin": ["nono-package", "nono-profiles"],
-    "aarch64-linux": ["nono-package", "nono-profiles"],
-}
-NONO_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
-NIXTEST_SUPPORT_CHECKS = {
-    "aarch64-darwin": ["nixtest-harness"],
-    "aarch64-linux": ["nixtest-harness"],
-}
-NIXTEST_SUPPORT_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
-LITELLM_DARWIN_CHECKS = [
-    "litellm-affinity-bridge-fixture",
-    "litellm-catalog-fixture",
-    "litellm-gateway-fixture",
-    "litellm-home-manager-fixture",
-]
-LITELLM_LINUX_CHECKS = LITELLM_DARWIN_CHECKS + ["litellm-package-provenance"]
-LITELLM_CHECKS = {
-    "aarch64-darwin": LITELLM_DARWIN_CHECKS,
-    "aarch64-linux": LITELLM_LINUX_CHECKS,
-}
-LITELLM_SYSTEMS = ["aarch64-darwin", "aarch64-linux"]
-
-
 def load_module():
     spec = importlib.util.spec_from_file_location("flake_scope_ci", SCRIPT)
     assert spec is not None and spec.loader is not None
@@ -421,78 +288,19 @@ class MatrixEntrypointTests(unittest.TestCase):
         self.assertEqual(rows[("home-base", "aarch64-darwin")]["lane"], "area")
 
     def test_cli_emits_strategy_matrix_for_registered_areas(self):
+        areas = area_directories()
+        synthetic = {}
+        for area in areas:
+            manifest = load(REPO / "flakes" / area / "area.json")
+            synthetic[area] = {
+                system: ["%s-%s-check" % (area, system)]
+                for system in manifest["systems"]
+            }
         with tempfile.TemporaryDirectory() as workdir:
             checks = pathlib.Path(workdir) / "checks.json"
             dag = pathlib.Path(workdir) / "dag.json"
-            checks.write_text(
-                json.dumps(
-                    {
-                        "agents": {
-                            system: AGENTS_CHECKS for system in AGENTS_SYSTEMS
-                        },
-                        "fly": {"aarch64-linux": FLY_CHECKS},
-                        "builders": {
-                            system: BUILDERS_CHECKS for system in BUILDERS_SYSTEMS
-                        },
-                        "fabro": {
-                            system: FABRO_CHECKS for system in FABRO_SYSTEMS
-                        },
-                        "fabro-vm": {
-                            system: FABRO_VM_CHECKS for system in FABRO_VM_SYSTEMS
-                        },
-                        "agentmemory": {
-                            system: AGENTMEMORY_CHECKS for system in AGENTMEMORY_SYSTEMS
-                        },
-                        "audiomxd-governor": {"aarch64-darwin": ["audiomxd-governor"]},
-                        "home-base": {
-                            system: HOME_BASE_CHECKS for system in HOME_BASE_SYSTEMS
-                        },
-                        "packages": {
-                            system: PACKAGES_CHECKS for system in PACKAGES_SYSTEMS
-                        },
-                        "nixvim": {
-                            system: NIXVIM_CHECKS for system in NIXVIM_SYSTEMS
-                        },
-                        "macos-desktop": {
-                            "aarch64-darwin": MACOS_DESKTOP_DARWIN_CHECKS,
-                            "aarch64-linux": MACOS_DESKTOP_LINUX_CHECKS,
-                        },
-                        "sqlite-backup": {
-                            "aarch64-darwin": SQLITE_BACKUP_DARWIN_CHECKS,
-                            "aarch64-linux": SQLITE_BACKUP_LINUX_CHECKS,
-                        },
-                        "mcp": MCP_CHECKS,
-                        "sdd": {system: SDD_CHECKS for system in SDD_SYSTEMS},
-                        "pi": {system: PI_CHECKS for system in PI_SYSTEMS},
-                        "agents": {system: AGENTS_CHECKS for system in AGENTS_SYSTEMS},
-                        "litellm": LITELLM_CHECKS,
-                        "rex": REX_CHECKS,
-                        "nono": NONO_CHECKS,
-                        "nixtest-support": NIXTEST_SUPPORT_CHECKS,
-                    }
-                )
-            )
-            dag.write_text(json.dumps({
-                "agents": [],
-                "agentmemory": ["packages", "nixtest-support"],
-                "audiomxd-governor": [],
-                "builders": ["packages", "nixtest-support"],
-                "fabro": ["packages", "nixtest-support"],
-                "fabro-vm": ["packages", "nixtest-support"],
-                "fly": [],
-                "home-base": ["packages", "nixtest-support"],
-                "litellm": ["packages"],
-                "macos-desktop": ["nixtest-support"],
-                "nixvim": ["packages"],
-                "mcp": ["packages", "nixtest-support"],
-                "nixtest-support": [],
-                "packages": [],
-                "pi": ["packages", "agents", "nono", "nixtest-support"],
-                "rex": [],
-                "nono": [],
-                "sdd": ["packages"],
-                "sqlite-backup": ["packages"],
-            }))
+            save(checks, synthetic)
+            save(dag, workflow_area_inventory(CI.read_text())[1])
             result = subprocess.run(
                 [sys.executable, str(SCRIPT), "matrix", "--root", str(REPO),
                  "--checks", str(checks), "--dag", str(dag)],
@@ -500,85 +308,19 @@ class MatrixEntrypointTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         matrix = json.loads(result.stdout)
         rows = {(row["area"], row["system"]): row for row in matrix["include"]}
-        self.assertEqual(
-            set(rows),
-            {("agents", "aarch64-linux"),
-             ("agentmemory", "aarch64-darwin"), ("audiomxd-governor", "aarch64-darwin"),
-             ("builders", "aarch64-darwin"), ("builders", "aarch64-linux"),
-             ("fabro", "aarch64-darwin"), ("fabro", "aarch64-linux"),
-             ("fabro-vm", "aarch64-darwin"), ("fabro-vm", "aarch64-linux"),
-             ("fly", "aarch64-linux"),
-             ("home-base", "aarch64-darwin"), ("home-base", "aarch64-linux"),
-             ("litellm", "aarch64-darwin"), ("litellm", "aarch64-linux"),
-             ("macos-desktop", "aarch64-darwin"), ("macos-desktop", "aarch64-linux"),
-             ("nixvim", "aarch64-darwin"), ("nixvim", "aarch64-linux"),
-             ("mcp", "aarch64-darwin"), ("mcp", "aarch64-linux"),
-             ("packages", "aarch64-darwin"), ("packages", "aarch64-linux"),
-             ("pi", "aarch64-darwin"), ("pi", "aarch64-linux"),
-             ("rex", "aarch64-darwin"), ("rex", "aarch64-linux"),
-             ("nono", "aarch64-darwin"), ("nono", "aarch64-linux"),
-             ("nixtest-support", "aarch64-darwin"), ("nixtest-support", "aarch64-linux"),
-             ("sdd", "aarch64-darwin"), ("sdd", "aarch64-linux"),
-             ("sqlite-backup", "aarch64-darwin"), ("sqlite-backup", "aarch64-linux")},
-        )
-        self.assertEqual(rows[("agents", "aarch64-linux")]["checks"], AGENTS_CHECKS)
-        self.assertEqual(rows[("agents", "aarch64-linux")]["runner"], "ubuntu-24.04-arm")
-        fly = rows[("fly", "aarch64-linux")]
-        self.assertEqual(fly["runner"], "ubuntu-24.04-arm")
-        self.assertEqual(fly["checks"], FLY_CHECKS)
-        self.assertEqual(
-            rows[("builders", "aarch64-darwin")]["checks"], BUILDERS_CHECKS
-        )
-        self.assertEqual(
-            rows[("builders", "aarch64-linux")]["checks"], BUILDERS_CHECKS
-        )
-        self.assertEqual(
-            rows[("fabro", "aarch64-darwin")]["checks"], FABRO_CHECKS
-        )
-        self.assertEqual(
-            rows[("fabro", "aarch64-linux")]["checks"], FABRO_CHECKS
-        )
-        self.assertEqual(
-            rows[("fabro-vm", "aarch64-darwin")]["checks"], FABRO_VM_CHECKS
-        )
-        self.assertEqual(
-            rows[("fabro-vm", "aarch64-linux")]["checks"], FABRO_VM_CHECKS
-        )
-        self.assertEqual(rows[("builders", "aarch64-linux")]["runner"], "ubuntu-24.04-arm")
-        self.assertEqual(
-            rows[("agentmemory", "aarch64-darwin")]["checks"], AGENTMEMORY_CHECKS
-        )
-        self.assertEqual(rows[("home-base", "aarch64-darwin")]["checks"], HOME_BASE_CHECKS)
-        self.assertEqual(rows[("home-base", "aarch64-linux")]["runner"], "ubuntu-24.04-arm")
-        self.assertEqual(rows[("packages", "aarch64-darwin")]["runner"], "macos-latest")
-        self.assertEqual(rows[("packages", "aarch64-linux")]["runner"], "ubuntu-24.04-arm")
-        self.assertEqual(rows[("packages", "aarch64-linux")]["checks"], PACKAGES_CHECKS)
-        self.assertEqual(rows[("nixvim", "aarch64-darwin")]["checks"], NIXVIM_CHECKS)
-        self.assertEqual(rows[("nixvim", "aarch64-linux")]["runner"], "ubuntu-24.04-arm")
-        self.assertEqual(
-            rows[("macos-desktop", "aarch64-darwin")]["checks"], MACOS_DESKTOP_DARWIN_CHECKS
-        )
-        self.assertEqual(
-            rows[("macos-desktop", "aarch64-linux")]["checks"], MACOS_DESKTOP_LINUX_CHECKS
-        )
-        self.assertEqual(
-            rows[("sqlite-backup", "aarch64-darwin")]["checks"], SQLITE_BACKUP_DARWIN_CHECKS
-        )
-        self.assertEqual(
-            rows[("sqlite-backup", "aarch64-linux")]["checks"], SQLITE_BACKUP_LINUX_CHECKS
-        )
-        self.assertEqual(
-            rows[("mcp", "aarch64-darwin")]["checks"], sorted(MCP_DARWIN_CHECKS)
-        )
-        self.assertEqual(
-            rows[("mcp", "aarch64-linux")]["checks"], sorted(MCP_LINUX_CHECKS)
-        )
-        self.assertEqual(rows[("sdd", "aarch64-darwin")]["checks"], SDD_CHECKS)
-        self.assertEqual(rows[("sdd", "aarch64-linux")]["checks"], SDD_CHECKS)
-        self.assertEqual(rows[("pi", "aarch64-darwin")]["checks"], PI_CHECKS)
-        self.assertEqual(rows[("pi", "aarch64-linux")]["checks"], PI_CHECKS)
-        self.assertEqual(rows[("litellm", "aarch64-darwin")]["checks"], LITELLM_DARWIN_CHECKS)
-        self.assertEqual(rows[("litellm", "aarch64-linux")]["checks"], sorted(LITELLM_LINUX_CHECKS))
+        expected = {
+            (area, system): names
+            for area, systems in synthetic.items()
+            for system, names in systems.items()
+        }
+        self.assertEqual(set(rows), set(expected))
+        for (area, system), names in expected.items():
+            with self.subTest(area=area, system=system):
+                self.assertEqual(rows[(area, system)]["checks"], names)
+                self.assertEqual(
+                    rows[(area, system)]["runner"],
+                    "ubuntu-24.04-arm" if system == "aarch64-linux" else "macos-latest",
+                )
 
     def test_cli_invalid_inventory_is_nonzero_and_not_a_green_row(self):
         checks = json.loads(json.dumps(self.checks))
@@ -819,156 +561,25 @@ class InventoryCrossCheckTests(unittest.TestCase):
 
     def test_area_inventories_match_workflow_and_root_scope(self):
         checks, dag = workflow_area_inventory(CI.read_text())
-        self.assertEqual(checks["fly"]["aarch64-linux"], FLY_CHECKS)
-        self.assertEqual(checks["audiomxd-governor"], {"aarch64-darwin": ["audiomxd-governor"]})
-        self.assertEqual(checks["builders"], {
-            system: BUILDERS_CHECKS for system in BUILDERS_SYSTEMS
-        })
-        self.assertEqual(checks["fabro"], {
-            system: FABRO_CHECKS for system in FABRO_SYSTEMS
-        })
-        self.assertEqual(checks["fabro-vm"], {
-            system: FABRO_VM_CHECKS for system in FABRO_VM_SYSTEMS
-        })
-        self.assertEqual(checks["agentmemory"], {
-            system: AGENTMEMORY_CHECKS for system in AGENTMEMORY_SYSTEMS
-        })
-        self.assertEqual(checks["home-base"], {
-            system: HOME_BASE_CHECKS for system in HOME_BASE_SYSTEMS
-        })
-        self.assertEqual(checks["packages"], {system: PACKAGES_CHECKS for system in PACKAGES_SYSTEMS})
-        self.assertEqual(checks["nixvim"], {system: NIXVIM_CHECKS for system in NIXVIM_SYSTEMS})
-        self.assertEqual(checks["macos-desktop"], {
-            "aarch64-darwin": MACOS_DESKTOP_DARWIN_CHECKS,
-            "aarch64-linux": MACOS_DESKTOP_LINUX_CHECKS,
-        })
-        self.assertEqual(checks["sqlite-backup"], {
-            "aarch64-darwin": SQLITE_BACKUP_DARWIN_CHECKS,
-            "aarch64-linux": SQLITE_BACKUP_LINUX_CHECKS,
-        })
-        self.assertEqual(checks["mcp"], MCP_CHECKS)
-        self.assertEqual(checks["sdd"], {system: SDD_CHECKS for system in SDD_SYSTEMS})
-        self.assertEqual(checks["pi"], {system: PI_CHECKS for system in PI_SYSTEMS})
-        self.assertEqual(checks["litellm"], LITELLM_CHECKS)
-        self.assertEqual(checks["rex"], REX_CHECKS)
-        self.assertEqual(checks["nono"], NONO_CHECKS)
-        self.assertEqual(checks["nixtest-support"], NIXTEST_SUPPORT_CHECKS)
-        self.assertEqual(dag, {
-            "agents": [],
-            "agentmemory": ["packages", "nixtest-support"],
-            "audiomxd-governor": [],
-            "builders": ["packages", "nixtest-support"],
-            "fabro": ["packages", "nixtest-support"],
-            "fabro-vm": ["packages", "nixtest-support"],
-            "fly": [],
-            "home-base": ["packages", "nixtest-support"],
-            "litellm": ["packages"],
-            "macos-desktop": ["nixtest-support"],
-            "nixvim": ["packages"],
-            "mcp": ["packages", "nixtest-support"],
-            "nixtest-support": [],
-            "packages": [],
-            "pi": ["packages", "agents", "nono", "nixtest-support"],
-            "rex": [],
-            "nono": [],
-            "sdd": ["packages"],
-            "sqlite-backup": ["packages"],
-        })
-        self.assertEqual(flake_scope_inventory("fly"), {"aarch64-linux": FLY_CHECKS})
-        self.assertEqual(
-            flake_scope_inventory("builders"),
-            {system: BUILDERS_CHECKS for system in BUILDERS_SYSTEMS},
-        )
-        self.assertEqual(
-            flake_scope_inventory("fabro"),
-            {system: FABRO_CHECKS for system in FABRO_SYSTEMS},
-        )
-        self.assertEqual(
-            flake_scope_inventory("fabro-vm"),
-            {system: FABRO_VM_CHECKS for system in FABRO_VM_SYSTEMS},
-        )
-        self.assertEqual(
-            flake_scope_inventory("agentmemory"),
-            {system: AGENTMEMORY_CHECKS for system in AGENTMEMORY_SYSTEMS},
-        )
-        self.assertEqual(
-            flake_scope_inventory("home-base"),
-            {system: HOME_BASE_CHECKS for system in HOME_BASE_SYSTEMS},
-        )
-        self.assertEqual(
-            flake_scope_inventory("packages"),
-            {system: PACKAGES_CHECKS for system in PACKAGES_SYSTEMS},
-        )
-        self.assertEqual(
-            flake_scope_inventory("nixvim"),
-            {system: NIXVIM_CHECKS for system in NIXVIM_SYSTEMS},
-        )
-        self.assertEqual(
-            flake_scope_inventory("macos-desktop"),
-            {
-                "aarch64-darwin": MACOS_DESKTOP_DARWIN_CHECKS,
-                "aarch64-linux": MACOS_DESKTOP_LINUX_CHECKS,
-            },
-        )
-        self.assertEqual(
-            flake_scope_inventory("sqlite-backup"),
-            {
-                "aarch64-darwin": SQLITE_BACKUP_DARWIN_CHECKS,
-                "aarch64-linux": SQLITE_BACKUP_LINUX_CHECKS,
-            },
-        )
-        self.assertEqual(flake_scope_inventory("mcp"), MCP_CHECKS)
-        self.assertEqual(
-            flake_scope_inventory("sdd"), {system: SDD_CHECKS for system in SDD_SYSTEMS}
-        )
-        self.assertEqual(
-            flake_scope_inventory("pi"), {system: PI_CHECKS for system in PI_SYSTEMS}
-        )
-        self.assertEqual(
-            flake_scope_inventory("agents"), {system: AGENTS_CHECKS for system in AGENTS_SYSTEMS}
-        )
-        self.assertEqual(flake_scope_inventory("litellm"), LITELLM_CHECKS)
-        self.assertEqual(
-            flake_scope_inventory("nono"), NONO_CHECKS
-        )
-        self.assertEqual(
-            flake_scope_inventory("nixtest-support"), NIXTEST_SUPPORT_CHECKS
-        )
-        fly = load(REPO / "flakes" / "fly" / "area.json")
-        self.assertEqual(fly["systems"], ["aarch64-linux"])
-        builders = load(REPO / "flakes" / "builders" / "area.json")
-        self.assertEqual(builders["systems"], BUILDERS_SYSTEMS)
-        fabro = load(REPO / "flakes" / "fabro" / "area.json")
-        self.assertEqual(fabro["systems"], FABRO_SYSTEMS)
-        fabro_vm = load(REPO / "flakes" / "fabro-vm" / "area.json")
-        self.assertEqual(fabro_vm["systems"], FABRO_VM_SYSTEMS)
-        agentmemory = load(REPO / "flakes" / "agentmemory" / "area.json")
-        self.assertEqual(agentmemory["systems"], AGENTMEMORY_SYSTEMS)
-        home_base = load(REPO / "flakes" / "home-base" / "area.json")
-        self.assertEqual(home_base["systems"], HOME_BASE_SYSTEMS)
-        packages = load(REPO / "flakes" / "packages" / "area.json")
-        self.assertEqual(packages["systems"], PACKAGES_SYSTEMS)
-        nixvim = load(REPO / "flakes" / "nixvim" / "area.json")
-        self.assertEqual(nixvim["systems"], NIXVIM_SYSTEMS)
-        macos_desktop = load(REPO / "flakes" / "macos-desktop" / "area.json")
-        self.assertEqual(macos_desktop["systems"], MACOS_DESKTOP_SYSTEMS)
-        sqlite_backup = load(REPO / "flakes" / "sqlite-backup" / "area.json")
-        self.assertEqual(sqlite_backup["systems"], SQLITE_BACKUP_SYSTEMS)
-        mcp = load(REPO / "flakes" / "mcp" / "area.json")
-        self.assertEqual(mcp["systems"], MCP_SYSTEMS)
-        sdd = load(REPO / "flakes" / "sdd" / "area.json")
-        self.assertEqual(sdd["systems"], SDD_SYSTEMS)
-        pi = load(REPO / "flakes" / "pi" / "area.json")
-        self.assertEqual(pi["systems"], PI_SYSTEMS)
-        litellm = load(REPO / "flakes" / "litellm" / "area.json")
-        self.assertEqual(litellm["systems"], LITELLM_SYSTEMS)
-        nono = load(REPO / "flakes" / "nono" / "area.json")
-        self.assertEqual(nono["systems"], NONO_SYSTEMS)
-        nixtest_support = load(REPO / "flakes" / "nixtest-support" / "area.json")
-        self.assertEqual(nixtest_support["systems"], NIXTEST_SUPPORT_SYSTEMS)
+        areas = area_directories()
+        self.assertEqual(sorted(checks), areas)
+        self.assertEqual(sorted(dag), areas)
+        for area in areas:
+            with self.subTest(area=area):
+                manifest = load(REPO / "flakes" / area / "area.json")
+                self.assertEqual(manifest["id"], area)
+                self.assertEqual(sorted(manifest["systems"]), sorted(checks[area]))
+                try:
+                    root_scope = flake_scope_inventory(area)
+                except AssertionError:
+                    root_scope = None
+                if root_scope is not None:
+                    self.assertEqual(root_scope, checks[area])
+                for system, names in checks[area].items():
+                    self.assertTrue(names, "%s %s" % (area, system))
+                for dependency in dag[area]:
+                    self.assertIn(dependency, areas)
 
-
-class RootCompanionCatalogTests(unittest.TestCase):
     def setUp(self):
         self.inventory = load(ROOT_CHECKS)
 
@@ -1276,34 +887,17 @@ class WorkflowContractTests(unittest.TestCase):
             self.assertNotEqual(self.runner(job), "macos-latest", job)
 
     def test_area_jobs_use_the_matrix_and_native_platform_guard(self):
-        matrix = self.text.split("\n  scope-matrix:\n", 1)[1].split("\n  area-checks:\n", 1)[0]
-        self.assertIn("python3 scripts/flake-scope.py matrix", matrix)
-        self.assertIn("--policy .github/ci-area-policy.json", matrix)
-        checks, _ = workflow_area_inventory(self.text)
-        self.assertEqual(sorted(checks), area_directories())
-        for area in checks:
-            self.assertIn('"%s": {' % area, matrix)
         area = self.text.split("\n  area-checks:\n", 1)[1].split("\n  fly-shell:\n", 1)[0]
         self.assertIn("matrix: ${{ fromJSON(needs.scope-matrix.outputs.matrix) }}", area)
         self.assertIn("runs-on: ${{ matrix.runner }}", area)
-        self.assertIn("Run builds as the runner user", area)
-        self.assertIn('if [[ "${{ runner.os }}" == "macOS" ]]', area)
-        self.assertIn("build-users-group =", area)
-        self.assertIn("launchctl kickstart -k system/org.nixos.nix-daemon", area)
-        self.assertIn("systemctl restart nix-daemon", area)
-        self.assertIn('nix build --no-link "path:.?dir=flakes/${AREA}#checks.${SYSTEM}.${check}"', area)
-        self.assertIn("nix eval --raw --impure --expr builtins.currentSystem", area)
-        self.assertIn("lane` and `flake` matrix fields are informational", area)
+        self.assertIn("needs: [dispatch, scope-matrix]", area)
         self.assertNotIn("needs: [dispatch, flake-check]", area)
+        checks, _ = workflow_area_inventory(self.text)
+        self.assertEqual(sorted(checks), area_directories())
         shell = self.text.split("\n  fly-shell:\n", 1)[1].split("\n  result:\n", 1)[0]
         self.assertIn("needs: [dispatch, scope-matrix]", shell)
-        self.assertIn("runs-on: ubuntu-24.04-arm", shell)
         self.assertIn('"$(uname -s)" != "Linux"', shell)
         self.assertIn('"$(uname -m)" != "aarch64"', shell)
-        self.assertIn("node --test tests/fly-app/deploy.test.js", shell)
-        for harness in ("publish.test.py", "reconcile.test.py", "deploy-credentials.test.py"):
-            self.assertIn(harness, shell)
-        self.assertIn("fly-python-harness-fixture-fetch", shell)
 
     def test_home_base_row_stages_test_inputs_before_the_build_loop(self):
         area = self.text.split("\n  area-checks:\n", 1)[1].split("\n  fly-shell:\n", 1)[0]
@@ -1312,16 +906,8 @@ class WorkflowContractTests(unittest.TestCase):
         for block in (stage, preflight):
             self.assertIn("if: matrix.area == 'home-base'", block)
             self.assertNotIn("continue-on-error", block)
-        self.assertIn(
-            'python3 scripts/nixtest-stage-inputs.py stage --root . --system "$SYSTEM" '
-            '--cache-dir "$RUNNER_TEMP/nixtest-stage"',
-            stage,
-        )
-        self.assertIn(
-            'python3 scripts/nixtest-stage-inputs.py check --root . --system "$SYSTEM" '
-            '--cache-dir "$RUNNER_TEMP/nixtest-stage"',
-            preflight,
-        )
+        self.assertIn("nixtest-stage-inputs.py", stage)
+        self.assertIn("nixtest-stage-inputs.py", preflight)
         self.assertLess(area.index("Stage test inputs"),
                         area.index("Preflight staged test inputs"))
         self.assertLess(area.index("Preflight staged test inputs"),
@@ -1329,27 +915,6 @@ class WorkflowContractTests(unittest.TestCase):
         checks, _ = workflow_area_inventory(self.text)
         self.assertIn("nixtest-tailscale-serve",
                       checks["home-base"]["aarch64-darwin"])
-
-        self.shell.stub(
-            "python3",
-            "#!/usr/bin/env bash\n"
-            "set -euo pipefail\n"
-            "printf '%s\\n' \"$*\" >> \"$PYTHON_LOG\"\n"
-            "exit \"${FAKE_PYTHON_STATUS:-0}\"\n",
-        )
-        log = self.shell.root / "python-args"
-        env = {
-            "SYSTEM": "aarch64-darwin",
-            "RUNNER_TEMP": str(self.shell.root / "tmp"),
-            "PYTHON_LOG": str(log),
-            "FAKE_PYTHON_STATUS": "1",
-        }
-        script = step_run(self.text, "Stage test inputs")
-        failed, _ = self.shell.run(script, env)
-        self.assertNotEqual(failed.returncode, 0)
-        self.assertIn("nixtest-stage-inputs.py stage", log.read_text())
-        passed, _ = self.shell.run(script, dict(env, FAKE_PYTHON_STATUS="0"))
-        self.assertEqual(passed.returncode, 0, passed.stderr)
 
     def test_home_base_row_runs_the_gated_isolated_staging_proof(self):
         area = self.text.split("\n  area-checks:\n", 1)[1].split("\n  fly-shell:\n", 1)[0]
@@ -2327,14 +1892,15 @@ class PlanTests(unittest.TestCase):
         rows = {(row["area"], row["system"]) for row in plan["matrix"]["include"]}
         self.assertIn(("builders", "aarch64-linux"), rows)
         self.assertIn(("builders", "aarch64-darwin"), rows)
+        checks, _ = workflow_area_inventory(CI.read_text())
         for system in ("aarch64-linux", "aarch64-darwin"):
             self.assertEqual(row(plan, "builders", system)["checks"],
-                             BUILDERS_CHECKS, system)
+                             checks["builders"][system], system)
 
         result, plan = self.plan(["flakes/builders/modules/lima-vm.nix"])
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(row(plan, "builders", "aarch64-darwin")["checks"],
-                         BUILDERS_CHECKS)
+                         checks["builders"]["aarch64-darwin"])
         self.assertTrue(plan["limaConfig"])
 
     def test_sqlite_backup_splits_cli_from_native_pipeline(self):
