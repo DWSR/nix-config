@@ -25,6 +25,28 @@
 
   system.stateVersion = "26.11";
 
+  # Users are created at boot by systemd-sysusers from declarative config;
+  # /etc is part of the rebuilt scratch overlay, so the account database is
+  # regenerated on every boot.
+  systemd.sysusers.enable = true;
+
+  # Console recovery account from 1Password `op://Infrastructure/Linux Recovery User`.
+  # The fixed SHA-512 crypt hash is applied by systemd-sysusers on each boot.
+  users.groups.chestnut = { };
+  users.users.chestnut = {
+    description = "Linux recovery user";
+    isSystemUser = true;
+    group = "chestnut";
+    extraGroups = [ "wheel" ];
+    home = "/home/chestnut";
+    createHome = true;
+    useDefaultShell = true;
+    initialHashedPassword = "$6$7ggahyZdpQn1CKsa$m8GjEJKOHCs3ei.4/TON589z5EwUmdvhh/.w2IqjeA8ZnBW2J10/KTKy/yU9CuWOrPHfQfrGSItGzfXUtIjQS.";
+  };
+
+  # `wheel` members get sudo, but must enter their password.
+  security.sudo.wheelNeedsPassword = true;
+
   # No bootloader is installed or managed by the system: the ESP contents are
   # a signed artifact. Turning GRUB off (its default) is enough; nothing here
   # writes EFI variables or loader entries.
