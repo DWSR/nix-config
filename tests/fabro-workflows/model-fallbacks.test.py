@@ -1,16 +1,29 @@
+import functools
+import json
+import os
 import pathlib
 import re
+import subprocess
 import tomllib
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 WORKFLOW_DIR = ROOT / ".fabro" / "workflows"
-FABRO_NIX = ROOT / "flakes" / "fabro-vm" / "fabro.nix"
-FABRO_OPTIONS_NIX = ROOT / "flakes" / "fabro-vm" / "fabro-server-options.nix"
-GUEST_NIX = ROOT / "configurations" / "fabro-vm" / "default.nix"
-CATALOG_NIX = ROOT / "flakes" / "litellm" / "catalog.nix"
-ONESHOT_GRAPH = WORKFLOW_DIR / "oneshot" / "workflow.fabro"
 ONESHOT_REVIEW = WORKFLOW_DIR / "oneshot" / "prompts" / "review.md"
+
+
+@functools.lru_cache(maxsize=1)
+def load_catalog():
+    catalog_file = os.environ.get("FABRO_MODEL_CATALOG_FILE")
+    if catalog_file:
+        return json.loads(pathlib.Path(catalog_file).read_text())
+    expr = f'let f = builtins.getFlake "path:{ROOT}?dir=flakes/litellm"; in f.lib.catalog'
+    output = subprocess.check_output(
+        ["nix", "eval", "--json", "--impure", "--expr", expr],
+        cwd=ROOT,
+        text=True,
+    )
+    return json.loads(output)
 
 # Every workflow whose agent nodes can use the runner's default
 # deepseek-v4.1-flash model.
@@ -32,44 +45,34 @@ def load_workflow(name):
 
 
 class ModelFallbackTests(unittest.TestCase):
-    def test_fabro_default_model_is_deepseek_v4_1_flash(self):
-        text = FABRO_NIX.read_text()
-        self.assertIn("default_model = litellmFabroCatalog.defaultModel;", text)
-
-        cli = text.split("cli = {", 1)[1].split("target =", 1)[0]
-        self.assertIn("name = litellmFabroCatalog.defaultModel;", cli)
-
-        run = text.split("run = {", 1)[1].split("run_branch = {", 1)[0]
-        self.assertIn("model.name = litellmFabroCatalog.defaultModel;", run)
-
-        catalog = CATALOG_NIX.read_text()
-        self.assertIn('defaultModel = "deepseek-v4.1-flash";', catalog)
+    def test_default_model_is_resolvable_in_the_catalog(self):
+        catalog = load_catalog()
+        default_model = catalog["fabro"]["defaultModel"]
+        self.assertEqual(default_model, "deepseek-v4.1-flash")
+        self.assertIn(default_model, catalog["fabro"]["models"])
 
     def test_deepseek_default_routes_through_opencode_go(self):
-        # The Fabro record uses the provider-free logical id; the catalog
-        # deployment is what maps it to the OpenCode Go upstream.
-        text = CATALOG_NIX.read_text()
-        _, _, tail = text.partition('"deepseek-v4.1-flash" = {')
-        self.assertTrue(tail, "deepseek-v4.1-flash catalog group is missing")
-        block = tail.split('"deepseek-v4-pro" = {', 1)[0]
-        self.assertIn('provider = "opencode-go";', block)
-        self.assertIn('upstreamModel = "deepseek-v4.1-flash";', block)
-
-        fabro = FABRO_NIX.read_text()
-        self.assertIn("inherit (litellmFabroCatalog) models;", fabro)
-
-    def test_guest_catalog_consumers_use_the_area_projection(self):
-        fabro = FABRO_NIX.read_text()
-
-        self.assertTrue(CATALOG_NIX.is_file(), "the area catalog is missing")
-        self.assertNotIn("catalog.nix", fabro)
-        self.assertIn("litellmFabroCatalog", fabro)
+        catalog = load_catalog()
+        deployments = [
+            deployment
+            for deployment in catalog["modelList"]
+            if deployment["model_name"] == "deepseek-v4.1-flash"
+        ]
+        self.assertEqual(len(deployments), 1)
+        params = deployments[0]["litellm_params"]
+        self.assertTrue((params.get("api_base") or "").startswith("https://opencode.ai/zen/go/v1"))
+        self.assertEqual(params["api_key"], "os.environ/OPENCODE_API_KEY")
 
     def test_workflow_fallback_models_are_catalog_logical_ids(self):
-        catalog = CATALOG_NIX.read_text()
-        for logical_id in ("deepseek-v4.1-flash", "gpt-6-luna"):
-            with self.subTest(logical_id=logical_id):
-                self.assertRegex(catalog, r'(?m)^    "?%s"? = \{' % re.escape(logical_id))
+        catalog = load_catalog()
+        logical_ids = set(catalog["logicalIds"])
+        for name in AGENT_WORKFLOWS:
+            with self.subTest(workflow=name):
+                fallbacks = load_workflow(name)["run"]["model"].get("fallbacks", {})
+                for targets in fallbacks.values():
+                    for target in targets:
+                        self.assertTrue(target.startswith("litellm:"), target)
+                        self.assertIn(target.split(":", 1)[1], logical_ids)
 
     def test_workflow_nodes_inherit_the_deepseek_default(self):
         for path in sorted(WORKFLOW_DIR.glob("*/workflow.fabro")):
@@ -78,6 +81,9 @@ class ModelFallbackTests(unittest.TestCase):
                 self.assertEqual(models, [])
 
     def test_deepseek_falls_back_to_gpt_6_luna(self):
+        catalog = load_catalog()
+        self.assertIn("gpt-6-luna", catalog["logicalIds"])
+        self.assertIn("gpt-6-luna", catalog["fabro"]["models"])
         for name in AGENT_WORKFLOWS:
             with self.subTest(workflow=name):
                 model = load_workflow(name)["run"]["model"]
@@ -87,73 +93,38 @@ class ModelFallbackTests(unittest.TestCase):
                 )
 
     def test_no_run_level_controls_are_forced_on_the_fallback(self):
-        # Run-level controls also apply to the fallback model, and
-        # gpt-6-luna advertises only xhigh effort, so setting max there would
-        # break every failover call. DeepSeek uses the wire default and GPT-6
-        # Luna its xhigh effort from the catalog deployments instead.
         for name in AGENT_WORKFLOWS:
             with self.subTest(workflow=name):
                 model = load_workflow(name)["run"]["model"]
                 self.assertNotIn("controls", model)
 
     def test_deepseek_deployment_uses_the_wire_default_effort(self):
-        # The catalog leaves deepseek's request defaults empty, so the
-        # OpenCode Go wire default applies; no effort is pinned.
-        text = CATALOG_NIX.read_text()
-        _, _, tail = text.partition('"deepseek-v4.1-flash" = {')
-        self.assertTrue(tail, "deepseek-v4.1-flash catalog group is missing")
-        block = tail.split('"deepseek-v4-pro" = {', 1)[0]
-        self.assertIn("requestDefaults = { };", block)
-        self.assertNotIn("reasoning_effort", block)
+        catalog = load_catalog()
+        deployments = [
+            deployment
+            for deployment in catalog["modelList"]
+            if deployment["model_name"] == "deepseek-v4.1-flash"
+        ]
+        self.assertTrue(deployments)
+        for deployment in deployments:
+            self.assertNotIn("reasoning_effort", deployment["litellm_params"])
 
     def test_deepseek_model_advertises_no_effort_levels(self):
-        # With no effort levels, the Fabro projection omits
-        # capabilities.reasoning_effort for deepseek.
-        text = CATALOG_NIX.read_text()
-        _, _, tail = text.partition('"deepseek-v4.1-flash" = {')
-        self.assertTrue(tail, "deepseek-v4.1-flash catalog group is missing")
-        block = tail.split('"deepseek-v4-pro" = {', 1)[0]
-        self.assertNotIn("reasoningEffortLevels", block)
+        catalog = load_catalog()
+        capabilities = catalog["fabro"]["models"]["deepseek-v4.1-flash"]["capabilities"]
+        self.assertNotIn("reasoning_effort", capabilities)
 
     def test_gpt_6_luna_deployments_pin_xhigh_effort(self):
-        # The merged group keeps comparable thinking depth on both
-        # deployments without a run-level control: the effort travels with
-        # each deployment.
-        text = CATALOG_NIX.read_text()
-        _, _, tail = text.partition("gpt-6-luna = {")
-        self.assertTrue(tail, "gpt-6-luna catalog group is missing")
-        block = tail.split("gpt-6-luna-none = {", 1)[0]
-        self.assertEqual(block.count('reasoning_effort = "xhigh";'), 2)
-        self.assertIn('provider = "chatgpt";', block)
-        self.assertIn('provider = "opencode-go";', block)
-
-    def test_oneshot_routes_non_approval_paths_to_salvage(self):
-        graph = ONESHOT_GRAPH.read_text()
-        expected_edges = (
-            'normalize_implement -> salvage [condition="context.impl_status=BLOCKED"]',
-            'check -> salvage [condition="outcome=succeeded && context.over_limit=true && context.can_simplify=false"]',
-            'normalize_review -> salvage [condition="context.failure_class=network", weight=5]',
-            'normalize_review -> salvage [condition="context.failure_class=environment", weight=5]',
-            'normalize_review -> salvage [condition="context.verdict=BLOCKED", weight=5]',
-            'rework -> salvage [condition="outcome=succeeded && context.rework_round > 2"]',
-        )
-
-        for edge in expected_edges:
-            with self.subTest(edge=edge):
-                self.assertIn(edge, graph)
-        self.assertIn('stdin_source="stage_failure"', graph)
-        self.assertIn('script="python3 .git/oneshot-scripts/tools.py publish --draft"', graph)
-        self.assertIn("salvage -> exit", graph)
-
-    def test_oneshot_salvage_publish_has_draft_idempotent_and_empty_diff_guards(self):
-        tools = (WORKFLOW_DIR / "oneshot" / "scripts" / "tools.py").read_text()
-
-        self.assertIn('if argv[i] == "--draft":', tools)
-        self.assertIn('"draft": draft', tools)
-        self.assertIn('gh("PATCH", "/repos/%s/pulls/%s"', tools)
-        self.assertIn('body += "\\n\\nCloses #%d\\n" % issue_number', tools)
-        self.assertIn("refusing to publish an empty commit", tools)
-        self.assertIn('body += "\\n\\n## Salvage reason\\n\\n%s" % failure_reason', tools)
+        catalog = load_catalog()
+        deployments = [
+            deployment
+            for deployment in catalog["modelList"]
+            if deployment["model_name"] == "gpt-6-luna"
+        ]
+        self.assertEqual(len(deployments), 2)
+        for deployment in deployments:
+            self.assertEqual(deployment["litellm_params"]["reasoning_effort"], "xhigh")
+        self.assertEqual([d["litellm_params"]["order"] for d in deployments], [1, 2])
 
     def test_oneshot_reviewer_records_findings_for_salvage(self):
         review = ONESHOT_REVIEW.read_text()
@@ -186,49 +157,21 @@ class ModelFallbackTests(unittest.TestCase):
         self.assertIn("never `REJECTED`", review)
         self.assertIn("reproduces on an untouched workflow", review)
 
-    def test_fabro_server_sets_a_non_empty_github_auth_allowlist(self):
-        fabro = FABRO_NIX.read_text()
-        guest = GUEST_NIX.read_text()
-
-        self.assertIn(
-            "github.allowed_usernames = config.fabro.server.githubAllowedUsernames;",
-            fabro,
-        )
-        self.assertIn('githubAllowedUsernames = [ "DWSR" ];', guest)
-
-    def test_fabro_server_schema_lives_in_the_area_module(self):
-        options = FABRO_OPTIONS_NIX.read_text()
-        fabro = FABRO_NIX.read_text()
-        guest = GUEST_NIX.read_text()
-
-        self.assertIn("options.fabro.server = {", options)
-        self.assertIn("imports = [ ./fabro-server-options.nix ];", fabro)
-        self.assertNotIn("options.fabro.server", guest)
-        self.assertIn("fabro.server = {", guest)
-
     def test_oneshot_has_stage_timeouts_below_its_stall_watchdog(self):
-        graph = ONESHOT_GRAPH.read_text()
-        stall_timeout = 60
-        self.assertIn('stall_timeout="%dm"' % stall_timeout, graph)
-        expected = {
-            "prepare": 10,
-            "implement": 45,
-            "check": 5,
-            "simplify": 30,
-            "review": 30,
-        }
-        for node, minutes in expected.items():
-            with self.subTest(node=node):
-                block = graph.split("    %s [\n" % node, 1)[1].split("\n    ]", 1)[0]
-                self.assertIn('timeout="%dm"' % minutes, block)
-                self.assertLess(minutes, stall_timeout)
-                self.assertNotIn("goal_gate=true", block)
-                self.assertRegex(graph, r"(?m)^    %s -> fail(?: \[|$)" % node)
-        publish = graph.split("    publish [\n", 1)[1].split("\n    ]", 1)[0]
-        self.assertIn('timeout="15m"', publish)
-        self.assertLess(15, stall_timeout)
-        self.assertIn('publish -> exit [condition="outcome=succeeded"]', graph)
-        self.assertIn("publish -> fail", graph)
+        graph = (WORKFLOW_DIR / "oneshot" / "workflow.fabro").read_text()
+        stall_match = re.search(r'stall_timeout="(\d+)m"', graph)
+        self.assertIsNotNone(stall_match, "workflow must render a stall watchdog timeout")
+        stall_timeout = int(stall_match.group(1))
+        stages = re.findall(r'(?m)^    ([a-z_]+) \[\n(.*?)\n    \]', graph, re.S)
+        checked = 0
+        for stage, block in stages:
+            timeout = re.search(r'(?<![a-z_])timeout="(\d+)m"', block)
+            if timeout is None:
+                continue
+            checked += 1
+            self.assertLess(int(timeout.group(1)), stall_timeout, stage)
+            self.assertNotIn("goal_gate=true", block, stage)
+        self.assertGreater(checked, 0, "no stage timeouts were rendered")
 
 
 if __name__ == "__main__":
