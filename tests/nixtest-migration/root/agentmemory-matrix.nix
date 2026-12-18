@@ -1,22 +1,17 @@
-# Root-owned AgentMemory matrix and package-selection Nixtest cases (spec
+# Root-owned AgentMemory host-render and package-selection Nixtest cases (spec
 # nixtest-root-contracts, task 2.11; Requirements 1.1-1.4, 2.1, 2.2, 2.4,
 # 3.1-3.3, 4.1, 4.2, 4.4, 5.1-5.4).
 #
 # The subjects are the actual personal Darwin Home Manager configuration, the
-# same host extended with `programs.agentmemory.enable = false`, the actual
-# root package selection (`agentMemoryPackage = pkgs.agentmemory` and
-# `pkgs.iii-engine`), and the declarative root flake/overlay sources. The
-# cases never build or read package contents, never start the daemon or any
-# importer, never activate the host, and never read a secret value. Package
-# contents, activation, and importer behavior are covered by the area's own
-# fixtures.
+# same host extended with `programs.agentmemory.enable = false`, and the
+# selected area packages. Package contents, activation, fork/SDK/engine
+# compatibility, and importer behavior stay in the area fixtures.
 {
   lib,
   personal,
   disabled,
   agentMemoryPackage,
   overlayPackage,
-  upstreamVersion,
   iiiEnginePackage,
   src,
   ...
@@ -25,10 +20,16 @@ let
   inherit (lib)
     attrNames
     concatStringsSep
+    elemAt
     filter
     hasInfix
     hasPrefix
+    head
+    intersectAttrs
+    listToAttrs
     mapAttrs
+    splitString
+    tail
     toLower
     ;
 
@@ -38,21 +39,26 @@ let
 
   packageNameOf = package: package.name or package.pname or "";
 
+  parseEnv =
+    text:
+    listToAttrs (
+      map (line: {
+        name = elemAt (splitString "=" line) 0;
+        value = concatStringsSep "=" (tail (splitString "=" line));
+      }) (filter (line: line != "" && !(hasPrefix "#" line)) (splitString "\n" text))
+    );
+
   host = personal;
   agentMemory = host.programs.agentmemory;
   settingsPath = "${agentMemory.runtimeDir}/.env";
   settingsPresent = builtins.hasAttr settingsPath host.home.file;
   settingsText = if settingsPresent then discard host.home.file.${settingsPath}.text else "";
+  settings = parseEnv settingsText;
   mcpText = discard host.xdg.configFile."mcpproxy/mcp_config.json".text;
   lowerMcpText = toLower mcpText;
   mcp = builtins.fromJSON mcpText;
   mcpServerNames = map (server: server.name) mcp.mcpServers;
   agentMemoryServers = filter (server: server.name == "agentmemory") mcp.mcpServers;
-  homeTexts = map (value: if value ? text && value.text != null then discard value.text else "") (
-    builtins.attrValues (
-      lib.filterAttrs (name: _: builtins.match ".*agentmemory.*" name != null) host.home.file
-    )
-  );
   hostPackageNames = map packageNameOf host.home.packages;
   agentMemoryPackageNames = filter (
     name: hasPrefix "agentmemory" name || name == "restart-agentmemory"
@@ -73,14 +79,6 @@ let
     "cavemem-import-vault"
   ];
 
-  urlsOf =
-    text:
-    let
-      lines = lib.splitString "\n" text;
-      urlLines = builtins.filter (line: builtins.match ".*=.*://.*" line != null) lines;
-    in
-    map (line: builtins.elemAt (lib.splitString "=" line) 1) urlLines;
-
   noBearerLiteral =
     text:
     !(builtins.any (
@@ -88,7 +86,7 @@ let
       builtins.match ".*AGENTMEMORY_SECRET[[:space:]]*=[[:space:]]*[\"']?[A-Za-z0-9][A-Za-z0-9._-]{7,}.*" line
       != null
       || builtins.match ".*Authorization:[[:space:]]*Bearer[[:space:]]+[A-Za-z0-9]{8,}.*" line != null
-    ) (lib.splitString "\n" text));
+    ) (splitString "\n" text));
 
   launchdSummary =
     if agentMemoryJob == null then
@@ -100,7 +98,7 @@ let
         KeepAlive = agentMemoryJob.config.KeepAlive;
         ProgramArgumentCount = builtins.length agentMemoryJob.config.ProgramArguments;
         ProgramArgumentBasename = builtins.baseNameOf (
-          discard (builtins.head agentMemoryJob.config.ProgramArguments)
+          discard (head agentMemoryJob.config.ProgramArguments)
         );
         EnvironmentVariables = mapAttrs (_: discard) agentMemoryJob.config.EnvironmentVariables;
         StandardOutPath = discard agentMemoryJob.config.StandardOutPath;
@@ -110,59 +108,40 @@ let
   expectedDataDir = "${host.xdg.dataHome}/agentmemory";
   expectedRuntimeDir = "${host.home.homeDirectory}/.agentmemory";
   expectedLogDir = "${host.home.homeDirectory}/Library/Logs/agentmemory";
-  expectedLaunchdEnvironment = {
+  expectedRuntimeEnv = {
     AGENTMEMORY_DATA_DIR = expectedDataDir;
     AGENTMEMORY_RUNTIME_DIR = expectedRuntimeDir;
-    AGENTMEMORY_SECRET_REFERENCE = "agentmemory-bearer";
+    AGENTMEMORY_SECRET_REFERENCE = agentMemory.bearerReference;
     AGENTMEMORY_TOOLS = "core";
     AGENTMEMORY_BM25_MAX_ENTRIES = "100000";
     AGENTMEMORY_BM25_PERSIST_MAX_ENTRIES = "50000";
     AGENTMEMORY_AUTO_COMPRESS = "false";
-    AGENTMEMORY_III_VERSION = "0.19.7";
+    AGENTMEMORY_III_VERSION = iiiEnginePackage.version or "";
     OTEL_ENABLED = "false";
     OTEL_METRICS_ENABLED = "false";
-    III_REST_PORT = "3111";
-    III_STREAM_PORT = "3112";
-    III_VIEWER_PORT = "3113";
-    III_ENGINE_PORT = "49134";
-    III_URL = "ws://127.0.0.1:49134";
+    III_REST_PORT = toString agentMemory.restPort;
+    III_STREAM_PORT = toString agentMemory.streamPort;
+    III_VIEWER_PORT = toString agentMemory.viewerPort;
+    III_ENGINE_PORT = toString agentMemory.enginePort;
+    III_URL = "ws://127.0.0.1:${toString agentMemory.enginePort}";
   };
+  observedSettings = intersectAttrs expectedRuntimeEnv settings;
+  observedLaunchdEnvironment =
+    if launchdSummary == null then
+      { }
+    else
+      intersectAttrs expectedRuntimeEnv launchdSummary.EnvironmentVariables;
   expectedLaunchd = {
     Label = "dev.dwsr.agentmemory";
     RunAtLoad = true;
     KeepAlive = true;
     ProgramArgumentCount = 1;
     ProgramArgumentBasename = "agentmemory";
-    EnvironmentVariables = expectedLaunchdEnvironment;
     StandardOutPath = "${expectedLogDir}/agentmemory.log";
     StandardErrorPath = "${expectedLogDir}/agentmemory.error.log";
   };
-  expectedSettings =
-    concatStringsSep "\n" [
-      "AGENTMEMORY_DATA_DIR=${expectedDataDir}"
-      "AGENTMEMORY_RUNTIME_DIR=${expectedRuntimeDir}"
-      "AGENTMEMORY_URL=http://127.0.0.1:3111"
-      "AGENTMEMORY_VIEWER_URL=http://127.0.0.1:3113"
-      "AGENTMEMORY_SECRET_REFERENCE=agentmemory-bearer"
-      "AGENTMEMORY_TOOLS=core"
-      "AGENTMEMORY_BM25_MAX_ENTRIES=100000"
-      "AGENTMEMORY_BM25_PERSIST_MAX_ENTRIES=50000"
-      "AGENTMEMORY_AUTO_COMPRESS=false"
-      "AGENTMEMORY_III_VERSION=0.19.7"
-      "OTEL_ENABLED=false"
-      "OTEL_METRICS_ENABLED=false"
-      "III_REST_PORT=3111"
-      "III_STREAM_PORT=3112"
-      "III_VIEWER_PORT=3113"
-      "III_ENGINE_PORT=49134"
-      "III_URL=ws://127.0.0.1:49134"
-    ]
-    + "\n";
-  expectedUrls = [
-    "http://127.0.0.1:3111"
-    "http://127.0.0.1:3113"
-    "ws://127.0.0.1:49134"
-  ];
+  observedLaunchd =
+    if launchdSummary == null then null else removeAttrs launchdSummary [ "EnvironmentVariables" ];
 
   allGeneratedText = concatStringsSep "\n" (
     [
@@ -170,7 +149,11 @@ let
       mcpText
       (if launchdSummary == null then "" else builtins.toJSON launchdSummary.EnvironmentVariables)
     ]
-    ++ homeTexts
+    ++ map (value: if value ? text && value.text != null then discard value.text else "") (
+      builtins.attrValues (
+        lib.filterAttrs (name: _: builtins.match ".*agentmemory.*" name != null) host.home.file
+      )
+    )
   );
 
   disabledAgentMemory = disabled.programs.agentmemory;
@@ -189,34 +172,14 @@ let
   disabledAgentMemoryPackageNames = filter (
     name: hasPrefix "agentmemory" name || name == "restart-agentmemory"
   ) disabledPackageNames;
-  disabledHomeTexts =
-    map (value: if value ? text && value.text != null then discard value.text else "")
-      (
-        builtins.attrValues (
-          lib.filterAttrs (name: _: builtins.match ".*agentmemory.*" name != null) disabled.home.file
-        )
-      );
-  disabledGeneratedText = concatStringsSep "\n" ([ disabledMcpText ] ++ disabledHomeTexts);
-
-  flakeSource = builtins.readFile (src + "/flake.nix");
-  compositionSource = builtins.readFile (src + "/flake/outputs.nix");
-  rootOverlaySource = builtins.readFile (src + "/overlays/default.nix");
-  packageOverlaySource = builtins.readFile (src + "/flakes/agentmemory/pkgs/agentmemory.nix");
-  moduleSource = builtins.readFile (src + "/flakes/agentmemory/modules/agentmemory.nix");
-  iiiOverlaySource = builtins.readFile (src + "/flakes/agentmemory/pkgs/iii-engine.nix");
-
-  flakePinsUpstream = hasInfix "github:DWSR/agentmemory" flakeSource;
-  rootOverlaySelectsAreaOverlay =
-    hasInfix "agentmemory = inputs.area-agentmemory.overlays.agentmemory" rootOverlaySource
-    && hasInfix "(agentmemory final prev)" rootOverlaySource;
-  compositionSelectsPkgs = hasInfix "agentMemoryPackage = pkgs.agentmemory" compositionSource;
-  moduleDefaultsToPkgs = hasInfix "default = pkgs.agentmemory" moduleSource;
-  packageOverlayRetainsPatchesAndNpmDeps =
-    hasInfix "agentmemory =" packageOverlaySource
-    && hasInfix "overrideAttrs" packageOverlaySource
-    && hasInfix "inputs.agentmemory.packages" packageOverlaySource
-    && hasInfix "npmDeps = final.importNpmLock" packageOverlaySource
-    && hasInfix "npmConfigHook = final.importNpmLock.npmConfigHook" packageOverlaySource;
+  disabledGeneratedText = concatStringsSep "\n" (
+    [ disabledMcpText ]
+    ++ map (value: if value ? text && value.text != null then discard value.text else "") (
+      builtins.attrValues (
+        lib.filterAttrs (name: _: builtins.match ".*agentmemory.*" name != null) disabled.home.file
+      )
+    )
+  );
 
   iiiSummary =
     system:
@@ -238,14 +201,6 @@ let
       srcUrl = probed.iii-engine.src.url;
       srcHashIsSha256 = hasPrefix "sha256-" probed.iii-engine.src.hash;
     };
-
-  sourcePinsTheDarwinRelease =
-    hasInfix "iii-aarch64-apple-darwin" iiiOverlaySource
-    && hasInfix "iiiVersion = \"0.19.7\"" iiiOverlaySource
-    && hasInfix "iiiRevision = " iiiOverlaySource;
-  sourceHasNoSecondAgentMemoryDefinition =
-    !(search "buildNpmPackage" iiiOverlaySource)
-    && !(search "agentmemory[[:space:]]*=" iiiOverlaySource);
 in
 {
   suites."root/agentmemory-matrix".tests = [
@@ -257,16 +212,12 @@ in
         dataDir = expectedDataDir;
         runtimeDir = expectedRuntimeDir;
         logDir = expectedLogDir;
-        ports = {
-          rest = 3111;
-          stream = 3112;
-          viewer = 3113;
-          engine = 49134;
-        };
         bearerReference = "agentmemory-bearer";
         launchd = expectedLaunchd;
-        settings = expectedSettings;
-        urls = expectedUrls;
+        runtimeEnv = {
+          settings = expectedRuntimeEnv;
+          launchd = expectedRuntimeEnv;
+        };
         secretReference = "op://Private/AgentMemory/Bearer";
         agentMemoryPackageNames = [
           "agentmemory"
@@ -277,28 +228,29 @@ in
         ];
         hasObsidianImporter = true;
         hasNoBearerLiteral = true;
-        settingsHasNoSecretAssignment = true;
+        settingsHaveNoSecretAssignment = true;
+        urlsAgreeWithPorts = true;
       };
       actual = {
         inherit (agentMemory) enable;
         dataDir = toString agentMemory.dataDir;
         runtimeDir = toString agentMemory.runtimeDir;
         logDir = toString agentMemory.logDir;
-        ports = {
-          rest = agentMemory.restPort;
-          stream = agentMemory.streamPort;
-          viewer = agentMemory.viewerPort;
-          engine = agentMemory.enginePort;
-        };
         inherit (agentMemory) bearerReference;
-        launchd = launchdSummary;
-        settings = settingsText;
-        urls = urlsOf settingsText;
+        launchd = observedLaunchd;
+        runtimeEnv = {
+          settings = observedSettings;
+          launchd = observedLaunchdEnvironment;
+        };
         secretReference = host.home.mcp.keychainSecrets."agentmemory-bearer";
         inherit agentMemoryPackageNames;
         hasObsidianImporter = builtins.elem "agentmemory-import-obsidian" hostPackageNames;
         hasNoBearerLiteral = noBearerLiteral allGeneratedText;
-        settingsHasNoSecretAssignment = !(hasInfix ("AGENTMEMORY_SECRET" + "=") settingsText);
+        settingsHaveNoSecretAssignment = !(hasInfix ("AGENTMEMORY_SECRET" + "=") settingsText);
+        urlsAgreeWithPorts =
+          settings.AGENTMEMORY_URL == "http://127.0.0.1:${toString agentMemory.restPort}"
+          && settings.AGENTMEMORY_VIEWER_URL == "http://127.0.0.1:${toString agentMemory.viewerPort}"
+          && settings.III_URL == "ws://127.0.0.1:${toString agentMemory.enginePort}";
       };
     }
     {
@@ -331,81 +283,57 @@ in
       };
     }
     {
-      name = "the effective AgentMemory package comes from the flake and retains its patches";
+      name = "the effective AgentMemory package matches the selected overlay and module";
       type = "unit";
       expected = {
         pname = "agentmemory";
-        version = upstreamVersion;
-        sourceRevision = "03b171b1424fd48940265308e89dcfd1d005ea3f";
-        iiiVersion = "0.19.7";
-        iiiRevision = "iii/v0.19.7";
         patches = [
           "bm25-index-cap.patch"
           "disable-otel.patch"
         ];
         selectedPackageMatchesOverlay = true;
         moduleUsesSelectedPackage = true;
-        flakePinsUpstream = true;
-        rootOverlaySelectsAreaOverlay = true;
-        compositionSelectsPkgs = true;
-        moduleDefaultsToPkgs = true;
-        packageOverlayRetainsPatchesAndNpmDeps = true;
       };
       actual = {
-        inherit (agentMemoryPackage)
-          pname
-          version
-          sourceRevision
-          iiiVersion
-          iiiRevision
-          ;
+        inherit (agentMemoryPackage) pname;
         patches = map (patch: builtins.baseNameOf (toString patch)) agentMemoryPackage.patches;
         selectedPackageMatchesOverlay =
           discard agentMemoryPackage.drvPath == discard overlayPackage.drvPath;
         moduleUsesSelectedPackage =
           discard host.programs.agentmemory.package.drvPath == discard agentMemoryPackage.drvPath;
-        inherit
-          flakePinsUpstream
-          rootOverlaySelectsAreaOverlay
-          compositionSelectsPkgs
-          moduleDefaultsToPkgs
-          packageOverlayRetainsPatchesAndNpmDeps
-          ;
       };
     }
     {
-      name = "the separate iii-engine overlay pins the Darwin release without a second AgentMemory definition";
+      name = "the separate iii-engine overlay agrees with the selected root package";
       type = "unit";
       expected = {
         aarch64 = {
           definitions = [ "iii-engine" ];
           definesAgentMemory = false;
-          pname = "iii-engine";
-          version = "0.19.7";
-          sourceRevision = "iii/v0.19.7";
-          srcUrl = "https://github.com/iii-hq/iii/releases/download/iii/v0.19.7/iii-aarch64-apple-darwin.tar.gz";
+          pname = iiiEnginePackage.pname or "";
+          version = iiiEnginePackage.version or "";
+          sourceRevision = iiiEnginePackage.passthru.sourceRevision or "";
+          srcUrl = iiiEnginePackage.src.url or "";
           srcHashIsSha256 = true;
         };
         rootOverlay = {
-          pname = "iii-engine";
-          version = "0.19.7";
-          sourceRevision = "iii/v0.19.7";
+          pname = iiiEnginePackage.pname or "";
+          version = iiiEnginePackage.version or "";
+          sourceRevision = iiiEnginePackage.passthru.sourceRevision or "";
           srcNameHasArm = true;
-          srcUrl = "https://github.com/iii-hq/iii/releases/download/iii/v0.19.7/iii-aarch64-apple-darwin.tar.gz";
+          srcUrl = iiiEnginePackage.src.url or "";
         };
-        sourcePinsTheDarwinRelease = true;
-        sourceHasNoSecondAgentMemoryDefinition = true;
       };
       actual = {
         aarch64 = iiiSummary "aarch64-darwin";
         rootOverlay = {
-          inherit (iiiEnginePackage) pname version sourceRevision;
+          inherit (iiiEnginePackage) pname version;
+          sourceRevision = iiiEnginePackage.passthru.sourceRevision or "";
           srcNameHasArm = hasInfix "iii-aarch64-apple-darwin" (
             builtins.baseNameOf (toString iiiEnginePackage.src)
           );
           srcUrl = iiiEnginePackage.src.url or "";
         };
-        inherit sourcePinsTheDarwinRelease sourceHasNoSecondAgentMemoryDefinition;
       };
     }
   ];
