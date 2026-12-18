@@ -39,7 +39,7 @@
   "author": "Google LLC",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.26.0",
-    "google-auth-library": "^10.1.0",
+    "google-auth-library": "^11.4.0",
     "googleapis": "^191.0.0",
     "@types/yargs": "^17.0.33",
     "yargs": "^18.0.0",
