@@ -39,7 +39,7 @@
   "homepage": "https://github.com/googleapis/gcloud-mcp#readme",
   "description": "Model Context Protocol (MCP) Server for interacting with GCS APIs",
   "dependencies": {
-    "@google-cloud/bigquery": "^8.0.0",
+    "@google-cloud/bigquery": "^9.7.1",
     "@google-cloud/service-usage": "^4.2.0",
     "@google-cloud/storage": "^9.0.0",
     "@google-cloud/storageinsights": "^3.2.0",
