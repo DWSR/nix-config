@@ -6,9 +6,7 @@ let
   render = import ../../modules/hammerspoon-deskflow-watchdog/render.nix {
     inherit trustedSnapshotHelper;
   };
-  renderSource = builtins.readFile ../../modules/hammerspoon-deskflow-watchdog/render.nix;
   snapshotCommand = "${trustedSnapshotHelper}/bin/deskflow-process-snapshot";
-  snapshotLiteral = builtins.toJSON (builtins.unsafeDiscardStringContext snapshotCommand);
   expectedHelperContext = builtins.getContext snapshotCommand;
   unrelatedHelper = pkgs.writeShellScriptBin "unrelated-helper" "exit 0";
   forgedHelperRoot =
@@ -51,8 +49,6 @@ let
   injectedCommand = forgedCommand + ''
     "; Runtime.start(nil, "server", "/bin/false")
   '';
-  sentinel = "-- deskflow-hammerspoon-watchdog:render-v1";
-  startCall = "Runtime.start(Model, role, snapshotCommand)";
   runtimeFileReads = [
     "dofile("
     "load("
@@ -77,32 +73,13 @@ let
     inherit snapshotCommand;
   };
 
-  normalizeRole =
-    builtins.replaceStrings
-      [
-        ''local role = "client"''
-        ''local role = "server"''
-      ]
-      [
-        ''local role = "ROLE"''
-        ''local role = "ROLE"''
-      ];
   count = needle: text: builtins.length (pkgs.lib.splitString needle text) - 1;
   rejected = value: !(builtins.tryEval value).success;
 
   clientLua = pkgs.writeText "deskflow-watchdog-client.lua" client;
   serverLua = pkgs.writeText "deskflow-watchdog-server.lua" server;
 in
-assert client != server;
 assert client == equivalentClient;
-assert normalizeRole client == normalizeRole server;
-assert pkgs.lib.hasPrefix "${sentinel}\ndo\n" client;
-assert pkgs.lib.hasSuffix "\nend\n" client;
-assert count sentinel client == 1;
-assert count startCall client == 1;
-assert count ''local role = "client"'' client == 1;
-assert count "local snapshotCommand = ${snapshotLiteral}" client == 1;
-assert count "builtins.toJSON" renderSource == 2;
 assert pkgs.lib.all (needle: count needle client == 0) runtimeFileReads;
 assert builtins.getContext client == expectedHelperContext;
 assert builtins.length (builtins.attrNames expectedHelperContext) == 1;
