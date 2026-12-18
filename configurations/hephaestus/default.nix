@@ -58,8 +58,30 @@
     }
   ];
 
-  # Console-only recovery account: deny SSH logins even if sshd is enabled later.
-  services.openssh.settings.DenyUsers = [ "chestnut" ];
+  # SSH is enabled for administration; the recovery account is explicitly
+  # denied. Host keys live on the encrypted state partition (`/var`) instead of
+  # the ephemeral scratch overlay so they survive reboots.
+  services.openssh = {
+    enable = true;
+    hostKeys = [
+      {
+        type = "rsa";
+        bits = 4096;
+        path = "/var/lib/ssh/ssh_host_rsa_key";
+      }
+      {
+        type = "ed25519";
+        path = "/var/lib/ssh/ssh_host_ed25519_key";
+      }
+      {
+        type = "mldsa44-ed25519";
+        path = "/var/lib/ssh/ssh_host_mldsa44_ed25519_key";
+      }
+    ];
+    settings.DenyUsers = [ "chestnut" ];
+  };
+  systemd.services.sshd-keygen.requires = [ "var.mount" ];
+  systemd.services.sshd-keygen.after = [ "var.mount" ];
 
   # No bootloader is installed or managed by the system: the ESP contents are
   # a signed artifact. Turning GRUB off (its default) is enough; nothing here
