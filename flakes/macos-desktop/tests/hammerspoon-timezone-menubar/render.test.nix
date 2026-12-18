@@ -22,16 +22,16 @@ let
     }
   ];
   renderedFile = pkgs.writeText "hammerspoon-timezone-menubar.lua" rendered;
+  escapedFile = pkgs.writeText "hammerspoon-timezone-menubar-escaped.lua" escaped;
 in
-assert pkgs.lib.hasPrefix "-- hammerspoon-timezone-menubar: compact world clocks\n" rendered;
-assert pkgs.lib.hasInfix ''{ label = "Toronto", timeZone = "America/Toronto" },'' rendered;
-assert pkgs.lib.hasInfix ''label = "Quote \" and slash \\\\"'' escaped;
 pkgs.runCommand "hammerspoon-timezone-menubar-render-test"
   {
     nativeBuildInputs = [ pkgs.lua5_4 ];
   }
   ''
     luac -p ${renderedFile}
+    luac -p ${escapedFile}
     lua ${./runtime.test.lua} ${./fake-hs.lua} ${renderedFile}
+    lua ${./escaping.test.lua} ${./fake-hs.lua} ${escapedFile}
     touch "$out"
   ''
