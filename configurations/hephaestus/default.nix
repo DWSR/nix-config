@@ -40,7 +40,7 @@
     home = "/home/chestnut";
     createHome = true;
     useDefaultShell = true;
-    initialHashedPassword = "$6$7ggahyZdpQn1CKsa$m8GjEJKOHCs3ei.4/TON589z5EwUmdvhh/.w2IqjeA8ZnBW2J10/KTKy/yU9CuWOrPHfQfrGSItGzfXUtIjQS.";
+    initialHashedPassword = "$6$M1nklJ8EV7Ce83zq$wsv54VN.buwdwKYuXMWQM.2cbhdXdGCkEXZ/1skxxsafMdVynGGVtr9iNf2HCW4Twzq8CEn9k60WomE1lXlE4/";
   };
 
   # Existing `wheel` members keep passwordless sudo. `chestnut` is not in
