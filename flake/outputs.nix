@@ -891,6 +891,11 @@ in
         layout = {
           flake-layout-scope =
             let
+              both = names: {
+                aarch64-darwin = names;
+                aarch64-linux = names;
+              };
+
               checks = pkgs.writeText "flake-layout-checks.json" (
                 builtins.toJSON {
                   agents = {
@@ -935,20 +940,12 @@ in
                     aarch64-darwin = [ "overlay-metadata" ];
                     aarch64-linux = [ "overlay-metadata" ];
                   };
-                  nixvim = {
-                    aarch64-darwin = [
-                      "nixvim-config-fixture"
-                      "nixvim-integration-fixture"
-                      "nixvim-smoke-fixture"
-                      "nixvim-textobjects-keymaps-fixture"
-                    ];
-                    aarch64-linux = [
-                      "nixvim-config-fixture"
-                      "nixvim-integration-fixture"
-                      "nixvim-smoke-fixture"
-                      "nixvim-textobjects-keymaps-fixture"
-                    ];
-                  };
+                  nixvim = both [
+                    "nixvim-config-fixture"
+                    "nixvim-integration-fixture"
+                    "nixvim-smoke-fixture"
+                    "nixvim-textobjects-keymaps-fixture"
+                  ];
                   macos-desktop = {
                     aarch64-darwin = [
                       "deskflow-render"
@@ -992,16 +989,10 @@ in
                       "rex-skill"
                     ];
                   };
-                  nono = {
-                    aarch64-darwin = [
-                      "nono-package"
-                      "nono-profiles"
-                    ];
-                    aarch64-linux = [
-                      "nono-package"
-                      "nono-profiles"
-                    ];
-                  };
+                  nono = both [
+                    "nono-package"
+                    "nono-profiles"
+                  ];
                   mcp = {
                     aarch64-darwin = [
                       "github-mcp-server"
@@ -1017,26 +1008,14 @@ in
                       "nixtest-module-render"
                     ];
                   };
-                  sdd = {
-                    aarch64-darwin = [
-                      "kiro-spec-cli"
-                      "sdd-packages"
-                    ];
-                    aarch64-linux = [
-                      "kiro-spec-cli"
-                      "sdd-packages"
-                    ];
-                  };
-                  pi = {
-                    aarch64-darwin = [
-                      "nixtest-module-render"
-                      "pi-packages-fixture"
-                    ];
-                    aarch64-linux = [
-                      "nixtest-module-render"
-                      "pi-packages-fixture"
-                    ];
-                  };
+                  sdd = both [
+                    "kiro-spec-cli"
+                    "sdd-packages"
+                  ];
+                  pi = both [
+                    "nixtest-module-render"
+                    "pi-packages-fixture"
+                  ];
                   litellm = {
                     aarch64-darwin = [
                       "litellm-affinity-bridge-fixture"
@@ -1052,50 +1031,25 @@ in
                       "litellm-package-provenance"
                     ];
                   };
-                  builders = {
-                    aarch64-darwin = [
-                      "nixtest-builder-roles"
-                      "nixtest-lima-vm"
-                    ];
-                    aarch64-linux = [
-                      "nixtest-builder-roles"
-                      "nixtest-lima-vm"
-                    ];
-                  };
-                  fabro = {
-                    aarch64-darwin = [
-                      "fabro-tailscale-reconcile"
-                      "nixtest-fabro-service"
-                    ];
-                    aarch64-linux = [
-                      "fabro-tailscale-reconcile"
-                      "nixtest-fabro-service"
-                    ];
-                  };
-                  fabro-vm = {
-                    aarch64-darwin = [
-                      "boot-image-fixture"
-                      "fabro-service-fixture"
-                      "iii-packages"
-                      "nixtest-sandbox-loader"
-                      "nixtest-sandbox-pin"
-                      "nixtest-sandbox-rules"
-                      "sandbox-loader-fixture"
-                      "sandbox-pin-fixture"
-                      "sandbox-rules-fixture"
-                    ];
-                    aarch64-linux = [
-                      "boot-image-fixture"
-                      "fabro-service-fixture"
-                      "iii-packages"
-                      "nixtest-sandbox-loader"
-                      "nixtest-sandbox-pin"
-                      "nixtest-sandbox-rules"
-                      "sandbox-loader-fixture"
-                      "sandbox-pin-fixture"
-                      "sandbox-rules-fixture"
-                    ];
-                  };
+                  builders = both [
+                    "nixtest-builder-roles"
+                    "nixtest-lima-vm"
+                  ];
+                  fabro = both [
+                    "fabro-tailscale-reconcile"
+                    "nixtest-fabro-service"
+                  ];
+                  fabro-vm = both [
+                    "boot-image-fixture"
+                    "fabro-service-fixture"
+                    "iii-packages"
+                    "nixtest-sandbox-loader"
+                    "nixtest-sandbox-pin"
+                    "nixtest-sandbox-rules"
+                    "sandbox-loader-fixture"
+                    "sandbox-pin-fixture"
+                    "sandbox-rules-fixture"
+                  ];
                 }
               );
               dag = pkgs.writeText "flake-layout-dag.json" (
