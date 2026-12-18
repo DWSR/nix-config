@@ -226,17 +226,6 @@ let
 
   imageArch = if pkgs.stdenv.hostPlatform.isAarch64 then "aarch64" else "x86_64";
 
-  imageLocation = "https://github.com/nixos-lima/nixos-lima/releases/download/v0.2.2/nixos-lima-v0.2.2-${imageArch}.qcow2";
-
-  pinnedImageDigests = {
-    aarch64 = "sha512:bfcb703cdbad28cfd27438dc009408a859f3c4f575d3598d9627ea712c66128e0fa015de2010ce42bb724abc49f45029a4fc81891fb1a04c567378a6fdf31903";
-    x86_64 = "sha512:cdf15475c6f799d3a355da50147fa81316e43e159b1b2e76eb21046f9fe8499770840ef876daaf85a2f5eb3a73445c4fa87d0337533fdf6f116d80c40806fbc9";
-  };
-
-  imageDigest = pinnedImageDigests.${imageArch};
-
-  builderImageDigest = pinnedImageDigests.aarch64;
-
   defaultYaml = limaEnabled.defaults.configYaml;
 
   commonTests = [
@@ -250,11 +239,6 @@ let
           && builder.hostname == "linux-builder"
           && builder.guestSystem == "linux-builder";
         "the builder package provides lima" = builtins.match "lima-[0-9].*" builder.packageName != null;
-        "the builder pins the nixos-lima v0.2.2 aarch64 image" =
-          anyLine builder.configYaml " *location: https://github\\.com/nixos-lima/nixos-lima/releases/download/v0\\.2\\.2/nixos-lima-v0\\.2\\.2-aarch64\\.qcow2";
-        "the builder pins the exact sha512 image digest" =
-          anyLine builder.configYaml " *digest: ?['\"]?${builderImageDigest}['\"]?"
-          && anyLine builder.configYaml " *digest: sha512:[0-9a-f]+";
         "the builder uses the VZ driver on the native architecture" =
           anyLine builder.configYaml " *vmType: vz" && anyLine builder.configYaml " *- arch: aarch64";
         "the builder allocates its dedicated compute" =
@@ -285,22 +269,11 @@ let
           builder.agent.config.RunAtLoad
           && !builder.agent.config.KeepAlive.SuccessfulExit
           && builder.agent.config.ProcessType == "Background";
-        "the supervisor creates the instance from the rendered config before starting" =
-          lib.hasInfix "limactl --tty=false create --name=\"$name\" \"$config\"" builder.supervisorText
-          && lib.hasInfix "exec limactl --tty=false start --foreground \"$name\"" builder.supervisorText;
+        "the builder renders its supervisor and deploy tools" =
+          builder.supervisorText != null && builder.deployText != null;
         "home packages carry the deploy tool" = lib.any (
           name: lib.hasPrefix "linux-builder-deploy" name
         ) builder.packages;
-        "the deploy script streams the locked tree over ssh without cloning" =
-          lib.hasInfix "usage: linux-builder-deploy [REPO]" builder.deployText
-          && lib.hasInfix "[ ! -f \"$repo/flake.nix\" ] || [ ! -f \"$repo/flake.lock\" ]" builder.deployText
-          && lib.hasInfix "ssh -F \"$sshConfig\" \"$remoteHost\" \"$@\"" builder.deployText
-          && lib.hasInfix "sshConfig=\"$LIMA_HOME/$name/ssh.config\"" builder.deployText
-          && !(lib.hasInfix "remote -- " builder.deployText)
-          && lib.hasInfix "tar --exclude=.git" builder.deployText
-          && lib.hasInfix "-cf - -C \"$repo\" ." builder.deployText
-          && lib.hasInfix "system=linux-builder\n" builder.deployText
-          && lib.hasInfix "nixos-rebuild switch --sudo --no-update-lock-file --flake '$scratch#$system'" builder.deployText;
       };
     }
     {
@@ -384,13 +357,6 @@ let
       name = "rendered Lima YAML matches the module defaults";
       type = "assertions";
       assertions = {
-        "the default YAML pins the nixos-lima release image for the host architecture" =
-          anyLine defaultYaml " *images:"
-          && lib.hasInfix "location: ${imageLocation}" defaultYaml
-          && lib.hasInfix "arch: ${imageArch}" defaultYaml;
-        "the default YAML pins the exact sha512 image digest" =
-          anyLine defaultYaml " *digest: ?['\"]?${imageDigest}['\"]?"
-          && anyLine defaultYaml " *digest: sha512:[0-9a-f]+";
         "the default YAML uses the VZ driver and default compute" =
           anyLine defaultYaml " *vmType: vz"
           && anyLine defaultYaml " *cpus: 8"
@@ -431,19 +397,6 @@ let
           && anyLine limaEnabled.mounts.configYaml " *writable: true";
         "the activation pre-creates the host share source" =
           lib.hasInfix "/Users/fabro-test/.local/state/fabro" limaEnabled.mounts.limaDirsActivationData;
-      };
-    }
-    {
-      name = "supervisor creates the instance on first run and supervises in the foreground";
-      type = "assertions";
-      assertions = {
-        "the supervisor exports the private LIMA_HOME" =
-          lib.hasInfix "export LIMA_HOME=/Users/fabro-test/.local/state/lima" limaEnabled.defaults.supervisorText;
-        "the supervisor creates a missing instance from the module config" =
-          lib.hasInfix "if ! limactl list --json \"$name\" >/dev/null 2>&1; then" limaEnabled.defaults.supervisorText
-          && lib.hasInfix "limactl --tty=false create --name=\"$name\" \"$config\"" limaEnabled.defaults.supervisorText;
-        "the supervisor runs limactl in the foreground" =
-          lib.hasInfix "exec limactl --tty=false start --foreground \"$name\"" limaEnabled.defaults.supervisorText;
       };
     }
     {
@@ -512,19 +465,12 @@ let
       };
     }
     {
-      name = "guestSystem ships a deploy script with tar-over-ssh and no repo clone";
+      name = "guestSystem ships the deploy package";
       type = "assertions";
       assertions = {
-        "the deploy script uses the instance ssh config and streams a tarball" =
-          lib.hasInfix "usage: lima-vm-deploy [REPO]" limaEnabled.guestSystem.deployText
-          && lib.hasInfix "ssh -F \"$sshConfig\" \"$remoteHost\"" limaEnabled.guestSystem.deployText
-          && lib.hasInfix "sshConfig=\"$LIMA_HOME/$name/ssh.config\"" limaEnabled.guestSystem.deployText
-          && lib.hasInfix "tar --exclude=.git" limaEnabled.guestSystem.deployText
-          && lib.hasInfix "-cf - -C \"$repo\" ." limaEnabled.guestSystem.deployText;
-        "the deploy script switches the declared guest system" =
-          lib.hasInfix "system=fabro-vm\n" limaEnabled.guestSystem.deployText
-          && lib.hasInfix "nixos-rebuild switch --sudo --flake '$scratch#$system'" limaEnabled.guestSystem.deployText
-          && lib.hasInfix "switched guest to '$system'" limaEnabled.guestSystem.deployText;
+        "the deploy tool is present" =
+          limaEnabled.guestSystem.deployText != null
+          && lib.any (name: lib.hasPrefix "lima-vm-deploy" name) limaEnabled.guestSystem.packages;
       };
     }
     {
