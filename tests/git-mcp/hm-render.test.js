@@ -4,11 +4,13 @@
  * hm-render.test.js — retained runtime assertions for the git-mcp suite.
  *
  * The Nix-contract cases (signing declarations and check-extraction source
- * rules) were retired after their Nixtest replacements executed; see
- * `tests/nixtest-migration/coverage/root-git-mcp-signing.json` and
- * `root-git-mcp-source.json`. These two assertions stay because they exercise
- * built artifacts rather than Nix values: the fixture-injected signer package
- * and the tools the `git-mcp` check exposes on PATH.
+ * rules) were retired after their Nixtest replacements executed; the source
+ * selector was later retired after this runtime gate proved full Go/Node
+ * suite execution. See
+ * `tests/nixtest-migration/coverage/root-git-mcp-signing.json`. These two
+ * assertions stay because they exercise built artifacts rather than Nix
+ * values: the fixture-injected signer package and the tools the `git-mcp`
+ * check exposes on PATH.
  */
 
 const test = require('node:test');

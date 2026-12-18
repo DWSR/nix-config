@@ -5,7 +5,7 @@
   "state": "verified",
   "systems": {
     "aarch64-darwin": {
-      "checks": 96,
+      "checks": 95,
       "apps": 22,
       "rootChecks": [
         "nixtest-root-agentmemory-matrix",
@@ -14,7 +14,6 @@
         "nixtest-root-fly-source",
         "nixtest-root-gh-stack",
         "nixtest-root-git-mcp-signing",
-        "nixtest-root-git-mcp-source",
         "nixtest-root-grep-app",
         "nixtest-root-lima",
         "nixtest-root-linux-builder",
