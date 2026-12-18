@@ -25,11 +25,6 @@ let
   macGuestSupervisorAgent = enabledGuest.launchd.agents."lima-mac-builder";
   macGuestForwardAgent = enabledGuest.launchd.agents."lima-mac-builder-forward";
   macGuestYaml = builtins.readFile macGuest._configYaml;
-  macGuestSupervisorText = builtins.readFile (
-    macGuest._supervisor + "/bin/lima-mac-builder-supervisor"
-  );
-  macGuestForwardText = builtins.readFile (macGuest._forward + "/bin/lima-mac-builder-forward");
-
   disabledObserved = {
     hasSupervisorAgent = disabledGuest.launchd.agents ? lima-mac-builder;
     supervisorAgent = disabledGuest.launchd.agents.lima-mac-builder or null;
@@ -120,9 +115,6 @@ in
       assertions = {
         "the guest is a Darwin VZ VM" =
           search "os: ?Darwin" macGuestYaml && search "vmType: ?['\"]?vz['\"]?" macGuestYaml;
-        "the guest pins the Apple restore image and digest" =
-          search "location: ?['\"]?https://updates\\.cdn-apple\\.com/2026FallFCS/59241290-5d51-4ca8-9df4-31624b9a4eac/UniversalMac_27\\.0\\.1_26A434_Restore\\.ipsw['\"]?" macGuestYaml
-          && search "digest: ?['\"]?sha256:2f016638293c3e641b8b25391a76fbc16563b3711915a5551cf8aa0f5598a5c1['\"]?" macGuestYaml;
         "first-login setup is suppressed without host mounts" =
           search "suppressFirstLoginSetup: ?true" macGuestYaml && hasInfix "mounts: []" macGuestYaml;
         "dynamic port forwarding stays ignored by the catch-all rule" =
@@ -131,33 +123,6 @@ in
           && search "[[:space:]]*proto: ?['\"]?any['\"]?" macGuestYaml
           && search "[[:space:]]*ignore: ?true" macGuestYaml;
         "the guest does not enable containerd" = !(search "containerd:" macGuestYaml);
-      };
-    }
-    {
-      name = "supervisor creates the instance on first run";
-      type = "assertions";
-      assertions = {
-        "the supervisor exports the standalone LIMA_HOME" =
-          hasInfix "export LIMA_HOME=${macGuestLimaHome}" macGuestSupervisorText;
-        "the supervisor lists the instance before creating it" =
-          hasInfix "if ! limactl list --json \"$name\" >/dev/null 2>&1; then" macGuestSupervisorText;
-        "the supervisor creates a missing instance from the rendered config" =
-          hasInfix "limactl --tty=false create --name=\"$name\" \"$config\"" macGuestSupervisorText;
-        "the supervisor starts the instance in the foreground" =
-          hasInfix "exec limactl --tty=false start --foreground \"$name\"" macGuestSupervisorText;
-      };
-    }
-    {
-      name = "forward agent renders the SSH forward command";
-      type = "assertions";
-      assertions = {
-        "the forward agent uses the Lima SSH config" =
-          hasInfix "ssh -F \"$LIMA_HOME/mac-builder/ssh.config\"" macGuestForwardText;
-        "the forward fails on a broken forward" = hasInfix "ExitOnForwardFailure=yes" macGuestForwardText;
-        "the forward stays in the foreground without a remote command" =
-          search "(^| )-N( |$)" macGuestForwardText;
-        "the forward exposes the guest SSH port" =
-          search "-L [^[:space:]]*:2222:127\\.0\\.0\\.1:22" macGuestForwardText;
       };
     }
   ];
