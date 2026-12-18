@@ -32,6 +32,7 @@ let
           pkgs.python3
           pkgs.nix
         ];
+        PYTHONPATH = "${../../flakes/nixtest-support/lib}";
       }
       ''
         python3 ${../lib/nixtest-root-git-mcp-source.py} \

@@ -16,6 +16,7 @@ import json
 import os
 import pathlib
 import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr
@@ -42,6 +43,17 @@ FIXTURES = pathlib.Path(
     os.environ.get("NIXTEST_ROOT_FIXTURES")
     or pathlib.Path(__file__).resolve().parent / "fixtures"
 )
+HARNESS_DIR = pathlib.Path(
+    os.environ.get(
+        "NIXTEST_HARNESS_DIR",
+        pathlib.Path(__file__).resolve().parents[3]
+        / "flakes"
+        / "nixtest-support"
+        / "lib",
+    )
+)
+if str(HARNESS_DIR) not in sys.path:
+    sys.path.insert(0, str(HARNESS_DIR))
 
 
 def load_probe():

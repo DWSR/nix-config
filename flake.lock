@@ -126,6 +126,9 @@
         "nixtest": [
           "nixtest"
         ],
+        "nixtest-support": [
+          "area-nixtest-support"
+        ],
         "packages": [
           "area-packages"
         ]
@@ -150,6 +153,9 @@
         ],
         "nixtest": [
           "nixtest"
+        ],
+        "nixtest-support": [
+          "area-nixtest-support"
         ],
         "packages": [
           "area-packages"
@@ -204,6 +210,9 @@
         "nixtest": [
           "nixtest"
         ],
+        "nixtest-support": [
+          "area-nixtest-support"
+        ],
         "packages": [
           "area-packages"
         ]
@@ -253,6 +262,9 @@
         ],
         "nixtest": [
           "nixtest"
+        ],
+        "nixtest-support": [
+          "area-nixtest-support"
         ]
       },
       "locked": {
@@ -295,6 +307,22 @@
       },
       "original": {
         "path": "./flakes/mcp",
+        "type": "path"
+      },
+      "parent": []
+    },
+    "area-nixtest-support": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "path": "./flakes/nixtest-support",
+        "type": "path"
+      },
+      "original": {
+        "path": "./flakes/nixtest-support",
         "type": "path"
       },
       "parent": []
@@ -1474,6 +1502,7 @@
         "area-litellm": "area-litellm",
         "area-macos-desktop": "area-macos-desktop",
         "area-mcp": "area-mcp",
+        "area-nixtest-support": "area-nixtest-support",
         "area-nixvim": "area-nixvim",
         "area-nono": "area-nono",
         "area-packages": "area-packages",

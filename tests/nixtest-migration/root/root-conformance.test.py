@@ -61,6 +61,7 @@ let
   families = import (/. + %s);
   root = import (/. + %s) {
     inherit pkgs nixtest;
+    harnessPath = (/. + %s);
     cases = families.cases // {
       poisoned = {
         selector = "root/poisoned";
@@ -88,6 +89,7 @@ in
         nix_string(env("NIXTEST_SOURCE_PATH")),
         nix_string(env("NIXTEST_ROOT_FAMILIES")),
         nix_string(env("NIXTEST_ROOT_HELPER")),
+        nix_string(env("NIXTEST_HARNESS_DIR")),
         nix_string(env("NIXTEST_ROOT_POISONED_HOST")),
         nix_string(PROBE_SENTINEL),
         body,

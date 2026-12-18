@@ -22,6 +22,12 @@ import re
 import subprocess
 import sys
 
+from nixtest_harness import (
+    EvalFailure as SourceContractFailure,
+    remove_output,
+    write_observation,
+)
+
 CASES_FILE = "cases.json"
 SUITE = "root/git-mcp-source"
 REQUIRED_NATIVE_BUILD_INPUTS = ("pkgs.go", "pkgs.stdenv.cc", "pkgs.apple-sdk")
@@ -29,10 +35,6 @@ IDENTIFIER_START = re.compile(r"[A-Za-z_]")
 IDENTIFIER_CHARACTER = re.compile(r"[A-Za-z0-9_'-]")
 HEREDOC_DELIMITER_END = re.compile(r"[\s;|&()<>]")
 DECOY_MARKER = "git-mcp-check-decoy"
-
-
-class SourceContractFailure(Exception):
-    """A source-contract failure reported without a traceback."""
 
 
 def token_value(tokens, index):
@@ -703,24 +705,7 @@ def collect_observations(source_path, fixtures_dir, nix_instantiate):
 
 
 def write_observations(observations, output):
-    payload = json.dumps(observations, ensure_ascii=True) + "\n"
-    if output is None:
-        sys.stdout.write(payload)
-        return
-    try:
-        with open(output, "w", encoding="utf-8") as handle:
-            handle.write(payload)
-    except OSError as error:
-        raise SourceContractFailure("cannot write observations to %s: %s" % (output, error))
-
-
-def remove_output(output):
-    if output is None:
-        return
-    try:
-        os.remove(output)
-    except OSError:
-        pass
+    write_observation(observations, output)
 
 
 def parse_args(argv):

@@ -68,6 +68,7 @@
       inputs.fenix.follows = "fenix";
       inputs.packages.follows = "area-packages";
       inputs.nixtest.follows = "nixtest";
+      inputs.nixtest-support.follows = "area-nixtest-support";
     };
 
     # Nixvim area (spec flake-repository-layout, task 16): the reusable
@@ -100,6 +101,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
       inputs.nixtest.follows = "nixtest";
+      inputs.nixtest-support.follows = "area-nixtest-support";
     };
 
     # SQLite backup area (spec flake-repository-layout, task 22): the
@@ -225,6 +227,16 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Nixtest support area: the shared evaluator harness, observation
+    # collector, and contract adapter live in `flakes/nixtest-support/`. Each
+    # contract area takes it as a local input so the public can evaluate a
+    # single area flake without the root repository; it carries no deployed
+    # output and is withheld from the host registry with the other areas.
+    area-nixtest-support = {
+      url = "path:./flakes/nixtest-support";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # LiteLLM area (spec flake-repository-layout, task 32): the catalog,
     # NixOS gateway and database modules, Home Manager agent, affinity
     # bridge, Prisma overlay, and schema/views live in `flakes/litellm/`.
@@ -254,6 +266,7 @@
       inputs.home-manager.follows = "home-manager";
       inputs.packages.follows = "area-packages";
       inputs.nixtest.follows = "nixtest";
+      inputs.nixtest-support.follows = "area-nixtest-support";
     };
 
     # Fabro VM guest area (spec flake-repository-layout, task 44): the guest
@@ -271,6 +284,7 @@
       inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
       inputs.packages.follows = "area-packages";
       inputs.nixtest.follows = "nixtest";
+      inputs.nixtest-support.follows = "area-nixtest-support";
     };
 
     # Sandbox image builder for the fabro Lima VM guest

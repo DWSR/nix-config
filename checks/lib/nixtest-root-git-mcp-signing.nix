@@ -9,6 +9,7 @@
   lib ? pkgs.lib,
 }:
 pkgs.writeShellScript "nixtest-eval-root-git-mcp-signing" ''
+  export PYTHONPATH=${../../flakes/nixtest-support/lib}''${PYTHONPATH:+:$PYTHONPATH}
   exec ${pkgs.python3}/bin/python3 ${./nixtest-root-git-mcp-signing.py} \
     --nix ${lib.escapeShellArg "${pkgs.nix}/bin/nix"} "$@"
 ''

@@ -67,6 +67,7 @@ updates:
       - /flakes/litellm
       - /flakes/macos-desktop
       - /flakes/mcp
+      - /flakes/nixtest-support
       - /flakes/nixvim
       - /flakes/nono
       - /flakes/packages

@@ -55,11 +55,28 @@
         "type": "gitlab"
       }
     },
+    "nixtest-support": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "path": "../nixtest-support",
+        "type": "path"
+      },
+      "original": {
+        "path": "../nixtest-support",
+        "type": "path"
+      },
+      "parent": []
+    },
     "root": {
       "inputs": {
         "home-manager": "home-manager",
         "nixpkgs": "nixpkgs",
-        "nixtest": "nixtest"
+        "nixtest": "nixtest",
+        "nixtest-support": "nixtest-support"
       }
     }
   },

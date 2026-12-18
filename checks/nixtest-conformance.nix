@@ -21,6 +21,7 @@ let
   rootFamilies = import ../tests/nixtest-migration/root/families.nix;
   root = import ./lib/nixtest-root.nix {
     inherit pkgs nixtest;
+    harnessPath = "${../flakes/nixtest-support/lib}";
     inherit (rootFamilies) cases companions;
   };
   registrationManifest = pkgs.writeText "nixtest-root-registration-manifest.json" root.manifests.registration.json;
@@ -91,6 +92,8 @@ pkgs.runCommand "nixtest-conformance"
       pkgs.nix
       pkgs.python3
     ];
+    PYTHONPATH = "${../flakes/nixtest-support/lib}";
+    NIXTEST_HARNESS_DIR = "${../flakes/nixtest-support/lib}";
     NIX_BIN = "${pkgs.nix}/bin/nix";
     NIXPKGS_PATH = "${pkgs.path}";
     NIXTEST_LIB_PATH = nixtest.outPath;

@@ -26,9 +26,25 @@ import argparse
 import json
 import os
 import re
-import subprocess
+import subprocess  # noqa: F401 - unit tests patch MODULE.subprocess.Popen
 import sys
 import tempfile
+
+from nixtest_harness import (
+    EvalFailure as EvalAppFailure,
+    MAX_STREAM_CHARS,
+    add_common_arguments,
+    evaluation_environment,
+    excerpt,
+    nix_string,
+    remove_output,
+    resolve_timeout,
+    run_process,
+    matched_patterns,
+    write_observation,
+)
+
+DEFAULT_TIMEOUT_SECONDS = 120.0
 
 SUITE = "fabro-vm/sandbox-pin"
 PINNED_REV = "8e875fb8eeb28947e2b4c3e7552f511d8d1f405a"
@@ -90,16 +106,6 @@ UNRELATED_PATTERNS = (
     r"error: cannot (?:access|stat)",
 )
 UNRELATED_REGEXES = tuple(re.compile(pattern, re.IGNORECASE) for pattern in UNRELATED_PATTERNS)
-MAX_STREAM_CHARS = 65536
-DEFAULT_TIMEOUT_SECONDS = 120.0
-
-
-class EvalAppFailure(Exception):
-    """A reported failure that should not include a traceback."""
-
-
-def nix_string(value):
-    return json.dumps(value, ensure_ascii=True)
 
 
 def fixture_lock(area_root, name):
@@ -130,48 +136,6 @@ import %s {
     )
 
 
-def evaluation_environment(work_dir):
-    home = os.path.join(work_dir, "home")
-    tmp = os.path.join(work_dir, "tmp")
-    config = os.path.join(home, ".config")
-    os.makedirs(tmp, exist_ok=True)
-    os.makedirs(os.path.join(config, "nix"), exist_ok=True)
-    env = dict(os.environ)
-    for name in (
-        "NIX_REMOTE",
-        "NIX_STORE",
-        "NIX_STORE_DIR",
-        "NIX_STATE_DIR",
-        "NIX_LOG_DIR",
-        "NIX_DAEMON_SOCKET_PATH",
-    ):
-        env.pop(name, None)
-    env.update(
-        {
-            "HOME": home,
-            "TMPDIR": tmp,
-            "XDG_CACHE_HOME": os.path.join(home, ".cache"),
-            "XDG_CONFIG_HOME": config,
-            "XDG_DATA_HOME": os.path.join(home, ".local", "share"),
-            "XDG_STATE_HOME": os.path.join(home, ".local", "state"),
-            "NIX_CONF_DIR": os.path.join(config, "nix"),
-            "NIX_USER_CONF_FILES": "",
-            "NIX_CONFIG": "experimental-features = nix-command flakes",
-            "NIX_PATH": "",
-            "LANG": "C.UTF-8",
-            "LC_ALL": "C.UTF-8",
-        }
-    )
-    return env
-
-
-def read_tail(handle):
-    handle.seek(0, os.SEEK_END)
-    size = handle.tell()
-    handle.seek(max(0, size - MAX_STREAM_CHARS))
-    return handle.read().decode("utf-8", "replace")
-
-
 def run_eval(nix_bin, expression, env, work_dir, timeout):
     argv = [
         nix_bin,
@@ -183,38 +147,7 @@ def run_eval(nix_bin, expression, env, work_dir, timeout):
         "--expr",
         expression,
     ]
-    with tempfile.TemporaryFile() as stdout_file, tempfile.TemporaryFile() as stderr_file:
-        try:
-            process = subprocess.Popen(
-                argv,
-                cwd=work_dir,
-                env=env,
-                stdin=subprocess.DEVNULL,
-                stdout=stdout_file,
-                stderr=stderr_file,
-            )
-        except OSError as error:
-            raise EvalAppFailure("cannot start nix-instantiate %r: %s" % (nix_bin, error))
-        try:
-            status = process.wait(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait()
-            raise EvalAppFailure(
-                "nix-instantiate evaluation timed out after %g seconds" % timeout
-            )
-        if status < 0:
-            raise EvalAppFailure(
-                "nix-instantiate evaluation was terminated by signal %d" % (-status)
-            )
-        return status, read_tail(stdout_file), read_tail(stderr_file)
-
-
-def excerpt(text, limit=2000):
-    text = text.strip()
-    if len(text) > limit:
-        return "..." + text[-limit:]
-    return text
+    return run_process(argv, work_dir, env, timeout, label="nix-instantiate")
 
 
 def evaluate_control(args, env, work_dir, lock_name):
@@ -275,11 +208,7 @@ def validate_invalid(lock_name, required_fragment, stderr):
             "missing required diagnostic fragment for %s: %s"
             % (lock_name, required_fragment)
         )
-    unrelated = [
-        pattern.pattern
-        for pattern in UNRELATED_REGEXES
-        if pattern.search(stderr)
-    ]
+    unrelated = matched_patterns(UNRELATED_REGEXES, stderr)
     if unrelated:
         raise EvalAppFailure(
             "unrelated evaluator failure appeared for %s: %s"
@@ -338,37 +267,6 @@ def collect_observations(args):
     return observations
 
 
-def write_observation(observations, output):
-    payload = json.dumps(observations, ensure_ascii=True) + "\n"
-    if output is None:
-        sys.stdout.write(payload)
-        return
-    try:
-        with open(output, "w", encoding="utf-8") as handle:
-            handle.write(payload)
-    except OSError as error:
-        raise EvalAppFailure("cannot write observation %s: %s" % (output, error))
-
-
-def remove_output(output):
-    if output is None:
-        return
-    try:
-        os.remove(output)
-    except OSError:
-        pass
-
-
-def default_timeout():
-    raw = os.environ.get("NIXTEST_TIMEOUT")
-    if raw is None:
-        return DEFAULT_TIMEOUT_SECONDS
-    try:
-        return float(raw)
-    except ValueError:
-        raise EvalAppFailure("NIXTEST_TIMEOUT is not a number: %r" % raw)
-
-
 def parse_args(argv):
     parser = argparse.ArgumentParser(
         description="Evaluate the fixed pinned sandbox wrapper lock fixtures."
@@ -383,30 +281,13 @@ def parse_args(argv):
         default=os.environ.get("NIXTEST_NIX_INSTANTIATE_BIN") or "nix-instantiate",
         help="nix-instantiate executable used for the probe",
     )
-    parser.add_argument(
-        "--timeout",
-        type=float,
-        default=None,
-        help="evaluation timeout in seconds (default: %g)" % DEFAULT_TIMEOUT_SECONDS,
-    )
-    parser.add_argument(
-        "--output",
-        default=None,
-        help="observation JSON file (default: stdout)",
-    )
+    add_common_arguments(parser, DEFAULT_TIMEOUT_SECONDS)
     args = parser.parse_args(argv)
     if not args.area_root:
         parser.error(
             "--area-root is required (or set its NIXTEST_AREA_ROOT environment variable)"
         )
-    if args.timeout is None:
-        try:
-            args.timeout = default_timeout()
-        except EvalAppFailure as error:
-            parser.error(str(error))
-    if args.timeout <= 0:
-        parser.error("--timeout must be positive")
-    return args
+    return resolve_timeout(parser, args, DEFAULT_TIMEOUT_SECONDS)
 
 
 def main(argv=None):

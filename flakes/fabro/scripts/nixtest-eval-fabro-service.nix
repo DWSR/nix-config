@@ -4,8 +4,10 @@
   home-manager,
   system,
   areaRoot,
+  harnessPath,
 }:
 pkgs.writeShellScript "nixtest-eval-fabro-service" ''
+  export PYTHONPATH=${pkgs.lib.escapeShellArg "${harnessPath}"}''${PYTHONPATH:+:$PYTHONPATH}
   export NIXTEST_AREA_ROOT=${pkgs.lib.escapeShellArg (toString areaRoot)}
   export NIXTEST_NIXPKGS_PATH=${pkgs.lib.escapeShellArg "${nixpkgs}"}
   export NIXTEST_HOME_MANAGER_PATH=${pkgs.lib.escapeShellArg "${home-manager}"}
