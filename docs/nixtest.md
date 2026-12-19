@@ -116,12 +116,12 @@ Deployment prewarm deliberately excludes the `nixtest` input, so a connected
 runner stages the locked test source before an offline check can use it:
 
 ```sh
-python3 scripts/nixtest-stage-inputs.py stage --root . --system aarch64-darwin --cache-dir "$RUNNER_TEMP/nixtest-stage"
-python3 scripts/nixtest-stage-inputs.py check --root . --system aarch64-darwin --cache-dir "$RUNNER_TEMP/nixtest-stage"
+nix-config nixtest-stage-inputs stage --root . --system aarch64-darwin --cache-dir "$RUNNER_TEMP/nixtest-stage"
+nix-config nixtest-stage-inputs check --root . --system aarch64-darwin --cache-dir "$RUNNER_TEMP/nixtest-stage"
 ```
 
 The Home Base CI row runs the same two commands and then the two-phase staging
-proof in `tests/nixtest-migration/staging.test.py`. The locked source identity
+proof in `flake/test-cli/tests/staging.rs`. The locked source identity
 is audited offline by `nix-config flake-scope validate`, which compares the
 root, standalone-area, composed-area, and Fly-consumer fixture pins.
 

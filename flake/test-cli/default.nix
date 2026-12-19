@@ -26,6 +26,7 @@ in
     // {
       pname = "nix-config";
       src = pkgs.lib.cleanSource ./.;
+      nativeBuildInputs = [ pkgs.bash ];
       doCheck = true;
     }
   );
