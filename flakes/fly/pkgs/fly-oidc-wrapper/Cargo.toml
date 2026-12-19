@@ -1,0 +1,12 @@
+[package]
+name = "fly-oidc-wrapper"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "fly-oidc-wrapper"
+path = "src/main.rs"
+
+[profile.release]
+strip = true

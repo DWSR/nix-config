@@ -72,6 +72,7 @@
         {
           packages = {
             fly-app-deploy = deploy;
+            fly-oidc-wrapper = pkgs.callPackage ./pkgs/fly-oidc-wrapper { };
             sops-install-secrets = sopsInstallSecrets;
           };
           inherit checks;
