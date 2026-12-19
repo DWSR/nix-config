@@ -9,7 +9,6 @@ comparison CLI.
 """
 
 import copy
-import importlib.util
 import json
 import os
 import pathlib
@@ -19,32 +18,14 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr
 from io import StringIO
-from unittest import mock
 
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 
-OBSERVER = pathlib.Path(
-    os.environ.get(
-        "NIXTEST_OBSERVE_PY",
-        REPO / "flakes" / "nixtest-support" / "lib" / "nixtest-observe.py",
-    )
-)
+COMPANION = pathlib.Path(os.environ["NIXTEST_COMPANION_BIN"])
 FIXTURES = pathlib.Path(
     os.environ.get("NIXTEST_OBSERVE_FIXTURES", HERE / "fixtures" / "observe")
 )
-
-
-def load_observer():
-    spec = importlib.util.spec_from_file_location("nixtest_observe", str(OBSERVER))
-    if spec is None or spec.loader is None:
-        raise RuntimeError("cannot load observation collector from %s" % OBSERVER)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-OBSERVE = load_observer()
 
 
 def sample_manifest():
@@ -101,8 +82,8 @@ def run_cli(manifest, observations):
         )
         result = subprocess.run(
             [
-                sys.executable,
-                str(OBSERVER),
+                str(COMPANION),
+                "observe",
                 "--manifest",
                 str(manifest_path),
                 "--observations",
@@ -155,14 +136,16 @@ class CollectorTests(unittest.TestCase):
     def test_collect_does_not_mutate_the_input_manifest(self):
         manifest = sample_manifest()
         before = copy.deepcopy(manifest)
-        observed = OBSERVE.collect(
+        result, output = run_cli(
             manifest,
             [
                 {"suite": "Observer Suite", "case": "slot case", "actual": 7},
                 {"suite": "Second Suite", "case": "other slot", "actual": None},
             ],
         )
+        self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(manifest, before)
+        observed = json.loads(output)
         self.assertEqual(observed[0]["tests"][0]["actual"], 7)
         self.assertIsNone(observed[1]["tests"][0]["actual"])
 
@@ -394,51 +377,6 @@ class CollectorTests(unittest.TestCase):
         observed = json.loads(output)
         self.assertEqual(observed[0]["tests"][0]["actual"], warning)
 
-    def test_write_failure_removes_partial_output_and_reports_cleanly(self):
-        with tempfile.TemporaryDirectory(prefix="nixtest-observe-test-") as workdir:
-            workdir = pathlib.Path(workdir)
-            manifest_path = workdir / "manifest.json"
-            observations_path = workdir / "observations.json"
-            output_path = workdir / "observed.json"
-            manifest_path.write_text(json.dumps(sample_manifest()))
-            observations_path.write_text(
-                json.dumps(
-                    [
-                        {"suite": "Observer Suite", "case": "slot case", "actual": 1},
-                        {
-                            "suite": "Second Suite",
-                            "case": "other slot",
-                            "actual": 2,
-                        },
-                    ]
-                )
-            )
-            stderr = StringIO()
-            with mock.patch.object(
-                OBSERVE.json,
-                "dump",
-                side_effect=UnicodeEncodeError("utf-8", "", 0, 1, "surrogate"),
-            ):
-                with redirect_stderr(stderr):
-                    code = OBSERVE.main(
-                        [
-                            "--manifest",
-                            str(manifest_path),
-                            "--observations",
-                            str(observations_path),
-                            "--output",
-                            str(output_path),
-                        ]
-                    )
-            self.assertEqual(code, 1)
-            self.assertFalse(
-                output_path.exists(),
-                "a failed write must not leave a partial output manifest",
-            )
-            diagnostic = stderr.getvalue()
-            self.assertIn("nixtest-observe: cannot write output", diagnostic)
-            self.assertNotIn("Traceback", diagnostic)
-
     def test_unwritable_output_is_rejected_cleanly(self):
         with tempfile.TemporaryDirectory(prefix="nixtest-observe-test-") as workdir:
             workdir = pathlib.Path(workdir)
@@ -461,8 +399,8 @@ class CollectorTests(unittest.TestCase):
             )
             result = subprocess.run(
                 [
-                    sys.executable,
-                    str(OBSERVER),
+                    str(COMPANION),
+                    "observe",
                     "--manifest",
                     str(manifest_path),
                     "--observations",

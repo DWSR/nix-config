@@ -60,9 +60,10 @@ let
   };
   families = import (/. + %s);
   adapter = import (/. + %s) { inherit pkgs nixtest; };
+  companion = import (/. + %s) { inherit pkgs; };
   root = import (/. + %s) {
     inherit pkgs adapter;
-    harnessPath = (/. + %s);
+    companionPackage = companion;
     cases = families.cases // {
       poisoned = {
         selector = "root/poisoned";
@@ -90,8 +91,8 @@ in
         nix_string(env("NIXTEST_SOURCE_PATH")),
         nix_string(env("NIXTEST_ROOT_FAMILIES")),
         nix_string(env("NIXTEST_HARNESS_DIR") + "/nixtest.nix"),
+        nix_string(env("NIXTEST_COMPANION_PACKAGE") + "/package.nix"),
         nix_string(env("NIXTEST_ROOT_HELPER")),
-        nix_string(env("NIXTEST_HARNESS_DIR")),
         nix_string(env("NIXTEST_ROOT_POISONED_HOST")),
         nix_string(PROBE_SENTINEL),
         body,
