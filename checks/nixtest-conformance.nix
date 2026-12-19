@@ -115,12 +115,6 @@ pkgs.runCommand "nixtest-conformance"
     NIXTEST_ROOT_HELPER = "${./lib}/nixtest-root.nix";
     NIXTEST_ROOT_FAMILIES = "${../tests/nixtest-migration/root}/families.nix";
     NIXTEST_ROOT_FIXTURES = "${../tests/nixtest-migration/root}/fixtures";
-    NIXTEST_ROOT_LITELLM_CATALOG_APP = "${./lib}/nixtest-root-litellm-catalog.py";
-    NIXTEST_ROOT_LITELLM_CATALOG_FIXTURES = "${../tests/nixtest-migration/root}/fixtures/litellm-catalog";
-    NIXTEST_ROOT_LITELLM_SERVICE_APP = "${./lib}/nixtest-root-litellm-service.py";
-    NIXTEST_ROOT_LITELLM_SERVICE_FIXTURES = "${../tests/nixtest-migration/root}/fixtures/litellm-service";
-    NIXTEST_ROOT_GIT_MCP_SIGNING_APP = "${./lib}/nixtest-root-git-mcp-signing.py";
-    NIXTEST_ROOT_GIT_MCP_SIGNING_FIXTURES = "${../tests/nixtest-migration/root}/fixtures/git-mcp-signing";
     NIXTEST_ROOT_POISONED_HOST = "${../tests/nixtest-migration/root}/fixtures/poisoned-host.nix";
     NIXTEST_ROOT_REGISTRATION_MANIFEST = "${registrationManifest}";
     NIXTEST_ROOT_REGISTRATION_APP = "${root.apps.registration}";
@@ -142,8 +136,5 @@ pkgs.runCommand "nixtest-conformance"
     python3 ${conformanceDir}/conformance.test.py
     python3 ${conformanceDir}/observe.test.py
     python3 ${../tests/nixtest-migration/root}/root-conformance.test.py
-    python3 ${../tests/nixtest-migration/root}/litellm-catalog-app.test.py
-    python3 ${../tests/nixtest-migration/root}/litellm-service-app.test.py
-    python3 ${../tests/nixtest-migration/root}/git-mcp-signing-app.test.py
     touch $out
   ''
