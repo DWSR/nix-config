@@ -37,16 +37,16 @@ The CI routing inventory names every selector and the runner it uses:
 nix eval --json .#checks.aarch64-darwin --apply builtins.attrNames > /tmp/live-checks.json
 python3 scripts/ci-plan.py check-inventory --system aarch64-darwin \
   --live /tmp/live-checks.json
-python3 scripts/flake-scope.py validate --root . \
+nix-config flake-scope validate --root . \
   --checks /tmp/area-checks.json --dag /tmp/area-dag.json
 ```
 
 `area-checks.json` and `area-dag.json` are the reviewed `AREA_CHECKS` and
 `AREA_DAG` blocks from `.github/workflows/ci.yml`. The `scope-matrix` job
-writes them to disk and runs `flake-scope.py matrix` + `ci-plan.py plan`;
+writes them to disk and runs `nix-config flake-scope matrix` + `ci-plan.py plan`;
 `check-inventory` runs in the `flake-check`/`flake-check-linux` jobs against
-a `nix eval ... attrNames` file. `flake-scope.py validate` is a local lock and
-manifest audit, not a CI step.
+a `nix eval ... attrNames` file. `nix-config flake-scope validate` is a local
+lock and manifest audit, not a CI step.
 
 ## Companion apps
 
@@ -122,7 +122,7 @@ python3 scripts/nixtest-stage-inputs.py check --root . --system aarch64-darwin -
 
 The Home Base CI row runs the same two commands and then the two-phase staging
 proof in `tests/nixtest-migration/staging.test.py`. The locked source identity
-is audited offline by `scripts/flake-scope.py validate`, which compares the
+is audited offline by `nix-config flake-scope validate`, which compares the
 root, standalone-area, composed-area, and Fly-consumer fixture pins.
 
 ## Migration ledgers
