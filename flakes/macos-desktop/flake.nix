@@ -47,7 +47,7 @@
             program = "${import ./scripts/nixtest-eval-hammerspoon-keybindings.nix {
               inherit pkgs nixpkgs;
               areaRoot = ./.;
-              harnessPath = nixtest-support.lib.pythonPath;
+              companionPackage = nixtest-support.packages.${system}.nixtest-companion;
             }}";
           };
         }

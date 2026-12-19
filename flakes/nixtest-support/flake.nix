@@ -17,8 +17,6 @@
       # adapter and observation collector as a flake input without importing
       # the root repository.
       lib = {
-        # Evaluator companion-app harness directory for PYTHONPATH (legacy apps).
-        pythonPath = ./lib;
         # `{ pkgs, nixtest, lib ? pkgs.lib }: adapter` for contract checks.
         adapter = import ./lib/nixtest.nix;
       };

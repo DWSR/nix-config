@@ -53,8 +53,10 @@ lock and manifest audit, not a CI step.
 Some evaluator diagnostics cannot be expressed as a Nix assertion value (for
 example a CLI rejection message or a successful warning). Those cases have a
 lazy companion app whose name starts with `nixtest-eval-` and names its owning
-selector. Run the companion together with its selector; it evaluates a valid
-control first, then the fixed rejection fixtures.
+selector. All companion apps are subcommands of `nixtest-companion` from
+`flakes/nixtest-support`; no Python runtime or `PYTHONPATH` is required. Run the
+companion together with its selector; it evaluates a valid control first, then
+the fixed rejection fixtures.
 
 | Selector | Companion(s) |
 | --- | --- |
