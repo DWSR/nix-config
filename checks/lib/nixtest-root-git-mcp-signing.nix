@@ -8,8 +8,10 @@
   pkgs,
   lib ? pkgs.lib,
 }:
+let
+  companion = pkgs.callPackage ../../flakes/nixtest-support/package.nix { };
+in
 pkgs.writeShellScript "nixtest-eval-root-git-mcp-signing" ''
-  export PYTHONPATH=${../../flakes/nixtest-support/lib}''${PYTHONPATH:+:$PYTHONPATH}
-  exec ${pkgs.python3}/bin/python3 ${./nixtest-root-git-mcp-signing.py} \
+  exec ${companion}/bin/nixtest-companion root-git-mcp-signing \
     --nix ${lib.escapeShellArg "${pkgs.nix}/bin/nix"} "$@"
 ''

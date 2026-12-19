@@ -8,9 +8,11 @@
   nixpkgs ? pkgs.path,
   lib ? pkgs.lib,
 }:
+let
+  companion = pkgs.callPackage ../../flakes/nixtest-support/package.nix { };
+in
 pkgs.writeShellScript "nixtest-eval-root-litellm-catalog" ''
-  export PYTHONPATH=${../../flakes/nixtest-support/lib}''${PYTHONPATH:+:$PYTHONPATH}
-  exec ${pkgs.python3}/bin/python3 ${./nixtest-root-litellm-catalog.py} \
+  exec ${companion}/bin/nixtest-companion root-litellm-catalog \
     --nix ${lib.escapeShellArg "${pkgs.nix}/bin/nix"} \
     --nixpkgs ${lib.escapeShellArg "${nixpkgs}"} "$@"
 ''

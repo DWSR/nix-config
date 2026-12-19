@@ -8,8 +8,10 @@
   pkgs,
   lib ? pkgs.lib,
 }:
+let
+  companion = pkgs.callPackage ../../flakes/nixtest-support/package.nix { };
+in
 pkgs.writeShellScript "nixtest-eval-root-litellm-service" ''
-  export PYTHONPATH=${../../flakes/nixtest-support/lib}''${PYTHONPATH:+:$PYTHONPATH}
-  exec ${pkgs.python3}/bin/python3 ${./nixtest-root-litellm-service.py} \
+  exec ${companion}/bin/nixtest-companion root-litellm-service \
     --nix ${lib.escapeShellArg "${pkgs.nix}/bin/nix"} "$@"
 ''
