@@ -14,7 +14,8 @@ host configurations and the interfaces between areas.
 - nix-darwin and Home Manager manage macOS system and user settings. NixOS
   manages Linux builders and guests.
 - Node runs repository-owned JavaScript and TypeScript tooling and tests.
-  Python powers CI planning and repository validation.
+  Rust binaries (`nix-config`, `nixtest-companion`) power CI planning, repository
+  validation, and Nixtest evaluator companions.
 
 ## Key Libraries
 

@@ -146,7 +146,7 @@ fn unexpected_success_control_and_fixture_failures() {
     assert!(error.contains("evaluated successfully"), "{error}");
     let _ = std::fs::remove_dir_all(&dir);
 
-    let (mut meta, dir) = collect_fixture("printf 'error: control\\n' >&2; exit 1");
+    let (meta, dir) = collect_fixture("printf 'error: control\\n' >&2; exit 1");
     let error = collect_observations(&meta, 5.0, false).unwrap_err();
     assert!(error.contains("control fixture failed"), "{error}");
     let _ = std::fs::remove_dir_all(&dir);
