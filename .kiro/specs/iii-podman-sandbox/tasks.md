@@ -10,7 +10,7 @@ Use the [file structure plan](design.md#file-structure-plan) for task ownership.
   - _Boundary: Rust workspace, worker package export_
   - _Requirements: 7.1_
 
-- [ ] 1.2 Define helper framing and build the offline reference image
+- [x] 1.2 Define helper framing and build the offline reference image
   - Deliver sized helper request and response frames for keeper, exec, and file operations, plus a fixed keeper entry point.
   - Include the helper and the reference interpreters without host mounts. Export the image and manifest identity.
   - A local preload resolves the documented image digest and the image can start the keeper offline.
@@ -159,3 +159,9 @@ Use the [file structure plan](design.md#file-structure-plan) for task ownership.
   - Build both area packages, run the Linux check, and exercise the documented private smoke and teardown path without modifying the deployed engine.
   - _Boundary: Package and private smoke verification_
   - _Requirements: 7.1, 7.2, 7.3_
+
+## Implementation Notes
+
+- Kernel 6.18 no longer exposes `PR_SET_DUMPABLE=0` through `/proc/<pid>` ownership (verified on the `aarch64-linux` builder: uid stayed 1000). Check dumpability with a `PR_GET_DUMPABLE` read-back instead of the `/proc` ownership proxy.
+- `podman load` of the reference image and a real container start of the keeper are not proven by task 1.2's offline check; that round-trip belongs to the disposable fixture (task 1.3). The offline check proves the documented digest equals the archive configuration digest, the fixed entry point/identity, and that the keeper bytes from the image layer serve a framed probe under `env -i`.
+- The package source is `lib.fileset.toSource` over `Cargo.toml`, `Cargo.lock`, `src`, and `tests`: `lib.cleanSource` shipped the local `target/` directory (822 MB) to the `aarch64-linux` builder on every build. Keep the fileset in step when adding package inputs.
