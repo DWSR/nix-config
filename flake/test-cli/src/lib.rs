@@ -1,9 +1,11 @@
+pub mod ci_plan;
 pub mod flake_scope;
 pub mod util;
 
 pub fn run(args: Vec<String>) -> i32 {
     match args.get(1).map(String::as_str) {
         Some("flake-scope") => flake_scope::main(&args[2..]),
+        Some("ci-plan") => ci_plan::main(&args[2..]),
         Some("--version") | Some("-V") => {
             println!("nix-config {}", env!("CARGO_PKG_VERSION"));
             0

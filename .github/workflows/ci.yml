@@ -21,8 +21,8 @@ concurrency:
 jobs:
   dispatch:
     name: dispatch
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
     outputs:
       commit-count: ${{ steps.plan.outputs.commit-count }}
       size: ${{ steps.plan.outputs.size }}
@@ -43,6 +43,16 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32.1.1
+
+      - name: Build nix-config CLI
+        run: |
+          set -euo pipefail
+          out="$(nix build --no-link --print-out-paths \
+            .#packages.aarch64-linux.nix-config)"
+          echo "${out}/bin" >> "$GITHUB_PATH"
+
       - name: Plan jobs
         id: plan
         shell: bash
@@ -59,7 +69,7 @@ jobs:
           MERGE_SHA: ${{ github.event_name == 'pull_request' && github.sha || '' }}
         run: |
           set -euo pipefail
-          python3 scripts/ci-plan.py dispatch --github-output "$GITHUB_OUTPUT"
+          nix-config ci-plan dispatch --github-output "$GITHUB_OUTPUT"
 
   commit-count:
     name: Fail if PR contains more than one commit
@@ -262,6 +272,13 @@ jobs:
           echo 'build-users-group =' | sudo tee -a /etc/nix/nix.conf
           sudo launchctl kickstart -k system/org.nixos.nix-daemon
 
+      - name: Build nix-config CLI
+        run: |
+          set -euo pipefail
+          out="$(nix build --no-link --print-out-paths \
+            .#packages.aarch64-darwin.nix-config)"
+          echo "${out}/bin" >> "$GITHUB_PATH"
+
       - name: Check root check inventory
         run: |
           # Names only: this must not force unrelated derivations.
@@ -269,7 +286,7 @@ jobs:
             > "$RUNNER_TEMP/live-checks.json"
           nix eval --json .#apps.aarch64-darwin --apply builtins.attrNames \
             > "$RUNNER_TEMP/live-apps.json"
-          python3 scripts/ci-plan.py check-inventory --system aarch64-darwin \
+          nix-config ci-plan check-inventory --system aarch64-darwin \
             --live "$RUNNER_TEMP/live-checks.json" \
             --live-apps "$RUNNER_TEMP/live-apps.json"
 
@@ -368,13 +385,20 @@ jobs:
           echo 'build-users-group =' | sudo tee -a /etc/nix/nix.conf
           sudo systemctl restart nix-daemon
 
+      - name: Build nix-config CLI
+        run: |
+          set -euo pipefail
+          out="$(nix build --no-link --print-out-paths \
+            .#packages.aarch64-linux.nix-config)"
+          echo "${out}/bin" >> "$GITHUB_PATH"
+
       - name: Check root check inventory
         run: |
           nix eval --json .#checks.aarch64-linux --apply builtins.attrNames \
             > "$RUNNER_TEMP/live-checks.json"
           nix eval --json .#apps.aarch64-linux --apply builtins.attrNames \
             > "$RUNNER_TEMP/live-apps.json"
-          python3 scripts/ci-plan.py check-inventory --system aarch64-linux \
+          nix-config ci-plan check-inventory --system aarch64-linux \
             --live "$RUNNER_TEMP/live-checks.json" \
             --live-apps "$RUNNER_TEMP/live-apps.json"
 
@@ -685,7 +709,6 @@ jobs:
 
       - name: Run CI dispatch and matrix tests
         run: |
-          python3 tests/ci-workflow/ci.test.py
           python3 tests/nixtest-migration/coverage.test.py
 
       - name: Derive area matrix
@@ -704,7 +727,7 @@ jobs:
             --dag "$RUNNER_TEMP/area-dag.json" \
             --policy .github/ci-area-policy.json \
             --json --output "$RUNNER_TEMP/full-matrix.json" >/dev/null
-          python3 scripts/ci-plan.py plan \
+          nix-config ci-plan plan \
             --root-checks .github/ci-root-checks.json \
             --plan "$RUNNER_TEMP/dispatch-plan.json" \
             --matrix "$RUNNER_TEMP/full-matrix.json" \
@@ -997,13 +1020,20 @@ jobs:
       - name: Install Nix
         uses: cachix/install-nix-action@v32.1.1
 
+      - name: Build nix-config CLI
+        run: |
+          set -euo pipefail
+          out="$(nix build --no-link --print-out-paths \
+            .#packages.aarch64-darwin.nix-config)"
+          echo "${out}/bin" >> "$GITHUB_PATH"
+
       - name: Verify dependency hashes
         env:
           PACKAGE_IDS: ${{ needs.dispatch.outputs.lockfile-hashes }}
           TRIGGERS: ${{ needs.dispatch.outputs.lockfile-hashes-triggers }}
         run: |
           set -euo pipefail
-          python3 scripts/ci-plan.py verify-lockfile-hashes \
+          nix-config ci-plan verify-lockfile-hashes \
             --root . \
             --packages "$PACKAGE_IDS" \
             --triggers "$TRIGGERS" \

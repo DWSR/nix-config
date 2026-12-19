@@ -36,6 +36,11 @@ in
       pname = "nix-config-live-tests";
       src = liveSrc;
       NIX_CONFIG_REPO = "${liveSrc}/repo";
+      nativeBuildInputs = [
+        pkgs.bash
+        pkgs.git
+        pkgs.python3
+      ];
       doCheck = true;
       meta = base.meta // {
         description = "Live repository layout tests for the nix-config CLI";

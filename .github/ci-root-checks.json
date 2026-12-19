@@ -8,11 +8,9 @@
     "flake/**",
     "overlays/**",
     ".github/**",
-    "scripts/ci-plan.py",
     "flake/test-cli/**",
     "configurations/**",
     "home-manager/**",
-    "tests/ci-workflow/**",
     "tests/flake-layout/**"
   ],
   "lanes": {

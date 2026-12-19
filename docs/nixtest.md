@@ -35,7 +35,7 @@ The CI routing inventory names every selector and the runner it uses:
 
 ```sh
 nix eval --json .#checks.aarch64-darwin --apply builtins.attrNames > /tmp/live-checks.json
-python3 scripts/ci-plan.py check-inventory --system aarch64-darwin \
+nix-config ci-plan check-inventory --system aarch64-darwin \
   --live /tmp/live-checks.json
 nix-config flake-scope validate --root . \
   --checks /tmp/area-checks.json --dag /tmp/area-dag.json
@@ -43,7 +43,7 @@ nix-config flake-scope validate --root . \
 
 `area-checks.json` and `area-dag.json` are the reviewed `AREA_CHECKS` and
 `AREA_DAG` blocks from `.github/workflows/ci.yml`. The `scope-matrix` job
-writes them to disk and runs `nix-config flake-scope matrix` + `ci-plan.py plan`;
+writes them to disk and runs `nix-config flake-scope matrix` + `nix-config ci-plan plan`;
 `check-inventory` runs in the `flake-check`/`flake-check-linux` jobs against
 a `nix eval ... attrNames` file. `nix-config flake-scope validate` is a local
 lock and manifest audit, not a CI step.
