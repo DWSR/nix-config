@@ -62,7 +62,7 @@
                 system
                 ;
               areaRoot = ./.;
-              harnessPath = nixtest-support.lib.pythonPath;
+              companionPackage = nixtest-support.packages.${system}.nixtest-companion;
             }}";
           };
         }

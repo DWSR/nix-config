@@ -65,7 +65,7 @@
             program = "${import ./scripts/nixtest-eval-sandbox-pin.nix {
               inherit pkgs;
               areaRoot = ./.;
-              harnessPath = nixtest-support.lib.pythonPath;
+              companionPackage = nixtest-support.packages.${system}.nixtest-companion;
             }}";
           };
         }
