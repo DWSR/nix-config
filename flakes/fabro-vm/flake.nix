@@ -76,6 +76,8 @@
 
       apps = evaluatorApps;
 
+      packages.aarch64-linux.sandbox-podman = (pkgsFor "aarch64-linux").callPackage ./sandbox-podman/package.nix { };
+
       nixosModules = {
         boot = ./boot.nix;
         image = ./image.nix;

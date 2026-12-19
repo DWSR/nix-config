@@ -3,7 +3,7 @@
 Use the [file structure plan](design.md#file-structure-plan) for task ownership. Run the real-runtime checks on a disposable `aarch64-linux` builder. Report unavailable infrastructure as unverified; do not substitute a mock for the integration gate. No test or delivery step changes the deployed guest.
 
 - [ ] 1. Establish package and test foundations
-- [ ] 1.1 Pin the Rust workspace and expose the Linux worker package
+- [x] 1.1 Pin the Rust workspace and expose the Linux worker package
   - Declare the worker and helper build targets, lock `iii-sdk` and dependencies, and package them through the area flake.
   - Review the generated lock separately under the repository's implementation diff rule; do not assume an exception.
   - The area package builds both targets on `aarch64-linux` without changing the official catalog or host configuration.
