@@ -7,7 +7,7 @@
   pkgs,
   cases,
   companions ? { },
-  harnessPath,
+  companionPackage,
   adapter,
   lib ? pkgs.lib,
 }:
@@ -31,7 +31,6 @@ let
   mkCompanion =
     _name: companion:
     pkgs.writeShellScript companion.program ''
-      export PYTHONPATH=${harnessPath}''${PYTHONPATH:+:$PYTHONPATH}
       export NIXTEST_ROOT_SUITE=${lib.escapeShellArg companion.suite}
       export NIXTEST_ROOT_CASE=${lib.escapeShellArg companion.case}
       export NIXTEST_ROOT_FIXTURE=${lib.escapeShellArg "${companion.fixture}"}
@@ -40,7 +39,7 @@ let
       export NIXTEST_ROOT_REQUIRED=${lib.escapeShellArg (builtins.toJSON companion.required)}
       export NIXTEST_ROOT_FORBIDDEN=${lib.escapeShellArg (builtins.toJSON (companion.forbidden or [ ]))}
       export NIXTEST_NIX_BIN=${lib.escapeShellArg "${pkgs.nix}/bin/nix"}
-      exec ${pkgs.python3}/bin/python3 ${./nixtest-root-probe.py} "$@"
+      exec ${companionPackage}/bin/nixtest-companion root-probe "$@"
     '';
 in
 {
