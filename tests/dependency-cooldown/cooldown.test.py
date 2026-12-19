@@ -48,8 +48,9 @@ PINNED_NPM_DIRECTORIES = frozenset((
 ))
 
 # Directories that hold tool state or dependency trees rather than repository
-# manifests (``result``/``result-1`` symlink into the Nix store).
-SKIP_DIRS = {".git", ".direnv", "node_modules", "result"}
+# manifests (``result``/``result-1`` symlink into the Nix store). Managed
+# worktrees under ``.worktrees/`` replicate tracked manifests, not repo sources.
+SKIP_DIRS = {".git", ".direnv", ".worktrees", "node_modules", "result"}
 
 
 def posix(path):
