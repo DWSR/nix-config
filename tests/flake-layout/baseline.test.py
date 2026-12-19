@@ -195,7 +195,7 @@ class CommittedBaselineTests(unittest.TestCase):
         dispatch = next(lane for lane in ci["lanes"] if lane["id"] == "dispatch")
         for output in ("area", "nix-mode", "nix-reason", "plan"):
             self.assertIn(output, dispatch["outputs"])
-        self.assertIn("ci-plan.py", dispatch["planner"])
+        self.assertIn("nix-config ci-plan dispatch", dispatch["planner"])
         lanes = {lane["id"]: lane for lane in ci["lanes"]}
         self.assertTrue({"scope-matrix", "area-checks", "fly-shell", "result"} <= set(lanes))
         self.assertEqual(lanes["area-checks"]["runner"], "${{ matrix.runner }}")
@@ -206,7 +206,7 @@ class CommittedBaselineTests(unittest.TestCase):
         self.assertIn("fly-app-generator", lanes["fly-shell"]["command"])
         self.assertIn("deploy-*", lanes["fly-shell"]["command"])
         self.assertIn("flake-scope matrix", lanes["scope-matrix"]["command"])
-        self.assertIn("ci-plan.py plan", lanes["scope-matrix"]["command"])
+        self.assertIn("ci-plan plan", lanes["scope-matrix"]["command"])
         self.assertEqual(lanes["scope-matrix"]["policy"], ".github/ci-area-policy.json")
         self.assertIn("--policy .github/ci-area-policy.json", lanes["scope-matrix"]["command"])
         for output in ("matrix", "area-checks", "root-mode", "root-selectors",

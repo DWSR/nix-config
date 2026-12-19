@@ -79,7 +79,7 @@ nix build --no-link \
   'path:.?dir=flakes/home-base#checks.aarch64-darwin.shell-render'
 
 # Validate CI routing changes.
-python3 tests/ci-workflow/ci.test.py
+nix build --no-link '.#checks.aarch64-darwin.flake-layout-scope'
 ```
 
 Selector discovery and `--no-build` evaluation do not prove a check ran. Build
