@@ -13,7 +13,7 @@ digraph KiroFeedback {
         timeout="5m",
         on_failure="exit",
         max_retries=0,
-        script="set -eu\nmkdir -p .git/kiro-feedback-scripts\ncp .fabro/workflows/kiro-feedback/scripts/tools.py .git/kiro-feedback-scripts/tools.py\npython3 -c \"import py_compile; py_compile.compile('.git/kiro-feedback-scripts/tools.py', doraise=True)\""
+        script="set -eu\nmkdir -p .git/kiro-feedback-scripts\nout=\"$(nix build --no-link --print-out-paths 'path:.?dir=flakes/fabro#packages.aarch64-linux.fabro-workflows')\"\ncp \"$out/bin/fabro-workflows\" .git/kiro-feedback-scripts/fabro-workflows\nchmod +x .git/kiro-feedback-scripts/fabro-workflows"
     ]
 
     prepare [
@@ -21,14 +21,14 @@ digraph KiroFeedback {
         shape=parallelogram,
         output_schema="routing",
         goal_gate=true,
-        script="test -f .git/kiro-feedback-scripts/tools.py || { echo 'kiro-feedback: helper scripts are missing (fresh sandbox on resume?); start a new run instead of resuming this one' >&2; exit 1; }\npython3 .git/kiro-feedback-scripts/tools.py prepare {{ inputs.pr }} {{ inputs.branch }} {{ inputs.base }}"
+        script="test -x .git/kiro-feedback-scripts/fabro-workflows || { echo 'kiro-feedback: helper scripts are missing (fresh sandbox on resume?); start a new run instead of resuming this one' >&2; exit 1; }\n.git/kiro-feedback-scripts/fabro-workflows kiro-feedback prepare {{ inputs.pr }} {{ inputs.branch }} {{ inputs.base }}"
     ]
 
     collect [
         label="Collect review feedback",
         shape=parallelogram,
         output_schema="routing",
-        script="python3 .git/kiro-feedback-scripts/tools.py collect"
+        script=".git/kiro-feedback-scripts/fabro-workflows kiro-feedback collect"
     ]
 
     fix [
@@ -53,7 +53,7 @@ digraph KiroFeedback {
         label="Amend and push layer",
         shape=parallelogram,
         output_schema="routing",
-        script="python3 .git/kiro-feedback-scripts/tools.py amend"
+        script=".git/kiro-feedback-scripts/fabro-workflows kiro-feedback amend"
     ]
 
     await_ci [
@@ -61,7 +61,7 @@ digraph KiroFeedback {
         shape=parallelogram,
         output_schema="routing",
         timeout="30m",
-        script="python3 .git/kiro-feedback-scripts/tools.py await-ci"
+        script=".git/kiro-feedback-scripts/fabro-workflows kiro-feedback await-ci"
     ]
 
     rework [
@@ -70,7 +70,7 @@ digraph KiroFeedback {
         output_schema="routing",
         max_visits=4,
         stdin_source="context.fix_round",
-        script="python3 .git/kiro-feedback-scripts/tools.py rework"
+        script=".git/kiro-feedback-scripts/fabro-workflows kiro-feedback rework"
     ]
 
     finish [
@@ -78,7 +78,7 @@ digraph KiroFeedback {
         shape=parallelogram,
         output_schema="routing",
         goal_gate=true,
-        script="python3 .git/kiro-feedback-scripts/tools.py finish"
+        script=".git/kiro-feedback-scripts/fabro-workflows kiro-feedback finish"
     ]
 
     fail [
