@@ -41,11 +41,11 @@ nix flake check --no-build 'path:.'
 
 A shared pin moves atomically: the root `flake.lock`, every area `flake.lock`
 that declares the input directly, and any rev literal left in an area
-`flake.nix`. `scripts/flake-scope.py` fails `scope-matrix` when an area's
+`flake.nix`. `nix-config flake-scope` fails `scope-matrix` when an area's
 standalone identity for a shared input drifts from root (the error names the
 area and the pin), so an area input URL stays a bare ref such as
 `github:Mic92/sops-nix` and `flake.lock` holds the only pin.
-`scripts/flake-scope.py` also rejects an area whose standalone input pins a
+`nix-config flake-scope` also rejects an area whose standalone input pins a
 shared pin by `rev` when root tracks it by bare or branch ref; the legacy
 baseline is empty, so every area uses the root input spec. The Dependabot
 `nix` entry groups every directory into one pull request so a bump arrives with
@@ -55,11 +55,11 @@ pass parity and is closed in favour of the grouped or hand-authored atomic bump.
 ```sh
 nix flake update sops-nix                        # root
 (cd flakes/mcp && nix flake update sops-nix)     # each area that declares it
-python3 tests/flake-layout/flake_scope.test.py   # offline contract suite
+nix build --no-link '.#checks.<system>.flake-layout-scope'  # offline contract suite
 ```
 
 The `scope-matrix` job is the authoritative gate: it validates the complete
-area inventory with `scripts/flake-scope.py` before filtering any row.
+area inventory with `nix-config flake-scope` before filtering any row.
 
 | Area | Systems | Checks | Command |
 | --- | --- | --- | --- |
@@ -156,7 +156,7 @@ proposed Linux-only jobs and native-check splits.
 once with `git diff --name-only -z --no-renames` against the PR merge base (or
 `before..after` for a push) and emits `nix-mode=off|scoped|full` with a bounded
 JSON plan. `scope-matrix` first validates the complete area inventory through
-`scripts/flake-scope.py matrix`, then filters the validated rows and selects
+`nix-config flake-scope matrix`, then filters the validated rows and selects
 root checks and dedicated lanes. A malformed manifest, missing lock, pin
 mismatch, or invalid inventory fails planning even when that area would have
 been filtered out.
@@ -376,7 +376,7 @@ edit therefore runs no desktop Darwin row.
   dropped the platform, so root `systems`, every `area.json` manifest, and the
   area CI matrix omit it and no Intel lane exists. Adding it back means adding
   the system to root `systems`, the affected area manifests and their checks,
-  and a runner mapping in `scripts/flake-scope.py`.
+  and a runner mapping in `flake/test-cli`.
 - `aarch64-linux` area checks require the native `ubuntu-24.04-arm` runner or a
   reachable `linux-builder`; root selector checks still have no separate native
   ARM Linux build lane. Fly's `aarch64-linux` area checks are built only on that

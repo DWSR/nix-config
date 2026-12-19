@@ -9,7 +9,7 @@
     "overlays/**",
     ".github/**",
     "scripts/ci-plan.py",
-    "scripts/flake-scope.py",
+    "flake/test-cli/**",
     "configurations/**",
     "home-manager/**",
     "tests/ci-workflow/**",
@@ -108,9 +108,9 @@
     },
     "flake-layout-scope": {
       "lane": "root",
-      "owner": "scripts/flake-scope.py",
+      "owner": "flake/test-cli",
       "system": "aarch64-darwin",
-      "triggers": ["flake.nix", "flake.lock", "flake/**", "tests/flake-layout/**", "scripts/flake-scope.py"]
+      "triggers": ["flake.nix", "flake.lock", "flake/**", "tests/flake-layout/**", "flake/test-cli/**"]
     },
     "fly-app-generator": {
       "lane": "root",

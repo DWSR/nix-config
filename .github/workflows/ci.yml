@@ -438,8 +438,8 @@ jobs:
     name: Plan area matrix
     needs: dispatch
     if: needs.dispatch.outputs.nix-mode != 'off'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
       area-checks: ${{ steps.matrix.outputs.area-checks }}
@@ -673,6 +673,16 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
 
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31.11.5
+
+      - name: Build nix-config CLI
+        run: |
+          set -euo pipefail
+          out="$(nix build --no-link --print-out-paths \
+            .#packages.aarch64-linux.nix-config)"
+          echo "${out}/bin" >> "$GITHUB_PATH"
+
       - name: Run CI dispatch and matrix tests
         run: |
           python3 tests/ci-workflow/ci.test.py
@@ -689,7 +699,7 @@ jobs:
           printf '%s\n' "$AREA_DAG" > "$RUNNER_TEMP/area-dag.json"
           printf '%s' "$PLAN_PAYLOAD" > "$RUNNER_TEMP/dispatch-plan.json"
           # The complete inventory is validated before any row is filtered.
-          python3 scripts/flake-scope.py matrix --root . \
+          nix-config flake-scope matrix --root . \
             --checks "$RUNNER_TEMP/area-checks.json" \
             --dag "$RUNNER_TEMP/area-dag.json" \
             --policy .github/ci-area-policy.json \
