@@ -2,7 +2,7 @@
 
 `tests/flake-layout/baseline_check.py` checks a live inventory against
 `baseline.json`; runner blockers are reported separately, never as a pass.
-`tests/flake-layout/flake_scope.test.py` enforces the scoped area
+`flake/test-cli/tests/flake_scope.rs` enforces the scoped area
 registration, manifest, lock/pin, root-line-cap, and command-map contracts.
 
 The migrated Nix-contract checks, their companion apps, platform status, and
