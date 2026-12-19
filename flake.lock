@@ -603,11 +603,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796588793,
-        "narHash": "sha256-1lnRI7RBmGIMBAAMGOdJFRi0aFO0zKooVCDtTQ8RJ1w=",
+        "lastModified": 1796951616,
+        "narHash": "sha256-ZhNMA0s3tq73tuDASYMTegvYR+zJB1pEtjI2YOn+t1Y=",
         "owner": "LnL7",
         "repo": "nix-darwin",
-        "rev": "b2c7d72ed62420c33b6da2f6c8a973822bcfb566",
+        "rev": "90450f8d2603387ac9b59e1c967ff6074d42a087",
         "type": "github"
       },
       "original": {
@@ -1162,11 +1162,11 @@
         "poetry2nix": "poetry2nix"
       },
       "locked": {
-        "lastModified": 1796593708,
-        "narHash": "sha256-1FGgcq9GT/6dK2stIeaJ0gEq4KsiBMGoTM8oiQyNmpk=",
+        "lastModified": 1796972795,
+        "narHash": "sha256-vFwzYsN9KteaEZHsQTLbA1e8pGVaZ+JvRPm7ZajiCY4=",
         "owner": "NixNeovim",
         "repo": "NixNeovimPlugins",
-        "rev": "dd07264612a192c24095cfff9550959ad4e3b265",
+        "rev": "8ec2b8e805bbcf2ea8ef20a1aff557af840701e7",
         "type": "github"
       },
       "original": {
@@ -1272,11 +1272,11 @@
     },
     "nixpkgs-unstable": {
       "locked": {
-        "lastModified": 1796739320,
-        "narHash": "sha256-rBwpUr767wnbGsb/7X+EfDzkbY//HPduw1gSK2M5jGI=",
+        "lastModified": 1796878850,
+        "narHash": "sha256-TlmpqH6o1ciXoNPdBIHY8RT2AiH9EOpE5wBr7PCz4eI=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "9215894a320ddc5c43b6bae70a5aee66b7fe061a",
+        "rev": "aa994752b26810444f71141fd14eb427c0748824",
         "type": "github"
       },
       "original": {
@@ -1288,11 +1288,11 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1796813158,
-        "narHash": "sha256-UUzw668Fma/QYDu+6gCQ0Y/XU3WoHy78RspZqV+RBXU=",
+        "lastModified": 1796984388,
+        "narHash": "sha256-UoiOTivjdJg1L1c/RgQ/S5ut4hr4IH57JHO4SKrBhkY=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "d76a7190dcdf93c0c404c651123dd0b6b5a0134a",
+        "rev": "b5bbde8e638d78b44f56ef365caccf3930e6daab",
         "type": "github"
       },
       "original": {
@@ -1405,11 +1405,11 @@
         "systems": "systems_3"
       },
       "locked": {
-        "lastModified": 1796740109,
-        "narHash": "sha256-vAxs+uFWICMYLGyjBudH3Nr4EviIOOxvpyJz46LeveQ=",
+        "lastModified": 1797034000,
+        "narHash": "sha256-Gq2IePcQGzqu0asYEjrsrABLnpnsOnFUkjFphwzeXRA=",
         "owner": "1Password",
         "repo": "shell-plugins",
-        "rev": "d652beddeb9f472acb1adb8d5250f5eafaf6f1d6",
+        "rev": "1b25cdbd1e6804f8221717553d5a086f0370c21d",
         "type": "github"
       },
       "original": {
