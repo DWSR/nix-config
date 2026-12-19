@@ -5,6 +5,7 @@ updates:
       - /flakes/builders/flash-image
       - /flakes/builders/hephaestus-image
       - /flakes/builders/installer-image
+      - /flake/test-cli
       - /flakes/fabro-vm/api-bridge
       - /flakes/fabro-vm/iii-supervisor
       - /flakes/fly/pkgs/fly-oidc-wrapper
@@ -83,7 +84,8 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-    # One grouped PR per weekly nix run. `flake-scope.py` requires every area's
+    # One grouped PR per weekly nix run. `nix-config flake-scope` requires
+    # every area's
     # standalone lock identity to match root for shared inputs (nixpkgs,
     # home-manager, sops-nix, ...), so a per-directory bump PR cannot merge on
     # its own.

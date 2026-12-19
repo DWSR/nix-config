@@ -1112,19 +1112,19 @@ in
                   nixtest-support = [ ];
                 }
               );
+              cli = import ./test-cli/default.nix {
+                pkgs = nixpkgs.legacyPackages.${system};
+              };
             in
             pkgs.runCommand "flake-layout-scope-${system}"
               {
-                nativeBuildInputs = [ pkgs.python3 ];
+                nativeBuildInputs = [ self.packages.${system}.nix-config ];
               }
               ''
-                export HOME=$(mktemp -d)
-                export PYTHONDONTWRITEBYTECODE=1
-                cp -R ${../.} source
-                chmod -R u+w source
-                cd source
-                python3 tests/flake-layout/flake_scope.test.py
-                python3 scripts/flake-scope.py validate --root . --checks ${checks} --dag ${dag} --policy .github/ci-area-policy.json --output "$out"
+                # Building the live test derivation runs the repository layout
+                # assertions against the full tracked checkout.
+                : "${cli.liveTests}"
+                nix-config flake-scope validate --root ${../.} --checks ${checks} --dag ${dag} --policy ${../.}/.github/ci-area-policy.json --output "$out"
               '';
         };
         nixvim = nixvimTests;
@@ -1689,9 +1689,10 @@ in
   # nix-snapshotter `nix2container` push transport, while Darwin uses its
   # native toolchain plus skopeo. Image derivations still target
   # aarch64-linux; no token is part of the derivation.
-  packages.aarch64-linux.fly-app-deploy = inputs.area-fly.packages.aarch64-linux.fly-app-deploy;
-
-  packages.aarch64-darwin.fly-app-deploy = inputs.area-fly.packages.aarch64-darwin.fly-app-deploy;
+  packages = forAllSystems (system: {
+    fly-app-deploy = inputs.area-fly.packages.${system}.fly-app-deploy;
+    nix-config = (import ./test-cli/default.nix { pkgs = nixpkgs.legacyPackages.${system}; }).package;
+  });
 
   darwinConfigurations = {
     "Brandons-MacBook-Pro" = inputs.darwin.lib.darwinSystem {
