@@ -155,6 +155,7 @@ let
       manifest = mkManifest { inherit selector modules args; };
       manifestFile = pkgs.writeText "nixtest-manifest-${digest}.json" manifest.json;
       runner = mkRunner { inherit selector; };
+      companion = pkgs.callPackage ../package.nix { };
     in
     if observations == null then
       pkgs.runCommand "nixtest-contract-${digest}" { } ''
@@ -180,7 +181,7 @@ let
       in
       pkgs.runCommand "nixtest-contract-${digest}" { } ''
         work=$(mktemp -d)
-        ${pkgs.python3}/bin/python3 ${./nixtest-observe.py} \
+        ${companion}/bin/nixtest-companion observe \
           --manifest ${manifestFile} \
           --observations ${lib.escapeShellArg observationsFile} \
           --output "$work/manifest.json"

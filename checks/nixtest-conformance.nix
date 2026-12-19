@@ -19,9 +19,10 @@ let
   observeObservations = conformanceDir + "/fixtures/observe/passing.json";
 
   rootFamilies = import ../tests/nixtest-migration/root/families.nix;
+  companion = pkgs.callPackage ../flakes/nixtest-support/package.nix { };
   root = import ./lib/nixtest-root.nix {
     inherit pkgs adapter;
-    harnessPath = "${../flakes/nixtest-support/lib}";
+    companionPackage = companion;
     inherit (rootFamilies) cases companions;
   };
   registrationManifest = pkgs.writeText "nixtest-root-registration-manifest.json" root.manifests.registration.json;
@@ -93,7 +94,7 @@ pkgs.runCommand "nixtest-conformance"
       pkgs.python3
     ];
     PYTHONPATH = "${../flakes/nixtest-support/lib}";
-    NIXTEST_HARNESS_DIR = "${../flakes/nixtest-support/lib}";
+    NIXTEST_HARNESS_DIR = "${../flakes/nixtest-support}/lib";
     NIX_BIN = "${pkgs.nix}/bin/nix";
     NIXPKGS_PATH = "${pkgs.path}";
     NIXTEST_LIB_PATH = nixtest.outPath;
@@ -102,8 +103,9 @@ pkgs.runCommand "nixtest-conformance"
     RUNNER = "${adapter.mkRunner { selector = "conformance/runner"; }}";
     SYSTEM = system;
     NIX_TEST_STORE = if pkgs.stdenv.hostPlatform.isDarwin then "local?read-only=true" else "";
-    NIXTEST_OBSERVE_PY = "${../flakes/nixtest-support/lib/nixtest-observe.py}";
     NIXTEST_OBSERVE_FIXTURES = "${conformanceDir}/fixtures/observe";
+    NIXTEST_COMPANION_BIN = "${companion}/bin/nixtest-companion";
+    NIXTEST_COMPANION_PACKAGE = "${../flakes/nixtest-support}";
     NIXTEST_OBSERVE_ADAPTER_LITERAL = "${passingLiteral}";
     NIXTEST_OBSERVE_ADAPTER_PATH = "${passingPath}";
     NIXTEST_OBSERVE_ADAPTER_RAW_PATH = "${passingRawPath}";
@@ -113,7 +115,6 @@ pkgs.runCommand "nixtest-conformance"
     NIXTEST_ROOT_HELPER = "${./lib}/nixtest-root.nix";
     NIXTEST_ROOT_FAMILIES = "${../tests/nixtest-migration/root}/families.nix";
     NIXTEST_ROOT_FIXTURES = "${../tests/nixtest-migration/root}/fixtures";
-    NIXTEST_ROOT_PROBE_APP = "${./lib}/nixtest-root-probe.py";
     NIXTEST_ROOT_LITELLM_CATALOG_APP = "${./lib}/nixtest-root-litellm-catalog.py";
     NIXTEST_ROOT_LITELLM_CATALOG_FIXTURES = "${../tests/nixtest-migration/root}/fixtures/litellm-catalog";
     NIXTEST_ROOT_LITELLM_SERVICE_APP = "${./lib}/nixtest-root-litellm-service.py";
@@ -141,7 +142,6 @@ pkgs.runCommand "nixtest-conformance"
     python3 ${conformanceDir}/conformance.test.py
     python3 ${conformanceDir}/observe.test.py
     python3 ${../tests/nixtest-migration/root}/root-conformance.test.py
-    python3 ${../tests/nixtest-migration/root}/probe-app.test.py
     python3 ${../tests/nixtest-migration/root}/litellm-catalog-app.test.py
     python3 ${../tests/nixtest-migration/root}/litellm-service-app.test.py
     python3 ${../tests/nixtest-migration/root}/git-mcp-signing-app.test.py
