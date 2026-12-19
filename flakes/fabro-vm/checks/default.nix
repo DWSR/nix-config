@@ -11,8 +11,10 @@
   sandbox-pin-fixture = import ./sandbox-pin-fixture.nix { inherit pkgs nixpkgs; };
   sandbox-rules-fixture = import ./sandbox-rules-fixture.nix { inherit pkgs nixpkgs; };
 }
-# The reference image is an `aarch64-linux` artifact (spec iii-podman-sandbox,
-# task 1.2), so it joins the check set only on that delivery platform.
+# The reference image and the disposable Podman/iii fixture are
+# `aarch64-linux` artifacts (spec iii-podman-sandbox, tasks 1.2 and 1.3), so
+# they join the check set only on that delivery platform.
 // pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "aarch64-linux") {
   sandbox-podman-image = import ./sandbox-podman-image.nix { inherit nixpkgs; };
+  iii-podman-sandbox = import ./iii-podman-sandbox.nix { inherit pkgs; };
 }
