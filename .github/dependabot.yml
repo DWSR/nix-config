@@ -5,6 +5,7 @@ updates:
       - /flake/test-cli
       - /flakes/fabro-vm/api-bridge
       - /flakes/fabro-vm/iii-supervisor
+      - /flakes/nixtest-support/scripts/nixtest-companion
       - /flakes/sdd/scripts/kiro-spec
     schedule:
       interval: weekly

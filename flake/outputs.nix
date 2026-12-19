@@ -85,7 +85,7 @@ in
           inherit pkgs;
           inherit (inputs) nixtest;
         };
-        harnessPath = inputs.area-nixtest-support.lib.pythonPath;
+        companionPackage = inputs.area-nixtest-support.packages.${system}.nixtest-companion;
         inherit (import ../tests/nixtest-migration/root/families.nix) cases companions;
       };
       rootLitellmCatalog = import ../checks/lib/nixtest-root-litellm-catalog.nix {
