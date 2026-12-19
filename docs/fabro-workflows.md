@@ -10,8 +10,11 @@ itself is pinned by `flakes/fabro/overlays/fabro.nix`.
 - `.fabro/workflows/<name>/workflow.toml` — run inputs, agent settings,
   integrations, and branch/PR behavior.
 - `.fabro/workflows/<name>/prompts/*.md` — node prompts.
-- `.fabro/workflows/<name>/scripts/*.py` — helper scripts installed by startup
-  command nodes into the target repository's `.git` directory.
+- `flakes/fabro/scripts/fabro-workflows/` — the area-owned Rust CLI
+  (`fabro-workflows`) that implements the workflow helper commands. Startup
+  command nodes stage the Nix-built binary under `.git/<name>-scripts/` using
+  the sandbox's Nix/store access; the helpers do not require Python or a
+  `PYTHONPATH`.
 - `scripts/pin-workflow-versions.sh` — registers content-addressed workflow
   versions in the Fabro server and pins their ids as server variables.
 
@@ -32,6 +35,7 @@ nix develop
 for workflow in .fabro/workflows/*/workflow.fabro; do
   fabro validate "$workflow"
 done
+nix build 'path:.?dir=flakes/fabro#packages.aarch64-linux.fabro-workflows'
 ```
 
 `fabro validate` parses the graph and TOML offline. The pinned Fabro CLI emits
