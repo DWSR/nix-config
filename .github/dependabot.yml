@@ -8,6 +8,7 @@ updates:
       - /flake/test-cli
       - /flakes/fabro-vm/api-bridge
       - /flakes/fabro-vm/iii-supervisor
+      - /flakes/fabro/scripts/fabro-workflows
       - /flakes/fly/pkgs/fly-oidc-wrapper
       - /flakes/nixtest-support/scripts/nixtest-companion
       - /flakes/sdd/scripts/kiro-spec

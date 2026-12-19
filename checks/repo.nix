@@ -173,10 +173,12 @@
   fabro-workflows-model-fallbacks =
     let
       inherit (import ../flakes/litellm/catalog.nix { inherit (pkgs) lib; }) catalog;
+      fabroWorkflows = pkgs.callPackage ../flakes/fabro/scripts/fabro-workflows/package.nix { };
     in
     pkgs.runCommand "fabro-workflows-model-fallbacks"
       {
         nativeBuildInputs = [
+          fabroWorkflows
           pkgs.git
           pkgs.python3
         ];
