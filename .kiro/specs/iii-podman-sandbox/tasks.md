@@ -93,7 +93,7 @@ Use the [file structure plan](design.md#file-structure-plan) for task ownership.
   - _Boundary: Guest workspace text helper_
   - _Requirements: 4.1, 4.4, 5.4_
 
-- [ ] 3.5 Implement bounded file reads and atomic writes
+- [x] 3.5 Implement bounded file reads and atomic writes
   - Read one regular file with its metadata and publish staged writes only after complete input. Keep bytes and paths inside the workspace.
   - Tests preserve binary data and show interrupted or oversized input does not publish a partial file.
   - _Boundary: Guest workspace byte helper_
@@ -176,3 +176,4 @@ Use the [file structure plan](design.md#file-structure-plan) for task ownership.
 - Exception granted (maintainer, this session): task 3.4 changed about 1,475 lines against the 1000-line hard stop in `.kiro/settings/rules/implementation-diff-limits.md`. The floor is structural, not stylistic: the confined descriptor walker, bounded regex/glob matching and atomic temp-entry publish are ~450 code lines, and the twelve required scenarios ~590. Reviewed as one task; no required coverage was dropped.
 - The `aarch64-linux` builder runs the package's `checkPhase` as root (verified: `geteuid() == 0`), so permission-bit denials cannot be asserted there. Task 3.3's permission-denial case skips itself under root and therefore proves nothing on that builder; task 3.4's per-file failure case uses the 4 MiB size cap instead, which root cannot bypass. Real permission denial needs the unprivileged disposable account in task 5.2, and tasks 3.3/3.5 must not treat a root-only pass as evidence for Requirement 4.4.
 - `src/helper/{workspace,mutate,search}.rs` and their test files are `cfg(target_os = "linux")`, so `cargo test` on the darwin host compiles none of them: a darwin run proves only that the non-Linux stub builds. Every functional check for those modules must go through the `aarch64-linux` package build, and warnings there are invisible to a `grep '^warning'` on the sanitized output (ANSI colour codes prefix the line) -- strip escapes before counting.
+- The helper's `FileResponse::Read.mtime_ms` is milliseconds (matching `Entry.mtime_ms`), while the pinned contract's `ReadResponse.mtime` is Unix seconds: task 4.3 divides by 1000 when it maps the reply. The value must come from the same descriptor `fstat` that supplies the size and mode, never a second path lookup.

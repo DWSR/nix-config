@@ -12,26 +12,23 @@
 //! failure, and every request-level failure is a [`WireError`] category carrying
 //! no path, name, or content.
 
-use crate::helper::mutate::{status_error, unlinkat};
+use crate::helper::publish::publish;
 use crate::helper::workspace::{
-    Workspace, attached, classify, cstring, describe, kind, names, open_beneath_nofollow,
-    open_file_nofollow,
+    FILE_LIMIT, Workspace, attached, classify, cstring, describe, kind, names,
+    open_beneath_nofollow, open_file_nofollow,
 };
 use crate::helper_wire::{EntryKind, FileRequest, FileResponse, GrepMatch, SedFileResult, WireError};
 use glob::Pattern;
 use regex::{Regex, RegexBuilder};
 use std::ffi::CStr;
-use std::io::{self, Read, Write};
-use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::io::Read;
+use std::os::fd::{AsFd, BorrowedFd};
 
 /// Design budgets: visited entries, returned grep matches, bytes of a matched
-/// line, bytes of one file, temp-name attempts.
+/// line.
 const ENTRY_LIMIT: usize = 4_096;
 const MATCH_LIMIT: u64 = 1_000;
 const LINE_LIMIT: u64 = 4_096;
-const FILE_LIMIT: u64 = 4 * 1024 * 1024;
-const TEMP_ATTEMPTS: u64 = 8;
 
 /// Marks a matched line that was cut to `max_line_bytes`.
 const ELLIPSIS: char = '\u{2026}';
@@ -434,52 +431,6 @@ fn sed_response(results: Vec<SedFileResult>) -> FileResponse {
     }
 }
 
-/// Publish `bytes` under `name` by staging a fresh temp entry in the same
-/// directory and renaming it over the target, so a failed or interrupted
-/// replacement leaves the original whole: the only entry that can be short is the
-/// helper's own temp, which is then removed.
-fn publish(
-    directory: BorrowedFd,
-    name: &CStr,
-    bytes: &[u8],
-    mode: libc::mode_t,
-) -> Result<(), WireError> {
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    for _ in 0..TEMP_ATTEMPTS {
-        let counter = NEXT.fetch_add(1, Ordering::Relaxed);
-        let temp = cstring(&format!(".sandbox-sed-{}-{counter}", std::process::id()))?;
-        let opened = match create_exclusive(directory, &temp, mode) {
-            Ok(opened) => opened,
-            Err(WireError::AlreadyExists) => continue,
-            Err(error) => return Err(error),
-        };
-        if let Err(error) = fill(opened, bytes, mode) {
-            let _ = unlinkat(directory, &temp, 0);
-            return Err(error);
-        }
-        match renameat(directory, &temp, name) {
-            Ok(()) => return Ok(()),
-            Err(error) => {
-                let _ = unlinkat(directory, &temp, 0);
-                return Err(error);
-            }
-        }
-    }
-    Err(WireError::AlreadyExists)
-}
-
-/// Write `bytes` into one staged descriptor and restate the target's own mode,
-/// which the umask may have narrowed.
-fn fill(opened: OwnedFd, bytes: &[u8], mode: libc::mode_t) -> Result<(), WireError> {
-    let mut file = std::fs::File::from(opened);
-    file.write_all(bytes).map_err(classify)?;
-    // SAFETY: `file` owns a live descriptor and `fchmod` only reads `mode`.
-    match unsafe { libc::fchmod(file.as_raw_fd(), mode) } {
-        0 => Ok(()),
-        _ => Err(classify(io::Error::last_os_error())),
-    }
-}
-
 /// The whole contents of one regular file, or `None` when it exceeds the per-file
 /// budget. The caller describes the entry first, so this only opens a regular
 /// file: a blocking open of a named pipe would hang the helper.
@@ -520,43 +471,4 @@ fn join(prefix: &str, name: &str) -> String {
 /// rest of the tree.
 fn skippable(error: WireError) -> bool {
     matches!(error, WireError::PermissionDenied | WireError::NotFound)
-}
-
-/// Create one new entry beneath `directory` for the helper's own use. `O_EXCL`
-/// refuses an existing entry, including a symlink, instead of following it.
-fn create_exclusive(
-    directory: BorrowedFd,
-    name: &CStr,
-    mode: libc::mode_t,
-) -> Result<OwnedFd, WireError> {
-    // SAFETY: `name` is NUL-terminated and both arguments outlive the call, which
-    // creates one entry and returns a descriptor.
-    let opened = unsafe {
-        libc::openat(
-            directory.as_raw_fd(),
-            name.as_ptr(),
-            libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_CLOEXEC | libc::O_NOFOLLOW,
-            mode as libc::c_uint,
-        )
-    };
-    if opened < 0 {
-        return Err(classify(io::Error::last_os_error()));
-    }
-    // SAFETY: a non-negative result is a fresh descriptor this process owns.
-    Ok(unsafe { OwnedFd::from_raw_fd(opened) })
-}
-
-/// `renameat` within one directory, which the kernel refuses across a mount
-/// boundary on its own.
-fn renameat(directory: BorrowedFd, from: &CStr, to: &CStr) -> Result<(), WireError> {
-    // SAFETY: both names are NUL-terminated and the descriptor outlives the call.
-    let status = unsafe {
-        libc::renameat(
-            directory.as_raw_fd(),
-            from.as_ptr(),
-            directory.as_raw_fd(),
-            to.as_ptr(),
-        )
-    };
-    status_error(status)
 }

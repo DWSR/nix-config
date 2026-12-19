@@ -336,7 +336,7 @@ fn keeper_answers_a_file_error_and_keeps_the_stream_in_sync() {
             path: "/etc/passwd".into(),
         }),
         Request::File(FileRequest::Read {
-            path: "/workspace/file".into(),
+            path: "/workspace/.sandbox-podman-absent-read".into(),
         }),
         Request::Keeper(KeeperRequest::Probe),
     ] {
@@ -347,19 +347,16 @@ fn keeper_answers_a_file_error_and_keeps_the_stream_in_sync() {
     keeper::run(stream.as_slice(), &mut output).unwrap();
 
     let mut reply = output.as_slice();
-    // The rejection category depends on whether this host has a workspace
-    // root; either way the reply is a category, never a session failure.
-    assert!(matches!(
-        read_response(&mut reply).unwrap(),
-        Response::Error(_)
-    ));
-    // Requests whose task has not landed still report Unsupported, and none of
-    // them consumes a payload frame, so the next request is read from the right
-    // offset.
-    assert_eq!(
-        read_response(&mut reply).unwrap(),
-        Response::Error(WireError::Unsupported)
-    );
+    // The rejection categories depend on whether this host has a workspace
+    // root; either way each reply is one category frame, never a session
+    // failure, and a refused read emits no bytes, so the probe that follows is
+    // read from the right offset.
+    for _ in 0..2 {
+        assert!(matches!(
+            read_response(&mut reply).unwrap(),
+            Response::Error(_)
+        ));
+    }
     assert_eq!(
         read_response(&mut reply).unwrap(),
         Response::Keeper(KeeperResponse {

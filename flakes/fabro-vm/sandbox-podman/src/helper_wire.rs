@@ -173,8 +173,8 @@ pub enum FileRequest {
     },
 }
 
-/// Result of one workspace file operation. `Read` reports the snapshot size
-/// and mode, after which that many bytes arrive as data chunks; `Write`
+/// Result of one workspace file operation. `Read` reports the snapshot size,
+/// mode, and mtime, after which that many bytes arrive as data chunks; `Write`
 /// consumes the request's declared bytes before it replies. `Updated` counts
 /// the entries a chmod changed: a symlink has no mode of its own and is not one
 /// of them.
@@ -203,6 +203,7 @@ pub enum FileResponse {
     Read {
         size: u32,
         mode: u32,
+        mtime_ms: i64,
     },
     Written {
         bytes_written: u32,

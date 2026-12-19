@@ -31,6 +31,11 @@ pub const WORKSPACE_ROOT: &str = "/workspace";
 /// needs, so this only bounds the per-syscall size.
 const DENTS_LIMIT: usize = 8 * 1024;
 
+/// Design budget: bytes of one file transfer, in either direction. A read over
+/// it is refused before a byte is emitted and a write over it is refused
+/// without touching the filesystem.
+pub const FILE_LIMIT: u64 = 4 * 1024 * 1024;
+
 pub struct Workspace {
     /// Lexical prefix every guest path must carry. Only string handling uses
     /// it; resolution uses `root`.
@@ -167,9 +172,9 @@ impl Workspace {
 /// it.
 ///
 /// The read-only lookups, the directory and metadata mutations, and the bounded
-/// search and replacement are answered here. Every other operation stays
-/// `Unsupported` until its own task lands, and none of those arms consumes a
-/// payload frame, so the request stream stays aligned for the ones that will.
+/// search and replacement are answered here. None of these arms consumes or
+/// emits a payload frame: the byte transfer needs both streams, so the keeper
+/// routes it to the `file` dispatch instead.
 pub fn dispatch(workspace: &mut Option<Workspace>, request: &FileRequest) -> Response {
     let outcome = match request {
         FileRequest::Ls { path } => attached(workspace).and_then(|opened| opened.ls(path)),
@@ -198,6 +203,8 @@ pub fn dispatch(workspace: &mut Option<Workspace>, request: &FileRequest) -> Res
         FileRequest::Grep { .. } | FileRequest::Sed { .. } => {
             search::dispatch(workspace, request)
         }
+        // Byte transfers are answered by the `file` dispatch, which the keeper
+        // calls with the request and reply streams.
         _ => return Response::Error(WireError::Unsupported),
     };
     match outcome {
@@ -378,9 +385,14 @@ fn entry(name: String, metadata: &libc::stat) -> Entry {
         kind: kind(metadata.st_mode),
         size: u64::try_from(metadata.st_size).unwrap_or_default(),
         mode: metadata.st_mode & 0o777,
-        mtime_ms: i64::from(metadata.st_mtime) * 1_000
-            + i64::from(metadata.st_mtime_nsec) / 1_000_000,
+        mtime_ms: mtime_ms(metadata.st_mtime, metadata.st_mtime_nsec),
     }
+}
+
+/// One modification time in milliseconds since the epoch, from the same metadata
+/// as everything else reported about the entry.
+pub(super) fn mtime_ms(seconds: i64, nanoseconds: i64) -> i64 {
+    seconds * 1_000 + nanoseconds / 1_000_000
 }
 
 /// The contract's entry kind for one `st_mode`.
