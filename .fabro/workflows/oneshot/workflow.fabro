@@ -14,7 +14,7 @@ digraph Oneshot {
         timeout="5m",
         on_failure="exit",
         max_retries=0,
-        script="set -eu\nmkdir -p .git/oneshot-scripts\ncp .fabro/workflows/oneshot/scripts/tools.py .git/oneshot-scripts/tools.py\npython3 -c \"import py_compile; py_compile.compile('.git/oneshot-scripts/tools.py', doraise=True)\""
+        script="set -eu\nmkdir -p .git/oneshot-scripts\nout=\"$(nix build --no-link --print-out-paths 'path:.?dir=flakes/fabro#packages.aarch64-linux.fabro-workflows')\"\ncp \"$out/bin/fabro-workflows\" .git/oneshot-scripts/fabro-workflows\nchmod +x .git/oneshot-scripts/fabro-workflows"
     ]
 
     prepare [
@@ -22,7 +22,7 @@ digraph Oneshot {
         shape=parallelogram,
         output_schema="routing",
         timeout="10m",
-        script="set -eu\nmkdir -p .git/oneshot-scripts\ncp .fabro/workflows/oneshot/scripts/tools.py .git/oneshot-scripts/tools.py\npython3 .git/oneshot-scripts/tools.py prepare {{ inputs.issue }}"
+        script="set -eu\n.git/oneshot-scripts/fabro-workflows oneshot prepare {{ inputs.issue }}"
     ]
 
     diagnose [
@@ -30,7 +30,7 @@ digraph Oneshot {
         shape=parallelogram,
         output_schema="routing",
         timeout="2m",
-        script="python3 .git/oneshot-scripts/tools.py diagnose {{ inputs.issue }}"
+        script=".git/oneshot-scripts/fabro-workflows oneshot diagnose {{ inputs.issue }}"
     ]
 
     baseline [
@@ -40,7 +40,7 @@ digraph Oneshot {
         timeout="10m",
         on_failure="exit",
         max_retries=0,
-        script="python3 .git/oneshot-scripts/tools.py baseline"
+        script=".git/oneshot-scripts/fabro-workflows oneshot baseline"
     ]
 
     implement [
@@ -60,7 +60,7 @@ digraph Oneshot {
         output_schema="routing",
         max_visits=6,
         timeout="5m",
-        script="python3 .git/oneshot-scripts/tools.py check"
+        script=".git/oneshot-scripts/fabro-workflows oneshot check"
     ]
 
     simplify [
@@ -92,7 +92,7 @@ digraph Oneshot {
         stdin_source="context.output.implement",
         max_retries=0,
         timeout="1m",
-        script="python3 .git/oneshot-scripts/tools.py normalize implement"
+        script=".git/oneshot-scripts/fabro-workflows oneshot normalize implement"
     ]
 
     normalize_simplify [
@@ -102,7 +102,7 @@ digraph Oneshot {
         stdin_source="context.output.simplify",
         max_retries=0,
         timeout="1m",
-        script="python3 .git/oneshot-scripts/tools.py normalize simplify"
+        script=".git/oneshot-scripts/fabro-workflows oneshot normalize simplify"
     ]
 
     normalize_review [
@@ -112,7 +112,7 @@ digraph Oneshot {
         stdin_source="context.output.review",
         max_retries=0,
         timeout="1m",
-        script="python3 .git/oneshot-scripts/tools.py normalize review"
+        script=".git/oneshot-scripts/fabro-workflows oneshot normalize review"
     ]
 
     rework [
@@ -132,7 +132,7 @@ digraph Oneshot {
         timeout="18m",
         max_visits=5,
         max_retries=0,
-        script="python3 .git/oneshot-scripts/tools.py wait implement"
+        script=".git/oneshot-scripts/fabro-workflows oneshot wait implement"
     ]
 
     wait_simplify_rate_limit [
@@ -143,7 +143,7 @@ digraph Oneshot {
         timeout="18m",
         max_visits=5,
         max_retries=0,
-        script="python3 .git/oneshot-scripts/tools.py wait simplify"
+        script=".git/oneshot-scripts/fabro-workflows oneshot wait simplify"
     ]
 
     wait_review_rate_limit [
@@ -154,28 +154,28 @@ digraph Oneshot {
         timeout="18m",
         max_visits=5,
         max_retries=0,
-        script="python3 .git/oneshot-scripts/tools.py wait review"
+        script=".git/oneshot-scripts/fabro-workflows oneshot wait review"
     ]
 
     publish [
         label="Publish pull request",
         shape=parallelogram,
         timeout="15m",
-        script="python3 .git/oneshot-scripts/tools.py publish"
+        script=".git/oneshot-scripts/fabro-workflows oneshot publish"
     ]
 
     salvage [
         label="Salvage draft pull request",
         shape=parallelogram,
         stdin_source="stage_failure",
-        script="python3 .git/oneshot-scripts/tools.py publish --draft"
+        script=".git/oneshot-scripts/fabro-workflows oneshot publish --draft"
     ]
 
     fail [
         label="Fail run",
         shape=parallelogram,
         stdin_source="stage_failure",
-        script="set -eu\nMSG=$(cat || true)\nRESOLVED=\"\"\nmkdir -p .git/oneshot-scripts\ncp .fabro/workflows/oneshot/scripts/tools.py .git/oneshot-scripts/tools.py\nif [ -f .git/oneshot-scripts/tools.py ]; then\n  RESOLVED=$(printf '%s' \"$MSG\" | python3 .git/oneshot-scripts/tools.py fail \"{{ inputs.issue }}\" || true)\nfi\nif [ -z \"$MSG\" ]; then\n  MSG=\"$RESOLVED\"\nfi\nif [ -z \"$MSG\" ] && [ -f .git/oneshot-failure-reason ]; then\n  MSG=$(cat .git/oneshot-failure-reason)\nfi\nif [ -z \"$MSG\" ]; then\n  MSG=\"a oneshot stage failed before it could report a reason; inspect .git/oneshot-failure.md, the issue comments, and the run events\"\nfi\nprintf 'oneshot: %s\\n' \"$MSG\" >&2\nexit 1"
+        script="set -eu\nMSG=$(cat || true)\nRESOLVED=\"\"\nif [ -x .git/oneshot-scripts/fabro-workflows ]; then\n  RESOLVED=$(printf '%s' \"$MSG\" | .git/oneshot-scripts/fabro-workflows oneshot fail \"{{ inputs.issue }}\" || true)\nfi\nif [ -z \"$MSG\" ]; then\n  MSG=\"$RESOLVED\"\nfi\nif [ -z \"$MSG\" ] && [ -f .git/oneshot-failure-reason ]; then\n  MSG=$(cat .git/oneshot-failure-reason)\nfi\nif [ -z \"$MSG\" ]; then\n  MSG=\"a oneshot stage failed before it could report a reason; inspect .git/oneshot-failure.md, the issue comments, and the run events\"\nfi\nprintf 'oneshot: %s\\n' \"$MSG\" >&2\nexit 1"
     ]
 
     start -> setup_helpers -> prepare
