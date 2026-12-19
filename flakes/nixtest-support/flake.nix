@@ -17,13 +17,21 @@
       # adapter and observation collector as a flake input without importing
       # the root repository.
       lib = {
-        # Evaluator companion-app harness directory for PYTHONPATH.
+        # Evaluator companion-app harness directory for PYTHONPATH (legacy apps).
         pythonPath = ./lib;
         # `{ pkgs, nixtest, lib ? pkgs.lib }: adapter` for contract checks.
         adapter = import ./lib/nixtest.nix;
-        # Observation collector script used by the adapter.
-        observe = ./lib/nixtest-observe.py;
       };
+
+      packages = forAllSystems (
+        system:
+        let
+          pkgs = import nixpkgs { inherit system; };
+        in
+        {
+          nixtest-companion = pkgs.callPackage ./package.nix { };
+        }
+      );
 
       checks = forAllSystems (
         system:
