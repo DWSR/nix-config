@@ -5,18 +5,20 @@
   tag ? "latest",
   contents,
   config,
+  pathsToLink ? [ "/bin" ],
+  extraCommands ? "",
 }:
 let
   root = pkgs.buildEnv {
     name = "${name}-root";
     paths = contents;
-    pathsToLink = [ "/bin" ];
+    inherit pathsToLink;
   };
   baseGzip = pkgs.dockerTools.buildImage {
     name = "${name}-base";
     tag = "latest";
     copyToRoot = root;
-    inherit config;
+    inherit config extraCommands;
   };
   # The pinned importer needs a writable, uncompressed Docker archive.
   base =
