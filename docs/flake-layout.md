@@ -152,7 +152,7 @@ area subjects never import root; the real-guest `fabro-sandbox-tests`,
 See the [CI runner reduction handoffs](ci-linux-handoffs/README.md) for the
 proposed Linux-only jobs and native-check splits.
 
-`scripts/ci-plan.py` runs in the `dispatch` job. It collects the changed paths
+`nix-config ci-plan` runs in the `dispatch` job. It collects the changed paths
 once with `git diff --name-only -z --no-renames` against the PR merge base (or
 `before..after` for a push) and emits `nix-mode=off|scoped|full` with a bounded
 JSON plan. `scope-matrix` first validates the complete area inventory through
@@ -189,7 +189,7 @@ indicated stack falls through the invalid-metadata fallback and runs full.
    separate runner setup is required.
 3. Add path globs to `fullTriggers` only when any change there must run the
    whole suite; keep area-local files out of that list.
-4. Add or extend a regression in `tests/ci-workflow/ci.test.py`. The Darwin
+4. Add or extend a regression in `flake/test-cli/tests/ci_workflow.rs`. The Darwin
    `flake-check` and Linux `flake-check-linux` jobs evaluate live names only
    for their own target and fail by name when the inventory drifts, without
    forcing unrelated derivations.
@@ -228,7 +228,7 @@ update without a new `vendorHash`) both merged that way and needed repairs.
 `.github/ci-lockfile-hashes.json` is the reviewed mapping. Each entry names the
 watched lockfile paths, the owning package, the area flake, the dependency
 output (`npmDeps` or `goModules`), and the Nix file and field that hold the
-hash. `scripts/ci-plan.py dispatch` selects entries from the complete changed
+hash. `nix-config ci-plan dispatch` selects entries from the complete changed
 path list before the plan payload is bounded and publishes
 `lockfile-hashes` and `lockfile-hashes-triggers` independently of `nix-mode`,
 labels, or the pull request author. An uncomputable diff selects every mapped
@@ -245,7 +245,7 @@ and field, and Nix's expected and obtained hash.
 To refresh a hash after an intentional lockfile change:
 
 1. Run the verifier for the affected package and keep the failing output:
-   `python3 scripts/ci-plan.py verify-lockfile-hashes --packages '["pi-lens"]'
+   `nix-config ci-plan verify-lockfile-hashes --packages '["pi-lens"]'
    --triggers '{"pi-lens":["flakes/pi/pkgs/pi-lens/package-lock.json"]}'
    --run-id manual`.
 2. Copy the `got: sha256-...` value from Nix's fixed-output mismatch into the
