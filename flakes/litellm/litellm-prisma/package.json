@@ -59,6 +59,6 @@
     "prisma": "build/index.js"
   },
   "dependencies": {
-    "@prisma/engines": "5.17.0"
+    "@prisma/engines": "7.10.1"
   }
 }
