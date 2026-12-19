@@ -4,7 +4,9 @@
 //! adapter depend on: a refusal happens before any work is started, and an
 //! admitted operation always has its capacity accounted for.
 
-use sandbox_podman::session::{Limits, Millis, NewSession, SessionError, Sessions};
+use sandbox_podman::session::{
+    Limits, Millis, NewSession, Removal, RemovalError, RetireReason, SessionError, Sessions,
+};
 use sandbox_podman::wire::{SandboxErrorCode, SandboxSummary};
 
 /// An arbitrary start point on the injected clock; no test sleeps.
@@ -29,6 +31,15 @@ fn active(sessions: &Sessions, request: NewSession, podman_id: &str) -> String {
 
 fn refused<T>(result: Result<T, SessionError>) -> SandboxErrorCode {
     result.err().expect("admission should be refused").code
+}
+
+/// Retire a session through the shared transition, with a driver that confirms
+/// absence — the shape `stop` and every expiry take.
+fn retire(sessions: &Sessions, handle: &str) {
+    let mut remove = |_: &str| Ok::<Removal, RemovalError>(Removal::Confirmed);
+    sessions
+        .retire(handle, RetireReason::Stop, &mut remove)
+        .expect("retired");
 }
 
 fn summary_of(sessions: &Sessions, now: Millis, handle: &str) -> SandboxSummary {
@@ -173,7 +184,7 @@ fn an_unknown_handle_is_s002_and_a_retired_one_is_s004() {
     drop(pending);
 
     let handle = active(&sessions, spec("python"), "podman-1");
-    sessions.retire(&handle).expect("retired");
+    retire(&sessions, &handle);
     assert_eq!(
         refused(sessions.begin_operation(&handle)),
         SandboxErrorCode::S004,
@@ -230,7 +241,7 @@ fn list_reports_the_contract_fields_of_the_sessions_this_instance_owns() {
     let named = active(&sessions, named, "podman-named");
     let plain = active(&sessions, spec("shell"), "podman-plain");
     let stopped = active(&sessions, spec("shell"), "podman-stopped");
-    sessions.retire(&stopped).expect("retired");
+    retire(&sessions, &stopped);
 
     let now = T0 + 4_500;
     let summary = summary_of(&sessions, now, &named);
