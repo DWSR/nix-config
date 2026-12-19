@@ -37,18 +37,11 @@ fn keeper_answers_a_probe_then_exits_cleanly_on_eof() {
 fn keeper_refuses_an_unimplemented_operation_without_dying() {
     let mut helper = start_keeper();
     let mut stdin = helper.stdin.take().unwrap();
-    // A workspace search, whose own task has not landed yet. It carries no
-    // payload, so answering before its task exists cannot desynchronize the
+    // A workspace read, whose own task has not landed yet. It declares no
+    // payload before its task exists, so refusing it cannot desynchronize the
     // frame stream.
-    let unsupported = Request::File(FileRequest::Grep {
-        path: "/workspace".into(),
-        pattern: "needle".into(),
-        literal: true,
-        glob: None,
-        case_insensitive: false,
-        recursive: true,
-        max_matches: 10,
-        max_entries: 100,
+    let unsupported = Request::File(FileRequest::Read {
+        path: "/workspace/file".into(),
     });
     write_request(&mut stdin, &unsupported).unwrap();
     write_request(&mut stdin, &Request::Keeper(KeeperRequest::Probe)).unwrap();

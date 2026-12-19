@@ -1,8 +1,8 @@
 use sandbox_podman::helper_wire::{
     CHUNK_LIMIT, Entry, EntryKind, ExecRequest, ExecResponse, FileRequest, FileResponse, GrepMatch,
-    KeeperRequest, KeeperResponse, MESSAGE_LIMIT, Request, Response, Stream, WireError, read_chunk,
-    read_request, read_response, read_stream_chunk, write_chunk, write_request, write_response,
-    write_stream_chunk,
+    KeeperRequest, KeeperResponse, MESSAGE_LIMIT, Request, Response, SedFileResult, Stream,
+    WireError, read_chunk, read_request, read_response, read_stream_chunk, write_chunk,
+    write_request, write_response, write_stream_chunk,
 };
 use std::io::{Cursor, ErrorKind};
 
@@ -30,12 +30,24 @@ fn helper_wire_round_trips_typed_messages_and_data_chunks() {
         Request::File(FileRequest::Grep {
             path: "/workspace".into(),
             pattern: "^fn ".into(),
-            literal: true,
-            glob: Some("*.rs".into()),
-            case_insensitive: false,
             recursive: true,
-            max_matches: 1_000,
-            max_entries: 4_096,
+            ignore_case: false,
+            include_glob: vec!["**/*.rs".into()],
+            exclude_glob: Vec::new(),
+            max_matches: 10_000,
+            max_line_bytes: 4_096,
+        }),
+        Request::File(FileRequest::Sed {
+            files: vec!["/workspace/main.rs".into()],
+            path: None,
+            recursive: true,
+            include_glob: Vec::new(),
+            exclude_glob: vec!["**/skip.rs".into()],
+            pattern: "^fn ".into(),
+            replacement: "fn ".into(),
+            regex: true,
+            first_only: false,
+            ignore_case: true,
         }),
     ];
     let responses = [
@@ -52,9 +64,18 @@ fn helper_wire_round_trips_typed_messages_and_data_chunks() {
             matches: vec![GrepMatch {
                 path: "src/main.rs".into(),
                 line: 4,
-                text: "fn main() {}".into(),
+                content: "fn main() {}".into(),
             }],
             truncated: true,
+        }),
+        Response::File(FileResponse::Sed {
+            results: vec![SedFileResult {
+                path: "src/main.rs".into(),
+                replacements: 2,
+                success: true,
+                error: None,
+            }],
+            total_replacements: 2,
         }),
         Response::Error(WireError::Unsupported),
     ];
