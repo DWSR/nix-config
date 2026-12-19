@@ -4,6 +4,7 @@ pub mod failure_triage;
 pub mod kiro_feedback;
 pub mod kiro_spec;
 pub mod kiro_task;
+pub mod security_remediation;
 
 pub fn run(args: &[String]) -> Result<(), String> {
     let Some(command) = args.first().map(String::as_str) else {
@@ -16,6 +17,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         "kiro-feedback" => kiro_feedback::run(rest),
         "kiro-spec" => kiro_spec::run(rest),
         "kiro-task" => kiro_task::run(rest),
+        "security-remediation" => security_remediation::run(rest),
         other => Err(format!("unknown command '{other}'")),
     }
 }

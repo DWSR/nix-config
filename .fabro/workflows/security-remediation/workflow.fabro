@@ -13,7 +13,7 @@ digraph SecurityRemediation {
         timeout="5m",
         on_failure="exit",
         max_retries=0,
-        script="set -eu\nmkdir -p .git/security-remediation-scripts\ncp .fabro/workflows/security-remediation/scripts/tools.py .git/security-remediation-scripts/tools.py\npython3 -c \"import py_compile; py_compile.compile('.git/security-remediation-scripts/tools.py', doraise=True)\""
+        script="set -eu\nmkdir -p .git/security-remediation-scripts\nout=\"$(nix build --no-link --print-out-paths 'path:.?dir=flakes/fabro#packages.aarch64-linux.fabro-workflows')\"\ncp \"$out/bin/fabro-workflows\" .git/security-remediation-scripts/fabro-workflows\nchmod +x .git/security-remediation-scripts/fabro-workflows"
     ]
 
     // `prepare` is the only goal gate: it runs on every path to exit, while
@@ -24,7 +24,7 @@ digraph SecurityRemediation {
         shape=parallelogram,
         output_schema="routing",
         goal_gate=true,
-        script="test -f .git/security-remediation-scripts/tools.py || { echo 'security-remediation: helper scripts are missing (fresh sandbox on resume?); start a new run instead of resuming this one' >&2; exit 1; }\npython3 .git/security-remediation-scripts/tools.py prepare {{ inputs.finding }}"
+        script="test -x .git/security-remediation-scripts/fabro-workflows || { echo 'security-remediation: helper scripts are missing (fresh sandbox on resume?); start a new run instead of resuming this one' >&2; exit 1; }\n.git/security-remediation-scripts/fabro-workflows security-remediation prepare {{ inputs.finding }}"
     ]
 
     // A 200 detail read whose state is no longer open ends the run without a
@@ -58,7 +58,7 @@ digraph SecurityRemediation {
         label="Fingerprint the tracked tree before verification",
         shape=parallelogram,
         output_schema="routing",
-        script="test -f .git/security-remediation-scripts/tools.py || { echo 'security-remediation: helper scripts are missing (fresh sandbox on resume?); start a new run instead of resuming this one' >&2; exit 1; }\npython3 .git/security-remediation-scripts/tools.py snapshot"
+        script="test -x .git/security-remediation-scripts/fabro-workflows || { echo 'security-remediation: helper scripts are missing (fresh sandbox on resume?); start a new run instead of resuming this one' >&2; exit 1; }\n.git/security-remediation-scripts/fabro-workflows security-remediation snapshot"
     ]
 
     verify [
@@ -83,7 +83,7 @@ digraph SecurityRemediation {
         label="Verify the tracked tree did not change",
         shape=parallelogram,
         output_schema="routing",
-        script="python3 .git/security-remediation-scripts/tools.py verify_guard"
+        script=".git/security-remediation-scripts/fabro-workflows security-remediation verify_guard"
     ]
 
     rework [
@@ -91,14 +91,14 @@ digraph SecurityRemediation {
         shape=parallelogram,
         output_schema="routing",
         max_visits=4,
-        script="python3 .git/security-remediation-scripts/tools.py rework"
+        script=".git/security-remediation-scripts/fabro-workflows security-remediation rework"
     ]
 
     publish [
         label="Publish one commit and a pull request",
         shape=parallelogram,
         output_schema="routing",
-        script="python3 .git/security-remediation-scripts/tools.py publish"
+        script=".git/security-remediation-scripts/fabro-workflows security-remediation publish"
     ]
 
     mark_prepare [
@@ -141,7 +141,7 @@ digraph SecurityRemediation {
         shape=parallelogram,
         stdin_source="stage_failure",
         on_failure="exit",
-        script="set -eu\nMSG=$(cat || true)\nSTAGE=$(cat .git/security-remediation-failed-stage 2>/dev/null || true)\nif [ -f .git/security-remediation-scripts/tools.py ]; then\n  printf '%s' \"$MSG\" | python3 .git/security-remediation-scripts/tools.py fail \"$STAGE\"\nfi\nif [ -z \"$STAGE\" ]; then\n  if [ -n \"$MSG\" ]; then\n    MSG=\"the failing security-remediation stage did not report itself (for example sandbox setup): $MSG\"\n  else\n    MSG=\"the failing security-remediation stage did not report itself (for example sandbox setup); inspect the failing stage output in the run events and .git/security-remediation-state.json\"\n  fi\nelif [ -n \"$MSG\" ]; then\n  MSG=\"$STAGE failed: $MSG\"\nelse\n  MSG=\"$STAGE failed; inspect the failing stage output in the run events and .git/security-remediation-state.json\"\nfi\nprintf 'security-remediation: %s\n' \"$MSG\" >&2\nexit 1"
+        script="set -eu\nMSG=$(cat || true)\nSTAGE=$(cat .git/security-remediation-failed-stage 2>/dev/null || true)\nif [ -x .git/security-remediation-scripts/fabro-workflows ]; then\n  printf '%s' \"$MSG\" | .git/security-remediation-scripts/fabro-workflows security-remediation fail \"$STAGE\"\nfi\nif [ -z \"$STAGE\" ]; then\n  if [ -n \"$MSG\" ]; then\n    MSG=\"the failing security-remediation stage did not report itself (for example sandbox setup): $MSG\"\n  else\n    MSG=\"the failing security-remediation stage did not report itself (for example sandbox setup); inspect the failing stage output in the run events and .git/security-remediation-state.json\"\n  fi\nelif [ -n \"$MSG\" ]; then\n  MSG=\"$STAGE failed: $MSG\"\nelse\n  MSG=\"$STAGE failed; inspect the failing stage output in the run events and .git/security-remediation-state.json\"\nfi\nprintf 'security-remediation: %s\n' \"$MSG\" >&2\nexit 1"
     ]
 
     start -> setup_helpers -> prepare
