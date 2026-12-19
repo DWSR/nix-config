@@ -17,7 +17,7 @@ digraph Dispatch {
         timeout="5m",
         on_failure="exit",
         max_retries=0,
-        script="set -eu\nmkdir -p .git\ncp .fabro/workflows/dispatch/scripts/dispatch-stack-scan.py .git/dispatch-stack-scan.py\ncp .fabro/workflows/dispatch/scripts/dispatch_stage.py .git/dispatch_stage.py\npython3 -c \"import py_compile; py_compile.compile('.git/dispatch-stack-scan.py', doraise=True); py_compile.compile('.git/dispatch_stage.py', doraise=True)\""
+        script="set -eu\nmkdir -p .git/dispatch-scripts\nout=\"$(nix build --no-link --print-out-paths 'path:.?dir=flakes/fabro#packages.aarch64-linux.fabro-workflows')\"\ncp \"$out/bin/fabro-workflows\" .git/dispatch-scripts/fabro-workflows\nchmod +x .git/dispatch-scripts/fabro-workflows\ncat > .git/dispatch_stage.py <<'PY'\nimport json\nSTAGE='.git/dispatch-failed-stage'\nFAILURE='.git/dispatch-failure.json'\ndef _w(path, payload):\n    try:\n        open(path, 'w').write(json.dumps(payload, indent=1, sort_keys=True))\n    except OSError:\n        pass\ndef begin(stage):\n    normalized=' '.join(str(stage or '').split())\n    try:\n        open(STAGE, 'w').write(normalized)\n    except OSError:\n        pass\n    _w(FAILURE, {'stage': normalized, 'error': ''})\ndef report(error):\n    try:\n        stage=open(STAGE).read().strip()\n    except OSError:\n        stage=''\n    _w(FAILURE, {'stage': stage, 'error': ' '.join(str(error or '').split())})\nPY\ncat > .git/dispatch-security-scan.py <<'PY'\nimport json, subprocess, sys\ndef scan(slug, request, runs):\n    result = subprocess.run(['.git/dispatch-scripts/fabro-workflows', 'dispatch-security-scan', slug], input=json.dumps(runs), capture_output=True, text=True)\n    if result.returncode != 0:\n        sys.exit(result.stderr.strip())\n    return json.loads(result.stdout)\nPY\ncat > .git/dispatch-stack-scan.py <<'PY'\nimport os\nos.execv('.git/dispatch-scripts/fabro-workflows', ['.git/dispatch-scripts/fabro-workflows', 'dispatch-stack-scan'])\nPY"
     ]
 
     prepare_security_scan [
@@ -26,7 +26,7 @@ digraph Dispatch {
         timeout="5m",
         on_failure="exit",
         max_retries=0,
-        script="set -eu\nmkdir -p .git\ncp .fabro/workflows/dispatch/scripts/dispatch-security-scan.py .git/dispatch-security-scan.py\npython3 -c \"import py_compile; py_compile.compile('.git/dispatch-security-scan.py', doraise=True)\""
+        script="test -x .git/dispatch-scripts/fabro-workflows || { echo 'dispatch: helper binary is missing (fresh sandbox on resume?); start a new run instead of resuming this one' >&2; exit 1; }"
     ]
 
     // Dispatch declares no goal gates. Fabro checks every gate when a run
@@ -100,7 +100,7 @@ digraph Dispatch {
         shape=parallelogram,
         stdin_source="stage_failure",
         on_failure="exit",
-        script="set -eu\nMSG=$(cat || true)\nSTAGE=$(cat .git/dispatch-failed-stage 2>/dev/null || true)\nif [ -f .git/dispatch_stage.py ]; then\n  printf '%s' \"$MSG\" | python3 .git/dispatch_stage.py fail \"$STAGE\"\nfi\nif [ -z \"$STAGE\" ]; then\n  if [ -n \"$MSG\" ]; then\n    MSG=\"the failing dispatch stage did not report itself (for example sandbox setup): $MSG\"\n  else\n    MSG=\"the failing dispatch stage did not report itself (for example sandbox setup); inspect the failing stage output in the run events and .git/dispatch-queue.json, .git/dispatch-plan.json, .git/dispatch-result.json, .git/dispatch-archive.json\"\n  fi\nelif [ -n \"$MSG\" ]; then\n  MSG=\"$STAGE failed: $MSG\"\nelse\n  MSG=\"$STAGE failed; inspect the failing stage output in the run events and .git/dispatch-queue.json, .git/dispatch-plan.json, .git/dispatch-result.json, .git/dispatch-archive.json\"\nfi\nprintf 'dispatch: %s\\n' \"$MSG\" >&2\nexit 1"
+        script="set -eu\nMSG=$(cat || true)\nSTAGE=$(cat .git/dispatch-failed-stage 2>/dev/null || true)\nif [ -x .git/dispatch-scripts/fabro-workflows ]; then\n  printf '%s' \"$MSG\" | .git/dispatch-scripts/fabro-workflows dispatch-stage fail \"$STAGE\"\nfi\nif [ -z \"$STAGE\" ]; then\n  if [ -n \"$MSG\" ]; then\n    MSG=\"the failing dispatch stage did not report itself (for example sandbox setup): $MSG\"\n  else\n    MSG=\"the failing dispatch stage did not report itself (for example sandbox setup); inspect the failing stage output in the run events and .git/dispatch-queue.json, .git/dispatch-plan.json, .git/dispatch-result.json, .git/dispatch-archive.json\"\n  fi\nelif [ -n \"$MSG\" ]; then\n  MSG=\"$STAGE failed: $MSG\"\nelse\n  MSG=\"$STAGE failed; inspect the failing stage output in the run events and .git/dispatch-queue.json, .git/dispatch-plan.json, .git/dispatch-result.json, .git/dispatch-archive.json\"\nfi\nprintf 'dispatch: %s\\n' \"$MSG\" >&2\nexit 1"
     ]
 
     start -> prepare_stack_scan -> prepare_security_scan -> scan
