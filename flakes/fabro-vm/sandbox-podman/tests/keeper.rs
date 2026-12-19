@@ -37,8 +37,11 @@ fn keeper_answers_a_probe_then_exits_cleanly_on_eof() {
 fn keeper_refuses_an_unimplemented_operation_without_dying() {
     let mut helper = start_keeper();
     let mut stdin = helper.stdin.take().unwrap();
-    let unsupported = Request::File(FileRequest::Stat {
-        path: "/workspace".into(),
+    // A workspace mutation, whose own task has not landed yet.
+    let unsupported = Request::File(FileRequest::Mkdir {
+        path: "/workspace/staged".into(),
+        mode: 0o755,
+        parents: false,
     });
     write_request(&mut stdin, &unsupported).unwrap();
     write_request(&mut stdin, &Request::Keeper(KeeperRequest::Probe)).unwrap();
