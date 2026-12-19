@@ -284,3 +284,271 @@ pub fn workflow_area_inventory(repo: &Path) -> (Value, Value) {
         serde_json::from_str(dag_block).expect("parse AREA_DAG"),
     )
 }
+
+use std::collections::BTreeMap;
+
+pub struct TempDir {
+    pub path: PathBuf,
+}
+
+impl TempDir {
+    pub fn new(prefix: &str) -> Self {
+        let path = std::env::temp_dir().join(format!(
+            "nix-config-{prefix}-{}-{}",
+            std::process::id(),
+            COUNTER.fetch_add(1, Ordering::SeqCst)
+        ));
+        std::fs::create_dir_all(&path).expect("create temp dir");
+        Self { path }
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.path);
+    }
+}
+
+pub fn write_executable(path: &Path, script: &str) {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::write(path, script).unwrap_or_else(|e| panic!("write {}: {e}", path.display()));
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))
+        .unwrap_or_else(|e| panic!("chmod {}: {e}", path.display()));
+}
+
+pub fn step_run(text: &str, name: &str) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    for (index, line) in lines.iter().enumerate() {
+        if line.trim() != format!("- name: {name}") {
+            continue;
+        }
+        let step_indent = line.len() - line.trim_start().len();
+        for cursor in (index + 1)..lines.len() {
+            let candidate = lines[cursor];
+            let stripped = candidate.trim();
+            let indent = candidate.len() - candidate.trim_start().len();
+            if stripped.starts_with("- name:") && indent <= step_indent {
+                break;
+            }
+            if stripped != "run: |" {
+                continue;
+            }
+            let mut body = Vec::new();
+            for payload in &lines[(cursor + 1)..] {
+                if !payload.trim().is_empty()
+                    && (payload.len() - payload.trim_start().len()) <= indent
+                {
+                    break;
+                }
+                let chars: Vec<char> = payload.chars().collect();
+                let start = indent + 2;
+                body.push(if chars.len() > start {
+                    chars[start..].iter().collect::<String>()
+                } else {
+                    String::new()
+                });
+            }
+            return body.join("\n");
+        }
+    }
+    panic!("no run block for workflow step '{name}'");
+}
+
+pub fn workflow_step_block(text: &str, name: &str) -> String {
+    let marker = format!("      - name: {name}\n");
+    let start = text
+        .find(&marker)
+        .unwrap_or_else(|| panic!("no workflow step '{name}'"));
+    let block = &text[start + marker.len()..];
+    let end = block.find("\n      - name:");
+    format!(
+        "{marker}{}",
+        match end {
+            Some(end) => &block[..end],
+            None => block,
+        }
+    )
+}
+
+pub fn area_directories(repo: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(repo.join("flakes"))
+        .expect("read flakes dir")
+        .filter_map(Result::ok)
+        .filter(|entry| {
+            let path = entry.path();
+            path.is_dir() && path.join("area.json").is_file()
+        })
+        .map(|entry| entry.file_name().to_string_lossy().to_string())
+        .collect();
+    names.sort();
+    names
+}
+
+pub fn flake_scope_inventory(repo: &Path, area: &str) -> Option<BTreeMap<String, Vec<String>>> {
+    let text = std::fs::read_to_string(repo.join("flake/outputs.nix")).expect("read outputs.nix");
+    let block = text
+        .split_once("pkgs.writeText \"flake-layout-checks.json\"")
+        .expect("checks block")
+        .1
+        .split_once("pkgs.writeText \"flake-layout-dag.json\"")
+        .expect("checks terminator")
+        .0;
+    let find_names = |body: &str| -> Vec<String> {
+        let re = regex::Regex::new(r#""([^"]+)""#).unwrap();
+        re.find_iter(body)
+            .map(|m| m.as_str().trim_matches('"').to_string())
+            .collect()
+    };
+    let shared = regex::Regex::new(&format!(
+        r"(?s)\n\s+{} = both \[(.*?)\n\s+\];",
+        regex::escape(area)
+    ))
+    .unwrap();
+    if let Some(caps) = shared.captures(block) {
+        let names = find_names(&caps[1]);
+        let mut map = BTreeMap::new();
+        map.insert("aarch64-darwin".to_string(), names.clone());
+        map.insert("aarch64-linux".to_string(), names);
+        return Some(map);
+    }
+    let per_system = regex::Regex::new(&format!(
+        r"(?s)\n\s+{} = \{{(.*?)\n\s+\}};",
+        regex::escape(area)
+    ))
+    .unwrap();
+    let caps = per_system.captures(block)?;
+    let systems = regex::Regex::new(r"(?s)([a-z0-9_]+(?:-[a-z0-9_]+)*) = \[(.*?)\];").unwrap();
+    let mut map = BTreeMap::new();
+    for capture in systems.captures_iter(&caps[1]) {
+        map.insert(capture[1].to_string(), find_names(&capture[2]));
+    }
+    Some(map)
+}
+
+pub struct ShellHarness {
+    pub temp: TempDir,
+    pub root: PathBuf,
+    pub bin: PathBuf,
+}
+
+impl ShellHarness {
+    pub fn new(repo: &Path) -> Self {
+        let temp = TempDir::new("shell");
+        let root = temp.path.clone();
+        let bin = root.join("bin");
+        std::fs::create_dir_all(&bin).expect("create bin");
+        let github = root.join(".github");
+        std::fs::create_dir_all(&github).expect("create .github");
+        std::fs::copy(
+            repo.join(".github/ci-root-checks.json"),
+            github.join("ci-root-checks.json"),
+        )
+        .expect("copy root checks");
+        std::fs::copy(
+            repo.join(".github/ci-lockfile-hashes.json"),
+            github.join("ci-lockfile-hashes.json"),
+        )
+        .expect("copy lockfile hashes");
+        for area in area_directories(repo) {
+            let directory = root.join("flakes").join(&area);
+            std::fs::create_dir_all(&directory).expect("create area dir");
+            std::fs::write(
+                directory.join("area.json"),
+                format!("{{\"id\": \"{area}\"}}\n"),
+            )
+            .expect("write area manifest");
+        }
+        std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_nix-config"), bin.join("nix-config"))
+            .expect("symlink nix-config into harness bin");
+        let harness = Self { temp, root, bin };
+        harness.stub(
+            "git",
+            "#!/usr/bin/env bash\nset -euo pipefail\ncase \"${1:-}\" in\n  cat-file) exit 0 ;;\n  merge-base)\n    if [[ -n ${FAKE_GIT_MERGE_FAIL:-} ]]; then echo 'no common ancestor' >&2; exit 1; fi\n    printf '%s\\n' \"${FAKE_GIT_MERGE_BASE:-${FAKE_GIT_BASE:-base}}\" ;;\n  rev-parse) printf '%s\\n' \"${FAKE_GIT_REV_PARSE:-${FAKE_GIT_BASE:-base}}\" ;;\n  diff)\n    if [[ -n ${FAKE_GIT_DIFF_FILE:-} ]]; then cat \"$FAKE_GIT_DIFF_FILE\";\n    elif [[ -n ${FAKE_GIT_DIFF:-} ]]; then printf '%s\\0' $FAKE_GIT_DIFF; fi\n    ;;\n  *) exit 0 ;;\nesac\n",
+        );
+        harness
+    }
+
+    pub fn stub(&self, name: &str, script: &str) -> PathBuf {
+        let path = self.bin.join(name);
+        write_executable(&path, script);
+        path
+    }
+
+    pub fn run(&self, script: &str, env: &[(&str, &str)]) -> (Output, BTreeMap<String, String>) {
+        let output_path = self.root.join("github-output");
+        let _ = std::fs::remove_file(&output_path);
+        let old_path = std::env::var("PATH").unwrap_or_default();
+        let mut command = Command::new("bash");
+        command
+            .arg("-c")
+            .arg(script)
+            .current_dir(&self.root)
+            .env("GITHUB_OUTPUT", &output_path)
+            .env("PATH", format!("{}:{old_path}", self.bin.display()));
+        for (key, value) in env {
+            command.env(key, value);
+        }
+        let output = command.output().expect("bash runs");
+        let mut outputs = BTreeMap::new();
+        if let Ok(text) = std::fs::read_to_string(&output_path) {
+            for line in text.lines() {
+                if let Some((key, value)) = line.split_once('=') {
+                    outputs.insert(key.to_string(), value.to_string());
+                }
+            }
+        }
+        (output, outputs)
+    }
+}
+
+pub fn full_matrix_report(
+    repo: &Path,
+    workdir: &Path,
+    root: Option<&Path>,
+    allow_fail: bool,
+    policy: Option<&Path>,
+) -> (Value, PathBuf) {
+    let text = std::fs::read_to_string(repo.join(".github/workflows/ci.yml")).expect("read ci.yml");
+    let (checks, dag) = workflow_area_inventory(repo);
+    let _ = text;
+    std::fs::create_dir_all(workdir).expect("create workdir");
+    let checks_path = workdir.join("checks.json");
+    let dag_path = workdir.join("dag.json");
+    let report_path = workdir.join("matrix.json");
+    save_json(&checks_path, &checks);
+    save_json(&dag_path, &dag);
+    let root_path = root.unwrap_or(repo);
+    let mut args: Vec<String> = vec![
+        "flake-scope".to_string(),
+        "matrix".to_string(),
+        "--root".to_string(),
+        root_path.to_string_lossy().to_string(),
+        "--checks".to_string(),
+        checks_path.to_string_lossy().to_string(),
+        "--dag".to_string(),
+        dag_path.to_string_lossy().to_string(),
+        "--json".to_string(),
+        "--output".to_string(),
+        report_path.to_string_lossy().to_string(),
+    ];
+    let candidate = root_path.join(".github/ci-area-policy.json");
+    let policy_path: Option<PathBuf> = match policy {
+        Some(path) => Some(path.to_path_buf()),
+        None => {
+            if candidate.is_file() {
+                Some(candidate)
+            } else {
+                None
+            }
+        }
+    };
+    if let Some(policy_path) = policy_path {
+        args.push("--policy".to_string());
+        args.push(policy_path.to_string_lossy().to_string());
+    }
+    let output = run_bin(&args);
+    if !output.status.success() && !allow_fail {
+        panic!("flake-scope matrix failed: {}", stderr_text(&output));
+    }
+    (load_json(&report_path), dag_path)
+}
