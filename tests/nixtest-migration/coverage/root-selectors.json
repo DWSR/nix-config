@@ -113,6 +113,6 @@
     "focused": "all nixtest-root selectors built/executed on aarch64-darwin (per-task evidence); aarch64-linux selector .drvPaths evaluated",
     "conformance": "checks.aarch64-darwin.nixtest-conformance passes including registration laziness and all companion unit/app tests",
     "baseline": "checks.aarch64-darwin.flake-layout-baseline PASS (checks=90, apps=21; live Darwin names=96/apps=22)",
-    "inventory": "scripts/ci-plan.py check-inventory passes for aarch64-darwin and aarch64-linux"
+    "inventory": "nix-config ci-plan check-inventory passes for aarch64-darwin and aarch64-linux"
   }
 }
