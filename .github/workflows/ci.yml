@@ -794,6 +794,14 @@ jobs:
             exit 1
           fi
 
+      - name: Build nix-config CLI
+        run: |
+          set -euo pipefail
+          system="$(nix eval --raw --impure --expr builtins.currentSystem)"
+          out="$(nix build --no-link --print-out-paths \
+            ".#packages.${system}.nix-config")"
+          echo "${out}/bin" >> "$GITHUB_PATH"
+
       # Test-only staging for the Home Base pilot. Deployment prewarm excludes
       # the exact `nixtest` input (task 2.3), so this connected step stages the
       # locked test source and the focused check/app paths in a runner-local
@@ -805,7 +813,8 @@ jobs:
           SYSTEM: ${{ matrix.system }}
         run: |
           set -euo pipefail
-          python3 scripts/nixtest-stage-inputs.py stage --root . --system "$SYSTEM" --cache-dir "$RUNNER_TEMP/nixtest-stage"
+          nix-config nixtest-stage-inputs stage --root . --system "$SYSTEM" \
+            --cache-dir "$RUNNER_TEMP/nixtest-stage"
 
       - name: Preflight staged test inputs
         if: matrix.area == 'home-base'
@@ -813,7 +822,8 @@ jobs:
           SYSTEM: ${{ matrix.system }}
         run: |
           set -euo pipefail
-          python3 scripts/nixtest-stage-inputs.py check --root . --system "$SYSTEM" --cache-dir "$RUNNER_TEMP/nixtest-stage"
+          nix-config nixtest-stage-inputs check --root . --system "$SYSTEM" \
+            --cache-dir "$RUNNER_TEMP/nixtest-stage"
 
       # The real two-phase proof is gated in the test module so local unit
       # runs stay fast. This connected step runs it on every Home Base row:
@@ -829,7 +839,9 @@ jobs:
           NIXTEST_STAGING_SYSTEM: ${{ matrix.system }}
         run: |
           set -euo pipefail
-          python3 tests/nixtest-migration/staging.test.py
+          nix shell nixpkgs#cargo nixpkgs#rustc -c \
+            cargo test --manifest-path flake/test-cli/Cargo.toml \
+            --test staging -- --ignored --test-threads=1
 
       - name: Build area checks
         env:

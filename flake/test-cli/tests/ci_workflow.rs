@@ -1120,7 +1120,8 @@ fn workflow_home_base_row_runs_the_gated_isolated_staging_proof() {
     assert!(!proof.contains("continue-on-error"));
     assert!(proof.contains("NIXTEST_STAGING_INTEGRATION: \"1\""));
     assert!(proof.contains("NIXTEST_STAGING_SYSTEM: ${{ matrix.system }}"));
-    assert!(proof.contains("python3 tests/nixtest-migration/staging.test.py"));
+    assert!(proof.contains("--manifest-path flake/test-cli/Cargo.toml"));
+    assert!(proof.contains("--test staging"));
     assert!(
         area.find("Preflight staged test inputs").unwrap()
             < area.find("Prove isolated test staging").unwrap()
@@ -1130,10 +1131,10 @@ fn workflow_home_base_row_runs_the_gated_isolated_staging_proof() {
     );
     let harness = ShellHarness::new(&repo);
     harness.stub(
-        "python3",
-        "#!/usr/bin/env bash\nset -euo pipefail\nprintf '%s\\n' \"$*\" >> \"$PYTHON_LOG\"\nexit \"${FAKE_PYTHON_STATUS:-0}\"\n",
+        "nix",
+        "#!/usr/bin/env bash\nset -euo pipefail\nprintf '%s\\n' \"$*\" >> \"$NIX_LOG\"\nexit \"${FAKE_NIX_STATUS:-0}\"\n",
     );
-    let log = harness.root.join("proof-python-args");
+    let log = harness.root.join("proof-nix-args");
     let temp_dir = harness.root.join("tmp");
     std::fs::create_dir_all(&temp_dir).unwrap();
     let script = step_run(&text, "Prove isolated test staging");
@@ -1142,16 +1143,15 @@ fn workflow_home_base_row_runs_the_gated_isolated_staging_proof() {
     let base_env = [
         ("SYSTEM", "aarch64-linux"),
         ("RUNNER_TEMP", temp_str.as_str()),
-        ("PYTHON_LOG", log_str.as_str()),
-        ("FAKE_PYTHON_STATUS", "1"),
+        ("NIX_LOG", log_str.as_str()),
+        ("FAKE_NIX_STATUS", "1"),
     ];
     let (failed, _) = harness.run(&script, &base_env);
     assert!(!failed.status.success());
-    assert!(std::fs::read_to_string(&log)
-        .unwrap()
-        .contains("tests/nixtest-migration/staging.test.py"));
+    let logged = std::fs::read_to_string(&log).unwrap();
+    assert!(logged.contains("--test staging"), "{logged}");
     let mut passed_env = base_env;
-    passed_env[3] = ("FAKE_PYTHON_STATUS", "0");
+    passed_env[3] = ("FAKE_NIX_STATUS", "0");
     let (passed, _) = harness.run(&script, &passed_env);
     assert!(passed.status.success(), "{}", stderr_text(&passed));
 }
