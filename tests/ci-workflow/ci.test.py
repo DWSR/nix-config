@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Offline dispatch and matrix contracts for the repository CI workflow.
 
-The matrix tests run ``scripts/flake-scope.py`` against the synthetic
-flake-layout fixture; the workflow tests extract the dispatch and aggregate
+The matrix tests run the ``nix-config flake-scope`` binary against the
+synthetic flake-layout fixture; the workflow tests extract the dispatch and aggregate
 shell steps from ``.github/workflows/ci.yml`` and execute them with synthetic
 event/needs data. No GitHub API, runner, or network access is used.
 """
@@ -20,23 +20,23 @@ import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parents[1]
-SCRIPT = REPO / "scripts" / "flake-scope.py"
 PLAN_SCRIPT = REPO / "scripts" / "ci-plan.py"
+
+
+def nix_config_bin():
+    candidate = os.environ.get("NIX_CONFIG_BIN") or shutil.which("nix-config")
+    if candidate:
+        return candidate
+    return str(REPO / "flake" / "test-cli" / "target" / "debug" / "nix-config")
+
+
+NIX_CONFIG = nix_config_bin()
 ROOT_CHECKS = REPO / ".github" / "ci-root-checks.json"
 CI = REPO / ".github" / "workflows" / "ci.yml"
 AUTO_MERGE = REPO / ".github" / "workflows" / "auto-merge.yml"
 NIGHTLY_HOST_BUILD = REPO / ".github" / "workflows" / "nightly-personal-host-build.yml"
 LOCKFILE_HASHES = REPO / ".github" / "ci-lockfile-hashes.json"
-FIXTURES = REPO / "tests" / "flake-layout" / "fixtures" / "scope"
-def load_module():
-    spec = importlib.util.spec_from_file_location("flake_scope_ci", SCRIPT)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-SCOPE = load_module()
+FIXTURES = REPO / "flake" / "test-cli" / "tests" / "fixtures" / "scope"
 
 
 def load_plan_module():
@@ -210,12 +210,24 @@ class MatrixEntrypointTests(unittest.TestCase):
         self.dag = load(FIXTURES / "dag.json")
 
     def matrix(self, checks=None, dag=None, **kwargs):
-        return SCOPE.matrix_rows(
-            self.repo,
-            checks=self.checks if checks is None else checks,
-            dag=self.dag if dag is None else dag,
-            **kwargs,
-        )
+        workdir = pathlib.Path(self.temp.name)
+        checks_path = workdir / "matrix-checks.json"
+        dag_path = workdir / "matrix-dag.json"
+        report_path = workdir / "matrix-report.json"
+        save(checks_path, self.checks if checks is None else checks)
+        save(dag_path, self.dag if dag is None else dag)
+        command = [NIX_CONFIG, "flake-scope", "matrix", "--root", str(self.repo),
+                   "--checks", str(checks_path), "--dag", str(dag_path),
+                   "--output", str(report_path), "--json"]
+        for key in ("runners", "lanes", "exceptions", "policy"):
+            if key in kwargs:
+                path = workdir / ("matrix-" + key + ".json")
+                save(path, kwargs.pop(key))
+                command.extend(["--" + key, str(path)])
+        if kwargs:
+            raise TypeError(f"unexpected matrix kwargs: {sorted(kwargs)!r}")
+        subprocess.run(command, capture_output=True, text=True)
+        return load(report_path)
 
     def failures(self, report):
         return "\n".join(report["failures"])
@@ -238,7 +250,7 @@ class MatrixEntrypointTests(unittest.TestCase):
         self.assertEqual(rows[("packages", "aarch64-darwin")]["runner"], "macos-latest")
         self.assertEqual(rows[("packages", "aarch64-linux")]["checks"], ["overlay-metadata"])
         self.assertEqual(report["exceptions"], [])
-        self.assertEqual(SCOPE.matrix_output(report), {"include": report["include"]})
+        self.assertTrue(report["include"])
 
     def test_unsupported_system_has_no_row_and_is_named(self):
         manifest = load(self.repo / "flakes" / "packages" / "area.json")
@@ -303,7 +315,7 @@ class MatrixEntrypointTests(unittest.TestCase):
             save(checks, synthetic)
             save(dag, workflow_area_inventory(CI.read_text())[1])
             result = subprocess.run(
-                [sys.executable, str(SCRIPT), "matrix", "--root", str(REPO),
+                [NIX_CONFIG, "flake-scope", "matrix", "--root", str(REPO),
                  "--checks", str(checks), "--dag", str(dag)],
                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -330,7 +342,7 @@ class MatrixEntrypointTests(unittest.TestCase):
             checks_path = pathlib.Path(workdir) / "checks.json"
             save(checks_path, checks)
             result = subprocess.run(
-                [sys.executable, str(SCRIPT), "matrix", "--root", str(self.repo),
+                [NIX_CONFIG, "flake-scope", "matrix", "--root", str(self.repo),
                  "--checks", str(checks_path), "--dag", str(FIXTURES / "dag.json")],
                 capture_output=True, text=True)
         self.assertNotEqual(result.returncode, 0)
@@ -340,7 +352,7 @@ class MatrixEntrypointTests(unittest.TestCase):
     def test_cli_missing_inventory_is_a_named_failure_without_traceback(self):
         with tempfile.TemporaryDirectory() as workdir:
             result = subprocess.run(
-                [sys.executable, str(SCRIPT), "matrix", "--root", str(self.repo),
+                [NIX_CONFIG, "flake-scope", "matrix", "--root", str(self.repo),
                  "--checks", str(pathlib.Path(workdir) / "missing.json"),
                  "--dag", str(FIXTURES / "dag.json")],
                 capture_output=True, text=True)
@@ -355,7 +367,7 @@ class MatrixEntrypointTests(unittest.TestCase):
             checks = pathlib.Path(workdir) / "checks.json"
             checks.write_text("{not json\n")
             result = subprocess.run(
-                [sys.executable, str(SCRIPT), "matrix", "--root", str(self.repo),
+                [NIX_CONFIG, "flake-scope", "matrix", "--root", str(self.repo),
                  "--checks", str(checks), "--dag", str(FIXTURES / "dag.json")],
                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 1, result.stderr)
@@ -1602,7 +1614,7 @@ def full_matrix_report(workdir, root=REPO, allow_fail=False, policy=None):
     report_path = pathlib.Path(workdir) / "matrix.json"
     checks_path.write_text(json.dumps(checks))
     dag_path.write_text(json.dumps(dag))
-    command = [sys.executable, str(SCRIPT), "matrix", "--root", str(root),
+    command = [NIX_CONFIG, "flake-scope", "matrix", "--root", str(root),
                "--checks", str(checks_path), "--dag", str(dag_path),
                "--json", "--output", str(report_path)]
     if policy is None:

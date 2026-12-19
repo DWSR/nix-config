@@ -26,11 +26,10 @@ applies.
 The assertions are offline and run from ``nix flake check``.
 """
 
-import importlib.util
 import os
 import pathlib
 import re
-import tomllib
+import tomllib  # type: ignore[import-not-found]
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -160,13 +159,16 @@ def duration_days(value):
     return None
 
 
-def load_flake_scope():
-    """Load the shared area manifest-coverage rule from ``scripts/``."""
-    script = ROOT / "scripts" / "flake-scope.py"
-    spec = importlib.util.spec_from_file_location("flake_scope", script)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+def lock_manifest_directories(root):
+    """Every ``flake.nix`` + ``flake.lock`` pair under ``flakes/``, nested included."""
+    base = root / "flakes"
+    if not base.is_dir():
+        return []
+    return sorted(
+        (path.parent for path in base.rglob("flake.lock")
+         if (path.parent / "flake.nix").is_file()),
+        key=lambda path: path.relative_to(base).as_posix())
+
 
 
 def uv_config_for(directory):
@@ -204,12 +206,14 @@ class DependencyCooldownTests(unittest.TestCase):
             entry,
             "%s is not covered by a Dependabot %s entry" % (posix(directory), ecosystem),
         )
+        assert entry is not None
         days = entry["cooldown"].get("default-days")
         self.assertIsNotNone(
             days,
             "Dependabot %s entry for %s has no cooldown"
             % (ecosystem, posix(directory)),
         )
+        assert days is not None
         self.assertGreaterEqual(
             int(days),
             COOLDOWN_DAYS,
@@ -227,6 +231,7 @@ class DependencyCooldownTests(unittest.TestCase):
                     "Dependabot %s entry has no cooldown"
                     % entry["ecosystem"],
                 )
+                assert days is not None
                 self.assertGreaterEqual(int(days), COOLDOWN_DAYS)
 
     def test_every_npm_project_pins_the_seven_day_release_age(self):
@@ -246,6 +251,7 @@ class DependencyCooldownTests(unittest.TestCase):
                     days,
                     "%s does not set %s" % (posix(npmrc), NPMRC_KEY),
                 )
+                assert days is not None
                 self.assertGreaterEqual(int(days), COOLDOWN_DAYS)
                 if posix(project) not in PINNED_NPM_DIRECTORIES:
                     self.assert_covers("npm", project)
@@ -296,8 +302,7 @@ class DependencyCooldownTests(unittest.TestCase):
         )
 
     def test_every_area_and_nested_lock_and_manifest_is_dependabot_covered(self):
-        scope = load_flake_scope()
-        directories = scope.lock_manifest_directories(ROOT)
+        directories = lock_manifest_directories(ROOT)
         self.assertTrue(directories, "no flake lock+manifest pairs found under flakes/")
         for directory in directories:
             with self.subTest(directory=posix(directory)):
@@ -313,8 +318,7 @@ class DependencyCooldownTests(unittest.TestCase):
                 self.assert_covers("nix", directory)
 
     def test_nested_area_lock_manifest_pairs_are_discovered(self):
-        scope = load_flake_scope()
-        discovered = {posix(path) for path in scope.lock_manifest_directories(ROOT)}
+        discovered = {posix(path) for path in lock_manifest_directories(ROOT)}
         self.assertIn(
             "/flakes/fly/tests/consumer",
             discovered,
@@ -325,33 +329,8 @@ class DependencyCooldownTests(unittest.TestCase):
             "nested area consumer lock is not covered by a Dependabot nix entry",
         )
 
-    def test_area_manifest_coverage_rule_rejects_uncovered_or_young_pins(self):
-        scope = load_flake_scope()
-        root_only = (
-            "version: 2\n"
-            "updates:\n"
-            "  - package-ecosystem: nix\n"
-            "    directory: /\n"
-            "    cooldown:\n"
-            "      default-days: 7\n"
-        )
-        errors = scope.manifest_coverage_errors(["fly"], root_only)
-        self.assertTrue(any("fly" in error and "Dependabot" in error for error in errors))
-        young = root_only + (
-            "  - package-ecosystem: nix\n"
-            "    directory: /flakes/fly\n"
-            "    cooldown:\n"
-            "      default-days: 3\n"
-        )
-        errors = scope.manifest_coverage_errors(["fly"], young)
-        self.assertTrue(any("cools down for 3 days" in error for error in errors))
-        covered = root_only + (
-            "  - package-ecosystem: nix\n"
-            "    directory: /flakes/fly\n"
-            "    cooldown:\n"
-            "      default-days: 7\n"
-        )
-        self.assertEqual(scope.manifest_coverage_errors(["fly"], covered), [])
+    # The area manifest coverage rule (uncovered or young nix pins) lives in
+    # the Rust flake-scope suite: flake/test-cli/tests/flake_scope.rs.
 
     def test_github_actions_are_dependabot_covered(self):
         workflows = ROOT / ".github" / "workflows"
@@ -444,6 +423,7 @@ class DependencyCooldownTests(unittest.TestCase):
         self.assertIsNotNone(
             days, "uv.toml exclude-newer %r is not a duration" % (exclude_newer,)
         )
+        assert days is not None
         self.assertGreaterEqual(days, COOLDOWN_DAYS)
 
     def test_every_uv_lock_inherits_the_repository_window(self):

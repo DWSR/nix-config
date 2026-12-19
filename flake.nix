@@ -49,7 +49,7 @@
     # selects the runner library while the same checkout root still supplies
     # `package.nix` for the CLI. This pin is kept exact (no nixpkgs follows)
     # so the recorded source identity is reproducible; Home Base follows it
-    # in composition and `scripts/flake-scope.py` compares the full identity.
+    # in composition and `nix-config flake-scope` compares the full identity.
     nixtest.url = "gitlab:TECHNOFAB/nixtest/c4ab29d7964ac1fabca4960aad12fe8c71242077?dir=lib";
 
     # Shared shell/terminal Home Manager area (spec flake-repository-layout,
