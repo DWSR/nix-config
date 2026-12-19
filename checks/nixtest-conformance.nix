@@ -93,7 +93,7 @@ pkgs.runCommand "nixtest-conformance"
       pkgs.nix
       pkgs.python3
     ];
-    PYTHONPATH = "${../flakes/nixtest-support/lib}";
+    PYTHONPATH = "";
     NIXTEST_HARNESS_DIR = "${../flakes/nixtest-support}/lib";
     NIX_BIN = "${pkgs.nix}/bin/nix";
     NIXPKGS_PATH = "${pkgs.path}";
