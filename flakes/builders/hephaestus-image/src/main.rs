@@ -32,11 +32,11 @@ fn host_usage() -> String {
 Build a signed hephaestus disk image with a LUKS-encrypted state partition.\n\
 \n\
 Usage:\n\
-  hephaestus-image --op-ref <op://vault/item/field> --pki <dir> --output <path> [--repo <dir>]\n\
+  hephaestus-image --op-ref <op://vault/item/field> --pki-ref <op://vault/item> --output <path> [--repo <dir>]\n\
 \n\
 Options:\n\
   --op-ref <ref>   1Password reference to the LUKS recovery passphrase\n\
-  --pki <dir>      sbctl PKI bundle containing db key/cert (keys/db/db.Key or db/db.key)\n\
+  --pki-ref <ref>  1Password item reference with db.key and db.pem fields/attachments\n\
   --output <path>  destination for the zstd-compressed disk image (must not exist)\n\
   --repo <dir>     repository worktree to evaluate (default: current directory)\n\
   -h, --help       show this help\n\
@@ -50,7 +50,7 @@ never written into the Nix store.\n"
 
 struct HostArgs {
     op_ref: String,
-    pki: String,
+    pki_ref: String,
     output: String,
     repo: String,
 }
@@ -63,7 +63,7 @@ enum HostParse {
 
 fn parse_host_args(args: &[String]) -> Result<HostParse> {
     let mut op_ref = None;
-    let mut pki = None;
+    let mut pki_ref = None;
     let mut output = None;
     let mut repo = None;
     let mut i = 0;
@@ -80,7 +80,7 @@ fn parse_host_args(args: &[String]) -> Result<HostParse> {
         } else {
             (arg.as_str(), None)
         };
-        let needs_value = matches!(name, "--op-ref" | "--pki" | "--output" | "--repo");
+        let needs_value = matches!(name, "--op-ref" | "--pki-ref" | "--output" | "--repo");
         if !needs_value {
             return Err(format!("unknown argument `{arg}` (try --help)"));
         }
@@ -102,9 +102,9 @@ fn parse_host_args(args: &[String]) -> Result<HostParse> {
                     return Err("--op-ref specified more than once".into());
                 }
             }
-            "--pki" => {
-                if pki.replace(v).is_some() {
-                    return Err("--pki specified more than once".into());
+            "--pki-ref" => {
+                if pki_ref.replace(v).is_some() {
+                    return Err("--pki-ref specified more than once".into());
                 }
             }
             "--output" => {
@@ -122,12 +122,12 @@ fn parse_host_args(args: &[String]) -> Result<HostParse> {
         i += 1;
     }
     let op_ref = op_ref.ok_or_else(|| "missing required --op-ref".to_string())?;
-    let pki = pki.ok_or_else(|| "missing required --pki".to_string())?;
+    let pki_ref = pki_ref.ok_or_else(|| "missing required --pki-ref".to_string())?;
     let output = output.ok_or_else(|| "missing required --output".to_string())?;
     let repo = repo.unwrap_or_else(|| ".".into());
     Ok(HostParse::Run(HostArgs {
         op_ref,
-        pki,
+        pki_ref,
         output,
         repo,
     }))
@@ -202,7 +202,6 @@ fn host_main(args: &[String]) -> Result<()> {
         ));
     }
 
-    let (key_src, cert_src) = resolve_pki(&args.pki)?;
     let passphrase = read_op_value(&args.op_ref)?;
     if passphrase.is_empty() {
         return Err("1Password passphrase reference resolved to an empty value".into());
@@ -218,14 +217,21 @@ fn host_main(args: &[String]) -> Result<()> {
             .map_err(|e| format!("cannot create stage dir {d}: {e}"))?;
     }
     let pass_path = stage.join("secrets/passphrase");
-    write_private(&pass_path, &passphrase)?;
+    let pass_write = write_private(&pass_path, &passphrase);
     let mut passphrase = passphrase;
     passphrase.fill(0);
+    pass_write?;
 
+    let (key_data, cert_data) = read_pki_from_1password(&args.pki_ref)?;
+    validate_pem(&key_data, "PRIVATE KEY-----", "db.key")?;
+    validate_pem(&cert_data, "CERTIFICATE-----", "db.pem")?;
     let key_dst = stage.join("keys/db.key");
     let cert_dst = stage.join("keys/db.pem");
-    copy_private(&key_src, &key_dst)?;
-    copy_private(&cert_src, &cert_dst)?;
+    let key_write = write_private(&key_dst, &key_data);
+    let mut key_data = key_data;
+    key_data.fill(0);
+    key_write?;
+    write_private(&cert_dst, &cert_data)?;
 
     eprintln!("hephaestus-image: evaluating Nix image inputs");
     let paths_store = build_image_paths(&repo, &nix_paths_file)?;
@@ -404,47 +410,39 @@ fn json_escape(s: &str) -> String {
     out
 }
 
-fn resolve_pki(arg: &str) -> Result<(PathBuf, PathBuf)> {
-    let p = Path::new(arg);
-    let candidates = [
-        (p.join("keys/db/db.key"), p.join("keys/db/db.pem")),
-        (p.join("db/db.key"), p.join("db/db.pem")),
-        (p.join("db.key"), p.join("db.pem")),
-    ];
-    let mut found = None;
-    for (key, cert) in candidates {
-        if key.is_file() && cert.is_file() {
-            found = Some((key, cert));
-            break;
-        }
+fn pki_field_refs(item_ref: &str) -> Result<(String, String)> {
+    let base = item_ref.trim_end_matches('/');
+    if !base.starts_with("op://") || base.len() <= "op://".len() {
+        return Err("--pki-ref must be a 1Password item reference like op://vault/item".into());
     }
-    let (key, cert) = found.ok_or_else(|| {
-        format!(
-            "no sbctl db key/cert pair under {arg} (expected keys/db/db.{{key,pem}}, db/db.{{key,pem}}, or db.{{key,pem}})"
-        )
-    })?;
-    for (label, path) in [("key", &key), ("cert", &cert)] {
-        let meta = fs::metadata(path)
-            .map_err(|e| format!("cannot read {label} {}: {e}", path.display()))?;
-        if !meta.is_file() || meta.len() == 0 {
-            return Err(format!(
-                "{label} is empty or not a regular file: {}",
-                path.display()
-            ));
-        }
+    Ok((format!("{base}/db.key"), format!("{base}/db.pem")))
+}
+
+fn read_pki_from_1password(item_ref: &str) -> Result<(Vec<u8>, Vec<u8>)> {
+    let (key_ref, cert_ref) = pki_field_refs(item_ref)?;
+    let key = read_op_value(&key_ref).map_err(|e| format!("failed to read {key_ref}: {e}"))?;
+    let cert = read_op_value(&cert_ref).map_err(|e| format!("failed to read {cert_ref}: {e}"))?;
+    if key.is_empty() {
+        return Err(format!("{key_ref} resolved to an empty value"));
     }
-    let mode = fs::metadata(&key)
-        .map_err(|e| format!("cannot stat key {}: {e}", key.display()))?
-        .permissions()
-        .mode();
-    if mode & 0o077 != 0 {
-        return Err(format!(
-            "db private key {} must not be group/world accessible (mode {:o})",
-            key.display(),
-            mode & 0o777
-        ));
+    if cert.is_empty() {
+        return Err(format!("{cert_ref} resolved to an empty value"));
+    }
+    if key.contains(&0) || cert.contains(&0) {
+        return Err("PKI material contains a NUL byte".into());
     }
     Ok((key, cert))
+}
+
+fn validate_pem(data: &[u8], marker: &str, label: &str) -> Result<()> {
+    let text = std::str::from_utf8(data)
+        .map_err(|_| format!("{label} from 1Password is not valid UTF-8 PEM"))?;
+    if !text.contains("-----BEGIN ") || !text.contains(marker) || !text.contains("-----END ") {
+        return Err(format!(
+            "{label} from 1Password does not look like a PEM encoded signing artifact"
+        ));
+    }
+    Ok(())
 }
 
 fn read_op_value(reference: &str) -> Result<Vec<u8>> {
@@ -1385,7 +1383,7 @@ mod tests {
         let parsed = parse_host_args(&args(&[
             "--op-ref",
             "op://vault/item/password",
-            "--pki=/keys",
+            "--pki-ref=op://Infrastructure/Hephaestus Secure Boot PKI",
             "--output",
             "/tmp/out.img.zst",
         ]))
@@ -1393,7 +1391,7 @@ mod tests {
         match parsed {
             HostParse::Run(a) => {
                 assert_eq!(a.op_ref, "op://vault/item/password");
-                assert_eq!(a.pki, "/keys");
+                assert_eq!(a.pki_ref, "op://Infrastructure/Hephaestus Secure Boot PKI");
                 assert_eq!(a.output, "/tmp/out.img.zst");
                 assert_eq!(a.repo, ".");
             }
@@ -1406,7 +1404,14 @@ mod tests {
         assert!(parse_host_args(&args(&["--bogus"])).is_err());
         assert!(parse_host_args(&args(&["--op-ref", "x"])).is_err());
         assert!(parse_host_args(&args(&[
-            "--op-ref", "x", "--pki", "p", "--output", "o", "--op-ref", "y"
+            "--op-ref",
+            "x",
+            "--pki-ref",
+            "op://v/i",
+            "--output",
+            "o",
+            "--op-ref",
+            "y"
         ]))
         .is_err());
         assert!(matches!(
@@ -1503,27 +1508,24 @@ unit: sectors
     }
 
     #[test]
-    fn resolves_pki_bundle_layouts() {
-        let base = env::temp_dir().join(format!(
-            "hephaestus-pki-test-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        let keys = base.join("keys/db");
-        fs::create_dir_all(&keys).unwrap();
-        let key = keys.join("db.key");
-        let cert = keys.join("db.pem");
-        fs::write(&key, b"key").unwrap();
-        fs::write(&cert, b"cert").unwrap();
-        fs::set_permissions(&key, fs::Permissions::from_mode(0o600)).unwrap();
-        let (found_key, found_cert) = resolve_pki(base.to_str().unwrap()).unwrap();
-        assert_eq!(found_key, key);
-        assert_eq!(found_cert, cert);
-        fs::set_permissions(&key, fs::Permissions::from_mode(0o644)).unwrap();
-        assert!(resolve_pki(base.to_str().unwrap()).is_err());
-        fs::remove_dir_all(&base).unwrap();
+    fn derives_pki_field_references_from_item_ref() {
+        let (key, cert) =
+            pki_field_refs("op://Infrastructure/Hephaestus Secure Boot PKI/").unwrap();
+        assert_eq!(key, "op://Infrastructure/Hephaestus Secure Boot PKI/db.key");
+        assert_eq!(
+            cert,
+            "op://Infrastructure/Hephaestus Secure Boot PKI/db.pem"
+        );
+        assert!(pki_field_refs("not-a-ref").is_err());
+    }
+
+    #[test]
+    fn validates_pki_pem_material() {
+        let key = b"-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----\n";
+        let cert = b"-----BEGIN CERTIFICATE-----\nabc\n-----END CERTIFICATE-----\n";
+        validate_pem(key, "PRIVATE KEY-----", "db.key").unwrap();
+        validate_pem(cert, "CERTIFICATE-----", "db.pem").unwrap();
+        assert!(validate_pem(b"not a pem", "PRIVATE KEY-----", "db.key").is_err());
+        assert!(validate_pem(cert, "PRIVATE KEY-----", "db.key").is_err());
     }
 }
