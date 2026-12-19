@@ -88,6 +88,7 @@
           linux-builder-live-validate = pkgs.callPackage ./scripts/linux-builder-live-validate.nix { };
           fabro-darwin-machines = pkgs.callPackage ./scripts/fabro-darwin-machines.nix { };
           fabro-darwin-build-smoke = pkgs.callPackage ./scripts/fabro-darwin-build-smoke.nix { };
+          hephaestus-image = pkgs.callPackage ./scripts/hephaestus-image.nix { };
         }
       );
 

@@ -1,0 +1,99 @@
+# Image-build inputs for the hephaestus artifact builder.
+#
+# Evaluates the host configuration with the two workarounds needed for the
+# Mac-hosted nix-linux-builder (case-hacked terminfo path and a no-op
+# aggregateModules postBuild), then emits a flat key=value manifest consumed by
+# hephaestus-image. Every listed path is a build input so `nix build ... paths`
+# realizes the full closure before the guest VM starts.
+{
+  repo ? builtins.toString ./../..,
+}:
+
+let
+  flake = builtins.getFlake ("path:" + repo);
+  inherit (flake.inputs.nixpkgs) lib;
+
+  guestPkgs = flake.inputs.nixpkgs.legacyPackages.aarch64-linux;
+  guestTool = guestPkgs.callPackage ../../flakes/builders/scripts/hephaestus-image.nix { };
+
+  c = flake.nixosConfigurations.hephaestus.extendModules {
+    modules = [
+      ({ pkgs, lib, ... }: {
+        boot.initrd.systemd.contents."/etc/terminfo/l/linux".source =
+          lib.mkForce "${pkgs.ncurses}/share/terminfo/l~nix~case~hack~1/linux";
+        nixpkgs.overlays = [
+          (final: prev: {
+            aggregateModules =
+              modules:
+              (prev.aggregateModules modules).overrideAttrs (_: {
+                postBuild = "";
+              });
+          })
+        ];
+      })
+    ];
+  };
+  p = c.pkgs;
+
+  closureInfo = (p.closureInfo { rootPaths = [ c.config.system.build.toplevel ]; }).outPath;
+
+  tools = {
+    guest = "${guestTool}";
+    e2fsprogs = "${guestPkgs.e2fsprogs.bin}";
+    utilLinux = "${guestPkgs.util-linux.bin}";
+    dosfstools = "${guestPkgs.dosfstools}";
+    mtools = "${guestPkgs.mtools}";
+    cryptsetup = "${guestPkgs.cryptsetup.bin}";
+    systemd = "${guestPkgs.systemd}";
+    ukify = "${guestPkgs.systemdUkify}";
+    sbsigntool = "${guestPkgs.sbsigntool}";
+    zstd = "${guestPkgs.zstd}";
+    coreutils = "${guestPkgs.coreutils}";
+    nix = "${guestPkgs.nix}";
+  };
+
+  manifest =
+    lib.concatStringsSep "\n" (
+      [
+        "toplevel=${c.config.system.build.toplevel.outPath}"
+        "initrd=${c.config.system.build.initialRamdisk.outPath}/initrd"
+        "kernel=${c.config.boot.kernelPackages.kernel.outPath}/bzImage"
+        "version=${c.config.system.nixos.label}"
+        "kernelParams=${lib.concatStringsSep " " c.config.boot.kernelParams}"
+        "closureInfo=${closureInfo}"
+        "stub=${c.config.systemd.package}/lib/systemd/boot/efi/linuxx64.efi.stub"
+        "systemdBoot=${c.config.systemd.package}/lib/systemd/boot/efi/systemd-bootx64.efi"
+        "repartDefs=${c.config.environment.etc."repart.d".source}"
+      ]
+      ++ lib.mapAttrsToList (k: v: "${k}=${v}") tools
+    )
+    + "\n";
+
+  builtPaths = [
+    c.config.system.build.toplevel
+    c.config.system.build.initialRamdisk
+    c.config.boot.kernelPackages.kernel
+    c.config.systemd.package
+    closureInfo
+    c.config.environment.etc."repart.d".source
+    guestTool
+    guestPkgs.e2fsprogs.bin
+    guestPkgs.util-linux.bin
+    guestPkgs.dosfstools
+    guestPkgs.mtools
+    guestPkgs.cryptsetup.bin
+    guestPkgs.systemd
+    guestPkgs.systemdUkify
+    guestPkgs.sbsigntool
+    guestPkgs.zstd
+    guestPkgs.coreutils
+    guestPkgs.nix
+  ];
+in
+{
+  paths = guestPkgs.runCommand "hephaestus-image-paths.txt" { buildInputs = builtPaths; } ''
+    cat > "$out" <<'MANIFEST'
+    ${manifest}
+    MANIFEST
+  '';
+}

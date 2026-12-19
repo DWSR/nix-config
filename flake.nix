@@ -474,6 +474,19 @@
       url = "github:input-output-hk/nix-linux-builder";
     };
 
+    # Hardware fact generator for physical hosts: run it on the machine to
+    # produce a facter.json report from the pinned source. The NixOS module
+    # that consumes the report (`hardware.facter.reportPath`) ships in
+    # nixpkgs, so no separate modules input is needed.
+    nixos-facter = {
+      url = "github:nix-community/nixos-facter";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # Declarative GPT partition definitions for physical hosts: the layout
+    # module exports `systemd.repart.partitions`, consumed by systemd-repart
+    # for base-disk images, boot-time creation, and sysupdate partition slots.
+
   };
 
   outputs =

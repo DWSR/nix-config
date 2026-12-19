@@ -17,7 +17,7 @@
     "overlays": [ "custom-packages", "fabro", "fixed-packages", "tailscale", "unstable-packages" ],
     "lib": [ "flyAppModule", "mkFlyAppImage", "mkFlyApps" ]
   },
-  "hosts": { "darwinConfigurations": [ "Brandons-MacBook-Pro" ], "nixosConfigurations": [] },
+  "hosts": { "darwinConfigurations": [ "Brandons-MacBook-Pro" ], "nixosConfigurations": [ "hephaestus" ] },
   "hostWiring": {
     "system": "aarch64-darwin",
     "host": "Brandons-MacBook-Pro",
