@@ -81,7 +81,7 @@ Use the [file structure plan](design.md#file-structure-plan) for task ownership.
   - _Depends: 1.2_
   - _Requirements: 4.1, 4.4_
 
-- [ ] 3.3 Add confined directory and metadata mutations
+- [x] 3.3 Add confined directory and metadata mutations
   - Implement directory creation, remove, move, and mode/ownership policy on workspace entries using the confined lookup seam.
   - Tests verify recursive and overwrite behavior, permission failures, and no mutation beyond the workspace.
   - _Boundary: Guest workspace mutation helper_
@@ -172,3 +172,4 @@ Use the [file structure plan](design.md#file-structure-plan) for task ownership.
 - Retirement quota accounting: a draining operation keeps its stream permit until its guard releases it, because refunding the permit when the handle retires lets a retiring session over-admit against the four-permit budget during the Requirement 3.5 timeout window. `Sessions::expire` skips quarantined records, so the adapter's tick must call both `expire` and `retire`/`reconcile` for a quarantined handle to reach `Reclaimed`; the bounded cleanup backoff belongs to task 4.1's tick.
 - The helper's exec env is the image/container baseline (its inherited environment, per `image.nix`) overlaid by the request env; it must never be cleared or assigned to the helper process, and the request env already carries the session env composed by the adapter. Task 4.2 must map an exec *setup* failure (missing binary, `EACCES`, bad workdir), which currently surfaces as a helper `io::Error` and therefore as `S300` plus session retirement, to a contract-visible error instead of destroying the session. Tasks 3.3-3.5 must replace the keeper's payload-free `Unsupported` arm for `FileRequest::Write`/`Read`, because answering before consuming the declared bytes desynchronizes the frame stream the same way an empty `argv` did.
 - The `RESOLVE_NO_XDEV` mount-crossing rejection in `src/helper/workspace.rs` is source-verified only: creating a real nested mount inside the workspace needs `CAP_SYS_ADMIN`, so the workspace test proves the sibling case (a symlinked directory onto another mount is refused) and the nested-mount assertion stays with task 5.2's workspace-separation probe.
+- Recursive `chmod` must walk a directory before applying its mode: applying the mode first removes the owner search bit for any mode without `x`, and the descent then fails `EACCES` with a half-applied tree. `remove_tree` and `update` both use post-order for this reason.

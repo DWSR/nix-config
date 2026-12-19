@@ -160,7 +160,9 @@ pub enum FileRequest {
 
 /// Result of one workspace file operation. `Read` reports the snapshot size
 /// and mode, after which that many bytes arrive as data chunks; `Write`
-/// consumes the request's declared bytes before it replies.
+/// consumes the request's declared bytes before it replies. `Updated` counts
+/// the entries a chmod changed: a symlink has no mode of its own and is not one
+/// of them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FileResponse {
     Ls {
@@ -171,7 +173,9 @@ pub enum FileResponse {
     },
     Created,
     Removed,
-    Updated,
+    Updated {
+        count: u64,
+    },
     Moved,
     Grep {
         matches: Vec<GrepMatch>,

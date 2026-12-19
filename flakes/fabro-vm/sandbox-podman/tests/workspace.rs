@@ -335,10 +335,15 @@ fn keeper_answers_a_file_error_and_keeps_the_stream_in_sync() {
         Request::File(FileRequest::Stat {
             path: "/etc/passwd".into(),
         }),
-        Request::File(FileRequest::Mkdir {
-            path: "/workspace/staged".into(),
-            mode: 0o755,
-            parents: true,
+        Request::File(FileRequest::Grep {
+            path: "/workspace".into(),
+            pattern: "needle".into(),
+            literal: true,
+            glob: None,
+            case_insensitive: false,
+            recursive: true,
+            max_matches: 10,
+            max_entries: 100,
         }),
         Request::Keeper(KeeperRequest::Probe),
     ] {
