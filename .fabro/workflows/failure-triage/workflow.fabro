@@ -13,7 +13,7 @@ digraph FailureTriage {
         timeout="5m",
         on_failure="exit",
         max_retries=0,
-        script="set -eu\nmkdir -p .git/failure-triage-scripts\ncp .fabro/workflows/failure-triage/scripts/tools.py .git/failure-triage-scripts/tools.py\npython3 -c \"import py_compile; py_compile.compile('.git/failure-triage-scripts/tools.py', doraise=True)\""
+        script="set -eu\nmkdir -p .git/failure-triage-scripts\nout=\"$(nix build --no-link --print-out-paths 'path:.?dir=flakes/fabro#packages.aarch64-linux.fabro-workflows')\"\ncp \"$out/bin/fabro-workflows\" .git/failure-triage-scripts/fabro-workflows\nchmod +x .git/failure-triage-scripts/fabro-workflows"
     ]
 
     prepare [
@@ -21,7 +21,7 @@ digraph FailureTriage {
         shape=parallelogram,
         output_schema="routing",
         goal_gate=true,
-        script="test -f .git/failure-triage-scripts/tools.py || { echo 'failure-triage: helper scripts are missing (fresh sandbox on resume?); start a new run instead of resuming this one' >&2; exit 1; }\npython3 .git/failure-triage-scripts/tools.py prepare {{ inputs.window_hours }} {{ inputs.min_occurrences }} {{ inputs.repos }} {{ inputs.max_runs }} {{ inputs.fabro_web_base }} {{ inputs.dry_run }}"
+        script="test -x .git/failure-triage-scripts/fabro-workflows || { echo 'failure-triage: helper scripts are missing (fresh sandbox on resume?); start a new run instead of resuming this one' >&2; exit 1; }\n.git/failure-triage-scripts/fabro-workflows failure-triage prepare {{ inputs.window_hours }} {{ inputs.min_occurrences }} {{ inputs.repos }} {{ inputs.max_runs }} {{ inputs.fabro_web_base }} {{ inputs.dry_run }}"
     ]
 
     analyze [
@@ -49,7 +49,7 @@ digraph FailureTriage {
         shape=parallelogram,
         output_schema="routing",
         goal_gate=true,
-        script="python3 .git/failure-triage-scripts/tools.py report"
+        script=".git/failure-triage-scripts/fabro-workflows failure-triage report"
     ]
 
     fail [
