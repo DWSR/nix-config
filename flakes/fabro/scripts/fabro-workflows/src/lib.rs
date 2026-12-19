@@ -1,6 +1,8 @@
 pub mod common;
 pub mod dependabot;
 pub mod failure_triage;
+pub mod kiro_feedback;
+pub mod kiro_spec;
 pub mod kiro_task;
 
 pub fn run(args: &[String]) -> Result<(), String> {
@@ -11,6 +13,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
     match command {
         "dependabot" => dependabot::run(rest),
         "failure-triage" => failure_triage::run(rest),
+        "kiro-feedback" => kiro_feedback::run(rest),
+        "kiro-spec" => kiro_spec::run(rest),
         "kiro-task" => kiro_task::run(rest),
         other => Err(format!("unknown command '{other}'")),
     }
