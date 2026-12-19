@@ -309,8 +309,26 @@ impl Drop for TempDir {
     }
 }
 
+pub fn bash_path() -> Option<String> {
+    let path = std::env::var("PATH").ok()?;
+    for directory in std::env::split_paths(&path) {
+        let candidate = directory.join("bash");
+        if candidate.is_file() {
+            return Some(candidate.to_string_lossy().to_string());
+        }
+    }
+    None
+}
+
 pub fn write_executable(path: &Path, script: &str) {
     use std::os::unix::fs::PermissionsExt;
+    let script = match bash_path() {
+        Some(bash) => script
+            .strip_prefix("#!/usr/bin/env bash\n")
+            .map(|rest| format!("#!{bash}\n{rest}"))
+            .unwrap_or_else(|| script.to_string()),
+        None => script.to_string(),
+    };
     std::fs::write(path, script).unwrap_or_else(|e| panic!("write {}: {e}", path.display()));
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))
         .unwrap_or_else(|e| panic!("chmod {}: {e}", path.display()));
