@@ -13,8 +13,9 @@ itself is pinned by `flakes/fabro/overlays/fabro.nix`.
 - `flakes/fabro/scripts/fabro-workflows/` — the area-owned Rust CLI
   (`fabro-workflows`) that implements the workflow helper commands. Startup
   command nodes stage the Nix-built binary under `.git/<name>-scripts/` using
-  the sandbox's Nix/store access; the helpers do not require Python or a
-  `PYTHONPATH`.
+  the sandbox's Nix/store access; every workflow stage, including the
+  `kiro-impl` and `dispatch` orchestration nodes, calls the binary directly
+  and does not require Python or a `PYTHONPATH`.
 - `scripts/pin-workflow-versions.sh` — registers content-addressed workflow
   versions in the Fabro server and pins their ids as server variables.
 

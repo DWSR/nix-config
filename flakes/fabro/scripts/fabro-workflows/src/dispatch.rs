@@ -4,12 +4,12 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 
-const QUEUE_PATH: &str = ".git/dispatch-queue.json";
-const STAGE_PATH: &str = ".git/dispatch-failed-stage";
-const FAILURE_PATH: &str = ".git/dispatch-failure.json";
+pub(crate) const QUEUE_PATH: &str = ".git/dispatch-queue.json";
+pub(crate) const STAGE_PATH: &str = ".git/dispatch-failed-stage";
+pub(crate) const FAILURE_PATH: &str = ".git/dispatch-failure.json";
 const ARTIFACTS: &str = ".git/dispatch-queue.json, .git/dispatch-plan.json, .git/dispatch-result.json, .git/dispatch-archive.json";
-const USER_AGENT: &str = "fabro-dispatch-workflow";
-const PAGE_SIZE: i64 = 100;
+pub(crate) const USER_AGENT: &str = "fabro-dispatch-workflow";
+pub(crate) const PAGE_SIZE: i64 = 100;
 const MAX_PAGES: i64 = 10;
 const STACK_BRANCH: &str =
     r"^stack/([a-z0-9][a-z0-9-]*)/([1-4])-(brief|requirements|design|tasks)$";
@@ -22,14 +22,14 @@ fn value_text(value: &Value) -> String {
     }
 }
 
-fn api_base() -> String {
+pub(crate) fn api_base() -> String {
     std::env::var("DISPATCH_API_BASE")
         .unwrap_or_else(|_| "http://host.docker.internal:32276/api/v1".to_string())
         .trim_end_matches('/')
         .to_string()
 }
 
-fn github_base() -> String {
+pub(crate) fn github_base() -> String {
     std::env::var("DISPATCH_GITHUB_API_BASE")
         .unwrap_or_else(|_| "https://api.github.com".to_string())
         .trim_end_matches('/')
@@ -778,7 +778,7 @@ fn active_remediation_run(runs: &[Value], slug: &str) -> Option<Value> {
     None
 }
 
-fn scan_security(slug: &str, runs: &[Value]) -> Result<Value, String> {
+pub(crate) fn scan_security(slug: &str, runs: &[Value]) -> Result<Value, String> {
     let token = std::env::var("GITHUB_TOKEN").unwrap_or_default();
     if token.is_empty() {
         return Err("GITHUB_TOKEN is not set; declare [run.integrations.github.permissions] on this workflow".to_string());
@@ -886,7 +886,16 @@ pub fn run(args: &[String]) -> Result<(), String> {
             }
             stage_fail(&args[2..])
         }
-        "dispatch-stack-scan" => stack_scan(),
+        "dispatch-stack-scan" => crate::dispatch_stages::run_stage(
+            "stack_scan (scan open Kiro spec stacks for review feedback)",
+            stack_scan,
+        ),
+        "dispatch-scan"
+        | "dispatch-match"
+        | "dispatch-disable-remediation"
+        | "dispatch-normalize"
+        | "dispatch-dispatch"
+        | "dispatch-prune" => crate::dispatch_stages::run(args),
         "dispatch-security-scan" => {
             let slug = args
                 .get(1)

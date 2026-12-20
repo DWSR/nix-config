@@ -169,7 +169,7 @@
   # Agent workflows inherit the runner's deepseek-v4.1-flash default;
   # ensure a saturated OpenCode Go cell fails over to the
   # ChatGPT-backed gpt-6-luna target instead of ending the run. The
-  # same offline check also runs the oneshot workflow unit tests.
+  # same offline check also runs the workflow graph and prompt tests.
   fabro-workflows-model-fallbacks =
     let
       inherit (import ../flakes/litellm/catalog.nix { inherit (pkgs) lib; }) catalog;
@@ -192,6 +192,8 @@
         chmod -R u+w source
         cd source
         python3 tests/fabro-workflows/model-fallbacks.test.py
+        python3 tests/fabro-workflows/oneshot-check-selection.test.py
+        python3 tests/dispatch/goal-gates.test.py
         touch $out
       '';
 
