@@ -267,8 +267,18 @@ pub fn http_send(
     headers: &[(&str, String)],
     body: Option<&Value>,
 ) -> Result<HttpResponse, String> {
+    http_send_with_timeout(method, url, headers, body, 60)
+}
+
+pub fn http_send_with_timeout(
+    method: &str,
+    url: &str,
+    headers: &[(&str, String)],
+    body: Option<&Value>,
+    timeout_secs: u64,
+) -> Result<HttpResponse, String> {
     let client = reqwest::blocking::Client::builder()
-        .timeout(Duration::from_secs(60))
+        .timeout(Duration::from_secs(timeout_secs))
         .build()
         .map_err(|error| error.to_string())?;
     let method =
