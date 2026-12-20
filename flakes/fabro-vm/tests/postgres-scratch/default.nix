@@ -25,11 +25,9 @@ pkgs.runCommand "postgres-scratch"
   {
     nativeBuildInputs = [
       postgresql
-      pkgs.bash
       pkgs.coreutils
       pkgs.diffutils
-      pkgs.gnugrep
-      pkgs.gnused
+      (pkgs.callPackage ../postgres-contract/package.nix { })
     ];
 
     # The guest's generated provisioning SQL and declared identities: the check
@@ -41,10 +39,9 @@ pkgs.runCommand "postgres-scratch"
     DECLARED_ROLES = pkgs.lib.concatStringsSep " " roleNames;
 
     PG_BINDIR = "${postgresql}/bin";
-    CLUSTER_SH = "${./cluster.sh}";
   }
   ''
-    if ! bash ${./run.sh}; then
+    if ! postgres-contract postgres-scratch; then
       echo "postgres-scratch: the scratch-cluster check failed" >&2
       exit 1
     fi

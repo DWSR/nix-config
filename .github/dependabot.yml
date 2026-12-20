@@ -8,6 +8,7 @@ updates:
       - /flake/test-cli
       - /flakes/fabro-vm/api-bridge
       - /flakes/fabro-vm/iii-supervisor
+      - /flakes/fabro-vm/tests/postgres-contract
       - /flakes/builders/scripts/linux-builder-live-validate
       - /flakes/fabro/scripts/fabro-workflows
       - /flakes/fly/pkgs/fly-oidc-wrapper
