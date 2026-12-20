@@ -1,6 +1,7 @@
 pub mod common;
 pub mod dependabot;
 pub mod dispatch;
+pub mod dispatch_stages;
 pub mod failure_triage;
 pub mod kiro_feedback;
 pub mod kiro_impl;
@@ -16,7 +17,15 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let rest = &args[1..];
     match command {
         "dependabot" => dependabot::run(rest),
-        "dispatch-security-scan" | "dispatch-stage" | "dispatch-stack-scan" => dispatch::run(args),
+        "dispatch-dispatch"
+        | "dispatch-disable-remediation"
+        | "dispatch-match"
+        | "dispatch-normalize"
+        | "dispatch-prune"
+        | "dispatch-scan"
+        | "dispatch-security-scan"
+        | "dispatch-stage"
+        | "dispatch-stack-scan" => dispatch::run(args),
         "failure-triage" => failure_triage::run(rest),
         "kiro-feedback" => kiro_feedback::run(rest),
         "kiro-impl" => kiro_impl::run(rest),

@@ -91,7 +91,7 @@
       "lane": "root",
       "owner": "checks/repo.nix",
       "system": "aarch64-linux",
-      "triggers": ["checks/repo.nix", "tests/fabro-workflows/**", "tests/oneshot-workflow.test.py", ".fabro/**"]
+      "triggers": ["checks/repo.nix", "tests/fabro-workflows/**", "tests/dispatch/**", "tests/oneshot-workflow.test.py", ".fabro/**"]
     },
     "fabro-workflows-validate": {
       "lane": "excluded",
