@@ -86,7 +86,9 @@
           linux-builder-sync-from-1password =
             pkgs.callPackage ./scripts/linux-builder-sync-from-1password.nix
               { };
-          linux-builder-live-validate = pkgs.callPackage ./scripts/linux-builder-live-validate.nix { };
+          linux-builder-live-validate =
+            pkgs.callPackage ./scripts/linux-builder-live-validate/package.nix
+              { };
           hephaestus-sync-from-1password = pkgs.callPackage ./scripts/hephaestus-sync-from-1password.nix { };
           fabro-darwin-machines = pkgs.callPackage ./scripts/fabro-darwin-machines.nix { };
           fabro-darwin-build-smoke = pkgs.callPackage ./scripts/fabro-darwin-build-smoke.nix { };

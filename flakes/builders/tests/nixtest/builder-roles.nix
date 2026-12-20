@@ -172,7 +172,7 @@ let
     linuxBuilderSync = (pkgs.callPackage ../../scripts/linux-builder-sync-from-1password.nix { }).name;
     hephaestusSync = (pkgs.callPackage ../../scripts/hephaestus-sync-from-1password.nix { }).name;
     linuxBuilderLiveValidate =
-      (pkgs.callPackage ../../scripts/linux-builder-live-validate.nix { }).name;
+      (pkgs.callPackage ../../scripts/linux-builder-live-validate/package.nix { }).name;
     darwinMachines =
       (pkgs.callPackage ../../scripts/fabro-darwin-machines.nix {
         linuxHostName = "builder-test";

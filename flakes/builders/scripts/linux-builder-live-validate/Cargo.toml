@@ -1,0 +1,9 @@
+[package]
+name = "linux-builder-live-validate"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "linux-builder-live-validate"
+path = "src/main.rs"
