@@ -31,11 +31,9 @@ pkgs.runCommand "litellm-db-init"
   {
     nativeBuildInputs = [
       postgresql
-      pkgs.bash
       pkgs.coreutils
       pkgs.diffutils
-      pkgs.gnugrep
-      pkgs.gnused
+      (pkgs.callPackage ../postgres-contract/package.nix { })
     ];
 
     # The guest's generated provisioning SQL, installed script, pinned schema,
@@ -49,10 +47,9 @@ pkgs.runCommand "litellm-db-init"
     DECLARED_ROLES = pkgs.lib.concatStringsSep " " roleNames;
 
     PG_BINDIR = "${postgresql}/bin";
-    CLUSTER_SH = "${../postgres-scratch/cluster.sh}";
   }
   ''
-    if ! bash ${./run.sh}; then
+    if ! postgres-contract litellm-db-init; then
       echo "litellm-db-init: the schema-initialization check failed" >&2
       exit 1
     fi
