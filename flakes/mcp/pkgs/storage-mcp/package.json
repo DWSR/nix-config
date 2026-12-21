@@ -40,7 +40,7 @@
   "description": "Model Context Protocol (MCP) Server for interacting with GCS APIs",
   "dependencies": {
     "@google-cloud/bigquery": "^9.7.1",
-    "@google-cloud/service-usage": "^4.2.0",
+    "@google-cloud/service-usage": "^5.3.0",
     "@google-cloud/storage": "^9.0.0",
     "@google-cloud/storageinsights": "^3.2.0",
     "@modelcontextprotocol/sdk": "^1.26.0",
