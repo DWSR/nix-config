@@ -20,6 +20,7 @@ updates:
       - /flakes/sqlite-backup/scripts/sqlite-backup-verify
       - /flakes/mcp/scripts/mcp-verify-secrets
       - /flakes/mcp/scripts/mcp-sync-from-1password
+      - /flakes/mcp/scripts/mcp-secrets-activate
       - /flakes/sqlite-backup/tests/sqlite-backup/contract
       - /tests/fly-app/contract-smoke
     schedule:
