@@ -70,6 +70,43 @@ fn load_checks_digest_and_calls_podman_in_order() {
 }
 
 #[test]
+fn smoke_runs_all_read_only_probes_by_immutable_reference() {
+    let dir = temp();
+    let log = dir.join("calls");
+    let bin = dir.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    executable(
+        &bin.join("podman"),
+        &format!(
+            "#!/usr/bin/env bash\nprintf '%s\\n' \"$*\" >> '{}'\n",
+            log.display()
+        ),
+    );
+    let output = Command::new(env!("CARGO_BIN_EXE_fabro-vm-tools"))
+        .args([
+            "sandbox-smoke",
+            "example/image",
+            "example/image@sha256:deadbeef",
+        ])
+        .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let calls = fs::read_to_string(log).unwrap();
+    assert_eq!(calls.lines().count(), 8, "{calls}");
+    assert!(calls
+        .lines()
+        .all(|line| line.starts_with("run --rm example/image@sha256:deadbeef /bin/bash -c ")));
+    assert!(String::from_utf8_lossy(&output.stdout)
+        .contains("all steps passed (ref=example/image@sha256:deadbeef)"));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn keep_requires_digest_and_runs_without_pull() {
     let dir = temp();
     let log = dir.join("calls");
