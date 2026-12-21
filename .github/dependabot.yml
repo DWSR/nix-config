@@ -13,6 +13,7 @@ updates:
       - /flakes/builders/scripts/linux-builder-live-validate
       - /flakes/builders/scripts/linux-builder-sync-from-1password
       - /flakes/fabro/scripts/fabro-workflows
+      - /flakes/fabro/scripts/fabro-sync-from-1password
       - /flakes/fly/pkgs/fly-oidc-wrapper
       - /flakes/nixtest-support/scripts/nixtest-companion
       - /flakes/sdd/scripts/kiro-spec
