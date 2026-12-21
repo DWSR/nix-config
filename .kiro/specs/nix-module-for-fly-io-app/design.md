@@ -75,7 +75,7 @@ scripts/fly-app-reconcile.nix      # Fly CLI settings and full Machines API reco
 tests/fly-app/module.test.nix      # Evaluation, option errors, serialization, output naming
 tests/fly-app/deploy.test.js       # Stubbed registry, API, credentials, state and failure tests
 tests/fly-app/image.test.nix       # Image closure and builder contract checks
-tests/fly-app/contract-smoke.sh    # Operator-token live Fly boot and repeated deploy checks
+tests/fly-app/contract-smoke/    # Rust operator-token Fly boot and repeated deploy checks
 tests/fly-app/fixture/flake.nix    # Consumer-flake fixture with two independently callable apps
 flake.nix                          # Export module, generator, deploy package and checks
 ```

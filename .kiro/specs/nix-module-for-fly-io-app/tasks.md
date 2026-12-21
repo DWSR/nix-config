@@ -9,7 +9,7 @@
 - [x] 1.2 Create an executable Fly compatibility smoke harness
   - Set up an operator-token-only runner for an existing disposable Fly app, with redacted results and an initial image boot/registry check; later tasks add the full acceptance scenarios.
   - Done when the harness can probe Fly without storing or provisioning the token; live acceptance is required in Tasks 5.5 and 5.6.
-  - _Boundary: `tests/fly-app/contract-smoke.sh`_
+  - _Boundary: `tests/fly-app/contract-smoke/`_
   - _Requirements: 1.3, 2.4, 3.2, 3.5, 4.4, 5.1_
 
 - [ ] 2. Build the declaration and image boundaries
@@ -123,10 +123,10 @@
   - Extend and run the smoke harness with an operator-supplied token and existing disposable app; boot the hybrid image, then apply app and multi-container settings twice and inspect full configs and managed counts.
   - Done only when live observations match both deployments; if access is unavailable, leave the task blocked. Do not provision or record token values.
   - _Depends: 1.2, 4.2, 5.4_
-  - _Boundary: `tests/fly-app/contract-smoke.sh`_
+  - _Boundary: `tests/fly-app/contract-smoke/`_
   - _Requirements: 1.3, 2.4, 3.2, 3.8, 5.1_
 - [x] 5.6 Prove live failure and caller-script propagation
   - Extend and run the same harness for a recorded missing image, Fly rejection, and a caller script; verify no repush and a nonzero result in each failure case.
   - Done only when live failures are observed as specified; otherwise leave the compatibility gate blocked and do not claim complete implementation.
-  - _Boundary: `tests/fly-app/contract-smoke.sh`_
+  - _Boundary: `tests/fly-app/contract-smoke/`_
   - _Requirements: 1.4, 3.5, 3.8, 4.4, 5.1_
