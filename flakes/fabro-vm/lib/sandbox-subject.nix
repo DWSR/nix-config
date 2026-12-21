@@ -33,6 +33,7 @@ let
         // lib.optionalAttrs (
           builtins.baseNameOf file == "fabro-sandbox-image-load.nix"
           || builtins.baseNameOf file == "fabro-sandbox-image-keep.nix"
+          || builtins.baseNameOf file == "fabro-sandbox-env-reconcile.nix"
         ) { tools = sandboxTools; }
       )
     );
