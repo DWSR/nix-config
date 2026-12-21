@@ -12,6 +12,9 @@ workflows:
         - 'github/codeql-action@v4.39.6'
         - 'gitleaks/gitleaks-action@v3.0.0'
         - 'nix-community/cache-nix-action@v7.0.2'
+    '.github/workflows/nightly-personal-host-build.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'cachix/install-nix-action@v32.1.1'
 dependencies:
     'actions/cache@v6.1.0':
         ref: 'v6.1.0'
