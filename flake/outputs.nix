@@ -1650,11 +1650,11 @@ in
   overlays = import ../overlays { inherit inputs; };
 
   # Host configurations. `Brandons-MacBook-Pro` runs nix-darwin. `hephaestus`
-  # is the physical Beelink Mini S: hardware profile and state version only,
-  # no host role yet. `installer` is the generic signed live NixOS
-  # installer/flasher environment, independent of any host configuration. The
-  # fabro software-factory host and the two remote builders are the next
-  # physical machines: their reusable modules live in configurations/ and
+  # is the physical Beelink Mini S carrying the linux-builder role
+  # (SSH remote builds over Tailscale). `installer` is the generic signed live
+  # NixOS installer/flasher environment, independent of any host configuration.
+  # The fabro software-factory host and the mac builder are the remaining
+  # physical machines; their reusable modules live in configurations/ and
   # flakes/, and their flake outputs appear here once the hardware does. The
   # output name stays present for the root inventory readers
   # (`checks/integration/sops-*.nix`, the flake-layout baseline).

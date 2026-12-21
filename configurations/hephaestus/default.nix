@@ -4,8 +4,8 @@
 # first-boot TPM2 enrollment on the state partition, systemd-sysupdate, the
 # sops-nix first-boot age key credential install, the nixpkgs minimal profile,
 # QEMU binfmt ARM emulation, KVM acceleration, swap/zram tuning for the
-# remote-builder role, and the state version; the host's role services/secrets
-# have not been decided yet.
+# remote-builder role, and the state version. The host carries the portable
+# linux-builder role (SSH remote builds over Tailscale) from flakes/builders.
 #
 # The boot chain is not installed by NixOS: the signed systemd-boot binaries,
 # loader.conf and boot-counted UKIs are produced outside (the UKIs carry the
@@ -14,9 +14,23 @@
 # from the firmware setup console; see the sysupdate transfer notes below.
 {
   config,
+  lib,
   modulesPath,
+  inputs,
+  pkgs,
   ...
 }:
+let
+  secretStore = ../../secrets/hephaestus.yaml;
+  evaluationOnlyStore = builtins.toFile "hephaestus-unprovisioned-secrets.yaml" "";
+  # Interpolate the path so Nix copies the encrypted store into the closure and
+  # records it as a derivation input. `toString` yields a string with no store
+  # context: the boot-time preStart below would still name the path, but GC
+  # would collect it as unreachable and the guest would fail to start sshd on
+  # the next boot.
+  selectedSopsFile =
+    if builtins.pathExists secretStore then "${secretStore}" else evaluationOnlyStore;
+in
 {
   imports = [
     (modulesPath + "/profiles/minimal.nix")
@@ -26,10 +40,76 @@
     ../hardware/sysupdate-layout.nix
     ../hardware/luks-tpm2-enroll.nix
     ../hardware/sops-nix-credential.nix
+    inputs.area-builders.nixosModules.linux-builder
+    inputs.sops-nix.nixosModules.default
   ];
+
+  linuxBuilder = {
+    hostName = "hephaestus";
+    builderUser = "builder";
+    # systemd-sysusers only provisions system accounts; keep the builder user
+    # non-login-shell normal-home shaped without triggering that assertion.
+    builderIsSystemUser = true;
+    authorizedKeysPath = "/run/secrets/builder-authorized-keys";
+    hostKeyPath = "/run/secrets/builder-ssh-host-key";
+    tailscaleTag = "tag:nix-remote-builder";
+    tailscaleOAuthPath = "/run/secrets/builder-tailscale-oauth-secret";
+    # A physical host keeps its tailnet node and address across restarts and
+    # reimages; only disposable Lima guests enroll ephemerally.
+    tailscaleEphemeral = false;
+  };
+
+  sops = {
+    useSystemdActivation = true;
+    age = {
+      keyFile = "/var/lib/sops-nix/key.txt";
+      sshKeyPaths = [ ];
+    };
+    gnupg.sshKeyPaths = [ ];
+    defaultSopsFile = selectedSopsFile;
+    secrets = {
+      "builder-authorized-keys" = {
+        path = "/run/secrets/builder-authorized-keys";
+        mode = "0400";
+        owner = "root";
+        group = "root";
+      };
+      "builder-ssh-host-key" = {
+        path = "/run/secrets/builder-ssh-host-key";
+        mode = "0400";
+        owner = "root";
+        group = "root";
+      };
+      "builder-tailscale-oauth-secret" = {
+        path = "/run/secrets/builder-tailscale-oauth-secret";
+        mode = "0400";
+        owner = "root";
+        group = "root";
+      };
+    };
+  };
+
+  # On first boot `sops-nix-key-install` materializes the age key from the ESP
+  # bootstrap credential before sops-install-secrets decrypts this store.
+  systemd.services.sops-install-secrets.after = [ "sops-nix-key-install.service" ];
+  systemd.services.sops-install-secrets.preStart = ''
+    secret_file=${lib.escapeShellArg selectedSopsFile}
+    if [ ! -s "$secret_file" ]; then
+      echo "hephaestus: required encrypted SOPS store is missing or empty at $secret_file; provision it before activation (source: secrets/hephaestus.yaml)" >&2
+      exit 1
+    fi
+    if [ ! -s ${lib.escapeShellArg config.sops.age.keyFile} ]; then
+      echo "hephaestus: required SOPS age key is missing at ${config.sops.age.keyFile}; provision it before activation" >&2
+      exit 1
+    fi
+  '';
 
   system.stateVersion = "26.11";
   networking.hostName = "hephaestus";
+
+  # Needed to copy sysupdate artifacts and images to the host from the
+  # controlling workstation.
+  environment.systemPackages = [ pkgs.rsync ];
 
   # Users are created by systemd-sysusers from declarative config; /etc is a
   # symlink into the persistent /var/etc directory, so the account database
@@ -85,26 +165,12 @@
     }
   ];
 
-  # SSH is enabled for administration; the recovery account is explicitly
-  # denied. Host keys live on the encrypted state partition (`/var`) so they
-  # survive reboots.
+  # SSH is enabled key-only for the builder and wheel groups; the recovery
+  # account is explicitly denied. The OpenSSH host key and authorized client
+  # keys come from the sops-protected builder identity materialized at
+  # `/run/secrets` before sshd starts; sshd admits only builder and wheel.
   services.openssh = {
     enable = true;
-    hostKeys = [
-      {
-        type = "rsa";
-        bits = 4096;
-        path = "/var/lib/ssh/ssh_host_rsa_key";
-      }
-      {
-        type = "ed25519";
-        path = "/var/lib/ssh/ssh_host_ed25519_key";
-      }
-      {
-        type = "mldsa44-ed25519";
-        path = "/var/lib/ssh/ssh_host_mldsa44_ed25519_key";
-      }
-    ];
     settings.DenyUsers = [ "chestnut" ];
   };
   systemd.services.sshd-keygen.requires = [ "var.mount" ];
@@ -151,7 +217,14 @@
 
   # IMAGE_VERSION feeds `%A` in sysupdate's ProtectVersion, so the running
   # system's slot (`nixos_<label>`) is never overwritten or removed.
+  # Use a monotonically newer label than the initially flashed image so
+  # systemd-sysupdate treats staged artifacts as a new version.
+  system.nixos.label = lib.mkForce "26.11.20261221.1";
   system.image.version = config.system.nixos.label;
+
+  # /usr/bin/env is baked into the immutable root image by hephaestus-image;
+  # the upstream activation step cannot write into the read-only verity root.
+  system.activationScripts.usrbinenv = lib.mkForce "";
 
   # A/B updates from the state partition's staging directory. Each version is
   # a set of three files:

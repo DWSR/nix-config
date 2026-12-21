@@ -443,11 +443,66 @@ Preserve the other authorized keys, and never drop a recipient or weaken the
 builder store encryption. Re-run deploy/switch and confirm the new key is
 accepted while the old one is refused.
 
-## Linux builder host store (NixOS remote builder)
+## hephaestus host store (physical linux-builder)
 
-The Linux builder is the separate NixOS `aarch64-linux` Lima guest
-(`nixosConfigurations.linux-builder`, instance `linux-builder`) managed by the
-personal host. Its secret material lives in three configuration stores:
+`nixosConfigurations.hephaestus` is the physical Beelink Mini S (`x86_64-linux`)
+that carries the linux-builder role in place of the retired Lima
+`linux-builder` guest described in the next section. It has one store:
+
+- `secrets/hephaestus.yaml` — its own SSH host private key, the authorized
+  client public keys, and the Tailscale OAuth credential, encrypted only to
+  `&host_hephaestus`.
+
+| Item | Value |
+| --- | --- |
+| Encrypted file | `secrets/hephaestus.yaml` |
+| SOPS keys | `builder-ssh-host-key`, `builder-authorized-keys`, `builder-tailscale-oauth-secret` |
+| Recipient anchor | `&host_hephaestus` in `.sops.yaml` |
+| 1Password item (age key) | `op://Private/sops-age-key-hephaestus` (Secure Note, `notesPlain`) |
+| 1Password sources | `op://Infrastructure/Hephaestus Host Key/private key?ssh-format=openssh` (SSH Key item); `op://Infrastructure/mac-builder authorized keys/notesPlain`; `op://Infrastructure/mac-builder Tailscale OAuth/Client Secret` |
+| Host-key pin | `certificates/hephaestus/ssh_host_ed25519_key.pub` |
+| Age key on host | `/var/lib/sops-nix/key.txt` (mode `0600`, root), installed on first boot from the image's sealed ESP credential by `sops-nix-key-install` |
+| Runtime paths | `/run/secrets/builder-ssh-host-key`, `/run/secrets/builder-authorized-keys` (→ `/var/home/builder/.ssh/authorized_keys`), `/run/secrets/builder-tailscale-oauth-secret` (all mode `0400`, root) |
+
+The host's age private key is generated once with `age-keygen` and stashed in
+1Password under the item above, mirroring the per-host bootstrap. Its public
+recipient is recorded as `&host_hephaestus`; the creation rule for
+`secrets/hephaestus\.yaml$` lists that recipient as the only key, so the
+store is unreadable from every other host's age key. `hephaestus-image` seals
+the age key into the image's ESP as `/sops-nix.cred`; the first-boot
+`sops-nix-key-install` service installs it at `/var/lib/sops-nix/key.txt`
+before `sops-install-secrets` decrypts the store. Without it,
+`sops-install-secrets` fails, `sshd` never starts, and the node never joins the
+tailnet.
+
+The host key is its own operator-provisioned key (`Hephaestus Host Key`), not
+the retired Lima guest's `Linux-Builder Host Key`; the sync command verifies
+the public half against the committed pin. The authorized-key note and the
+Tailscale OAuth client secret are the shared `mac-builder` items: the OAuth
+client is authorized for `tag:nix-remote-builder`, and hephaestus joins with
+the same tag but **persistently** (`ephemeral=false`, unlike the Lima guest's
+`ephemeral=true`), so its tailnet node and address survive restarts.
+
+Refresh the store from 1Password (no secret is minted or rotated; inputs are
+validated before either file is written, and the store is replaced by atomic
+rename):
+
+```sh
+nix run 'path:.?dir=flakes/builders#packages.aarch64-darwin.hephaestus-sync-from-1password'
+```
+
+It reads the 1Password items in the table above, refuses to write if the
+recipient derived from `op://Private/sops-age-key-hephaestus/notesPlain`
+disagrees with the `&host_hephaestus` anchor, and encrypts with `--age`.
+Exit codes: 0 success; 1 not a git working tree or invalid invocation; 2 `op`
+not authenticated; 3 an unresolvable URI or invalid value; 4 sops failure.
+
+## Linux builder host store (retired Lima remote builder)
+
+The Linux builder of this section is the retired NixOS `aarch64-linux` Lima
+guest (instance `linux-builder`) managed by the personal host; the physical
+host that replaces it is `hephaestus` (see the previous section). Its secret
+material lives in three configuration stores:
 
 - `secrets/linux-builder.yaml` — the builder host's own store:
   its SSH host private key, authorized client public keys, and Tailscale OAuth

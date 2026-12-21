@@ -1,4 +1,50 @@
 {
   "schema": 1,
-  "entries": []
+  "entries": [
+    {
+      "host": "hephaestus",
+      "manager": "system",
+      "unit": "builder-authorized-keys.service",
+      "field": "script",
+      "path": "/run/secrets/builder-authorized-keys",
+      "count": 1,
+      "note": "Builder authorized-keys installer reads the SOPS path; the sshd allowlist installer still consumes the rendered secret file."
+    },
+    {
+      "host": "hephaestus",
+      "manager": "system",
+      "unit": "builder-tailscale-auth.service",
+      "field": "script",
+      "path": "/run/secrets/builder-tailscale-oauth-secret",
+      "count": 1,
+      "note": "Builder Tailscale enrollment reads the SOPS OAuth path in a retry loop."
+    },
+    {
+      "host": "hephaestus",
+      "manager": "system",
+      "unit": "sshd-keygen.service",
+      "field": "Unit.ConditionFileNotEmpty",
+      "path": "/run/secrets/builder-ssh-host-key",
+      "count": 1,
+      "note": "Keygen condition probes the SOPS host key so the pinned identity is materialized first."
+    },
+    {
+      "host": "hephaestus",
+      "manager": "system",
+      "unit": "sshd-keygen.service",
+      "field": "script",
+      "path": "/run/secrets/builder-ssh-host-key",
+      "count": 6,
+      "note": "Keygen fallback writes the SOPS host key; the pinned identity must survive reboot and rotation."
+    },
+    {
+      "host": "hephaestus",
+      "manager": "system",
+      "unit": "sshd.service",
+      "field": "sshd-config.HostKey",
+      "path": "/run/secrets/builder-ssh-host-key",
+      "count": 1,
+      "note": "Generated sshd_config names the SOPS host key path; sshd requires a file path."
+    }
+  ]
 }

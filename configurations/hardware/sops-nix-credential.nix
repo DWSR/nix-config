@@ -26,10 +26,19 @@ in
 {
   systemd.services.sops-nix-key-install = {
     description = "Install sops-nix age key from the ESP bootstrap credential";
-    wantedBy = [ "multi-user.target" ];
+    wantedBy = [ "sysinit.target" ];
     after = [ "local-fs.target" ];
-    before = [ "sops-nix.service" ];
-    unitConfig.ConditionPathExists = efiCredentialPath;
+    before = [
+      "sysinit.target"
+      "sops-install-secrets.service"
+      "shutdown.target"
+    ];
+    conflicts = [ "shutdown.target" ];
+    unitConfig = {
+      ConditionPathExists = efiCredentialPath;
+      DefaultDependencies = false;
+      RequiresMountsFor = "/boot /var/lib/sops-nix";
+    };
     path = [
       config.systemd.package
       pkgs.coreutils

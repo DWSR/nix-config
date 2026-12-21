@@ -1,0 +1,70 @@
+# hephaestus: physical x86_64-linux NixOS host carrying the linux-builder role
+
+`nixosConfigurations.hephaestus` is the physical **Beelink Mini S** (Intel
+Celeron N5095A, x86_64 UEFI) that serves as this repository's Linux remote
+builder over Tailscale.
+
+- `../hardware/beelink-mini-s/` — the hardware profile (platform, storage,
+  KVM, USB/Ethernet modules, firmware). It carries no hostname, role, or
+  secrets.
+- `default.nix` — the host: hardware profile, A/B dm-verity sysupdate layout,
+  LUKS-encrypted persistent state, first-boot TPM2/sops credentials, the
+  portable `linuxBuilder` role from `flakes/builders`, and the SOPS wiring for
+  `secrets/hephaestus.yaml`.
+- `../installer/` — the generic signed live installer/flasher environment.
+
+## Builder role
+
+`flakes/builders/modules/linux-builder.nix` provides the host-agnostic role;
+the Lima-only guest defaults live in
+`flakes/builders/modules/linux-builder-lima.nix` and are deliberately not
+imported here.
+
+- `nix-daemon` trusts only the dedicated `builder` account
+  (`nix.settings.trusted-users = [ "builder" ]`), with the host's tuned
+  `max-jobs = 2` and `cores = 2`. The x86_64 host also advertises
+  `aarch64-linux` and `armv7l-linux` through the binfmt/QEMU emulation
+  configured by `../hardware/binfmt.nix`.
+- The non-root `builder` account is a system account managed by
+  `systemd-sysusers`; it is authorized from the SOPS-rendered
+  `builder-authorized-keys`.
+- OpenSSH is key-only (`PasswordAuthentication = false`,
+  `KbdInteractiveAuthentication = false`, `PermitRootLogin = "no"`,
+  `AllowGroups = [ "builder" "wheel" ]`), with the host private key supplied
+  by `/run/secrets/builder-ssh-host-key` and pinned publicly at
+  `certificates/hephaestus/ssh_host_ed25519_key.pub`.
+- SSH is closed on LAN interfaces and admitted only on the Tailscale interface
+  (`tailscale0`), where remote clients reach `hephaestus` through the tailnet.
+- `services.tailscale` enrolls persistently as `hephaestus` with
+  `tag:nix-remote-builder` using the SOPS-delivered OAuth credential
+  (`tailscaleEphemeral = false`).
+- Daily automatic Nix GC (`--delete-older-than 7d`) and store optimisation
+  run on the host.
+
+## Secrets and host identity
+
+`secrets/hephaestus.yaml` is encrypted to the host's own age recipient
+(`&host_hephaestus` in `.sops.yaml`) and carries:
+
+| Key | Content |
+| --- | --- |
+| `builder-ssh-host-key` | OpenSSH Ed25519 host private key (public half pinned in `certificates/hephaestus/ssh_host_ed25519_key.pub`) |
+| `builder-authorized-keys` | Newline-separated client public keys installed to `/var/home/builder/.ssh/authorized_keys` |
+| `builder-tailscale-oauth-secret` | Tailscale OAuth client secret for persistent enrollment |
+
+The age private key lives in 1Password at
+`op://Private/sops-age-key-hephaestus/notesPlain`. `hephaestus-image` seals it
+into the image's ESP as `/sops-nix.cred`; the first-boot
+`sops-nix-key-install` service installs it at `/var/lib/sops-nix/key.txt`
+(mode `0600`, root) before `sops-install-secrets` decrypts the store. See
+[`secrets/README.md`](../../secrets/README.md) for refresh and verification
+steps; `hephaestus-sync-from-1password` refreshes the store from 1Password.
+
+## Image and registers
+
+The signed image and its sysupdate artifacts are built by `hephaestus-image`
+(see the root flake's `flakes/builders` area). The host boots from signed
+systemd-boot UKIs on the ESP and `systemd-sysupdate` swaps the A/B dm-verity
+root slots. The persistent state partition is LUKS2; first boot installs the
+TPM2 keyslot and the sops-nix age key, then removes both ESP bootstrap
+credentials.

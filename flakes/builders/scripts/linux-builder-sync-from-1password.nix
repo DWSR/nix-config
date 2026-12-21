@@ -16,7 +16,8 @@
 #       - builder-authorized-keys: newline-separated public keys of the
 #         Fabro and personal-Mac Linux builder clients.
 #       - builder-tailscale-oauth-secret: the Tailscale OAuth client secret
-#         used by configurations/linux-builder/default.nix.
+#         used by the linux-builder role module (flakes/builders/modules/
+#         linux-builder.nix; the retained Lima guest config imports it).
 #
 #   * secrets/Brandons-MacBook-Pro.yaml — the personal Mac's SSH client key
 #     for the Linux builder (reused from the mac builder's client key),

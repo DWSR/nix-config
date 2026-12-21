@@ -1076,13 +1076,20 @@ fn guest_build(
     }
     fs::create_dir_all(root.join("nix/store"))
         .map_err(|e| format!("cannot create root tree: {e}"))?;
-    for d in ["var", "run", "boot", "proc", "sys", "dev", "opt"] {
+    for d in [
+        "usr", "usr/bin", "var", "run", "boot", "proc", "sys", "dev", "opt",
+    ] {
         fs::create_dir_all(root.join(d)).map_err(|e| format!("cannot create /{d}: {e}"))?;
     }
     symlink("var/etc", root.join("etc")).map_err(|e| format!("symlink /etc: {e}"))?;
     symlink("var/home", root.join("home")).map_err(|e| format!("symlink /home: {e}"))?;
     symlink("var/roothome", root.join("root")).map_err(|e| format!("symlink /root: {e}"))?;
     symlink("var/tmp", root.join("tmp")).map_err(|e| format!("symlink /tmp: {e}"))?;
+    let usrbinenv = map
+        .get("usrbinenv")
+        .ok_or("missing usrbinenv in path manifest")?;
+    symlink(usrbinenv, root.join("usr/bin/env"))
+        .map_err(|e| format!("symlink /usr/bin/env: {e}"))?;
 
     let bin_dir = Path::new("/build/bin");
     fs::create_dir_all(bin_dir).map_err(|e| format!("cannot create /build/bin: {e}"))?;

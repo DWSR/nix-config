@@ -61,6 +61,7 @@ let
         "initrd=${c.config.system.build.initialRamdisk.outPath}/initrd"
         "kernel=${c.config.boot.kernelPackages.kernel.outPath}/bzImage"
         "version=${c.config.system.nixos.label}"
+        "usrbinenv=${c.config.environment.usrbinenv}"
         "kernelParams=${lib.concatStringsSep " " c.config.boot.kernelParams}"
         "closureInfo=${closureInfo}"
         "stub=${c.config.systemd.package}/lib/systemd/boot/efi/linuxx64.efi.stub"
