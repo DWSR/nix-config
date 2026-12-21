@@ -64,6 +64,7 @@
       };
 
       nixosModules.linux-builder = ./modules/linux-builder.nix;
+      nixosModules.linux-builder-lima = ./modules/linux-builder-lima.nix;
 
       lib = {
         mkFabroDarwinMachines = args: import ./scripts/fabro-darwin-machines.nix args;
@@ -86,6 +87,7 @@
             pkgs.callPackage ./scripts/linux-builder-sync-from-1password.nix
               { };
           linux-builder-live-validate = pkgs.callPackage ./scripts/linux-builder-live-validate.nix { };
+          hephaestus-sync-from-1password = pkgs.callPackage ./scripts/hephaestus-sync-from-1password.nix { };
           fabro-darwin-machines = pkgs.callPackage ./scripts/fabro-darwin-machines.nix { };
           fabro-darwin-build-smoke = pkgs.callPackage ./scripts/fabro-darwin-build-smoke.nix { };
           hephaestus-image = pkgs.callPackage ./scripts/hephaestus-image.nix { };

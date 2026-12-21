@@ -1,0 +1,6 @@
+extends: default
+
+# sops stores serialize each encrypted value and the age payload on single
+# lines; they cannot be wrapped without changing the ciphertext.
+ignore: |
+  secrets/

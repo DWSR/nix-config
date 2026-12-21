@@ -435,8 +435,8 @@ The baseline inventory records the personal host
 (`darwinConfigurations.Brandons-MacBook-Pro`) and the Fly root selectors
 (`fly-app-generator`, `fly-app-image`, `fly-app-module`, `fly-app-deploy`,
 `deploy-moodist`). Besides the Mac, the only instantiated host is
-`nixosConfigurations.hephaestus` (the Beelink Mini S hardware profile plus a
-state version, no host role yet); the three VM guests are gone and other
+`nixosConfigurations.hephaestus` (the Beelink Mini S hardware profile, state
+version, and Tailscale linux-builder role); the three VM guests are gone and other
 physical replacements are not instantiated, and the Mac builds
 its own Darwin derivations locally (`max-jobs = "auto"`, no `builders`
 record). The Fly deploy host and image target are distinct:
@@ -446,6 +446,7 @@ derivation-backed images remain `x86_64-linux` artifacts. Resolve them with:
 
 ```sh
 nix eval --raw --no-write-lock-file 'path:.#darwinConfigurations.Brandons-MacBook-Pro.config.system.build.toplevel.drvPath'
+nix eval --raw --no-write-lock-file 'path:.#nixosConfigurations.hephaestus.config.system.build.toplevel.drvPath'
 nix eval --raw --no-write-lock-file 'path:.#checks.aarch64-darwin.fly-app-generator.drvPath'
 nix eval --raw --no-write-lock-file 'path:.#packages.aarch64-darwin.fly-app-deploy.drvPath'
 nix eval --raw --no-write-lock-file 'path:.#apps.aarch64-darwin.deploy-moodist.program'

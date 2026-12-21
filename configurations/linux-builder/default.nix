@@ -18,6 +18,7 @@ in
 {
   imports = [
     inputs.area-builders.nixosModules.linux-builder
+    inputs.area-builders.nixosModules.linux-builder-lima
   ];
 
   nixpkgs.hostPlatform = "aarch64-linux";
