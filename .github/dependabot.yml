@@ -14,6 +14,7 @@ updates:
       - /flakes/fly/pkgs/fly-oidc-wrapper
       - /flakes/nixtest-support/scripts/nixtest-companion
       - /flakes/sdd/scripts/kiro-spec
+      - /flakes/agentmemory/scripts/agentmemory-tools
     schedule:
       interval: weekly
     cooldown:

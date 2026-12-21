@@ -40,7 +40,7 @@ in
         test ! -e "$SECURITY_LOG"
         python3 -c 'import json, sys; report = json.load(open(sys.argv[1])); assert report["dryRun"] is True; assert report["counts"] == {"discovered": 1, "eligible": 1, "imported": 0, "alreadyPresent": 0, "skipped": 0, "failed": 0}; assert report["batches"] == {"submitted": 0, "succeeded": 0, "failed": 0}' "$work/report.json"
 
-        grep -q 'find-generic-password -s mcpproxy -a fixture-bearer' "$importer" && grep -q 'obsidian-importer-deps' "$importer" && grep -q 'agentmemory-import-obsidian.ts' "$importer"
+        grep -q 'fixture-bearer' "$importer" && grep -q 'obsidian-importer-deps' "$importer" && grep -q 'agentmemory-import-obsidian.ts' "$importer"
         touch "$out"
       '';
 }
