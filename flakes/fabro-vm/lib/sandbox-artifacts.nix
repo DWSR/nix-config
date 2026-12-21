@@ -7,6 +7,7 @@ let
     { pkgs, name }:
     import ../scripts/fabro-sandbox-smoke.nix {
       inherit pkgs name;
+      tools = pkgs.callPackage ../scripts/fabro-vm-tools/package.nix { };
     };
 
   mkSandboxVerify =

@@ -104,6 +104,7 @@ let
   smokeScript = import ./scripts/fabro-sandbox-smoke.nix {
     inherit pkgs;
     inherit (cfg) name;
+    tools = sandboxTools;
   };
 
   # The task 7.5 verification harness (spec
