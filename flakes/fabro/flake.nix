@@ -90,11 +90,14 @@
         system:
         let
           pkgs = pkgsFor system;
+          fabro-workflows = pkgs.callPackage ./scripts/fabro-workflows/package.nix { };
         in
         {
           fabro-sync-from-1password = import ./scripts/fabro-sync-from-1password.nix { inherit pkgs; };
-          fabro-tailscale-reconcile = pkgs.callPackage ./scripts/fabro-tailscale-reconcile.nix { };
-          fabro-workflows = pkgs.callPackage ./scripts/fabro-workflows/package.nix { };
+          fabro-tailscale-reconcile = pkgs.callPackage ./scripts/fabro-tailscale-reconcile.nix {
+            inherit fabro-workflows;
+          };
+          inherit fabro-workflows;
           inherit (pkgs) fabro;
         }
       );
