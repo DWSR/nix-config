@@ -43,14 +43,15 @@
           sopsInstallSecrets = sops-nix.packages.${system}.sops-install-secrets;
           # The launcher, publisher, and reconciler run on the deploy host.
           # Linux keeps the pinned snapshotter overlay for its nix2container
-          # push transport; Darwin uses native Bash/Python/coreutils/flyctl
-          # and skopeo. Image derivations still target aarch64-linux.
+          # push transport; Darwin uses native skopeo. Image derivations still
+          # target aarch64-linux.
           deployPkgs = if system == imageSystem then imagePkgs else pkgs;
+          publisher = deployPkgs.callPackage ./scripts/fly-app-publish.nix { };
+          reconciler = deployPkgs.callPackage ./scripts/fly-app-reconcile.nix {
+            inherit sopsInstallSecrets;
+          };
           deploy = deployPkgs.callPackage ./scripts/fly-app-deploy.nix {
-            publisher = deployPkgs.callPackage ./scripts/fly-app-publish.nix { };
-            reconciler = deployPkgs.callPackage ./scripts/fly-app-reconcile.nix {
-              inherit sopsInstallSecrets;
-            };
+            inherit publisher reconciler;
           };
           checks =
             if system == imageSystem then

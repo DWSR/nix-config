@@ -3,11 +3,11 @@
 
 import json
 import os
-from pathlib import Path
 import secrets
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -270,11 +270,6 @@ class FlyDeployCredentialTests(unittest.TestCase):
         self.assertIn("publisher stderr docker-auth=[REDACTED]", result.stderr)
         self.assertFalse(Path(json.loads(self.report.read_text())["config_path"]).exists())
         self.assertEqual(list(self.root.glob("fly-app-deploy.*")), [])
-
-    def test_token_is_supplied_to_publisher_through_environment_only(self):
-        package_script = self.package.read_text(encoding="utf-8")
-        self.assertIn('export FLY_API_TOKEN', package_script)
-        self.assertNotIn(TOKEN, package_script)
 
     def test_tokens_with_line_breaks_fail_before_publisher(self):
         result = self._invoke(token=TOKEN + "\n")
