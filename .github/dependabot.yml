@@ -2,6 +2,9 @@ version: 2
 updates:
   - package-ecosystem: cargo
     directories:
+      - /flakes/builders/flash-image
+      - /flakes/builders/hephaestus-image
+      - /flakes/builders/installer-image
       - /flakes/fabro-vm/api-bridge
       - /flakes/fabro-vm/iii-supervisor
       - /flakes/fly/pkgs/fly-oidc-wrapper
