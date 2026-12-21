@@ -17,6 +17,7 @@ updates:
       - /flakes/nixtest-support/scripts/nixtest-companion
       - /flakes/sdd/scripts/kiro-spec
       - /flakes/agentmemory/scripts/agentmemory-tools
+      - /flakes/sqlite-backup/scripts/sqlite-backup-verify
       - /flakes/sqlite-backup/tests/sqlite-backup/contract
       - /tests/fly-app/contract-smoke
     schedule:
