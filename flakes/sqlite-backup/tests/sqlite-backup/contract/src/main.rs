@@ -5,20 +5,27 @@ use std::path::PathBuf;
 use std::process::{Command, Output};
 
 mod persistent_halts;
+mod pressure_guard;
 
 fn main() {
     if persistent_halts::fake_tool() {
         return;
     }
-    let persistent = env::args().nth(1).as_deref() == Some("persistent-halts");
+    let command = env::args().nth(1);
+    let persistent = command.as_deref() == Some("persistent-halts");
+    let pressure = command.as_deref() == Some("pressure-guard");
     let result = if persistent {
         persistent_halts::run()
+    } else if pressure {
+        pressure_guard::run()
     } else {
         run()
     };
     if let Err(error) = result {
         let test = if persistent {
             "persistent emergency halt"
+        } else if pressure {
+            "disk-pressure guard"
         } else {
             "local Google Drive destination"
         };
@@ -27,6 +34,8 @@ fn main() {
     }
     if persistent {
         println!("sqlite-backup persistent emergency halt tests passed");
+    } else if pressure {
+        println!("sqlite-backup disk-pressure guard tests passed");
     } else {
         println!("sqlite-backup local Google Drive destination test passed");
     }

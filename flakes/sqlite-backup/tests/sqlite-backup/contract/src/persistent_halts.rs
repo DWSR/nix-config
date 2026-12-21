@@ -379,6 +379,12 @@ pub fn fake_tool() -> bool {
         "launchctl" => fake_launchctl(),
         "df" => fake_df(),
         "du" => fake_du(),
+        "date" => fake_date(),
+        "mv" => fake_mv(),
+        "marker-jq" => fake_marker_jq(),
+        "publish-marker-hook" => fake_hook("publish"),
+        "fail-marker-hook" => fake_hook("fail"),
+        "repair-marker-hook" => fake_hook("repair"),
         _ => false,
     }
 }
@@ -396,13 +402,31 @@ fn fake_launchctl() -> bool {
         });
     let state = env::var("LAUNCHCTL_STATE").unwrap_or_default();
     let code = match args.first().map(String::as_str) {
+        Some("list") if env::var("TEST_LAUNCHCTL_LIST_FAIL").as_deref() == Ok("1") => 1,
         Some("list") => {
+            if env::var("TEST_LAUNCHCTL_WRITE_MARKER").as_deref() == Ok("1") {
+                if let (Ok(from), Ok(to)) = (
+                    env::var("TEST_RACE_MARKER"),
+                    env::var("TEST_PRESSURE_MARKER"),
+                ) {
+                    let _ = fs::copy(from, to);
+                }
+            }
+            if env::var("TEST_LAUNCHCTL_MOVE_LOCK_TO_FAILURE").as_deref() == Ok("1") {
+                if let (Ok(from), Ok(to)) = (
+                    env::var("TEST_PRESSURE_LOCK"),
+                    env::var("TEST_PRESSURE_FAILED"),
+                ) {
+                    let _ = fs::rename(from, to);
+                }
+            }
             if Path::new(&state).exists() {
                 0
             } else {
                 113
             }
         }
+        Some("bootout") if env::var("TEST_LAUNCHCTL_BOOTOUT_FAIL").as_deref() == Ok("1") => 1,
         Some("bootout") => {
             let _ = fs::remove_file(state);
             0
@@ -428,16 +452,37 @@ fn fake_df() -> bool {
         );
     }
     println!("Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/fixture 100000 1 {available} 1% /");
+    if env::var("TEST_DF_MULTILINE").as_deref() == Ok("1") {
+        println!("/dev/extra 100000 1 1 1% /extra");
+    }
     std::process::exit(0);
 }
 
 fn fake_du() -> bool {
+    if env::var("TEST_DU_REAL").as_deref() == Ok("1") {
+        let real =
+            env::var("SQLITE_BACKUP_REAL_DU_BIN").unwrap_or_else(|_| "/usr/bin/du".to_owned());
+        let status = std::process::Command::new(real)
+            .args(env::args_os().skip(1))
+            .status();
+        std::process::exit(status.map(|s| s.code().unwrap_or(1)).unwrap_or(1));
+    }
     if env::var("TEST_DU_FAIL").as_deref() == Ok("1") {
         std::process::exit(1);
     }
     let path = env::args().last().unwrap_or_default();
     if env::var("TEST_DU_FAIL_PATH").as_deref() == Ok(path.as_str()) {
+        eprintln!("du: {path}: Permission denied");
         std::process::exit(1);
+    }
+    if let (Ok(started), Ok(release)) = (
+        env::var("TEST_DU_BLOCK_STARTED"),
+        env::var("TEST_DU_BLOCK_RELEASE"),
+    ) {
+        let _ = fs::write(started, b"");
+        while !Path::new(&release).exists() {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
     }
     if env::var("TEST_DU_REPLACE_MARKER").as_deref() == Ok("1") {
         if let (Ok(replacement), Ok(marker)) = (
@@ -455,6 +500,71 @@ fn fake_du() -> bool {
         }
     }
     println!("{bytes}\t{path}");
+    if env::var("TEST_DU_MULTILINE").as_deref() == Ok("1") {
+        println!("1\tunexpected-extra-line");
+    }
+    std::process::exit(0);
+}
+
+fn fake_date() -> bool {
+    if env::var("TEST_DATE_FAIL").as_deref() == Ok("1") {
+        std::process::exit(1);
+    }
+    if env::var("TEST_DATE_EMPTY").as_deref() != Ok("1") {
+        if env::var("TEST_DATE_WRITE_MARKER").as_deref() == Ok("1") {
+            if let (Ok(from), Ok(to)) = (
+                env::var("TEST_RACE_MARKER"),
+                env::var("TEST_PRESSURE_MARKER"),
+            ) {
+                let _ = fs::copy(from, to);
+            }
+        }
+        println!("2026-08-29T12:34:56Z");
+    }
+    std::process::exit(0);
+}
+
+fn fake_mv() -> bool {
+    if env::var("TEST_MV_FAIL").as_deref() == Ok("1") {
+        std::process::exit(1);
+    }
+    let real = env::var("SQLITE_BACKUP_REAL_MV_BIN").unwrap_or_else(|_| "/bin/mv".to_owned());
+    let status = std::process::Command::new(real)
+        .args(env::args_os().skip(1))
+        .status();
+    std::process::exit(status.map(|s| s.code().unwrap_or(1)).unwrap_or(1));
+}
+
+fn fake_marker_jq() -> bool {
+    if env::var("TEST_MARKER_CONFIG_JQ_FAIL").as_deref() == Ok("1") {
+        std::process::exit(1);
+    }
+    let real = env::var("SQLITE_BACKUP_REAL_JQ_BIN").unwrap_or_else(|_| "/usr/bin/jq".to_owned());
+    let status = std::process::Command::new(real)
+        .args(env::args_os().skip(1))
+        .status();
+    std::process::exit(status.map(|s| s.code().unwrap_or(1)).unwrap_or(1));
+}
+
+fn fake_hook(mode: &str) -> bool {
+    let marker = env::var("TEST_PRESSURE_MARKER").unwrap_or_default();
+    let lock = env::var("TEST_PRESSURE_LOCK").unwrap_or_default();
+    let failed = env::var("TEST_PRESSURE_FAILED").unwrap_or_default();
+    match mode {
+        "publish" => {
+            let _ = fs::write(marker, b"{}");
+            let _ = fs::remove_dir(lock);
+        }
+        "fail" => {
+            let _ = fs::create_dir_all(&lock);
+            let _ = fs::rename(lock, failed);
+        }
+        "repair" => {
+            let _ = fs::write(marker, b"{}");
+            let _ = fs::remove_dir(failed);
+        }
+        _ => {}
+    }
     std::process::exit(0);
 }
 
