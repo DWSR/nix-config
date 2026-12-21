@@ -14,6 +14,7 @@ updates:
       - /flakes/builders/scripts/linux-builder-sync-from-1password
       - /flakes/fabro/scripts/fabro-workflows
       - /flakes/fabro/scripts/fabro-sync-from-1password
+      - /flakes/home-base/scripts/git-clone-isolation
       - /flakes/fly/pkgs/fly-oidc-wrapper
       - /flakes/nixtest-support/scripts/nixtest-companion
       - /flakes/sdd/scripts/kiro-spec

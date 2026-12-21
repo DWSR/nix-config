@@ -277,38 +277,35 @@ test('clone behavior: non-empty destination is rejected before clone work begins
 });
 
 test('clone behavior: remote and checkout failure labels include failing step and destination path', () => {
-  const source = fs.readFileSync(path.join(areaRoot, 'scripts/git-clone-isolation.nix'), 'utf8');
+  const source = fs.readFileSync(path.join(areaRoot, 'scripts/git-clone-isolation/src/main.rs'), 'utf8');
 
-  assert.match(source, /fail "remote_rewrite_failed" "step=remote_set_url dest=\$dest origin=\$repo"/);
-  assert.match(source, /fail "checkout_failed" "step=checkout dest=\$dest branch=\$branch detail=\$checkout_output"/);
+  assert.match(source, /remote_rewrite_failed/);
+  assert.match(source, /step=remote_set_url dest=.*origin=\{repo\}/);
+  assert.match(source, /checkout_failed/);
+  assert.match(source, /step=checkout dest=.*branch=\{branch\} detail=/);
 });
 
 test('clone behavior: source stages clone installation and controls Git LFS hydration', () => {
-  const source = fs.readFileSync(path.join(areaRoot, 'scripts/git-clone-isolation.nix'), 'utf8');
+  const source = fs.readFileSync(path.join(areaRoot, 'scripts/git-clone-isolation/src/main.rs'), 'utf8');
 
-  assert.match(source, /staging="\$\(mktemp -d "\$dest_parent\/\.git-cache-clone\.XXXXXXXX"\)"/);
-  assert.match(source, /GIT_LFS_SKIP_SMUDGE=1 git clone/);
-  assert.match(source, /GIT_LFS_SKIP_SMUDGE=1 git -C "\$staging" checkout/);
-  assert.match(source, /git -C "\$staging" lfs install --local --skip-repo/);
-  assert.match(source, /git -C "\$staging" lfs fetch origin "\$branch"/);
-  assert.match(source, /git -C "\$staging" lfs checkout/);
+  assert.match(source, /GIT_LFS_SKIP_SMUDGE/);
+  assert.match(source, /--no-local/);
+  assert.match(source, /--dissociate/);
+  assert.match(source, /lfs", "install", "--local", "--skip-repo/);
+  assert.match(source, /lfs", "fetch", "origin", branch/);
+  assert.match(source, /lfs", "checkout/);
   assert.match(source, /--no-lfs-hydration/);
-  assert.match(source, /mv "\$staging" "\$dest"/);
+  assert.match(source, /fs::rename\(&staging, dest\)/);
 });
 
 test('clone behavior: source remains outside Graphite, worktree, zellij, and Graphite metadata ownership', () => {
-  const source = fs.readFileSync(path.join(areaRoot, 'scripts/git-clone-isolation.nix'), 'utf8');
-  const executableLines = source
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith('#'));
-  const executableSource = executableLines.join('\n');
+  const source = fs.readFileSync(path.join(areaRoot, 'scripts/git-clone-isolation/src/main.rs'), 'utf8');
 
-  assert.doesNotMatch(executableSource, /(^|[^A-Za-z0-9_-])gt(\s|$)/);
-  assert.doesNotMatch(executableSource, /git\s+worktree/);
-  assert.doesNotMatch(executableSource, /zellij/);
-  assert.doesNotMatch(executableSource, /\.git\/\.graphite_/);
-  assert.doesNotMatch(executableSource, /graphite.*(write|edit|modify|rm|mv|touch)/i);
+  assert.doesNotMatch(source, /(^|[^A-Za-z0-9_-])gt(\s|$)/);
+  assert.doesNotMatch(source, /git\s+worktree/);
+  assert.doesNotMatch(source, /zellij/);
+  assert.doesNotMatch(source, /\.git\/\.graphite_/);
+  assert.doesNotMatch(source, /graphite.*(write|edit|modify|rm|mv|touch)/i);
 });
 
 function escapeRegExp(value) {
