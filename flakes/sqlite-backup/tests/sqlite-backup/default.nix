@@ -218,7 +218,7 @@ pkgs.runCommand "sqlite-backup-tests"
     SQLITE_BACKUP_LOCAL_CONTRACT = lib.getExe localDestinationContract;
   }
   ''
-    bash ${./persistent-emergency-halts.test.sh}
+    "$SQLITE_BACKUP_LOCAL_CONTRACT" persistent-halts
     bash ${./disk-pressure-guard.test.sh}
     "$SQLITE_BACKUP_LOCAL_CONTRACT"
     touch "$out"

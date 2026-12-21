@@ -4,12 +4,32 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::{Command, Output};
 
+mod persistent_halts;
+
 fn main() {
-    if let Err(error) = run() {
-        eprintln!("sqlite-backup local Google Drive destination test failed: {error}");
+    if persistent_halts::fake_tool() {
+        return;
+    }
+    let persistent = env::args().nth(1).as_deref() == Some("persistent-halts");
+    let result = if persistent {
+        persistent_halts::run()
+    } else {
+        run()
+    };
+    if let Err(error) = result {
+        let test = if persistent {
+            "persistent emergency halt"
+        } else {
+            "local Google Drive destination"
+        };
+        eprintln!("sqlite-backup {test} test failed: {error}");
         std::process::exit(1);
     }
-    println!("sqlite-backup local Google Drive destination test passed");
+    if persistent {
+        println!("sqlite-backup persistent emergency halt tests passed");
+    } else {
+        println!("sqlite-backup local Google Drive destination test passed");
+    }
 }
 
 fn run() -> Result<(), String> {
