@@ -12,6 +12,7 @@
 }:
 let
   cfg = config.fabro.sandboxImage;
+  sandboxTools = pkgs.callPackage ../scripts/fabro-vm-tools/package.nix { };
   artifacts = (import ./sandbox-artifacts.nix).mkSandboxArtifacts { inherit pkgs config; };
 
   string = value: builtins.unsafeDiscardStringContext (toString value);
@@ -24,10 +25,16 @@ let
   scriptPath =
     file:
     string (
-      import file {
-        inherit pkgs;
-        inherit (cfg) name;
-      }
+      import file (
+        {
+          inherit pkgs;
+          inherit (cfg) name;
+        }
+        // lib.optionalAttrs (
+          builtins.baseNameOf file == "fabro-sandbox-image-load.nix"
+          || builtins.baseNameOf file == "fabro-sandbox-image-keep.nix"
+        ) { tools = sandboxTools; }
+      )
     );
 
   requireService =
