@@ -1,0 +1,41 @@
+name: nightly personal host build
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-personal-host-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Brandons-MacBook-Pro
+    runs-on: macos-latest
+    timeout-minutes: 240
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Reclaim space from unused Xcode installations
+        run: |
+          df -h /
+          sudo rm -rf /Applications/Xcode*.app /Library/Developer/CoreSimulator
+          rm -rf "$HOME/Library/Developer/Xcode/DerivedData"
+          df -h /
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32.1.1
+
+      - name: Build the complete host system
+        run: >-
+          nix build --no-link
+          '.#darwinConfigurations.Brandons-MacBook-Pro.system'

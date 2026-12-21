@@ -171,6 +171,14 @@ been filtered out.
 | Push to `main` | full, or off when the nonempty push diff is only `.kiro/` |
 | Weekly schedule | off |
 
+The separate `nightly-personal-host-build` workflow runs daily on
+`macos-latest` and builds
+`darwinConfigurations.Brandons-MacBook-Pro.system`. It is an
+independent build gate rather than another filtered CI check: the job has only
+`contents: read`, disables checkout credential persistence, and receives no
+repository secrets. The encrypted SOPS store is a flake source input, but the
+build does not decrypt or activate it.
+
 Labeled and unlabeled PR reruns keep the same coverage as other PR runs. The
 `Override: PR Size Check` label changes only the size gate. Stack position and
 size must be integers with `1 <= position <= size`; missing or invalid stack

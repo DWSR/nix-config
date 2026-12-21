@@ -25,6 +25,7 @@ PLAN_SCRIPT = REPO / "scripts" / "ci-plan.py"
 ROOT_CHECKS = REPO / ".github" / "ci-root-checks.json"
 CI = REPO / ".github" / "workflows" / "ci.yml"
 AUTO_MERGE = REPO / ".github" / "workflows" / "auto-merge.yml"
+NIGHTLY_HOST_BUILD = REPO / ".github" / "workflows" / "nightly-personal-host-build.yml"
 LOCKFILE_HASHES = REPO / ".github" / "ci-lockfile-hashes.json"
 FIXTURES = REPO / "tests" / "flake-layout" / "fixtures" / "scope"
 def load_module():
@@ -657,6 +658,21 @@ class WorkflowContractTests(unittest.TestCase):
         result, outputs = self.shell.run(step_run(self.text, "Plan jobs"), base)
         self.assertEqual(result.returncode, 0, result.stderr)
         return outputs
+
+    def test_nightly_host_build_is_secret_free_and_builds_the_full_system(self):
+        workflow = NIGHTLY_HOST_BUILD.read_text()
+        self.assertIn('cron: "17 5 * * *"', workflow)
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertIn("runs-on: macos-latest", workflow)
+        self.assertIn("contents: read", workflow)
+        self.assertIn("persist-credentials: false", workflow)
+        self.assertIn("/Applications/Xcode*.app", workflow)
+        self.assertIn("/Library/Developer/CoreSimulator", workflow)
+        self.assertIn("Brandons-MacBook-Pro", workflow)
+        self.assertIn("darwinConfigurations.Brandons-MacBook-Pro.system", workflow)
+        self.assertNotIn("secrets.", workflow)
+        self.assertNotIn("GH_TOKEN", workflow)
+        self.assertNotIn("GITHUB_TOKEN", workflow)
 
     def test_dispatch_events_still_plan_the_legacy_jobs_and_area_lane(self):
         expected = {
