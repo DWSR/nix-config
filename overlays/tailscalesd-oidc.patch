@@ -1,0 +1,70 @@
+diff --git a/cmd/tailscalesd/main.go b/cmd/tailscalesd/main.go
+--- a/cmd/tailscalesd/main.go
++++ b/cmd/tailscalesd/main.go
+@@ -24,6 +24,7 @@
+ 
+ 	clientID       string
+ 	clientSecret   string
++	idToken        string
+ 	includeIPv6    bool
+ 	localAPISocket string
+ 	logLevel       slog.LevelVar
+@@ -103,8 +104,9 @@
+ 	pflag.StringVarP(&address, "address", "a", envVarWithDefault("ADDRESS", address), "(ADDRESS) Address on which to serve Tailscale SD")
+ 	pflag.StringVar(&localAPISocket, "localapi_socket", envVarWithDefault("TAILSCALE_LOCAL_API_SOCKET", localAPISocket), "(TAILSCALE_LOCAL_API_SOCKET) Unix Domain Socket to use for communication with the local tailscaled API. Safe to omit.")
+ 	pflag.StringVar(&tailnet, "tailnet", os.Getenv("TAILNET"), "(TAILNET) Tailnet name. Optional as of v0.4.0.")
+-	pflag.StringVar(&clientID, "client_id", os.Getenv("TAILSCALE_CLIENT_ID"), "(TAILSCALE_CLIENT_ID) Tailscale OAuth Client ID")
++	pflag.StringVar(&clientID, "client_id", envVarWithDefault("TAILSCALE_CLIENT_ID", os.Getenv("TS_CLIENT_ID")), "(TAILSCALE_CLIENT_ID) Tailscale OAuth Client ID")
+ 	pflag.StringVar(&clientSecret, "client_secret", getAndUnsetEnv("TAILSCALE_CLIENT_SECRET"), "(TAILSCALE_CLIENT_SECRET) Tailscale OAuth Client Secret")
++	pflag.StringVar(&idToken, "id_token", getAndUnsetEnv("TS_ID_TOKEN"), "(TS_ID_TOKEN) OIDC ID token for Tailscale identity federation")
+ 	pflag.StringVar(&token, "token", getAndUnsetEnv("TAILSCALE_API_TOKEN"), "(TAILSCALE_API_TOKEN) Tailscale API Token")
+ 	pflag.BoolVar(&logJSON, "log-json", boolEnvVarWithDefault("LOG_JSON", false), "(LOG_JSON) Output logs in JSON format instead of pretty console format.")
+ 	pflag.FuncP("log-level", "v", "(LOG_LEVEL) Log level to use for output. Defaults to INFO. See log/slog for details.", setLevelFlagValue)
+@@ -129,24 +131,44 @@
+ 	slog.SetDefault(slog.New(h))
+ 
+ 	useOAuth := clientID != "" && clientSecret != ""
++	useIdentityFederation := clientID != "" && idToken != ""
+ 	useToken := token != ""
++	publicAuthMethods := 0
++	for _, enabled := range []bool{useOAuth, useIdentityFederation, useToken} {
++		if enabled {
++			publicAuthMethods++
++		}
++	}
+ 
+ 	var ts tailscalesd.Discoverer
+ 	switch {
+ 	case printVer:
+ 		fmt.Printf("tailscalesd version %v\n", Version)
+ 		return
+-	case useLocalAPI && (useOAuth || useToken):
++	case useLocalAPI && publicAuthMethods > 0:
+ 		fmt.Fprintln(os.Stderr, "Local API mode and Public API mode are mutually exclusive.")
+ 		pflag.Usage()
+ 		return
+-	case useOAuth && useToken:
+-		fmt.Fprintln(os.Stderr, "Provide either an API token, or OAuth2 credentials; not both.")
++	case publicAuthMethods > 1:
++		fmt.Fprintln(os.Stderr, "Provide only one of an API token, OAuth2 credentials, or an OIDC ID token.")
+ 		pflag.Usage()
+ 		return
+ 	case useLocalAPI:
+ 		slog.Info("Using Local API for target discovery")
+ 		ts = tailscalesd.LocalAPI(localAPISocket)
++	case useIdentityFederation:
++		slog.Info("Using Public API with identity federation authentication for discovery")
++		ts = &tailscalesd.TailscaleAPIDiscoverer{
++			Client: &tailscale.Client{
++				Auth: &tailscale.IdentityFederation{
++					ClientID: strings.SplitN(clientID, "?", 2)[0],
++					IDTokenFunc: func() (string, error) {
++						return idToken, nil
++					},
++				},
++				Tailnet: tailnet,
++			},
++		}
+ 	case useOAuth:
+ 		slog.Info("Using Public API with OAuth authentication for discovery")
+ 		ts = &tailscalesd.TailscaleAPIDiscoverer{

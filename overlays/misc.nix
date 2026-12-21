@@ -187,6 +187,47 @@ final: _prev: {
     };
   };
 
+  tailscalesd = final.buildGoModule rec {
+    pname = "tailscalesd";
+    version = "0.5.0";
+
+    src = final.fetchFromGitHub {
+      owner = "cfunkhouser";
+      repo = "tailscalesd";
+      tag = "v${version}";
+      hash = "sha256-FaM2kr3fBC1R2Kgvf5xz4zAw8JQGOmN3fQhHayB/Zs0=";
+    };
+
+    vendorHash = "sha256-/nmX0Zqwda5LRC9cmLneU1NJa/VL8vgG284BtjiNTbE=";
+
+    subPackages = [ "cmd/tailscalesd" ];
+
+    # Authenticate with Tailscale workload identity federation using a
+    # Fly-issued OIDC ID token supplied by fly-oidc-wrapper.
+    patches = [ ./tailscalesd-oidc.patch ];
+
+    env = {
+      CGO_ENABLED = 0;
+      # Go 1.27 enables jsonv2 by default, but this pinned
+      # go-json-experiment/json release aliases an older standard-library
+      # API; build the module's own implementation instead.
+      GOEXPERIMENT = "nojsonv2";
+    };
+    ldflags = [
+      "-s"
+      "-w"
+      "-X main.Version=${version}"
+    ];
+
+    meta = {
+      description = "Prometheus Service Discovery for Tailscale";
+      homepage = "https://github.com/cfunkhouser/tailscalesd";
+      license = final.lib.licenses.mit;
+      mainProgram = "tailscalesd";
+      platforms = final.lib.platforms.unix;
+    };
+  };
+
   tokscale = final.rustPlatform.buildRustPackage rec {
     pname = "tokscale";
     version = "4.24.0";

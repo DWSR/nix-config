@@ -47,6 +47,12 @@ let
     "serve"
   ];
 
+  sdCommand = [
+    "/bin/fly-oidc-wrapper"
+    "TS_ID_TOKEN"
+    "/bin/tailscalesd"
+  ];
+
   baseEnv = {
     FLY_OIDC_AUDIENCE = "api.tailscale.com/TNHxXpGHN811CNTRL-kiYKqfQeWc11CNTRL";
     PATH = "/bin:/usr/bin:/sbin:/usr/sbin";
@@ -67,6 +73,10 @@ let
 
   exporterEnv = baseEnv // {
     TS_EXPORTER_LISTEN = ":9824";
+  };
+
+  sdEnv = baseEnv // {
+    ADDRESS = ":9242";
   };
 
   routerImage = (import ../flakes/fly/lib/fly-app-image.nix) {
@@ -90,6 +100,7 @@ let
       containerboot
       flyOidcWrapper
       pkgs.tailscale_exporter
+      pkgs.tailscalesd
       pkgs.cacert
       busyboxTools
     ];
@@ -214,6 +225,14 @@ in
         config = {
           cmd = exporterCommand;
           env = exporterEnv;
+        };
+        image.derivation = routerImage.image;
+      };
+
+      containers.tailscalesd = {
+        config = {
+          cmd = sdCommand;
+          env = sdEnv;
         };
         image.derivation = routerImage.image;
       };
