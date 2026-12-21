@@ -1,0 +1,9 @@
+[package]
+name = "fabro-vm-tools"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "fabro-vm-tools"
+path = "src/main.rs"

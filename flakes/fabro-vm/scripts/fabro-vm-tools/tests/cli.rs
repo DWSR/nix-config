@@ -1,0 +1,106 @@
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
+use std::process::Command;
+
+fn temp() -> PathBuf {
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let path = std::env::temp_dir().join(format!("fabro-vm-tools-{}-{nonce}", std::process::id()));
+    fs::create_dir_all(&path).unwrap();
+    path
+}
+
+fn executable(path: &PathBuf, body: &str) {
+    fs::write(path, body).unwrap();
+    let mut mode = fs::metadata(path).unwrap().permissions();
+    mode.set_mode(0o755);
+    fs::set_permissions(path, mode).unwrap();
+}
+
+#[test]
+fn load_checks_digest_and_calls_podman_in_order() {
+    let dir = temp();
+    let log = dir.join("calls");
+    let bin = dir.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    executable(
+        &bin.join("podman"),
+        &format!(
+            "#!/usr/bin/env bash\nprintf '%s\\n' \"$*\" >> '{}'\n",
+            log.display()
+        ),
+    );
+    let digest = dir.join("image.digest");
+    fs::write(&digest, "sha256:deadbeef\n").unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_fabro-vm-tools"))
+        .args([
+            "sandbox-image-load",
+            "example/image",
+            "/nix/store/image.tar",
+            digest.to_str().unwrap(),
+        ])
+        .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+        .env("FABRO_SANDBOX_DIGEST_OUTPUT", dir.join("recorded-digest"))
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        fs::read_to_string(dir.join("recorded-digest")).unwrap(),
+        "sha256:deadbeef\n"
+    );
+    let calls = fs::read_to_string(log).unwrap();
+    assert!(calls
+        .lines()
+        .next()
+        .unwrap()
+        .starts_with("load -i /nix/store/image.tar"));
+    assert_eq!(
+        calls.lines().nth(1),
+        Some("image exists example/image@sha256:deadbeef")
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn keep_requires_digest_and_runs_without_pull() {
+    let dir = temp();
+    let log = dir.join("calls");
+    let bin = dir.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    executable(
+        &bin.join("podman"),
+        &format!(
+            "#!/usr/bin/env bash\nprintf '%s\\n' \"$*\" >> '{}'\n",
+            log.display()
+        ),
+    );
+    let digest = dir.join("image.digest");
+    fs::write(&digest, "sha256:deadbeef\n").unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_fabro-vm-tools"))
+        .args([
+            "sandbox-image-keep",
+            "example/image",
+            digest.to_str().unwrap(),
+        ])
+        .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let calls = fs::read_to_string(log).unwrap();
+    assert!(calls.contains("image exists example/image@sha256:deadbeef"));
+    assert!(calls.contains("rm --force --ignore fabro-sandbox-image-keep"));
+    assert!(calls.contains("run --rm --name fabro-sandbox-image-keep --pull=never"));
+    fs::remove_dir_all(dir).unwrap();
+}

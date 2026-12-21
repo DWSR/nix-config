@@ -59,6 +59,7 @@
 }:
 let
   cfg = config.fabro.sandboxImage;
+  sandboxTools = pkgs.callPackage ./scripts/fabro-vm-tools/package.nix { };
 
   # The prewarmed closure: one derivation whose output references every
   # locked flake input source, so `system.extraDependencies` below pulls the
@@ -76,6 +77,7 @@ let
   loadScript = import ./scripts/fabro-sandbox-image-load.nix {
     inherit pkgs;
     inherit (cfg) name;
+    tools = sandboxTools;
   };
 
   # The reconciler script is parameterised by the image name (baked in at
@@ -93,6 +95,7 @@ let
   keepScript = import ./scripts/fabro-sandbox-image-keep.nix {
     inherit pkgs;
     inherit (cfg) name;
+    tools = sandboxTools;
   };
 
   # The runtime smoke check is parameterised by the image name (baked in at
