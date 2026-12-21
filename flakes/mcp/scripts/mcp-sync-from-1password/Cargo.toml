@@ -1,0 +1,12 @@
+[package]
+name = "mcp-sync-from-1password"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+serde_json = "1"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
