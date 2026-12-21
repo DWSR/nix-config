@@ -143,6 +143,12 @@ in
         type = "app";
         program = "${mcpPackages.mcp-verify-secrets}/bin/mcp-verify-secrets";
       };
+      fabro-sync-from-1password = {
+        type = "app";
+        program = "${
+          inputs.area-fabro.packages.${system}.fabro-sync-from-1password
+        }/bin/fabro-sync-from-1password";
+      };
       git-mcp-secure-enclave-acceptance = {
         type = "app";
         program = "${mcpPackages.git-mcp-secure-enclave-acceptance}/bin/git-mcp-secure-enclave-acceptance";
