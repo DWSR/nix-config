@@ -1178,10 +1178,13 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
 
     def test_baseline_records_representative_host_and_root_consumers(self):
         hosts = self.baseline["hosts"]
-        # The Mac is the only instantiated host: the three VM guests are gone
-        # and their physical replacements are not instantiated yet.
+        # The Mac, the hephaestus host, and the generic live installer
+        # variants are the instantiated hosts.
         self.assertEqual(hosts["darwinConfigurations"], ["Brandons-MacBook-Pro"])
-        self.assertEqual(hosts["nixosConfigurations"], [])
+        self.assertEqual(
+            hosts["nixosConfigurations"],
+            ["hephaestus", "installer", "installer-aarch64"],
+        )
         checks = self.baseline["selectors"]["checks"]
         for name in (
             "fly-app-generator",

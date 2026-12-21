@@ -442,8 +442,10 @@ edit therefore runs no desktop Darwin row.
 The baseline inventory records the personal host
 (`darwinConfigurations.Brandons-MacBook-Pro`) and the Fly root selectors
 (`fly-app-generator`, `fly-app-image`, `fly-app-module`, `fly-app-deploy`,
-`deploy-moodist`). It is the only instantiated host: the three VM guests are
-gone, their physical replacements are not instantiated yet, and the Mac builds
+`deploy-moodist`). Besides the Mac, the only instantiated host is
+`nixosConfigurations.hephaestus` (the Beelink Mini S hardware profile plus a
+state version, no host role yet); the three VM guests are gone and other
+physical replacements are not instantiated, and the Mac builds
 its own Darwin derivations locally (`max-jobs = "auto"`, no `builders`
 record). The Fly deploy host and image target are distinct:
 `packages.aarch64-darwin.fly-app-deploy` and its generator check

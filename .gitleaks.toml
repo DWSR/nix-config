@@ -87,5 +87,6 @@ regexes = [
   '''ghp_FAKE[A-Za-z0-9]+''',
   '''AKIAFAKE[A-Z0-9]+''',
   '''sk-abcdefghijklmnopqrstuvwxyz''',
+  '''(?s)-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----.*?validate_pem\(key, "PRIVATE KEY-----''',
 ]
 stopwords = ["example", "dummy", "fake", "placeholder", "sentinel", "stub", "redacted"]
