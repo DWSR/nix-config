@@ -216,10 +216,13 @@ pkgs.runCommand "sqlite-backup-tests"
     SQLITE_BACKUP_LOCAL_RENDER = localRender;
     SQLITE_BACKUP_LOCAL_CLI = lib.getExe localHm.config.home.sqliteBackup._cliBinary;
     SQLITE_BACKUP_LOCAL_CONTRACT = lib.getExe localDestinationContract;
+    SQLITE_BACKUP_REAL_DU_BIN = lib.getExe' pkgs.coreutils "du";
+    SQLITE_BACKUP_REAL_MV_BIN = lib.getExe' pkgs.coreutils "mv";
+    SQLITE_BACKUP_REAL_JQ_BIN = lib.getExe pkgs.jq;
   }
   ''
     "$SQLITE_BACKUP_LOCAL_CONTRACT" persistent-halts
-    bash ${./disk-pressure-guard.test.sh}
+    "$SQLITE_BACKUP_LOCAL_CONTRACT" pressure-guard
     "$SQLITE_BACKUP_LOCAL_CONTRACT"
     touch "$out"
   ''
