@@ -1,20 +1,19 @@
 #!/usr/bin/env python3
 """Fly CLI app-settings deployment tests for the Fly app reconciler."""
+from __future__ import annotations
 
 import copy
 import http.server
 import json
 import os
-from pathlib import Path
 import re
-import stat
 import subprocess
 import tempfile
 import threading
-import tomllib
+import tomllib  # pyright: ignore[reportMissingImports]
 import unittest
 import urllib.parse
-
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "tests/fly-app/fixture"
@@ -136,17 +135,20 @@ class StubMachinesAPI:
         self.volumes = []
         self.requests = []
         self.fail_auth = False
-        self.fail_create = None
-        self.fail_update = None
-        self.fail_update_machine_key = None
+        self.fail_create: int | None = None
+        self.fail_update: int | None = None
+        self.fail_update_machine_key: str | None = None
         self.ambiguous_create = False
-        self.drop_field = None
+        self.drop_field: str | None = None
         self.surplus_after_update = False
+        self.stale_after_update = 0
+        self.stale_reads = 0
+        self.pending_configs = {}
         self.lock = threading.Lock()
         api = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
-            def log_message(self, *args):
+            def log_message(self, format: str, *args: object) -> None:
                 pass
 
             def reply(self, status, payload=None):
@@ -170,7 +172,7 @@ class StubMachinesAPI:
                 api.handle(self, "POST", self.read_body())
 
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.url = "http://127.0.0.1:{}".format(self.server.server_port)
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
 
@@ -179,6 +181,8 @@ class StubMachinesAPI:
             self.machines = {}
             self.volumes = list(volumes or [])
             self.requests = []
+            self.stale_reads = 0
+            self.pending_configs = {}
             for entry in machines:
                 if not isinstance(entry, dict):
                     continue
@@ -244,6 +248,13 @@ class StubMachinesAPI:
                 handler.reply(404, {"error": "unexpected path"})
                 return
             if method == "GET" and machine_id is None:
+                if self.stale_reads > 0:
+                    self.stale_reads -= 1
+                elif self.pending_configs:
+                    for pending_id, pending_config in self.pending_configs.items():
+                        if pending_id in self.machines:
+                            self.machines[pending_id]["config"] = pending_config
+                    self.pending_configs.clear()
                 handler.reply(200, {"machines": list(self.machines.values())})
                 return
             if method == "GET":
@@ -254,7 +265,7 @@ class StubMachinesAPI:
                 if self.fail_create:
                     handler.reply(self.fail_create, {"error": "create rejected"})
                     return
-                created = "machine-created-{}".format(len(self.machines) + 1)
+                created = f"machine-created-{len(self.machines) + 1}"
                 machine = {
                     "id": created,
                     "region": (body or {}).get("region", "ord"),
@@ -288,7 +299,12 @@ class StubMachinesAPI:
                 config = copy.deepcopy(body["config"])
                 if self.drop_field:
                     config.pop(self.drop_field, None)
-                machine["config"] = config
+                if self.stale_after_update and self.stale_reads == 0 and not self.pending_configs:
+                    self.stale_reads = self.stale_after_update
+                if self.stale_reads > 0:
+                    self.pending_configs[machine_id] = config
+                else:
+                    machine["config"] = config
                 if self.surplus_after_update:
                     self.machines["machine-surplus"] = {
                         "id": "machine-surplus",
@@ -1293,6 +1309,18 @@ class FlyReconcileTests(unittest.TestCase):
         self.assertIn("did not retain the declared configuration", result.stderr)
         self.assertIn("guest", result.stderr)
         self.assertNotIn("fly-app-reconcile: deployed app", result.stderr)
+
+    def test_stale_configuration_read_after_update_is_retried(self):
+        self._flight_files(spec=full_spec())
+        self.machines = [
+            fly_machine("machine-web", process_group="web"),
+            fly_machine("machine-worker", process_group="worker"),
+        ]
+        self.api.stale_after_update = 1
+        result = self._invoke()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("verified 2 module-managed Machines", result.stderr)
+        self.assertIn("fly-app-reconcile: deployed app", result.stderr)
 
     def test_surplus_managed_machine_during_api_reconciliation_fails(self):
         self._flight_files()

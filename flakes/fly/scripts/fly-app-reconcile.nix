@@ -80,6 +80,7 @@ let
     import subprocess
     import sys
     import tempfile
+    import time
     import urllib.error
     import urllib.parse
     import urllib.request
@@ -92,6 +93,9 @@ let
     MACHINES_API_ENV = "FLY_MACHINES_API"
     MACHINES_API_DEFAULT = "https://api.machines.dev"
     MACHINES_API_TIMEOUT_SECONDS = 30
+    MACHINES_API_CONFLICT_TIMEOUT_SECONDS = 30
+    VERIFY_ATTEMPTS = 60
+    VERIFY_DELAY_SECONDS = 0.5
     SOPS_AGE_KEY_ENV = "FLY_APP_SOPS_AGE_KEY_FILE"
     SOPS_INSTALLER_ENV = "FLY_RECONCILE_SOPS_INSTALL_SECRETS"
     MAX_SECRET_LINE_BYTES = 60 * 1024
@@ -726,55 +730,65 @@ let
             suffix,
         )
         data = None if payload is None else json.dumps(payload).encode("utf-8")
-        request = urllib.request.Request(
-            url,
-            data=data,
-            method=method,
-            headers={
-                "Authorization": "Bearer " + token,
-                "Accept": "application/json",
-                "Content-Type": "application/json",
-            },
-        )
         action = "read"
         if method == "POST":
             action = "create" if suffix == "" else "update"
-        try:
-            with urllib.request.urlopen(
-                request, timeout=MACHINES_API_TIMEOUT_SECONDS
-            ) as response:
-                status = response.status
-                body = response.read()
-        except urllib.error.HTTPError as error:
-            detail = ""
+        deadline = time.monotonic() + MACHINES_API_CONFLICT_TIMEOUT_SECONDS
+        while True:
+            request = urllib.request.Request(
+                url,
+                data=data,
+                method=method,
+                headers={
+                    "Authorization": "Bearer " + token,
+                    "Accept": "application/json",
+                    "Content-Type": "application/json",
+                },
+            )
             try:
-                detail = error.read().decode("utf-8", "replace").strip()
-            except (OSError, http.client.HTTPException):
-                pass
-            if error.code in (401, 403):
+                with urllib.request.urlopen(
+                    request, timeout=MACHINES_API_TIMEOUT_SECONDS
+                ) as response:
+                    status = response.status
+                    body = response.read()
+                break
+            except urllib.error.HTTPError as error:
+                detail = ""
+                try:
+                    detail = error.read().decode("utf-8", "replace").strip()
+                except (OSError, http.client.HTTPException):
+                    pass
+                if error.code in (401, 403):
+                    fail(
+                        "Fly Machines API authentication failed for app '{}'; "
+                        "check FLY_API_TOKEN".format(app)
+                    )
+                if (
+                    method == "POST"
+                    and error.code == 409
+                    and time.monotonic() < deadline
+                ):
+                    time.sleep(1)
+                    continue
+                message = (
+                    "Fly Machines API {} request for app '{}' failed with HTTP "
+                    "{}".format(action, app, error.code)
+                )
+                if detail:
+                    message += ": " + detail
+                fail(redact(message, token))
+            except (
+                urllib.error.URLError,
+                http.client.HTTPException,
+                TimeoutError,
+                OSError,
+            ) as error:
+                reason = getattr(error, "reason", error)
                 fail(
-                    "Fly Machines API authentication failed for app '{}'; "
-                    "check FLY_API_TOKEN".format(app)
+                    "could not reach the Fly Machines API for app '{}': {}".format(
+                        app, reason
+                    )
                 )
-            message = (
-                "Fly Machines API {} request for app '{}' failed with HTTP "
-                "{}".format(action, app, error.code)
-            )
-            if detail:
-                message += ": " + detail
-            fail(redact(message, token))
-        except (
-            urllib.error.URLError,
-            http.client.HTTPException,
-            TimeoutError,
-            OSError,
-        ) as error:
-            reason = getattr(error, "reason", error)
-            fail(
-                "could not reach the Fly Machines API for app '{}': {}".format(
-                    app, reason
-                )
-            )
         if status < 200 or status >= 300:
             fail(
                 "Fly Machines API {} request for app '{}' returned HTTP "
@@ -1183,36 +1197,68 @@ let
                 )
 
 
-    def verify_machines(app, declared, desired, token):
-        final_machines = list_api_machines(app, token)
-        matches, missing, _unmanaged = match_machines(app, declared, final_machines)
-        if missing:
-            fail(
-                "the Machines API reconciliation did not create declared "
-                "Machines for app '{}': {}".format(app, " ".join(missing))
-            )
-        if len(matches) != len(declared):
-            fail(
-                "Fly reports {} module-managed Machines for app '{}' but the "
-                "declaration requires {}".format(len(matches), app, len(declared))
-            )
-        configs = {
-            machine_id: config for machine_id, config, _region in final_machines
-        }
+    def normalized_machine_config(config):
+        normalized = copy.deepcopy(config)
+        metadata = normalized.get("metadata")
+        if isinstance(metadata, dict):
+            for key in list(metadata):
+                if key.startswith("fly_") and key != MODULE_IDENTITY_KEY:
+                    metadata.pop(key)
+        return normalized
+
+
+    def verify_machines(app, declared, desired, token, previous_configs=None):
+        matches = {}
         problems = []
-        for machine_name in sorted(declared):
-            compare_config(
-                desired[machine_name],
-                configs[matches[machine_name]],
-                [machine_name],
-                problems,
+        for attempt in range(VERIFY_ATTEMPTS):
+            final_machines = list_api_machines(app, token)
+            matches, missing, _unmanaged = match_machines(
+                app, declared, final_machines
             )
-        if problems:
-            fail(
-                "the Machines API reconciliation for app '{}' did not retain "
-                "the declared configuration: {}".format(app, "; ".join(problems))
-            )
-        return matches
+            if missing:
+                fail(
+                    "the Machines API reconciliation did not create declared "
+                    "Machines for app '{}': {}".format(app, " ".join(missing))
+                )
+            if len(matches) != len(declared):
+                fail(
+                    "Fly reports {} module-managed Machines for app '{}' but the "
+                    "declaration requires {}".format(
+                        len(matches), app, len(declared)
+                    )
+                )
+            configs = {
+                machine_id: config for machine_id, config, _region in final_machines
+            }
+            problems = []
+            for machine_name in sorted(declared):
+                compare_config(
+                    desired[machine_name],
+                    configs[matches[machine_name]],
+                    [machine_name],
+                    problems,
+                )
+            if not problems:
+                return matches
+            stale = False
+            if previous_configs is not None:
+                for machine_name in sorted(declared):
+                    previous = previous_configs.get(matches[machine_name])
+                    if previous is None:
+                        continue
+                    if normalized_machine_config(
+                        configs[matches[machine_name]]
+                    ) == normalized_machine_config(previous):
+                        stale = True
+                        break
+            if stale and attempt + 1 < VERIFY_ATTEMPTS:
+                time.sleep(VERIFY_DELAY_SECONDS)
+                continue
+            break
+        fail(
+            "the Machines API reconciliation for app '{}' did not retain "
+            "the declared configuration: {}".format(app, "; ".join(problems))
+        )
 
 
     def report_reconciled(app, matches, token):
@@ -1704,7 +1750,9 @@ let
                         region,
                         token,
                     )
-            verified = verify_machines(name, machines, desired, token)
+            verified = verify_machines(
+                name, machines, desired, token, existing_configs
+            )
             report_reconciled(name, verified, token)
             print(
                 "fly-app-reconcile: deployed app '{}' with image '{}'".format(

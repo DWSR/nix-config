@@ -1,0 +1,114 @@
+diff --git a/main.go b/main.go
+index 11bb31f..a4533da 100644
+--- a/main.go
++++ b/main.go
+@@ -106,14 +106,22 @@ func main() {
+ 	if args.TailscaleOAuthSecret == "" {
+ 		args.TailscaleOAuthSecret = getTailscaleOAuthSecretToken()
+ 	}
++	if args.TailscaleClientID == "" {
++		args.TailscaleClientID = getTailscaleClientID()
++	}
++	if args.TailscaleIDToken == "" {
++		args.TailscaleIDToken = getTailscaleIDToken()
++	}
+ 
+ 	var tsClient *tailscaleClient
+-	if args.TailscaleAPIKey != "" || (args.TailscaleOAuthID != "" && args.TailscaleOAuthSecret != "") {
++	if args.TailscaleAPIKey != "" || (args.TailscaleOAuthID != "" && args.TailscaleOAuthSecret != "") || (args.TailscaleClientID != "" && args.TailscaleIDToken != "") {
+ 		tsClient = &tailscaleClient{
+ 			tailnet:     args.TailscaleTailnet,
+ 			apiKey:      args.TailscaleAPIKey,
+ 			oauthID:     args.TailscaleOAuthID,
+ 			oauthSecret: args.TailscaleOAuthSecret,
++			clientID:    args.TailscaleClientID,
++			idToken:     args.TailscaleIDToken,
+ 		}
+ 	}
+ 
+@@ -143,6 +151,8 @@ type mainCommand struct {
+ 	TailscaleAPIKey      string           `arg:"--ts-apikey,env:TS_API_KEY" placeholder:"KEY"`
+ 	TailscaleOAuthID     string           `arg:"--ts-oauth-id,env:TS_OAUTH_ID" placeholder:"ID"`
+ 	TailscaleOAuthSecret string           `arg:"--ts-oauth-secret,env:TS_OAUTH_SECRET" placeholder:"SECRET"`
++	TailscaleClientID    string           `arg:"--ts-client-id,env:TS_CLIENT_ID" placeholder:"ID"`
++	TailscaleIDToken     string           `arg:"--ts-id-token,env:TS_ID_TOKEN" placeholder:"TOKEN"`
+ 	TailscaleTailnet     string           `arg:"--ts-tailnet,env:TS_TAILNET" default:"-" placeholder:"TAILNET"`
+ 	Verbose              bool             `arg:"-v,--verbose,env:TS_EXPORTER_VERBOSE" help:"Enable verbose logging"`
+ 	Version              bool             `arg:"-V,--version" help:"Print version information"`
+@@ -223,6 +233,22 @@ func getTailscaleOAuthSecretToken() string {
+ 	return readSystemdCredential("TS_OAUTH_SECRET", "ts-oauth-secret")
+ }
+ 
++func getTailscaleClientID() string {
++	if clientID := os.Getenv("TS_CLIENT_ID"); clientID != "" {
++		return clientID
++	}
++
++	return readSystemdCredential("TS_CLIENT_ID", "ts-client-id")
++}
++
++func getTailscaleIDToken() string {
++	if idToken := os.Getenv("TS_ID_TOKEN"); idToken != "" {
++		return idToken
++	}
++
++	return readSystemdCredential("TS_ID_TOKEN", "ts-id-token")
++}
++
+ func runGenerate(ctx context.Context, tsClient *tailscaleClient, generateArgs *generateCommand) {
+ 	if tsClient == nil {
+ 		log.Fatalf("tailscale api not configured")
+@@ -419,6 +445,8 @@ type tailscaleClient struct {
+ 	apiKey      string
+ 	oauthID     string
+ 	oauthSecret string
++	clientID    string
++	idToken     string
+ }
+ 
+ var httpClient = &http.Client{Timeout: time.Minute}
+@@ -453,7 +481,13 @@ func (c *tailscaleClient) listDevices(ctx context.Context) ([]device, error) {
+ 	if c.apiKey != "" {
+ 		req.SetBasicAuth(c.apiKey, "")
+ 	} else {
+-		token, err := c.oauthToken(ctx)
++		var token string
++		var err error
++		if c.oauthID != "" && c.oauthSecret != "" {
++			token, err = c.oauthToken(ctx)
++		} else {
++			token, err = c.oidcToken(ctx)
++		}
+ 		if err != nil {
+ 			return nil, err
+ 		}
+@@ -488,6 +522,29 @@ func (c *tailscaleClient) oauthToken(ctx context.Context) (string, error) {
+ 	return out.AccessToken, nil
+ }
+ 
++func (c *tailscaleClient) oidcToken(ctx context.Context) (string, error) {
++	clientID := strings.SplitN(c.clientID, "?", 2)[0]
++	form := url.Values{
++		"grant_type": {"authorization_code"},
++		"code":       {""},
++		"client_id":  {clientID},
++		"jwt":        {c.idToken},
++	}
++	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.tailscale.com/api/v2/oauth/token-exchange", strings.NewReader(form.Encode()))
++	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
++
++	var out struct {
++		AccessToken string `json:"access_token"`
++	}
++	if err := c.do(req, &out); err != nil {
++		return "", fmt.Errorf("oidc token exchange: %w", err)
++	}
++	if out.AccessToken == "" {
++		return "", fmt.Errorf("oidc token exchange returned an empty access token")
++	}
++	return out.AccessToken, nil
++}
++
+ func (c *tailscaleClient) do(req *http.Request, out any) error {
+ 	req.Header.Set("User-Agent", "tailscale_exporter/"+Version)
+ 

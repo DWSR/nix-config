@@ -162,6 +162,10 @@ final: _prev: {
 
     vendorHash = "sha256-T2gIf8LjxJVZGZ9LGUuIDcZ2ltbVPWnmVrdDSKsgM2I=";
 
+    # Authenticate with Tailscale workload identity federation using a
+    # Fly-issued OIDC ID token supplied by fly-oidc-wrapper.
+    patches = [ ./tailscale-exporter-oidc.patch ];
+
     env.CGO_ENABLED = 0;
     ldflags = [
       "-s"

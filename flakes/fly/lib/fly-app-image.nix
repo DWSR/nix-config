@@ -5,17 +5,25 @@
   tag ? "latest",
   contents,
   config,
+  pathsToLink ? [ "/bin" ],
+  extraCommands ? "",
 }:
 let
   root = pkgs.buildEnv {
     name = "${name}-root";
     paths = contents;
-    pathsToLink = [ "/bin" ];
+    inherit pathsToLink;
   };
   baseGzip = pkgs.dockerTools.buildImage {
     name = "${name}-base";
     tag = "latest";
-    copyToRoot = root;
+    # dockerTools copies copyToRoot with `rsync -ak`, which fails on the
+    # VirtioFS builder when preserving permissions of buildEnv symlinks.
+    # Copy the root ourselves with cp instead.
+    extraCommands = ''
+      ${pkgs.coreutils}/bin/cp -rP ${root}/. .
+      ${extraCommands}
+    '';
     inherit config;
   };
   # The pinned importer needs a writable, uncompressed Docker archive.

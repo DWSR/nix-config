@@ -440,7 +440,7 @@ its own Darwin derivations locally (`max-jobs = "auto"`, no `builders`
 record). The Fly deploy host and image target are distinct:
 `packages.aarch64-darwin.fly-app-deploy` and its generator check
 (`checks.aarch64-darwin.fly-app-generator`) run natively, while
-derivation-backed images remain `aarch64-linux` artifacts. Resolve them with:
+derivation-backed images remain `x86_64-linux` artifacts. Resolve them with:
 
 ```sh
 nix eval --raw --no-write-lock-file 'path:.#darwinConfigurations.Brandons-MacBook-Pro.config.system.build.toplevel.drvPath'
