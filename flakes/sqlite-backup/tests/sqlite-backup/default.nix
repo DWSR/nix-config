@@ -188,6 +188,7 @@ let
       manifestPath = localHm.config.home.sqliteBackup._manifestPath;
     }
   );
+  localDestinationContract = pkgs.callPackage ./contract/package.nix { };
 
 in
 pkgs.runCommand "sqlite-backup-tests"
@@ -197,6 +198,7 @@ pkgs.runCommand "sqlite-backup-tests"
       pkgs.jq
       pkgs.rclone
       pkgs.restic
+      localDestinationContract
     ];
     SQLITE_BACKUP_ACTIVATION = activation;
     SQLITE_BACKUP_ACTIVATION_STATE_HOME = hm.config.xdg.stateHome;
@@ -213,10 +215,11 @@ pkgs.runCommand "sqlite-backup-tests"
     SQLITE_BACKUP_RENDER = render;
     SQLITE_BACKUP_LOCAL_RENDER = localRender;
     SQLITE_BACKUP_LOCAL_CLI = lib.getExe localHm.config.home.sqliteBackup._cliBinary;
+    SQLITE_BACKUP_LOCAL_CONTRACT = lib.getExe localDestinationContract;
   }
   ''
     bash ${./persistent-emergency-halts.test.sh}
     bash ${./disk-pressure-guard.test.sh}
-    bash ${./local-google-drive-destination.test.sh}
+    "$SQLITE_BACKUP_LOCAL_CONTRACT"
     touch "$out"
   ''

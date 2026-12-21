@@ -1,0 +1,12 @@
+[package]
+name = "sqlite-backup-contract"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "sqlite-backup-contract"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1"
