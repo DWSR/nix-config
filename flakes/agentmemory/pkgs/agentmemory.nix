@@ -22,4 +22,6 @@ final: _prev: {
           iiiRevision = "iii/v0.19.7";
         };
       });
+
+  agentmemory-tools = final.callPackage ../scripts/agentmemory-tools/package.nix { };
 }

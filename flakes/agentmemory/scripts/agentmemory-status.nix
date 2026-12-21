@@ -1,142 +1,40 @@
 {
+  makeWrapper,
+  runCommand,
+  agentmemory-tools,
   coreutils,
-  bearerReference,
   curl,
+  lsof,
+  lib,
+  bearerReference,
   dataDir,
   enginePort,
   iiiRevision,
   keychainPath,
-  lib,
-  lsof,
   logDir,
   restPort,
   sourceRevision,
   streamPort,
   viewerPort,
-  writeShellApplication,
+  ...
 }:
-
-writeShellApplication {
-  name = "agentmemory-status";
-  runtimeInputs = [
-    coreutils
-    curl
-    lsof
-  ];
-  text = ''
-    data_dir=${builtins.toJSON (toString dataDir)}
-    log_file=${builtins.toJSON "${toString logDir}/agentmemory.error.log"}
-    source_revision=${builtins.toJSON sourceRevision}
-    iii_revision=${builtins.toJSON iiiRevision}
-    rest_port=${builtins.toJSON (toString restPort)}
-    stream_port=${builtins.toJSON (toString streamPort)}
-    viewer_port=${builtins.toJSON (toString viewerPort)}
-    engine_port=${builtins.toJSON (toString enginePort)}
-    launchd_label=${builtins.toJSON "dev.dwsr.agentmemory"}
-
-    curl_bin="''${AGENTMEMORY_STATUS_CURL_BIN:-curl}"
-    launchctl_bin="''${AGENTMEMORY_STATUS_LAUNCHCTL_BIN:-/bin/launchctl}"
-    lsof_bin="''${AGENTMEMORY_STATUS_LSOF_BIN:-lsof}"
-    security_bin="''${AGENTMEMORY_STATUS_SECURITY_BIN:-/usr/bin/security}"
-    keychain_path="''${AGENTMEMORY_STATUS_KEYCHAIN_PATH:-${builtins.toJSON (toString keychainPath)}}"
-    launchd_domain="''${AGENTMEMORY_STATUS_LAUNCHD_DOMAIN:-gui/$(id -u)}"
-
-    if [ -z "''${AGENTMEMORY_SECRET:-}" ]; then
-      agentmemory_secret=$(${coreutils}/bin/timeout --kill-after=2s 5s "$security_bin" find-generic-password -s mcpproxy -a ${lib.escapeShellArg bearerReference} -w "$keychain_path" 2>/dev/null) || agentmemory_secret=""
-      if [ -n "$agentmemory_secret" ]; then
-        export AGENTMEMORY_SECRET="$agentmemory_secret"
-      fi
-    fi
-
-    probe_endpoint() {
-      local endpoint="$1"
-      local authenticated="$2"
-      local response=""
-
-      if [ "$authenticated" = yes ] && [ -n "''${AGENTMEMORY_SECRET:-}" ]; then
-        response=$("$curl_bin" --silent --show-error --max-time 2 \
-          --header "Authorization: Bearer $AGENTMEMORY_SECRET" \
-          --output - --write-out $'\n%{http_code}' -- "$endpoint" 2>/dev/null) || response=$'\n000'
-      else
-        response=$("$curl_bin" --silent --show-error --max-time 2 \
-          --output - --write-out $'\n%{http_code}' -- "$endpoint" 2>/dev/null) || response=$'\n000'
-      fi
-
-      probe_body="''${response%$'\n'*}"
-      probe_code="''${response##*$'\n'}"
-    }
-
-    listener_state() {
-      local port="$1"
-      local listeners
-      listeners=$("$lsof_bin" -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null) || listeners=""
-      if [ -n "$listeners" ]; then
-        printf 'listening'
-      else
-        printf 'not-listening'
-      fi
-    }
-
-    probe_endpoint "http://127.0.0.1:$rest_port/agentmemory/livez" no
-    livez_code="$probe_code"
-
-    probe_endpoint "http://127.0.0.1:$rest_port/agentmemory/health" yes
-    health_code="$probe_code"
-    health_body="$probe_body"
-    if [ "$health_code" = 200 ] \
-      && printf '%s\n' "$health_body" | grep -Eq '"status"[[:space:]]*:[[:space:]]*"(healthy|ok)"'; then
-      health=healthy
-    elif [ "$health_code" = 200 ] \
-      && printf '%s\n' "$health_body" | grep -Eq '"status"[[:space:]]*:[[:space:]]*"degraded"'; then
-      health=degraded
-    elif [ "$health_code" = 000 ]; then
-      health=unreachable
-    else
-      health=unhealthy
-    fi
-
-    listener_rest=$(listener_state "$rest_port")
-    listener_stream=$(listener_state "$stream_port")
-    listener_viewer=$(listener_state "$viewer_port")
-    listener_engine=$(listener_state "$engine_port")
-
-    launchd_loaded=0
-    if "$launchctl_bin" print "$launchd_domain/$launchd_label" >/dev/null 2>&1; then
-      launchd_loaded=1
-    fi
-
-    all_listeners=listening
-    for listener in "$listener_rest" "$listener_stream" "$listener_viewer" "$listener_engine"; do
-      if [ "$listener" != listening ]; then
-        all_listeners=not-listening
-      fi
-    done
-
-    status=failed-startup
-    action="inspect $log_file"
-    exit_code=2
-    if [ "$livez_code" = 200 ] \
-      && { [ "$health" = healthy ] || [ "$health" = degraded ]; } \
-      && [ "$all_listeners" = listening ]; then
-      status="$health"
-      action=none
-      exit_code=0
-    elif [ "$livez_code" = 000 ] && [ "$launchd_loaded" -eq 0 ] && [ "$all_listeners" = not-listening ]; then
-      status=stopped
-      action="launchctl kickstart -k $launchd_domain/$launchd_label"
-      exit_code=1
-    fi
-
-    printf 'status=%s\n' "$status"
-    printf 'health=%s\n' "$health"
-    printf 'agentmemory_revision=%s\n' "$source_revision"
-    printf 'iii_revision=%s\n' "$iii_revision"
-    printf 'data_dir=%s\n' "$data_dir"
-    printf 'listener_rest=%s\n' "$listener_rest"
-    printf 'listener_stream=%s\n' "$listener_stream"
-    printf 'listener_viewer=%s\n' "$listener_viewer"
-    printf 'listener_engine=%s\n' "$listener_engine"
-    printf 'action=%s\n' "$action"
-    exit "$exit_code"
-  '';
-}
+runCommand "agentmemory-status"
+  {
+    nativeBuildInputs = [ makeWrapper ];
+  }
+  ''
+    mkdir -p "$out/bin"
+    makeWrapper ${agentmemory-tools}/bin/agentmemory-tools "$out/bin/agentmemory-status" \
+      --add-flags status \
+      --prefix PATH : ${coreutils}/bin:${curl}/bin:${lsof}/bin \
+      --set-default AGENTMEMORY_STATUS_DATA_DIR ${lib.escapeShellArg (toString dataDir)} \
+      --set-default AGENTMEMORY_STATUS_LOG_FILE ${lib.escapeShellArg "${toString logDir}/agentmemory.error.log"} \
+      --set-default AGENTMEMORY_STATUS_SOURCE_REVISION ${lib.escapeShellArg sourceRevision} \
+      --set-default AGENTMEMORY_STATUS_III_REVISION ${lib.escapeShellArg iiiRevision} \
+      --set-default AGENTMEMORY_STATUS_REST_PORT ${lib.escapeShellArg (toString restPort)} \
+      --set-default AGENTMEMORY_STATUS_STREAM_PORT ${lib.escapeShellArg (toString streamPort)} \
+      --set-default AGENTMEMORY_STATUS_VIEWER_PORT ${lib.escapeShellArg (toString viewerPort)} \
+      --set-default AGENTMEMORY_STATUS_ENGINE_PORT ${lib.escapeShellArg (toString enginePort)} \
+      --set-default AGENTMEMORY_STATUS_KEYCHAIN_PATH ${lib.escapeShellArg (toString keychainPath)} \
+      --set-default AGENTMEMORY_STATUS_BEARER_REFERENCE ${lib.escapeShellArg bearerReference}
+  ''
