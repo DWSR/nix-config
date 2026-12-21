@@ -1,8 +1,22 @@
 # Handoff: migrate Python and shell automation to Rust/Nix
 
-Baseline: `main` at `59d08724` (Git revision read at audit time). Tracked files
-in the repository root only; `.worktrees/` and build `result*` trees are
-excluded. No code was changed and no suites were run for this audit.
+Baseline audit: `main` at `59d08724` (Git revision read at audit time). Tracked
+files in the repository root only; `.worktrees/` and build `result*` trees are
+excluded. The inventory below is the original audit; migration status is tracked
+separately here because implementations have since moved.
+
+## Migration status
+
+The migration is being delivered as one-commit PRs in native Stack [#1215](https://github.com/DWSR/nix-config/stacks/1215). These slices are implemented and stacked; merge and CI completion remain separate gates.
+
+- **Queues 1–3:** implementation slices complete (root CI tools, Nixtest harness/companions, and Fabro workflow helpers).
+- **Queue 4:** deskflow certificate (#1219), Linux builder validation (#1220), Postgres contract (#1221), and SQLite local-destination contract (#1226) are implemented. Remaining: SQLite `disk-pressure-guard.test.sh`, SQLite `persistent-emergency-halts.test.sh`, and `tests/fly-app/contract-smoke.sh`.
+- **Queue 5:** `cc-sdd-init` (#1223), AgentMemory tools (#1224), Fabro Tailscale reconciliation (#1225), and Fabro VM image load/keep, smoke, environment reconciliation, and verification (#1227–#1230) are implemented. The broader embedded-shell audit remains, particularly MCP, SQLite backup, builders, home-base clone isolation, Fabro 1Password sync, and Fly deployment scripts.
+- **Validation:** Queue 4/5 slices still need clean hosted checks. PRs #1227–#1229 have required-result failures associated with cancelled workflow dispatches; #1230 has failing area/prek checks to diagnose.
+
+The tables below are the original scope inventory, not a claim that every row
+is still pending. Reconcile them against the status above when adding or
+completing slices.
 
 Source of the rule: [`AGENTS.md`](../AGENTS.md) requires preferring Rust or Nix
 for executables, wrappers, tests, and automation over shell or Python scripts,
