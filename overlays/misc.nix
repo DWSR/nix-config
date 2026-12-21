@@ -149,6 +149,40 @@ final: _prev: {
       pythonImportsCheck = [ "kagimcp" ];
     };
 
+  tailscale_exporter = final.buildGoModule rec {
+    pname = "tailscale_exporter";
+    version = "1.4.2";
+
+    src = final.fetchFromGitHub {
+      owner = "josh";
+      repo = "tailscale_exporter";
+      tag = "v${version}";
+      hash = "sha256-KxQM1GzNkCrgQA/xcROWiBscFhEjpvwZFyCl1FpU4qA=";
+    };
+
+    vendorHash = "sha256-T2gIf8LjxJVZGZ9LGUuIDcZ2ltbVPWnmVrdDSKsgM2I=";
+
+    env.CGO_ENABLED = 0;
+    ldflags = [
+      "-s"
+      "-w"
+      "-X main.Version=${version}"
+    ];
+
+    postInstall = final.lib.optionalString final.stdenv.hostPlatform.isLinux ''
+      substituteInPlace ./systemd/*.service --replace-fail /usr/bin/tailscale_exporter $out/bin/tailscale_exporter
+      install -D --mode=0444 --target-directory $out/lib/systemd/system ./systemd/*
+    '';
+
+    meta = {
+      description = "Prometheus exporter for Tailscale device metrics";
+      homepage = "https://github.com/josh/tailscale_exporter";
+      license = final.lib.licenses.mit;
+      mainProgram = "tailscale_exporter";
+      platforms = final.lib.platforms.unix;
+    };
+  };
+
   tokscale = final.rustPlatform.buildRustPackage rec {
     pname = "tokscale";
     version = "4.24.0";
