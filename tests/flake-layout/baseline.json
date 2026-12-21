@@ -8,8 +8,8 @@
       "aarch64-linux": [ "aarch64-linux-devshell", "ast-grep-mcp", "dependency-cooldown", "fabro-sandbox-pinned", "fabro-tailscale-reconcile", "fabro-workflows-model-fallbacks", "fabro-workflows-validate", "fly-app-deploy", "fly-app-generator", "fly-app-image", "fly-app-module", "formatting", "git-cache-clone", "git-cache-clone-package", "git-clone-isolation", "git-clone-isolation-package", "github-mcp-server", "grep-app-mcp", "hammerspoon-keybindings", "iii-agentmemory-isolation", "iii-packages", "litellm-affinity-bridge", "litellm-service", "nixtest-root-ast-grep", "nixtest-root-fly-source", "nixtest-root-grep-app", "nixtest-root-lima", "nixtest-root-litellm-catalog", "nixtest-root-personal-tailscale", "pre-commit-check", "sops-store-closure" ]
     },
     "apps": {
-      "aarch64-darwin": [ "deploy-moodist", "git-cache-clone", "git-clone-isolation", "git-mcp-secure-enclave-acceptance", "mcp-sync-from-1password", "mcp-verify-secrets", "nixtest-eval-root-git-mcp-signing", "nixtest-eval-root-litellm-catalog", "nixtest-eval-root-litellm-service", "nixtest-eval-root-registration" ],
-      "aarch64-linux": [ "deploy-moodist", "git-cache-clone", "git-clone-isolation", "git-mcp-secure-enclave-acceptance", "mcp-sync-from-1password", "mcp-verify-secrets", "nixtest-eval-root-git-mcp-signing", "nixtest-eval-root-litellm-catalog", "nixtest-eval-root-litellm-service", "nixtest-eval-root-registration" ]
+      "aarch64-darwin": [ "deploy-moodist", "deploy-tailscale", "git-cache-clone", "git-clone-isolation", "git-mcp-secure-enclave-acceptance", "mcp-sync-from-1password", "mcp-verify-secrets", "nixtest-eval-root-git-mcp-signing", "nixtest-eval-root-litellm-catalog", "nixtest-eval-root-litellm-service", "nixtest-eval-root-registration" ],
+      "aarch64-linux": [ "deploy-moodist", "deploy-tailscale", "git-cache-clone", "git-clone-isolation", "git-mcp-secure-enclave-acceptance", "mcp-sync-from-1password", "mcp-verify-secrets", "nixtest-eval-root-git-mcp-signing", "nixtest-eval-root-litellm-catalog", "nixtest-eval-root-litellm-service", "nixtest-eval-root-registration" ]
     },
     "devShells": { "aarch64-darwin": [ "default" ], "aarch64-linux": [ "default" ] },
     "packages": { "aarch64-darwin": [ "fly-app-deploy" ], "aarch64-linux": [ "fly-app-deploy" ] },
@@ -87,7 +87,7 @@
         "version": "0.414.0-nightly.0",
         "hashes": { "aarch64-darwin": "sha256-SSaSpNPSPwKrbGxHyTMmVfppL4Aa8bkBk50PONe698E=", "aarch64-linux": "sha256-w4++1ivyJFx5R6OQYDDmIue/l0dwXnVtFpX6IGCk970=", "x86_64-linux": "sha256-PzOlSLMMd3B2nEI50+YEDL9zMw/NZfa/qpjJT6VlNY8=" }
       },
-      "tailscale": { "version": "1.104.7", "hash": "sha256-6bCZpWZY4IYF5Vz/a65naqAa83IIPvmk2yuqet317n8=", "vendorHash": "sha256-IJ0m56UP0RyMBE5eQeQ082EMJZfvrgE37lfPHE2ujCA=", "go": "1.27.4" }
+      "tailscale": { "version": "1.106.3", "hash": "sha256-xdNOzdp+ZI4y2zL4nYnvccFxq/cchQ+S3AG3Qwyf2/w=", "vendorHash": "sha256-OtxkMh/cpH2wN0+yThIRCVgtTwzK7rCqDl0LDgrVEYg=", "go": "1.27.4" }
     }
   },
   "ci": {

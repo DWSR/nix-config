@@ -76,6 +76,18 @@ in
       };
       mcpPackages = inputs.area-mcp.packages.${system};
 
+      # Fly app declarations build images for the Fly target, so evaluate
+      # derivation-backed images against an x86_64-linux package set with
+      # the pinned snapshotter overlay. Deploy commands remain host-native.
+      flyImagePkgs = import nixpkgs {
+        system = "x86_64-linux";
+        config.allowUnfree = true;
+        overlays = [
+          inputs.nix-snapshotter.overlays.default
+          outputs.overlays.custom-packages
+        ];
+      };
+
       # Test-only root Nixtest case registry (spec nixtest-root-contracts,
       # task 1). Only the companion app is published here; selecting or
       # listing it does not evaluate another family's host modules or probe.
@@ -140,11 +152,11 @@ in
     # `fly-apps/` becomes a `deploy-<name>` flake app backed by the
     # deployment runtime for the caller's ARM host. The app specification
     # and launcher use this host-native package set; derivation-backed
-    # images remain aarch64-linux artifacts.
+    # images target x86_64-linux for Fly Machines.
     // pkgs.lib.optionalAttrs (system == "aarch64-linux" || system == "aarch64-darwin") (
       outputs.lib.mkFlyApps {
-        inherit pkgs;
-        inherit (pkgs) lib;
+        pkgs = flyImagePkgs;
+        inherit (flyImagePkgs) lib;
         deployPkgs = pkgs;
         appModules = import ../fly-apps;
         deployProgram = self.packages.${system}.fly-app-deploy;
