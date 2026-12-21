@@ -17,6 +17,7 @@ updates:
       - /flakes/sdd/scripts/kiro-spec
       - /flakes/agentmemory/scripts/agentmemory-tools
       - /flakes/sqlite-backup/tests/sqlite-backup/contract
+      - /tests/fly-app/contract-smoke
     schedule:
       interval: weekly
     cooldown:
