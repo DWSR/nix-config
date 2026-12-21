@@ -1,3 +1,4 @@
+pub mod cc_sdd_init;
 pub mod cli;
 pub mod edit;
 pub mod error;
@@ -40,7 +41,11 @@ impl Outcome {
     }
 
     pub fn failure(error: AppError) -> Self {
-        Self::new(None, Some(format!("{}\n", error.diagnostic())), error.exit_code())
+        Self::new(
+            None,
+            Some(format!("{}\n", error.diagnostic())),
+            error.exit_code(),
+        )
     }
 
     pub fn stdout(&self) -> Option<&str> {
@@ -74,6 +79,20 @@ impl Outcome {
 }
 
 pub fn execute(args: impl IntoIterator<Item = OsString>) -> Outcome {
+    let mut args = args.into_iter();
+    let _program = args.next();
+    let first = args.next();
+    if first.as_deref() == Some(std::ffi::OsStr::new("cc-sdd-init")) {
+        let code = cc_sdd_init::run(
+            std::iter::once(OsString::from("kiro-spec"))
+                .chain(std::iter::once(OsString::from("cc-sdd-init")))
+                .chain(args),
+        );
+        return Outcome::new(None, None, code);
+    }
+    let args = std::iter::once(OsString::from("kiro-spec"))
+        .chain(first)
+        .chain(args);
     match cli::parse(args.into_iter().skip(1)) {
         Ok(cli::Parsed::Help) => Outcome::success(Some(cli::help_text().to_owned())),
         Ok(cli::Parsed::Version) => Outcome::success(Some(cli::version_text())),
@@ -113,9 +132,9 @@ fn dispatch(invocation: &Invocation) -> Outcome {
 }
 
 fn spec_name(invocation: &Invocation) -> Result<&str, AppError> {
-    invocation.spec().ok_or_else(|| {
-        AppError::usage("usage", "missing required option `--spec <name>`")
-    })
+    invocation
+        .spec()
+        .ok_or_else(|| AppError::usage("usage", "missing required option `--spec <name>`"))
 }
 
 fn run_validate(invocation: &Invocation) -> Outcome {
@@ -247,8 +266,8 @@ fn read_list(invocation: &Invocation) -> Result<String, AppError> {
     for spec in &specs {
         let spec_json_path = spec.spec_json();
         let value = spec_json::read_value(&spec_json_path)?;
-        let stage = spec_json::phase_of(&value)
-            .map_err(|error| named_artifact(&spec_json_path, error))?;
+        let stage =
+            spec_json::phase_of(&value).map_err(|error| named_artifact(&spec_json_path, error))?;
         let counts = read_task_document_if_present(spec)?
             .map_or_else(TaskCounts::default, |document| document.counts());
         entries.push(render::SpecStatus {
