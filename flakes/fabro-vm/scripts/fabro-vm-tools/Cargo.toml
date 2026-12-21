@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[dependencies]
+serde_json = "1"
+
 [[bin]]
 name = "fabro-vm-tools"
 path = "src/main.rs"

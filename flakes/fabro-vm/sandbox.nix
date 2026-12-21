@@ -87,6 +87,7 @@ let
   reconcileScript = import ./scripts/fabro-sandbox-env-reconcile.nix {
     inherit pkgs;
     inherit (cfg) name;
+    tools = sandboxTools;
   };
 
   # The keeper script is parameterised by the image name (baked in at build

@@ -2,12 +2,12 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
 
 fn temp() -> PathBuf {
-    let nonce = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
+    let nonce = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
     let path = std::env::temp_dir().join(format!("fabro-vm-tools-{}-{nonce}", std::process::id()));
     fs::create_dir_all(&path).unwrap();
     path
@@ -103,6 +103,88 @@ fn smoke_runs_all_read_only_probes_by_immutable_reference() {
         .all(|line| line.starts_with("run --rm example/image@sha256:deadbeef /bin/bash -c ")));
     assert!(String::from_utf8_lossy(&output.stdout)
         .contains("all steps passed (ref=example/image@sha256:deadbeef)"));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn reconcile_updates_environment_with_revision_guard_and_preserves_other_fields() {
+    let dir = temp();
+    let log = dir.join("calls");
+    let bin = dir.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    executable(
+        &bin.join("curl"),
+        &format!(
+            r#"#!/usr/bin/env bash
+printf '%s\n' "$*" >> '{}'
+if [[ " $* " == *" -X PUT "* ]]; then printf '\n200'; else printf '%s\n200' "$FABRO_GET_BODY"; fi
+"#,
+            log.display()
+        ),
+    );
+    let digest = dir.join("digest");
+    fs::write(&digest, "sha256:deadbeef\n").unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_fabro-vm-tools"))
+        .args(["sandbox-env-reconcile", "example/image"])
+        .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+        .env("FABRO_DEV_TOKEN", "unit-test-token")
+        .env("FABRO_API_BASE", "http://fabro.test/api/v1")
+        .env("FABRO_SANDBOX_DIGEST_FILE", &digest)
+        .env(
+            "FABRO_GET_BODY",
+            r#"{"id":"id-1","revision":"rev-7","image":{"docker":"old"},"resources":{"cpu":2}}"#,
+        )
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let calls = fs::read_to_string(log).unwrap();
+    assert!(calls.contains("If-Match: \"rev-7\""));
+    assert!(calls.contains("example/image@sha256:deadbeef"));
+    assert!(calls.contains(r#""resources":{"cpu":2}"#));
+    assert!(!calls.contains("id-1"));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn reconcile_is_idempotent_when_reference_already_matches() {
+    let dir = temp();
+    let log = dir.join("calls");
+    let bin = dir.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    executable(
+        &bin.join("curl"),
+        &format!(
+            r#"#!/usr/bin/env bash
+printf '%s\n' "$*" >> '{}'
+printf '%s\n200' "$FABRO_GET_BODY"
+"#,
+            log.display()
+        ),
+    );
+    let digest = dir.join("digest");
+    fs::write(&digest, "sha256:deadbeef\n").unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_fabro-vm-tools"))
+        .args(["sandbox-env-reconcile", "example/image"])
+        .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+        .env("FABRO_DEV_TOKEN", "unit-test-token")
+        .env("FABRO_SANDBOX_DIGEST_FILE", &digest)
+        .env(
+            "FABRO_GET_BODY",
+            r#"{"revision":"rev-7","image":{"docker":"example/image@sha256:deadbeef"}}"#,
+        )
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(!fs::read_to_string(log).unwrap().contains("-X PUT"));
+    assert!(String::from_utf8_lossy(&output.stdout).contains("(no change)"));
     fs::remove_dir_all(dir).unwrap();
 }
 
