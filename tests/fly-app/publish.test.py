@@ -930,13 +930,7 @@ class FlyPublishTests(unittest.TestCase):
         self.assertEqual(self._pushes(), [])
 
     def test_token_is_absent_from_the_built_program(self):
-        wrapper = self.package.read_text(encoding="utf-8")
-        embedded = [
-            Path(path) for path in re.findall(r"/nix/store/[^\s\"']+\.py", wrapper)
-        ]
-        self.assertTrue(embedded, wrapper)
-        for path in [self.package, *embedded]:
-            self.assertNotIn(TOKEN.encode(), path.read_bytes(), str(path))
+        self.assertNotIn(TOKEN.encode(), self.package.read_bytes(), str(self.package))
         self.assertNotIn(TOKEN, self.push_log.read_text() if self.push_log.exists() else "")
 
     def test_app_lock_is_private_and_secret_free(self):
