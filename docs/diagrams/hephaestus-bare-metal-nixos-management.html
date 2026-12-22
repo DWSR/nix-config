@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bare-Metal NixOS Host Management (hephaestus) - Process Flow</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" integrity="sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/" crossorigin="anonymous"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'JetBrains Mono', monospace;
+      background: #020617;
+      min-height: 100vh;
+      padding: 2rem;
+      color: white;
+    }
+
+    .container {
+      max-width: 1488px;
+      margin: 0 auto;
+    }
+
+    .header {
+      margin-bottom: 2rem;
+    }
+
+    .header-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .pulse-dot {
+      width: 12px;
+      height: 12px;
+      background: #a78bfa;
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+
+    .subtitle {
+      color: #94a3b8;
+      font-size: 0.875rem;
+      margin-left: 1.75rem;
+    }
+
+    .diagram-container {
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 1rem;
+      border: 1px solid #1e293b;
+      padding: 1.5rem;
+      overflow-x: auto;
+    }
+
+    svg {
+      width: 100%;
+      min-width: 1440px;
+      display: block;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1rem;
+      margin-top: 2rem;
+    }
+
+    .card {
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 0.75rem;
+      border: 1px solid #1e293b;
+      padding: 1.25rem;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .card-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .card-dot.cyan { background: #22d3ee; }
+    .card-dot.emerald { background: #34d399; }
+    .card-dot.violet { background: #a78bfa; }
+    .card-dot.amber { background: #fbbf24; }
+    .card-dot.rose { background: #fb7185; }
+    .card-dot.slate { background: #94a3b8; }
+
+    .card h3 {
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+
+    .card ul {
+      list-style: none;
+      color: #94a3b8;
+      font-size: 0.75rem;
+    }
+
+    .card li {
+      margin-bottom: 0.375rem;
+    }
+
+    .footer {
+      text-align: center;
+      margin-top: 1.5rem;
+      color: #475569;
+      font-size: 0.75rem;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 0.5rem;
+      margin-left: auto;
+      flex-shrink: 0;
+      align-items: center;
+    }
+    .toolbar-toggle {
+      background: transparent;
+      border: none;
+      color: #475569;
+      cursor: pointer;
+      font-size: 1.25rem;
+      line-height: 1;
+      padding: 0.25rem 0.5rem;
+      border-radius: 0.375rem;
+      transition: color 0.2s, background 0.2s;
+    }
+    .toolbar-toggle:hover { color: #94a3b8; background: rgba(30, 41, 59, 0.5); }
+    .toolbar-actions {
+      display: none;
+      gap: 0.5rem;
+    }
+    .toolbar.expanded .toolbar-actions { display: flex; }
+    .toolbar-actions button {
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid #334155;
+      color: #94a3b8;
+      padding: 0.375rem 0.75rem;
+      border-radius: 0.375rem;
+      font-family: inherit;
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+    .toolbar-actions button:hover {
+      background: rgba(51, 65, 85, 0.8);
+      color: white;
+      border-color: #475569;
+    }
+
+    @media print {
+      body { background: #020617; padding: 1rem; }
+      .toolbar { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container" id="report-container">
+    <!-- Header -->
+    <div class="header">
+      <div class="header-row">
+        <div class="pulse-dot"></div>
+        <h1>Bare-Metal NixOS Host Management — hephaestus</h1>
+        <div class="toolbar">
+          <div class="toolbar-actions">
+            <button onclick="copyAsImage(this)">📋 Copy</button>
+            <button onclick="downloadPNG(this)">🖼️ PNG</button>
+            <button onclick="downloadPDF(this)">📄 PDF</button>
+          </div>
+          <button class="toolbar-toggle" onclick="this.parentElement.classList.toggle('expanded')" title="Export options" aria-label="Export options">⋯</button>
+        </div>
+      </div>
+      <p class="subtitle">Build, Secure Boot sign, flash, first-boot provision and A/B update a physical host (configurations/hephaestus)</p>
+    </div>
+
+    <!-- Main Diagram -->
+    <div class="diagram-container">
+      <svg viewBox="0 0 1440 920">
+        <!-- Definitions -->
+        <defs>
+          <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#64748b" />
+          </marker>
+          <marker id="arrowhead-emerald" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#34d399" />
+          </marker>
+          <marker id="arrowhead-violet" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa" />
+          </marker>
+          <marker id="arrowhead-amber" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#fbbf24" />
+          </marker>
+          <marker id="arrowhead-rose" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#fb7185" />
+          </marker>
+          <marker id="arrowhead-slate" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#94a3b8" />
+          </marker>
+          <marker id="arrowhead-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee" />
+          </marker>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/>
+          </pattern>
+        </defs>
+
+        <!-- Background Grid -->
+        <rect width="100%" height="100%" fill="url(#grid)" />
+
+        <!-- =================================================================
+             PREREQUISITES BOX (Top)
+             ================================================================= -->
+        <rect x="30" y="20" width="1380" height="78" rx="8" fill="rgba(30, 41, 59, 0.2)" stroke="#64748b" stroke-width="1" stroke-dasharray="6,4"/>
+        <text x="50" y="42" fill="#94a3b8" font-size="10" font-weight="600">PREREQUISITES</text>
+        <text x="50" y="62" fill="#64748b" font-size="9">• 1Password access (op signed in): LUKS recovery passphrase, sops-nix age key, Secure Boot PKI (db.key + db.pem)</text>
+        <text x="50" y="80" fill="#64748b" font-size="9">• hephaestus flake config + secrets/hephaestus.yaml encrypted to &amp;host_hephaestus   • live installer reachable over SSH   • firmware in Secure Boot setup mode</text>
+
+        <!-- =================================================================
+             ROW 1: PROVISIONING (midline y=200)
+             ================================================================= -->
+        <!-- Start node -->
+        <rect x="30" y="180" width="110" height="40" rx="20" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="2"/>
+        <text x="85" y="205" fill="white" font-size="11" font-weight="600" text-anchor="middle">Operator</text>
+
+        <line x1="140" y1="200" x2="185" y2="200" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+        <!-- Step 1: Manual (emerald) -->
+        <circle cx="190" cy="150" r="12" fill="#1e293b" stroke="#34d399" stroke-width="1.5"/>
+        <text x="190" y="154" fill="white" font-size="10" font-weight="600" text-anchor="middle">1</text>
+        <text x="275" y="143" fill="#34d399" font-size="8" text-anchor="middle">👤 1Password</text>
+        <rect x="190" y="155" width="170" height="90" rx="8" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="275" y="185" fill="white" font-size="11" font-weight="600" text-anchor="middle">Secrets in 1Password</text>
+        <text x="275" y="203" fill="#94a3b8" font-size="9" text-anchor="middle">LUKS passphrase · age key</text>
+        <text x="275" y="217" fill="#94a3b8" font-size="9" text-anchor="middle">Secure Boot db.key /</text>
+        <text x="275" y="231" fill="#94a3b8" font-size="9" text-anchor="middle">db.pem (sbctl PKI)</text>
+
+        <line x1="360" y1="200" x2="425" y2="200" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowhead-emerald)"/>
+        <text x="392" y="190" fill="#94a3b8" font-size="8" text-anchor="middle">op read</text>
+
+        <!-- Step 2: Manual (emerald) -->
+        <circle cx="430" cy="150" r="12" fill="#1e293b" stroke="#34d399" stroke-width="1.5"/>
+        <text x="430" y="154" fill="white" font-size="10" font-weight="600" text-anchor="middle">2</text>
+        <text x="515" y="143" fill="#34d399" font-size="8" text-anchor="middle">👤 Operator</text>
+        <rect x="430" y="155" width="170" height="90" rx="8" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="515" y="185" fill="white" font-size="11" font-weight="600" text-anchor="middle">Sync SOPS Store</text>
+        <text x="515" y="203" fill="#94a3b8" font-size="9" text-anchor="middle">hephaestus-sync-from-1password</text>
+        <text x="515" y="217" fill="#94a3b8" font-size="9" text-anchor="middle">encrypts to &amp;host_hephaestus →</text>
+        <text x="515" y="231" fill="#94a3b8" font-size="9" text-anchor="middle">secrets/hephaestus.yaml</text>
+
+        <line x1="600" y1="200" x2="665" y2="200" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowhead-emerald)"/>
+        <text x="632" y="190" fill="#94a3b8" font-size="8" text-anchor="middle">flake</text>
+
+        <!-- Step 3: Automated (violet) -->
+        <circle cx="670" cy="150" r="12" fill="#1e293b" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="670" y="154" fill="white" font-size="10" font-weight="600" text-anchor="middle">3</text>
+        <text x="755" y="143" fill="#a78bfa" font-size="8" text-anchor="middle">⚡ Automated</text>
+        <rect x="670" y="155" width="170" height="90" rx="8" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="755" y="185" fill="white" font-size="11" font-weight="600" text-anchor="middle">Build Signed Image</text>
+        <text x="755" y="203" fill="#94a3b8" font-size="9" text-anchor="middle">hephaestus-image in disposable</text>
+        <text x="755" y="217" fill="#94a3b8" font-size="9" text-anchor="middle">nix-linux-builder VM: dm-verity</text>
+        <text x="755" y="231" fill="#94a3b8" font-size="9" text-anchor="middle">roothash + signed UKI + ESP creds</text>
+
+        <line x1="840" y1="200" x2="905" y2="200" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrowhead-violet)"/>
+        <text x="872" y="190" fill="#94a3b8" font-size="8" text-anchor="middle">image + artifacts</text>
+
+        <!-- Step 4: Manual (emerald) -->
+        <circle cx="910" cy="150" r="12" fill="#1e293b" stroke="#34d399" stroke-width="1.5"/>
+        <text x="910" y="154" fill="white" font-size="10" font-weight="600" text-anchor="middle">4</text>
+        <text x="995" y="143" fill="#34d399" font-size="8" text-anchor="middle">👤 Firmware setup</text>
+        <rect x="910" y="155" width="170" height="90" rx="8" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="995" y="185" fill="white" font-size="11" font-weight="600" text-anchor="middle">Enroll Secure Boot PKI</text>
+        <text x="995" y="203" fill="#94a3b8" font-size="9" text-anchor="middle">enroll sbctl db cert in</text>
+        <text x="995" y="217" fill="#94a3b8" font-size="9" text-anchor="middle">firmware setup console</text>
+        <text x="995" y="231" fill="#94a3b8" font-size="9" text-anchor="middle">(PK / KEK / db)</text>
+
+        <line x1="1080" y1="200" x2="1145" y2="200" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowhead-emerald)"/>
+        <text x="1112" y="190" fill="#94a3b8" font-size="8" text-anchor="middle">signed image</text>
+
+        <!-- Step 5: Integration (amber) -->
+        <circle cx="1150" cy="150" r="12" fill="#1e293b" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="1150" y="154" fill="white" font-size="10" font-weight="600" text-anchor="middle">5</text>
+        <text x="1235" y="143" fill="#fbbf24" font-size="8" text-anchor="middle">🔗 Live installer</text>
+        <rect x="1150" y="155" width="170" height="90" rx="8" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="1235" y="185" fill="white" font-size="11" font-weight="600" text-anchor="middle">Flash via Installer</text>
+        <text x="1235" y="203" fill="#94a3b8" font-size="9" text-anchor="middle">flash-image over SSH →</text>
+        <text x="1235" y="217" fill="#94a3b8" font-size="9" text-anchor="middle">installer-image writes GPT:</text>
+        <text x="1235" y="231" fill="#94a3b8" font-size="9" text-anchor="middle">ESP + A/B slots + LUKS state</text>
+
+        <!-- Phase wrap connector: end of row 1 -> start of row 2 -->
+        <path d="M 1320 200 L 1385 200 L 1385 310 L 110 310 L 110 465 L 190 465"
+              fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6,3"
+              marker-end="url(#arrowhead-slate)"/>
+        <text x="1180" y="302" fill="#94a3b8" font-size="9" text-anchor="middle">continue → first boot</text>
+
+        <!-- =================================================================
+             ROW 2: BOOT, RUNTIME & UPDATES (midline y=465)
+             ================================================================= -->
+        <!-- Step 6: Automated (violet) -->
+        <circle cx="190" cy="415" r="12" fill="#1e293b" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="190" y="419" fill="white" font-size="10" font-weight="600" text-anchor="middle">6</text>
+        <rect x="190" y="420" width="170" height="90" rx="8" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="275" y="450" fill="white" font-size="11" font-weight="600" text-anchor="middle">First Boot Provisioning</text>
+        <text x="275" y="468" fill="#94a3b8" font-size="9" text-anchor="middle">ESP null-key creds unlock</text>
+        <text x="275" y="482" fill="#94a3b8" font-size="9" text-anchor="middle">LUKS → TPM2 keyslot (PCR 7)</text>
+        <text x="275" y="496" fill="#94a3b8" font-size="9" text-anchor="middle">+ age key → /var/lib/sops-nix</text>
+
+        <line x1="360" y1="465" x2="425" y2="465" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrowhead-violet)"/>
+        <text x="392" y="455" fill="#94a3b8" font-size="8" text-anchor="middle">ESP creds</text>
+
+        <!-- Step 7: Integration / runtime (amber) -->
+        <circle cx="430" cy="415" r="12" fill="#1e293b" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="430" y="419" fill="white" font-size="10" font-weight="600" text-anchor="middle">7</text>
+        <rect x="430" y="420" width="170" height="90" rx="8" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="515" y="450" fill="white" font-size="11" font-weight="600" text-anchor="middle">Steady-State Boot</text>
+        <text x="515" y="468" fill="#94a3b8" font-size="9" text-anchor="middle">TPM2 (PCR 7) unlocks LUKS</text>
+        <text x="515" y="482" fill="#94a3b8" font-size="9" text-anchor="middle">sops-nix → /run/secrets</text>
+        <text x="515" y="496" fill="#94a3b8" font-size="9" text-anchor="middle">builder SSH over Tailscale</text>
+
+        <line x1="600" y1="465" x2="665" y2="465" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arrowhead-amber)"/>
+        <text x="632" y="455" fill="#94a3b8" font-size="8" text-anchor="middle">reboot</text>
+
+        <!-- Step 8: Automated (violet) -->
+        <circle cx="670" cy="415" r="12" fill="#1e293b" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="670" y="419" fill="white" font-size="10" font-weight="600" text-anchor="middle">8</text>
+        <rect x="670" y="420" width="170" height="90" rx="8" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="755" y="450" fill="white" font-size="11" font-weight="600" text-anchor="middle">sysupdate A/B Update</text>
+        <text x="755" y="468" fill="#94a3b8" font-size="9" text-anchor="middle">copy 3 artifacts to</text>
+        <text x="755" y="482" fill="#94a3b8" font-size="9" text-anchor="middle">/var/lib/sysupdate → swap</text>
+        <text x="755" y="496" fill="#94a3b8" font-size="9" text-anchor="middle">verity/root + bootcount UKI</text>
+
+        <line x1="840" y1="465" x2="898" y2="465" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrowhead-violet)"/>
+        <text x="870" y="455" fill="#94a3b8" font-size="8" text-anchor="middle">boot</text>
+
+        <!-- Decision diamond: PCR 7 matches? -->
+        <g transform="translate(960, 465)">
+          <rect x="-40" y="-40" width="80" height="80" rx="4" transform="rotate(45)" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+          <text x="0" y="-2" fill="white" font-size="10" font-weight="600" text-anchor="middle">PCR 7</text>
+          <text x="0" y="11" fill="white" font-size="10" font-weight="600" text-anchor="middle">matches?</text>
+        </g>
+
+        <!-- Yes path: decision top -> up -> left -> Step 7 top -->
+        <path d="M 960 408 L 960 360 L 515 360 L 515 420"
+              fill="none" stroke="#34d399" stroke-width="1.5" stroke-dasharray="5,3"
+              marker-end="url(#arrowhead-emerald)"/>
+        <text x="740" y="352" fill="#34d399" font-size="8" text-anchor="middle">yes · normal TPM2 unlock</text>
+
+        <!-- No path: decision bottom -> Step 9 top -->
+        <line x1="960" y1="522" x2="960" y2="585" stroke="#fb7185" stroke-width="1.5" marker-end="url(#arrowhead-rose)"/>
+        <text x="974" y="558" fill="#fb7185" font-size="9" font-weight="600">no · firmware / db change</text>
+
+        <!-- Step 9: Manual (emerald) -->
+        <circle cx="875" cy="585" r="12" fill="#1e293b" stroke="#34d399" stroke-width="1.5"/>
+        <text x="875" y="589" fill="white" font-size="10" font-weight="600" text-anchor="middle">9</text>
+        <rect x="875" y="590" width="170" height="90" rx="8" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="960" y="620" fill="white" font-size="11" font-weight="600" text-anchor="middle">Re-enroll TPM2</text>
+        <text x="960" y="638" fill="#94a3b8" font-size="9" text-anchor="middle">console: systemd-cryptenroll</text>
+        <text x="960" y="652" fill="#94a3b8" font-size="9" text-anchor="middle">--wipe-slot=tpm2 --tpm2-pcrs=7</text>
+        <text x="960" y="666" fill="#94a3b8" font-size="9" text-anchor="middle">using recovery passphrase</text>
+
+        <!-- Re-enroll loop back to Step 7 bottom -->
+        <path d="M 875 635 L 515 635 L 515 510"
+              fill="none" stroke="#34d399" stroke-width="1.5" stroke-dasharray="5,3"
+              marker-end="url(#arrowhead-emerald)"/>
+        <text x="695" y="655" fill="#34d399" font-size="8" text-anchor="middle">TPM2 re-bound to new PCR 7</text>
+
+        <!-- =================================================================
+             SECRET HANDLING LANE (y=720)
+             ================================================================= -->
+        <text x="30" y="708" fill="#fbbf24" font-size="10" font-weight="600">SECRET HANDLING — plaintext never enters /nix/store; ESP bootstrap blobs are null-key systemd credentials deleted after first boot</text>
+
+        <!-- Secret box 1: Secure Boot keys -->
+        <rect x="30" y="720" width="315" height="130" rx="8" fill="rgba(120, 53, 15, 0.2)" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="5,3"/>
+        <text x="45" y="744" fill="white" font-size="11" font-weight="600">🔐 Secure Boot signing keys</text>
+        <text x="45" y="764" fill="#94a3b8" font-size="9">1Password: db.key + db.pem (sbctl PKI)</text>
+        <text x="45" y="780" fill="#94a3b8" font-size="9">staged in 0700 temp dir, never in store</text>
+        <text x="45" y="796" fill="#94a3b8" font-size="9">sbsign UKI + systemd-boot · sbverify</text>
+        <text x="45" y="812" fill="#94a3b8" font-size="9">db cert enrolled from firmware setup;</text>
+        <text x="45" y="828" fill="#94a3b8" font-size="9">PCR 7 reflects firmware db/policy</text>
+
+        <!-- Secret box 2: LUKS recovery passphrase -->
+        <rect x="375" y="720" width="315" height="130" rx="8" fill="rgba(136, 19, 55, 0.2)" stroke="#fb7185" stroke-width="1.2" stroke-dasharray="5,3"/>
+        <text x="390" y="744" fill="white" font-size="11" font-weight="600">🔑 LUKS recovery passphrase</text>
+        <text x="390" y="764" fill="#94a3b8" font-size="9">--op-ref → systemd-creds null key</text>
+        <text x="390" y="780" fill="#94a3b8" font-size="9">/boot/luks-recovery.cred on ESP</text>
+        <text x="390" y="796" fill="#94a3b8" font-size="9">boot 1: decrypts → unlocks state LUKS2</text>
+        <text x="390" y="812" fill="#94a3b8" font-size="9">stage2 enrolls TPM2 keyslot (PCR 7),</text>
+        <text x="390" y="828" fill="#94a3b8" font-size="9">then deletes ESP cred; stays recovery slot</text>
+
+        <!-- Secret box 3: sops-nix age key -->
+        <rect x="720" y="720" width="315" height="130" rx="8" fill="rgba(8, 51, 68, 0.3)" stroke="#22d3ee" stroke-width="1.2" stroke-dasharray="5,3"/>
+        <text x="735" y="744" fill="white" font-size="11" font-weight="600">🗝️ sops-nix age key</text>
+        <text x="735" y="764" fill="#94a3b8" font-size="9">--sops-age-ref → null-key cred on ESP</text>
+        <text x="735" y="780" fill="#94a3b8" font-size="9">/boot/sops-nix.cred decrypted at sysinit</text>
+        <text x="735" y="796" fill="#94a3b8" font-size="9">installed /var/lib/sops-nix/key.txt</text>
+        <text x="735" y="812" fill="#94a3b8" font-size="9">mode 0600 root, on encrypted /var;</text>
+        <text x="735" y="828" fill="#94a3b8" font-size="9">ESP copy deleted after install</text>
+
+        <!-- Secret box 4: SOPS store -->
+        <rect x="1065" y="720" width="315" height="130" rx="8" fill="rgba(6, 78, 59, 0.2)" stroke="#34d399" stroke-width="1.2" stroke-dasharray="5,3"/>
+        <text x="1080" y="744" fill="white" font-size="11" font-weight="600">📦 SOPS secret store</text>
+        <text x="1080" y="764" fill="#94a3b8" font-size="9">secrets/hephaestus.yaml encrypted</text>
+        <text x="1080" y="780" fill="#94a3b8" font-size="9">only to &amp;host_hephaestus age key</text>
+        <text x="1080" y="796" fill="#94a3b8" font-size="9">sops-nix decrypts at activation →</text>
+        <text x="1080" y="812" fill="#94a3b8" font-size="9">/run/secrets: SSH host key,</text>
+        <text x="1080" y="828" fill="#94a3b8" font-size="9">authorized keys, Tailscale OAuth</text>
+
+        <!-- =================================================================
+             LEGEND (y=890)
+             ================================================================= -->
+        <rect x="30" y="880" width="16" height="10" rx="2" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1"/>
+        <text x="52" y="889" fill="#94a3b8" font-size="8">Manual / operator</text>
+
+        <rect x="190" y="880" width="16" height="10" rx="2" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1"/>
+        <text x="212" y="889" fill="#94a3b8" font-size="8">Automated</text>
+
+        <rect x="320" y="880" width="16" height="10" rx="2" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1"/>
+        <text x="342" y="889" fill="#94a3b8" font-size="8">Integration / runtime</text>
+
+        <rect x="500" y="880" width="10" height="10" rx="1" transform="rotate(45, 505, 885)" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1"/>
+        <text x="522" y="889" fill="#94a3b8" font-size="8">Decision</text>
+
+        <line x1="620" y1="886" x2="646" y2="886" stroke="#34d399" stroke-width="1.5" stroke-dasharray="5,3"/>
+        <text x="654" y="889" fill="#94a3b8" font-size="8">Loop-back / re-enroll</text>
+
+        <line x1="820" y1="886" x2="846" y2="886" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6,3"/>
+        <text x="854" y="889" fill="#94a3b8" font-size="8">Phase wrap</text>
+
+        <rect x="960" y="880" width="16" height="10" rx="2" fill="rgba(120, 53, 15, 0.2)" stroke="#fbbf24" stroke-width="1" stroke-dasharray="3,2"/>
+        <text x="982" y="889" fill="#94a3b8" font-size="8">Secret / credential handling</text>
+      </svg>
+    </div>
+
+    <!-- Info Cards -->
+    <div class="cards">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot slate"></div>
+          <h3>Prerequisites</h3>
+        </div>
+        <ul>
+          <li>• 1Password signed in for op read</li>
+          <li>• secrets/hephaestus.yaml encrypted to &amp;host_hephaestus</li>
+          <li>• Live installer image reachable over SSH</li>
+          <li>• Firmware in Secure Boot setup mode</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot rose"></div>
+          <h3>Secret Lifecycle</h3>
+        </div>
+        <ul>
+          <li>• Signing keys, LUKS passphrase and age key stay in 1Password until build time</li>
+          <li>• ESP null-key credentials removed on first boot; TPM2 (PCR 7) and /var/lib/sops-nix/key.txt take over</li>
+          <li>• Firmware or db change breaks PCR 7 → re-enroll TPM2 with recovery passphrase</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot amber"></div>
+          <h3>Tools &amp; Artifacts</h3>
+        </div>
+        <ul>
+          <li>• hephaestus-image (signed image + sysupdate artifacts)</li>
+          <li>• flash-image / installer-image (SSH flash)</li>
+          <li>• hephaestus-sync-from-1password, sops-nix, systemd-creds</li>
+          <li>• sbsign/sbverify, sbsigntool, ukify, veritysetup, sysupdate</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <p class="footer">
+      hephaestus bare-metal lifecycle • DWSR/nix-config • configurations/hephaestus
+    </p>
+  </div>
+
+  <script>
+    async function copyAsImage(btn) {
+      const orig = btn.textContent;
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        btn.textContent = '✓ Copied!';
+      } catch (e) {
+        btn.textContent = '✗ Failed';
+      }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+
+    async function downloadPNG(btn) {
+      const orig = btn.textContent;
+      btn.textContent = '⏳ ...';
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const link = document.createElement('a');
+        link.download = 'process-flow.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        btn.textContent = '✓ Done!';
+      } catch (e) {
+        btn.textContent = '✗ Failed';
+      }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+
+    async function downloadPDF(btn) {
+      const orig = btn.textContent;
+      btn.textContent = '⏳ ...';
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const imgData = canvas.toDataURL('image/png');
+        const { jsPDF } = window.jspdf;
+        const orientation = canvas.width > canvas.height ? 'landscape' : 'portrait';
+        const pdf = new jsPDF({ orientation, unit: 'px', format: [canvas.width, canvas.height], hotfixes: ['px_scaling'] });
+        pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+        pdf.save('process-flow.pdf');
+        btn.textContent = '✓ Done!';
+      } catch (e) {
+        btn.textContent = '✗ Failed';
+      }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+  </script>
+</body>
+</html>
