@@ -8,6 +8,7 @@
   piModule,
   piPackages,
   agentInstructions,
+  agentSkills,
   ...
 }:
 let
@@ -25,6 +26,7 @@ adapter.mkContractCheck {
       piModule
       piPackages
       agentInstructions
+      agentSkills
       ;
   };
 }

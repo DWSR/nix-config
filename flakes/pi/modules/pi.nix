@@ -1,6 +1,7 @@
 {
   config,
   agentInstructions,
+  agentSkills,
   kiroSpecOrchestrator,
   lib,
   pkgs,
@@ -160,6 +161,8 @@ in
     skills = kiroSkillPaths ++ [
       "${ponytail}/skills"
       "${piLens}/skills"
+      agentSkills.process-flow-diagram
+      agentSkills.architecture-diagram
     ];
     themes = [ "${piNord}/themes" ];
     settings.theme = "nord";

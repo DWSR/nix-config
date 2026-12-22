@@ -6,6 +6,7 @@
   piModule,
   piPackages,
   agentInstructions,
+  agentSkills,
   ...
 }:
 let
@@ -251,6 +252,10 @@ in
         ) remainingSkills;
         "the pi-lens skill tree is added after the kiro skills" =
           lib.elem (discard "${piPackages.pi-lens}/skills") remainingSkills;
+        "the process-flow-diagram skill tree is wired" =
+          lib.elem (discard (toString agentSkills.process-flow-diagram)) enabledSummary.skills;
+        "the architecture-diagram skill tree is wired" =
+          lib.elem (discard (toString agentSkills.architecture-diagram)) enabledSummary.skills;
         "not-kiro is not installed as a skill" =
           !(lib.any (skill: lib.hasSuffix "/not-kiro" skill) enabledSummary.skills);
 

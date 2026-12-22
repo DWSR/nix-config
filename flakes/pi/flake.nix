@@ -81,6 +81,7 @@
         _module.args.piFlake = pi;
         _module.args.nonoFlake = nono;
         _module.args.agentInstructions = agents.lib.instructions.pi;
+        _module.args.agentSkills = agents.lib.skills;
         _module.args.kiroSpecOrchestrator = agents.lib.agents.kiro-spec-orchestrator;
       };
 
@@ -129,6 +130,7 @@
               nixtest-support
               ;
             agentInstructions = agents.lib.instructions.pi;
+            agentSkills = agents.lib.skills;
             homeManager = home-manager;
           };
         }
