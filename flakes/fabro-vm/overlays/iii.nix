@@ -4,6 +4,7 @@ let
   supportedSystems = [
     "aarch64-linux"
     "aarch64-darwin"
+    "x86_64-linux"
   ];
   requireSupported =
     value:
@@ -27,6 +28,10 @@ let
     "aarch64-darwin" = {
       url = "https://github.com/iii-hq/iii/releases/download/${iiiRevision}/iii-aarch64-apple-darwin.tar.gz";
       hash = "sha256-JzApagiuWEN1ey55E61ltigpAcmLlR28IwGODrQl4oU=";
+    };
+    "x86_64-linux" = {
+      url = "https://github.com/iii-hq/iii/releases/download/${iiiRevision}/iii-x86_64-unknown-linux-gnu.tar.gz";
+      hash = "sha256-8kHNi84BOFGygl3UnXtsMXR2+gaMA5aI8wDv+lDQTAs=";
     };
   };
 

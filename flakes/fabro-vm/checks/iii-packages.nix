@@ -11,7 +11,7 @@ let
   # requirements 1.1–1.7, 2.1–2.10, 7.1–7.4, 7.14, 7.15; design
   # "C2: Worker catalog", "C5: Verification", and "Testing Strategy →
   # Pure-evaluation package checks"). It instantiates the area overlay for
-  # both supported systems and asserts the engine metadata against the
+  # every supported system and asserts the engine metadata against the
   # tag-pinned artifact table in overlays/iii.nix and every worker's metadata
   # against the pinned manifest in overlays/iii-workers.nix, so a repointed or
   # floating fetch, a version bump, a platform change, a dropped or injected
@@ -24,6 +24,7 @@ let
   systems = [
     "aarch64-linux"
     "aarch64-darwin"
+    "x86_64-linux"
   ];
 
   # Expected engine metadata, mirroring the pinned source table in
@@ -35,6 +36,7 @@ let
     platforms = [
       "aarch64-darwin"
       "aarch64-linux"
+      "x86_64-linux"
     ];
     workerCount = 73;
     sources = {
@@ -45,6 +47,10 @@ let
       "aarch64-darwin" = {
         url = "https://github.com/iii-hq/iii/releases/download/iii/v0.26.0/iii-aarch64-apple-darwin.tar.gz";
         hash = "sha256-JzApagiuWEN1ey55E61ltigpAcmLlR28IwGODrQl4oU=";
+      };
+      "x86_64-linux" = {
+        url = "https://github.com/iii-hq/iii/releases/download/iii/v0.26.0/iii-x86_64-unknown-linux-gnu.tar.gz";
+        hash = "sha256-8kHNi84BOFGygl3UnXtsMXR2+gaMA5aI8wDv+lDQTAs=";
       };
     };
   };
