@@ -19,3 +19,7 @@ path = "src/bin/mac_builder_readiness.rs"
 [[bin]]
 name = "mac-builder-tailscale-auth"
 path = "src/bin/mac_builder_tailscale_auth.rs"
+
+[[bin]]
+name = "mac-builder-deploy"
+path = "src/bin/mac_builder_deploy.rs"
