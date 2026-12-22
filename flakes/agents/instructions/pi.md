@@ -51,6 +51,12 @@ Use Pi's interfaces when running them:
   for review. Set `async: false` so the parent receives the structured status
   or verdict before continuing; the default background mode cannot drive the
   Kiro iteration loop.
+- For a debug step (`BLOCKED`, unresolved `NEEDS_CONTEXT`, or a second rejected
+  review round), dispatch a fresh `agent: "worker"` with `async: false`; there
+  is no `debugger` agent in `pi-subagents`. Give it the active `kiro-impl`
+  skill's `templates/debugger-prompt.md` path and the absolute
+  `kiro-debug/SKILL.md` path as `DEBUG_PROTOCOL_PATH`, and require a
+  `## Debug Report` with `NEXT_ACTION`.
 - Pi children do not inherit ambient skills by default. Include the task,
   spec paths, status format, and relevant protocol in each child prompt rather
   than expecting a child to invoke a parent skill.
