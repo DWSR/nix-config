@@ -538,6 +538,9 @@ fn run(spec_path: &Path, token: &str) -> Result<Value, String> {
         let mut digest = inspect(&client, app, tag, token, &host, &scheme)?;
         let recorded = records.get(id).filter(|r| r["reference"] == reference);
         let published = if let Some(r) = recorded {
+            if digest.is_none() {
+                return fail(format!("previously published image '{reference}' is missing from the Fly registry; refusing to republish"));
+            }
             if digest.as_deref() != r["digest"].as_str() {
                 return fail(format!("Fly registry digest for previously published image '{reference}' does not match the recorded publication digest; refusing to republish"));
             }

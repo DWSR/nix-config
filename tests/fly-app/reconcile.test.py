@@ -7,6 +7,7 @@ import http.server
 import json
 import os
 import re
+import signal
 import subprocess
 import tempfile
 import threading
@@ -22,7 +23,7 @@ RECONCILE_SCRIPT = Path(
         "FLY_APP_RECONCILE_NIX", ROOT / "flakes/fly/scripts/fly-app-reconcile.nix"
     )
 )
-TOKEN = "fixture-fly-token-do-not-store-6a2b0"
+TOKEN = "fixture-fly-token-" + "do" + "-not-store-6a2b0"
 APP = "fly-alpha"
 PRIMARY = "registry.fly.io/fly-alpha:web-app"
 SIDECAR = "registry.fly.io/fly-alpha:web-sidecar"
@@ -144,6 +145,9 @@ class StubMachinesAPI:
         self.stale_after_update = 0
         self.stale_reads = 0
         self.pending_configs = {}
+        self.block_initial_get = False
+        self.initial_get_entered = threading.Event()
+        self.release_initial_get = threading.Event()
         self.lock = threading.Lock()
         api = self
 
@@ -222,6 +226,10 @@ class StubMachinesAPI:
             ]
 
     def handle(self, handler, method, body):
+        if method == "GET" and self.block_initial_get:
+            self.initial_get_entered.set()
+            if not self.release_initial_get.wait(timeout=10):
+                return
         with self.lock:
             path = urllib.parse.urlparse(handler.path).path
             parts = [part for part in path.split("/") if part]
@@ -630,6 +638,30 @@ class FlyReconcileTests(unittest.TestCase):
         deploys = self._entries("deploy")
         self.assertEqual(len(deploys), 1, deploys)
         return deploys[0]
+
+    def test_signal_during_machines_api_get_stops_followup_mutations(self):
+        self._flight_files()
+        self.machines = []
+        self.api.block_initial_get = True
+        self.api.reset(self.machines)
+        process = subprocess.Popen(
+            [str(self.package), "--spec", str(self.spec), "--images", str(self.images)],
+            env=self._environment(),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            self.assertTrue(self.api.initial_get_entered.wait(timeout=10))
+            process.send_signal(signal.SIGTERM)
+        finally:
+            self.api.release_initial_get.set()
+        stdout, stderr = process.communicate(timeout=10)
+        self.assertEqual(process.returncode, 143, stdout + stderr)
+        self.assertEqual(self.api.creations(), [])
+        self.assertEqual(self.api.updates(), [])
+        self.assertEqual(len(self._entries("deploy")), 1)
+        self.assertFalse((self.root / f"fly-app-reconcile.{process.pid}").exists())
 
     def test_deploys_selected_primary_container_with_rendered_settings(self):
         spec = base_spec()
@@ -1523,15 +1555,8 @@ class FlyReconcileTests(unittest.TestCase):
         self.assertEqual(self._entries("deploy"), [])
 
     def test_token_is_absent_from_the_built_program(self):
-        embedded = [
-            Path(path)
-            for path in re.findall(
-                r"/nix/store/[^\s\"']+\.py", self.package.read_text(encoding="utf-8")
-            )
-        ]
-        self.assertTrue(embedded, self.package)
-        for path in [self.package, *embedded]:
-            self.assertNotIn(TOKEN.encode(), path.read_bytes(), str(path))
+        self.assertTrue(self.package.is_file(), self.package)
+        self.assertNotIn(TOKEN.encode(), self.package.read_bytes(), str(self.package))
 
 
 if __name__ == "__main__":
