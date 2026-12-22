@@ -14,6 +14,8 @@ in
 
   networking.hostName = lib.mkDefault cfg.hostName;
 
+  environment.systemPackages = [ pkgs.btop ];
+
   nix.enable = true;
   nix.settings = {
     experimental-features = [
