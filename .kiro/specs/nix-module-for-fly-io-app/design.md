@@ -19,7 +19,7 @@ Each declared Fly app becomes an independently callable flake app on either ARM 
 
 ### Allowed Dependencies
 - Repository-pinned nixpkgs and `pdtpartners/nix-snapshotter`; `dockerTools` supplies the complete runtime closure before the pinned OCI build/push API is used.
-- aarch64-darwin and aarch64-linux deploy hosts build the launcher, publisher, and reconciler from their native Bash, Python, coreutils, and `flyctl` packages. The image build and its `dockerTools`/`nix-snapshotter` pipeline remain aarch64-linux; an uncached archive is realized by the configured ARM Linux builder and returned to the local store.
+- aarch64-darwin and aarch64-linux deploy hosts build the launcher, publisher, and reconciler as Nix-built Rust executables with pinned `flyctl` and SOPS installer paths. The image build and its `dockerTools`/`nix-snapshotter` pipeline remain aarch64-linux; an uncached archive is realized by the configured ARM Linux builder and returned to the local store.
 - Registry push transport follows the host: Linux keeps the pinned `nix2container` push, while Darwin uses the pinned `skopeo` to copy the final snapshotter `oci-archive` to `docker://` with Linux/ARM64 selection.
 - Fly registry, `flyctl` deploy, and Machines API authenticated with one operator-supplied Fly token at invocation time. The operator does not run out-of-band `flyctl deploy` on app-managed Machines; no guard enforces this.
 

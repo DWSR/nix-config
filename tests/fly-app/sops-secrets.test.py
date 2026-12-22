@@ -148,7 +148,7 @@ class StubMachinesAPI:
         api = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
-            def log_message(self, *args):
+            def log_message(self, format, *args):
                 pass
 
             def reply(self, status, payload=None):
@@ -299,6 +299,7 @@ class FlySopsSecretsTests(unittest.TestCase):
         cls.temp = tempfile.TemporaryDirectory(prefix="fly-sops-test-")
         cls.root = Path(cls.temp.name)
         cls.package = cls._build_package()
+        cls.interrupt_package = cls._build_interrupt_package()
         cls.tools = cls._build_tools()
 
     @classmethod
@@ -342,6 +343,35 @@ class FlySopsSecretsTests(unittest.TestCase):
             inherit pkgs sopsInstallSecrets;
             flyctl = stub;
           }}
+        """
+        return Path(cls._run_nix(expression)) / "bin/fly-app-reconcile"
+
+    @classmethod
+    def _build_interrupt_package(cls):
+        installer = '''import json, os, pathlib, sys, time
+manifest = json.loads(pathlib.Path(sys.argv[1]).read_text())
+root = pathlib.Path(os.environ["XDG_RUNTIME_DIR"]) / "fly-secrets"
+root.mkdir(mode=0o700)
+for secret in manifest["secrets"]:
+    path = root / secret["name"]
+    path.write_text("mock-secret")
+    path.chmod(0o400)
+time.sleep(30)
+'''
+        expression = f"""
+          let
+            flake = builtins.getFlake "path:{ROOT}";
+            pkgs = import flake.inputs.nixpkgs {{ system = builtins.currentSystem; }};
+            stubPy = pkgs.writeText "stub-flyctl.py" {json.dumps(STUB_FLYCTL)};
+            stub = pkgs.writeShellScriptBin "flyctl" ''
+              exec ${{pkgs.python3}}/bin/python3 "${{stubPy}}" "$@"
+            '';
+            installerPy = pkgs.writeText "mock-sops-installer.py" {json.dumps(installer)};
+            installer = pkgs.writeShellScriptBin "sops-install-secrets" ''
+              exec ${{pkgs.python3}}/bin/python3 "${{installerPy}}" "$@"
+            '';
+          in
+          import {RECONCILE_SCRIPT} {{ inherit pkgs; flyctl = stub; sopsInstallSecrets = installer; }}
         """
         return Path(cls._run_nix(expression)) / "bin/fly-app-reconcile"
 
@@ -526,6 +556,32 @@ class FlySopsSecretsTests(unittest.TestCase):
         self.assertEqual(list(self.tmpdir.iterdir()), [])
         self.assertEqual(list(self.tmpdir.glob("fly-app-reconcile.*")), [])
 
+    def test_signal_during_sops_materialization_cleans_private_runtime(self):
+        self.spec.write_text(json.dumps(self._spec(self.original)), encoding="utf-8")
+        self.images.write_text(json.dumps(self._images_payload()), encoding="utf-8")
+        process = subprocess.Popen(
+            [str(self.interrupt_package), "--spec", str(self.spec), "--images", str(self.images)],
+            env=self._environment(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        secret = None
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            matches = list(self.tmpdir.glob("fly-app-reconcile.*/sops-runtime/fly-secrets/*"))
+            if matches:
+                secret = matches[0]
+                break
+            if process.poll() is not None:
+                break
+            time.sleep(0.01)
+        if secret is None:
+            process.kill()
+            self.fail("mock SOPS did not materialize a secret")
+        process.send_signal(signal.SIGTERM)
+        stdout, stderr = process.communicate(timeout=10)
+        self.assertEqual(process.returncode, 143, stderr)
+        self.assertFalse(secret.exists())
+        self._assert_runtime_cleaned()
+
     def test_stages_every_declared_value_before_deploy_and_cleans_up(self):
         result = self._invoke(self._spec(self.original))
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -577,6 +633,8 @@ class FlySopsSecretsTests(unittest.TestCase):
         imports = self._entries_for("secrets-import")
         self.assertEqual(len(imports), 2)
         rotated = parse_secret_payload(imports[1]["stdin"])
+        self.assertIsNotNone(rotated)
+        assert rotated is not None
         self.assertEqual(rotated["DATABASE_URL"], "postgres://user:rotated#frag")
         self.assertEqual(rotated["API_TOKEN"], DEFAULT_VALUES["api_token"])
         self.assertEqual(set(rotated), set(DEFAULT_MAP))

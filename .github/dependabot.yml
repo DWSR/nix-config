@@ -17,6 +17,7 @@ updates:
       - /flakes/home-base/scripts/git-clone-isolation
       - /flakes/fly/pkgs/fly-oidc-wrapper
       - /flakes/fly/scripts/fly-app-deploy-rust
+      - /flakes/fly/scripts/fly-app-reconcile-rust
       - /flakes/fly/scripts/fly-app-publish-rust
       - /flakes/nixtest-support/scripts/nixtest-companion
       - /flakes/sdd/scripts/kiro-spec
