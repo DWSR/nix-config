@@ -18,6 +18,39 @@
 
   nix-config.repoPath = "/Users/${username}/repos/github.com/DWSR/nix-config";
 
+  sops.secrets."linux-builder-client-key" = {
+    path = "/run/secrets/linux-builder-client-key";
+    mode = "0400";
+    owner = "root";
+  };
+
+  programs.ssh.knownHosts.hephaestus = {
+    hostNames = [ "hephaestus.tuxedo-musical.ts.net" ];
+    publicKeyFile = ../../certificates/hephaestus/ssh_host_ed25519_key.pub;
+  };
+
+  nix = {
+    distributedBuilds = true;
+    buildMachines = [
+      {
+        hostName = "hephaestus.tuxedo-musical.ts.net";
+        systems = [
+          "x86_64-linux"
+          "aarch64-linux"
+          "armv7l-linux"
+        ];
+        sshUser = "builder";
+        sshKey = "/run/secrets/linux-builder-client-key";
+        protocol = "ssh-ng";
+        maxJobs = 2;
+      }
+    ];
+    settings = {
+      builders = "@/etc/nix/machines";
+      builders-use-substitutes = true;
+    };
+  };
+
   sops = {
     defaultSopsFile = ../../secrets/Brandons-MacBook-Pro.yaml;
 
