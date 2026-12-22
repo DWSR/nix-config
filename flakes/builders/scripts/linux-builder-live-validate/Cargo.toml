@@ -11,3 +11,7 @@ path = "src/main.rs"
 [[bin]]
 name = "fabro-darwin-build-smoke"
 path = "src/bin/fabro_darwin_build_smoke.rs"
+
+[[bin]]
+name = "mac-builder-readiness"
+path = "src/bin/mac_builder_readiness.rs"
