@@ -15,3 +15,7 @@ path = "src/bin/fabro_darwin_build_smoke.rs"
 [[bin]]
 name = "mac-builder-readiness"
 path = "src/bin/mac_builder_readiness.rs"
+
+[[bin]]
+name = "mac-builder-tailscale-auth"
+path = "src/bin/mac_builder_tailscale_auth.rs"
