@@ -5,8 +5,6 @@
 # switched guest.
 { pkgs }:
 let
-  inherit (pkgs) lib;
-
   imageName = "localhost/fabro-sandbox";
   matchingDigest = "sha256:0000000000000000000000000000000000000000000000000000000000000000";
 
@@ -33,17 +31,9 @@ let
   fakeCurl = pkgs.writeShellApplication {
     name = "curl";
     text = ''
-      out=""
-      while [ "$#" -gt 0 ]; do
-        case "$1" in
-          -o) out="$2"; shift 2 ;;
-          -w) shift 2 ;;
-          -H) shift 2 ;;
-          *) shift ;;
-        esac
-      done
-      if [ -n "''${FABRO_VERIFY_FAKE_CURL_BODY:-}" ] && [ -n "$out" ]; then
-        cp "''${FABRO_VERIFY_FAKE_CURL_BODY}" "$out"
+      if [ -n "''${FABRO_VERIFY_FAKE_CURL_BODY:-}" ]; then
+        cat "''${FABRO_VERIFY_FAKE_CURL_BODY}"
+        printf '\n'
       fi
       printf '%s' "''${FABRO_VERIFY_FAKE_CURL_STATUS:-200}"
       exit "''${FABRO_VERIFY_FAKE_CURL_EXIT:-0}"
@@ -72,12 +62,13 @@ let
 
   fakeDigest = pkgs.writeText "fake-sandbox-digest" matchingDigest;
 in
-pkgs.callPackage ../../scripts/fabro-sandbox-verify.nix {
+import ../../scripts/fabro-sandbox-verify.nix {
+  inherit pkgs;
   name = imageName;
   archive = fakeArchive;
   digest = fakeDigest;
   nix = fakeNix;
   curl = fakeCurl;
   smoke = fakeSmoke;
-  inherit lib;
+  tools = pkgs.callPackage ../../scripts/fabro-vm-tools/package.nix { };
 }
