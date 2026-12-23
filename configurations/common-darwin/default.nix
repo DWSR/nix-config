@@ -235,7 +235,6 @@ in
       "loopback"
       "moom"
       "obsidian"
-      "onedrive"
       "unfudged"
       "whatcable"
     ];
