@@ -1,0 +1,38 @@
+name: Cache GC
+
+# Hestia stores build results in the GitHub Actions cache. PR scopes die with
+# their branch, but the default branch scope grows until garbage collected.
+# Run GC on the default branch only.
+concurrency:
+  group: hestia-gc
+  cancel-in-progress: false
+
+on:
+  schedule:
+    # Daily, off-peak (UTC).
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Plan only; do not repack, touch, or delete anything.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  gc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      # REST cache deletes need actions: write.
+      actions: write
+      contents: read
+    steps:
+      # The gc subaction is not in the v3.1.0 release yet, so pin the commit
+      # that introduced it.
+      - name: Run hestia garbage collection
+        uses: Mic92/hestia/gc@85c3a02dfa99766534d17c932fa3119dc5a2e819
+        with:
+          dry-run: ${{ inputs.dry-run }}

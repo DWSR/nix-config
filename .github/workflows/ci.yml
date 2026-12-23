@@ -207,10 +207,10 @@ jobs:
     needs: [dispatch, scope-matrix]
     if: needs.dispatch.outputs.nix-mode != 'off' && needs.scope-matrix.outputs.root-darwin == 'true'
     runs-on: macos-latest
-    # `actions: write` is required by the cache action's purge feature.
+    # `actions: read` lets hestia skip cache entries GitHub has evicted.
     permissions:
       contents: read
-      actions: write
+      actions: read
     # The filtered build below still takes most of an hour cold; keep
     # headroom so a slow runner does not cancel a green run.
     timeout-minutes: 120
@@ -226,19 +226,14 @@ jobs:
             extra-substituters = https://nix-community.cachix.org
             extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
 
-      # Restore and save the Nix store through the GitHub Actions cache.
-      # Only main pushes save and purge; pull requests restore the latest
-      # main cache by key prefix.
-      - name: Restore and save Nix store
-        uses: nix-community/cache-nix-action@v7.0.2
+      # Restore and save the Nix store through hestia's GitHub Actions cache.
+      # Paths signed by an upstream cache (cache.nixos.org,
+      # nix-community.cachix.org) are skipped; only local build results are
+      # uploaded.
+      - name: Configure Hestia Nix cache
+        uses: Mic92/hestia@v3.1.0
         with:
-          primary-key: nix-${{ runner.os }}-${{ github.sha }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-
-          save: ${{ github.event_name == 'push' }}
-          purge: ${{ github.event_name == 'push' }}
-          purge-prefixes: nix-${{ runner.os }}-
-          purge-last-accessed: P7D
-          purge-primary-key: never
+          upstream-cache-filter: "true"
 
       # Preserve Nix's evaluation/tarball cache between runs. The
       # `github.sha` in the key lets each run save a fresh cache;
@@ -330,7 +325,7 @@ jobs:
     timeout-minutes: 120
     permissions:
       contents: read
-      actions: write
+      actions: read
 
     steps:
       - name: Check out repository
@@ -343,16 +338,10 @@ jobs:
             extra-substituters = https://nix-community.cachix.org
             extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
 
-      - name: Restore and save Nix store
-        uses: nix-community/cache-nix-action@v7.0.2
+      - name: Configure Hestia Nix cache
+        uses: Mic92/hestia@v3.1.0
         with:
-          primary-key: nix-${{ runner.os }}-root-linux-${{ github.sha }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-root-linux-
-          save: ${{ github.event_name == 'push' }}
-          purge: ${{ github.event_name == 'push' }}
-          purge-prefixes: nix-${{ runner.os }}-root-linux-
-          purge-last-accessed: P7D
-          purge-primary-key: never
+          upstream-cache-filter: "true"
 
       - name: Cache Nix evaluation data
         uses: actions/cache@v6.1.0
@@ -717,7 +706,7 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: read
-      actions: write
+      actions: read
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.scope-matrix.outputs.matrix) }}
@@ -732,18 +721,10 @@ jobs:
             extra-substituters = https://nix-community.cachix.org
             extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
 
-      # Key the cache by the area/system and every effective lock, not just the
-      # root lock, so a standalone area build cannot reuse the wrong closure.
-      - name: Restore and save Nix store
-        uses: nix-community/cache-nix-action@v7.0.2
+      - name: Configure Hestia Nix cache
+        uses: Mic92/hestia@v3.1.0
         with:
-          primary-key: nix-${{ runner.os }}-${{ matrix.area }}-${{ matrix.system }}-${{ hashFiles('flake.lock', 'flakes/**/flake.lock') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-${{ matrix.area }}-${{ matrix.system }}-
-          save: ${{ github.event_name == 'push' }}
-          purge: ${{ github.event_name == 'push' }}
-          purge-prefixes: nix-${{ runner.os }}-${{ matrix.area }}-${{ matrix.system }}-
-          purge-last-accessed: P7D
-          purge-primary-key: never
+          upstream-cache-filter: "true"
 
       - name: Cache Nix evaluation data
         uses: actions/cache@v6.1.0
@@ -893,7 +874,7 @@ jobs:
     timeout-minutes: 120
     permissions:
       contents: read
-      actions: write
+      actions: read
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
@@ -905,16 +886,10 @@ jobs:
             extra-substituters = https://nix-community.cachix.org
             extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
 
-      - name: Restore and save Nix store
-        uses: nix-community/cache-nix-action@v7.0.2
+      - name: Configure Hestia Nix cache
+        uses: Mic92/hestia@v3.1.0
         with:
-          primary-key: nix-${{ runner.os }}-fly-shell-${{ hashFiles('flake.lock', 'flakes/**/flake.lock') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-fly-shell-
-          save: ${{ github.event_name == 'push' }}
-          purge: ${{ github.event_name == 'push' }}
-          purge-prefixes: nix-${{ runner.os }}-fly-shell-
-          purge-last-accessed: P7D
-          purge-primary-key: never
+          upstream-cache-filter: "true"
 
       - name: Run the Fly runtime suites
         run: |
