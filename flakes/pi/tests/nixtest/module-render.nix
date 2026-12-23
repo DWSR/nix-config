@@ -202,6 +202,17 @@ in
         "the wrapped pi package is installed" = lib.elem "pi" enabledSummary.packageNames;
         "the wrapper conditionally enables nono from PI_NONO" =
           hasPattern "PI_NONO" enabledSummary.wrapperScript;
+        "the wrapper template has no unresolved substitutions" =
+          lib.all (token: !(lib.hasInfix token enabledSummary.wrapperScript))
+            [
+              "@envPrelude@"
+              "@jq@"
+              "@nonoExecutable@"
+              "@nonoProfile@"
+              "@piExecutable@"
+              "@resourceArgs@"
+              "@settingsPath@"
+            ];
         "the wrapper runs Pi under the custom pi-oauth nono profile" =
           hasPattern "run --profile .*pi-oauth\\.json --allow-cwd --" enabledSummary.wrapperScript;
         "csharp-ls follows the aarch64-linux host package set" =
