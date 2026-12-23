@@ -59,62 +59,26 @@ let
     )
   );
 
-  # Merged on every invocation so `/settings` writes and unmanaged keys survive
-  # while the declared values still win.
-  settingsPrelude = lib.optionalString (settingsPath != null) ''
-    PI_CODING_AGENT_DIR="''${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
-    config_file="$PI_CODING_AGENT_DIR/settings.json"
-
-    if [ -L "$config_file" ]; then
-      rm "$config_file"
-    fi
-
-    mkdir -p "$PI_CODING_AGENT_DIR"
-    tmp="$(mktemp "$PI_CODING_AGENT_DIR/settings.json.XXXXXX")"
-
-    if [ -f "$config_file" ]; then
-      ${lib.getExe pkgs.jq} -s '.[0] * .[1]' "$config_file" ${lib.escapeShellArg "${settingsPath}"} > "$tmp"
-    else
-      printf '%s\n' '{}' | ${lib.getExe pkgs.jq} -s '.[0] * .[1]' - ${lib.escapeShellArg "${settingsPath}"} > "$tmp"
-    fi
-
-    chmod 0600 "$tmp"
-
-    if [ ! -f "$config_file" ] || ! cmp -s "$tmp" "$config_file"; then
-      mv "$tmp" "$config_file"
-    else
-      rm "$tmp"
-    fi
-  '';
-
   piExecutable = lib.getExe cfg.package;
   nonoPackage = nonoFlake.packages.${pkgs.stdenv.hostPlatform.system}.nono;
   nonoProfile = nonoFlake.profiles.${pkgs.stdenv.hostPlatform.system}.pi-oauth;
 
-  wrapperScript = ''
-    ${envPrelude}
-    ${settingsPrelude}
-
-    case "''${PI_NONO:-}" in
-      "" | 0 | disabled | false | no | off)
-        nonoPrefix=()
-        ;;
-      *)
-        nonoPrefix=(${lib.escapeShellArg (lib.getExe nonoPackage)} run --profile ${lib.escapeShellArg nonoProfile} --allow-cwd --)
-        ;;
-    esac
-
-    case "''${1-}" in
-      install | remove | uninstall | update | list | config | auth | mcp)
-        exec "''${nonoPrefix[@]}" ${lib.escapeShellArg piExecutable} "$@"
-        ;;
-      *)
-        exec "''${nonoPrefix[@]}" ${lib.escapeShellArg piExecutable} ${
-          lib.concatMapStringsSep " " lib.escapeShellArg resourceArgs
-        } "$@"
-        ;;
-    esac
-  '';
+  wrapperScript =
+    let
+      substitutions = {
+        inherit envPrelude;
+        settingsPath = lib.escapeShellArg (if settingsPath == null then "" else toString settingsPath);
+        jq = lib.escapeShellArg (lib.getExe pkgs.jq);
+        nonoExecutable = lib.escapeShellArg (lib.getExe nonoPackage);
+        nonoProfile = lib.escapeShellArg nonoProfile;
+        piExecutable = lib.escapeShellArg piExecutable;
+        resourceArgs = lib.concatMapStringsSep " " lib.escapeShellArg resourceArgs;
+      };
+      names = builtins.attrNames substitutions;
+    in
+    builtins.replaceStrings (map (name: "@${name}@") names) (map (name: substitutions.${name}) names) (
+      builtins.readFile ./coding-agent-wrapper.sh
+    );
 
   wrapped = pkgs.writeShellScriptBin "pi" wrapperScript;
 
