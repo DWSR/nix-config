@@ -74,31 +74,12 @@ let
     name = "agentmemory";
     inherit runtimeInputs;
     text = ''
-      set -eu
-
       ${lib.concatStringsSep "\n" cfg.wrapperCommands}
-
-      stale_engine_pids="$(lsof -tiTCP:${toString cfg.enginePort} -sTCP:LISTEN 2>/dev/null || true)"
-      for pid in $stale_engine_pids; do
-        kill "$pid" 2>/dev/null || true
-      done
-      for _ in $(seq 1 20); do
-        stale_engine_pids="$(lsof -tiTCP:${toString cfg.enginePort} -sTCP:LISTEN 2>/dev/null || true)"
-        [ -z "$stale_engine_pids" ] && break
-        sleep 0.1
-      done
-
-      security_bin="''${AGENTMEMORY_SECURITY_BIN:-/usr/bin/security}"
-      keychain_path="''${AGENTMEMORY_KEYCHAIN_PATH:-${lib.escapeShellArg keychainPath}}"
-      agentmemory_secret=$(${pkgs.coreutils}/bin/timeout --kill-after=2s 5s "$security_bin" find-generic-password -s mcpproxy -a ${lib.escapeShellArg cfg.bearerReference} -w "$keychain_path" 2>/dev/null) || agentmemory_secret=""
-      if [ -z "$agentmemory_secret" ]; then
-        echo "ERROR: AgentMemory bearer unavailable from macOS Keychain; daemon not started." >&2
-        echo "Recover AgentMemory with: launchctl kickstart -k gui/$(id -u)/dev.dwsr.agentmemory" >&2
-        exit 1
-      fi
-
-      export AGENTMEMORY_SECRET="$agentmemory_secret"
-      exec ${cfg.package}/bin/agentmemory "$@"
+      exec ${pkgs.agentmemory-tools}/bin/agentmemory-tools launch \
+        ${lib.escapeShellArg "${cfg.package}/bin/agentmemory"} \
+        ${lib.escapeShellArg (toString cfg.enginePort)} \
+        ${lib.escapeShellArg keychainPath} \
+        ${lib.escapeShellArg cfg.bearerReference} "$@"
     '';
   };
 in
