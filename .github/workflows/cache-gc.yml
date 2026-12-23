@@ -33,6 +33,6 @@ jobs:
       # The gc subaction is not in the v3.1.0 release yet, so pin the commit
       # that introduced it.
       - name: Run hestia garbage collection
-        uses: Mic92/hestia/gc@85c3a02dfa99766534d17c932fa3119dc5a2e819
+        uses: mic92/hestia/gc@c31f9cba85e914ef6d10d2b578116148191a0caa
         with:
           dry-run: ${{ inputs.dry-run }}

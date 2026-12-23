@@ -6,28 +6,18 @@ workflows:
     '.github/workflows/auto-merge.yml':
         - 'dependabot/fetch-metadata@v3.1.0'
     '.github/workflows/cache-gc.yml':
-        - 'Mic92/hestia@85c3a02dfa99766534d17c932fa3119dc5a2e819'
+        - 'mic92/hestia@c31f9cba85e914ef6d10d2b578116148191a0caa'
     '.github/workflows/ci.yml':
-        - 'Mic92/hestia@v3.1.0'
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
         - 'cachix/install-nix-action@v32.1.1'
         - 'github/codeql-action@v4.39.7'
         - 'gitleaks/gitleaks-action@v3.0.0'
+        - 'mic92/hestia@v3.1.0'
     '.github/workflows/nightly-personal-host-build.yml':
         - 'actions/checkout@v7.0.1'
         - 'cachix/install-nix-action@v32.1.1'
 dependencies:
-    'Mic92/hestia@85c3a02dfa99766534d17c932fa3119dc5a2e819':
-        ref: '85c3a02dfa99766534d17c932fa3119dc5a2e819'
-        commit: 'sha1-85c3a02dfa99766534d17c932fa3119dc5a2e819'
-        owner_id: 96200
-        repo_id: 1255744972
-    'Mic92/hestia@v3.1.0':
-        ref: 'v3.1.0'
-        commit: 'sha1-dfed9ced335d28978ba74e513939a10db1f71025'
-        owner_id: 96200
-        repo_id: 1255744972
     'actions/cache@v6.1.0':
         ref: 'v6.1.0'
         commit: 'sha1-55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
@@ -58,3 +48,13 @@ dependencies:
         commit: 'sha1-e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e'
         owner_id: 90395851
         repo_id: 242854909
+    'mic92/hestia@c31f9cba85e914ef6d10d2b578116148191a0caa':
+        ref: 'main'
+        commit: 'sha1-c31f9cba85e914ef6d10d2b578116148191a0caa'
+        owner_id: 96200
+        repo_id: 1255744972
+    'mic92/hestia@v3.1.0':
+        ref: 'v3.1.0'
+        commit: 'sha1-dfed9ced335d28978ba74e513939a10db1f71025'
+        owner_id: 96200
+        repo_id: 1255744972
