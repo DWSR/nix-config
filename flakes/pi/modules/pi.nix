@@ -82,22 +82,7 @@ let
       }
       ''
         mkdir -p "$out"
-        ${pkgs.gawk}/bin/awk '
-          NR == 1 {
-            print
-            print "name: kiro-spec-orchestrator"
-            print "model: inherit"
-            print "systemPromptMode: replace"
-            print "inheritProjectContext: true"
-            print "inheritSkills: true"
-            next
-          }
-          /^mode:|^model:|^variant:|^temperature:/ { next }
-          /^permission:/ { skip = 1; next }
-          skip && /^---$/ { skip = 0; print; next }
-          skip { next }
-          { print }
-        ' ${kiroSpecOrchestrator} > "$out/kiro-spec-orchestrator.md"
+        ${pkgs.gawk}/bin/awk -f ${./render-kiro-agent.awk} ${kiroSpecOrchestrator} > "$out/kiro-spec-orchestrator.md"
       '';
   kiroSkillPaths = map (
     name: "${config.programs.cc-sdd.skillsPackage}/skills/${name}"
