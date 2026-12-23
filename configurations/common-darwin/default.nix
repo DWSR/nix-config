@@ -236,6 +236,7 @@ in
       "moom"
       "obsidian"
       "unfudged"
+      "utm"
       "whatcable"
     ];
 
