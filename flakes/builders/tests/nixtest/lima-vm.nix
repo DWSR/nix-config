@@ -327,6 +327,8 @@ let
           limaEnabled.defaults.agent.config.RunAtLoad
           && !limaEnabled.defaults.agent.config.KeepAlive.SuccessfulExit
           && limaEnabled.defaults.agent.config.ProcessType == "Background";
+        "the supervisor delegates VM startup to the Rust tool" =
+          lib.hasInfix "exec lima-supervisor" limaEnabled.defaults.supervisorText;
         "the agent environment points at the private lima home and user home" =
           limaEnabled.defaults.agent.config.EnvironmentVariables.LIMA_HOME
           == "/Users/fabro-test/.local/state/lima"

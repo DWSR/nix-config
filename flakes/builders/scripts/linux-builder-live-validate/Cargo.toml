@@ -27,3 +27,7 @@ path = "src/bin/mac_builder_deploy.rs"
 [[bin]]
 name = "lima-deploy"
 path = "src/bin/lima_deploy.rs"
+
+[[bin]]
+name = "lima-supervisor"
+path = "src/bin/lima_supervisor.rs"
