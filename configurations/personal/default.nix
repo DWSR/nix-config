@@ -132,7 +132,7 @@
     casks = [
       "ungoogled-chromium"
       "oversight"
-      "balenaetcher"
+      "etcher"
       "homerow"
       "obs"
       "vorssaint"
