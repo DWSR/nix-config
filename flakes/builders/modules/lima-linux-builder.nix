@@ -10,6 +10,7 @@ let
   cfg = config.virtualisation.limaLinuxBuilder;
   yamlFormat = pkgs.formats.yaml { };
   limaHome = "${config.xdg.stateHome}/lima";
+  limaDeployTools = pkgs.callPackage ../scripts/linux-builder-live-validate/package.nix { };
   logDir = "${config.home.homeDirectory}/Library/Logs/lima-vm";
   agentName = "lima-${cfg.name}";
 
@@ -90,45 +91,10 @@ let
 
   deploy = pkgs.writeShellApplication {
     name = "linux-builder-deploy";
-    runtimeInputs = [
-      pkgs.gnutar
-      pkgs.gzip
-      pkgs.openssh
-    ];
+    runtimeInputs = [ limaDeployTools ];
     text = ''
       export LIMA_HOME=${lib.escapeShellArg limaHome}
-
-      repo=''${1:-$PWD}
-      name=${lib.escapeShellArg cfg.name}
-      system=${lib.escapeShellArg cfg.guestSystem}
-      sshConfig="$LIMA_HOME/$name/ssh.config"
-      remoteHost="lima-$name"
-      scratch=/tmp/linux-builder-deploy
-
-      if [ ! -f "$repo/flake.nix" ] || [ ! -f "$repo/flake.lock" ]; then
-        echo "linux-builder-deploy: $repo is not a locked flake (usage: linux-builder-deploy [REPO])" >&2
-        exit 1
-      fi
-      if [ ! -f "$sshConfig" ]; then
-        echo "linux-builder-deploy: no ssh config at $sshConfig; is the instance running? try: limactl start $name" >&2
-        exit 1
-      fi
-
-      remote() {
-        ssh -F "$sshConfig" "$remoteHost" "$@"
-      }
-
-      remote "rm -rf '$scratch' && mkdir -p '$scratch'"
-
-      tar --exclude=.git --exclude=.direnv --exclude=result --exclude='result-*' \
-        --exclude=.pre-commit-config.yaml \
-        --exclude='*.aac' --exclude='*.mp4*' --exclude='*.mp3' \
-        -cf - -C "$repo" . \
-        | gzip \
-        | remote "tar -xzf - -C '$scratch'"
-
-      remote "nixos-rebuild switch --sudo --no-update-lock-file --flake '$scratch#$system'"
-      echo "linux-builder-deploy: switched guest to '$system'; scratch tree left at $scratch."
+      exec lima-deploy linux-builder-deploy ${lib.escapeShellArg cfg.name} ${lib.escapeShellArg cfg.guestSystem} /tmp/linux-builder-deploy --no-update-lock-file "$@"
     '';
   };
 in

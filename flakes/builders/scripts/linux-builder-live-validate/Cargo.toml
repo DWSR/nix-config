@@ -23,3 +23,7 @@ path = "src/bin/mac_builder_tailscale_auth.rs"
 [[bin]]
 name = "mac-builder-deploy"
 path = "src/bin/mac_builder_deploy.rs"
+
+[[bin]]
+name = "lima-deploy"
+path = "src/bin/lima_deploy.rs"

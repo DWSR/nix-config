@@ -29,6 +29,7 @@ let
   };
 
   inherit (cfg) limaHome;
+  limaDeployTools = pkgs.callPackage ../scripts/linux-builder-live-validate/package.nix { };
   logDir = "${config.home.homeDirectory}/Library/Logs/lima-vm";
   agentName = "lima-${cfg.name}";
 
@@ -216,57 +217,10 @@ let
     else
       pkgs.writeShellApplication {
         name = "lima-vm-deploy";
-        runtimeInputs = [
-          pkgs.gnutar
-          pkgs.gzip
-          pkgs.openssh
-        ];
+        runtimeInputs = [ limaDeployTools ];
         text = ''
-          # Apply the flake's nixosConfigurations.${cfg.guestSystem} to the
-          # running instance WITHOUT cloning the repository inside the guest.
-          #
-          #   usage: lima-vm-deploy [REPO]   (REPO defaults to the cwd; it must
-          #                                  contain flake.nix + flake.lock)
-          #
-          # The NixOS closure is built by the guest's own Nix daemon (macOS has
-          # no Linux builder): the working tree is streamed as a tarball into a
-          # scratch dir over SSH and nixos-rebuild evaluates/switches from it
-          # there. Inputs must be locked so the guest resolves the same pinned
-          # sources.
           export LIMA_HOME=${lib.escapeShellArg limaHome}
-
-          repo=''${1:-$PWD}
-          name=${lib.escapeShellArg cfg.name}
-          system=${lib.escapeShellArg cfg.guestSystem}
-          sshConfig="$LIMA_HOME/$name/ssh.config"
-          remoteHost="lima-$name"
-          scratch=/tmp/lima-vm-deploy
-
-          if [ ! -f "$repo/flake.nix" ] || [ ! -f "$repo/flake.lock" ]; then
-            echo "lima-vm-deploy: $repo is not a locked flake (usage: lima-vm-deploy [REPO])" >&2
-            exit 1
-          fi
-          if [ ! -f "$sshConfig" ]; then
-            echo "lima-vm-deploy: no ssh config at $sshConfig; is the instance running? try: limactl start $name" >&2
-            exit 1
-          fi
-
-          remote() {
-            ssh -F "$sshConfig" "$remoteHost" "$@"
-          }
-
-          remote -- "rm -rf '$scratch' && mkdir -p '$scratch'"
-
-          # Stream the tree (git metadata and switch leftovers removed).
-          tar --exclude=.git --exclude=.direnv --exclude=result --exclude='result-*' \
-            --exclude=.pre-commit-config.yaml \
-            --exclude='*.aac' --exclude='*.mp4*' --exclude='*.mp3' \
-            -cf - -C "$repo" . \
-            | gzip \
-            | remote -- "tar -xzf - -C '$scratch'"
-
-          remote -- "nixos-rebuild switch --sudo --flake '$scratch#$system'"
-          echo "lima-vm-deploy: switched guest to '$system'; scratch tree left at $scratch."
+          exec lima-deploy lima-vm-deploy ${lib.escapeShellArg cfg.name} ${lib.escapeShellArg cfg.guestSystem} /tmp/lima-vm-deploy "$@"
         '';
       };
 in
