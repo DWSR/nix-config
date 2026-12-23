@@ -79,6 +79,7 @@ let
   sopsFileMatches =
     hasMcpGithubToken && cfg.sops.secrets."mcp-github-token".sopsFile == fixtureSopsFile;
   runsBridgeForFixtureUser = lib.hasInfix "/bin/mcp-secrets-activate ${username}" postActivation;
+  runsBridgeInUserSession = lib.hasInfix "launchctl asuser \"$(id -u ${username})\"" postActivation;
   hasOrderedActivation =
     builtins.match "(.|\n)*sops-install-secrets(.|\n)*mcp-secrets-activate(.|\n)*" postActivation
     != null;
@@ -93,6 +94,7 @@ in
         "the bridge declares the neutral gh token" = hasGhToken;
         "the bridge secrets use the fixture sops file" = sopsFileMatches;
         "postActivation runs the bridge for the fixture user" = runsBridgeForFixtureUser;
+        "postActivation runs the bridge in the fixture user's launchd session" = runsBridgeInUserSession;
         "the bridge fragment runs after sops-install-secrets" = hasOrderedActivation;
       };
     }

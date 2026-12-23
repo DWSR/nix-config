@@ -198,7 +198,7 @@ in
     # ordering regressions instead of being load-bearing for
     # steady-state behaviour.
     system.activationScripts.postActivation.text = lib.mkOrder 9999 ''
-      ${mcp-secrets-activate}/bin/mcp-secrets-activate ${username} ${manifest}
+      launchctl asuser "$(id -u ${username})" ${mcp-secrets-activate}/bin/mcp-secrets-activate ${username} ${manifest}
     '';
 
     # Make `nix` / `darwin-rebuild` read the activation-rendered GitHub
