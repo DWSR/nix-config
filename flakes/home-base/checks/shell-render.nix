@@ -138,6 +138,8 @@ let
 
   cfg = homeManager.config;
   zshInit = cfg.programs.zsh.initContent;
+  prekCommitMsgHook = builtins.readFile cfg.xdg.configFile."git/hooks/commit-msg.d/01-prek".source;
+  prekPreRebaseHook = builtins.readFile cfg.xdg.configFile."git/hooks/pre-rebase.d/01-prek".source;
 in
 assert lib.assertMsg cfg.programs.zsh.enable "home-base: zsh must render";
 assert lib.assertMsg (
@@ -183,6 +185,15 @@ assert lib.assertMsg (
 assert lib.assertMsg (
   builtins.stringLength zshInit > 0
 ) "home-base: zsh must render its cached shell init";
+assert lib.assertMsg (
+  lib.hasInfix "--hook-stage commit-msg" prekCommitMsgHook
+  && lib.hasInfix "--commit-msg-filename \"$1\"" prekCommitMsgHook
+  && lib.hasInfix "--hook-stage pre-rebase" prekPreRebaseHook
+  && lib.hasInfix "--pre-rebase-upstream \"$1\"" prekPreRebaseHook
+  && lib.hasInfix "--pre-rebase-branch \"$2\"" prekPreRebaseHook
+  && !(lib.hasInfix "@stage@" prekCommitMsgHook)
+  && !(lib.hasInfix "@extraArgs@" prekPreRebaseHook)
+) "home-base: generated prek hooks must substitute their stage-specific arguments";
 
 pkgs.runCommand "home-base-shell-render-${system}" { } ''
   touch $out
