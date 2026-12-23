@@ -269,8 +269,11 @@ let
           builder.agent.config.RunAtLoad
           && !builder.agent.config.KeepAlive.SuccessfulExit
           && builder.agent.config.ProcessType == "Background";
-        "the builder renders its supervisor and deploy tools" =
-          builder.supervisorText != null && builder.deployText != null;
+        "the builder renders its supervisor and Rust deploy wrapper" =
+          builder.supervisorText != null
+          && builder.deployText != null
+          && lib.hasInfix "lima-deploy linux-builder-deploy" builder.deployText
+          && lib.hasInfix "--no-update-lock-file" builder.deployText;
         "home packages carry the deploy tool" = lib.any (
           name: lib.hasPrefix "linux-builder-deploy" name
         ) builder.packages;
@@ -468,8 +471,10 @@ let
       name = "guestSystem ships the deploy package";
       type = "assertions";
       assertions = {
-        "the deploy tool is present" =
+        "the Rust deploy wrapper is present" =
           limaEnabled.guestSystem.deployText != null
+          && lib.hasInfix "lima-deploy lima-vm-deploy" limaEnabled.guestSystem.deployText
+          && lib.hasInfix "/tmp/lima-vm-deploy" limaEnabled.guestSystem.deployText
           && lib.any (name: lib.hasPrefix "lima-vm-deploy" name) limaEnabled.guestSystem.packages;
       };
     }
