@@ -2,6 +2,7 @@
   rustPlatform,
   lib,
   bash,
+  coreutils,
 }:
 rustPlatform.buildRustPackage {
   pname = "agentmemory-tools";
@@ -9,9 +10,12 @@ rustPlatform.buildRustPackage {
   src = lib.cleanSource ./.;
   cargoLock.lockFile = ./Cargo.lock;
   doCheck = true;
-  nativeBuildInputs = [ bash ];
+  nativeBuildInputs = [
+    bash
+    coreutils
+  ];
   meta = {
-    description = "AgentMemory status, session reaping, restart, and importer wrappers";
+    description = "AgentMemory launcher, status, session reaping, restart, and importer tools";
     platforms = lib.platforms.unix;
   };
 }

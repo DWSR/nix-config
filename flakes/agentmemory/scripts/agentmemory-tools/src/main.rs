@@ -14,13 +14,14 @@ fn main() -> ExitCode {
         Some("status") => status(),
         Some("reap-sessions") => reap_sessions(),
         Some("restart") => restart(),
+        Some("launch") => launch(rest),
         Some("import-obsidian") => import_obsidian(rest),
         Some(other) => {
             eprintln!("agentmemory-tools: unknown command: {other}");
             2
         }
         None => {
-            eprintln!("agentmemory-tools: expected status|reap-sessions|restart|import-obsidian");
+            eprintln!("agentmemory-tools: expected status|reap-sessions|restart|launch|import-obsidian");
             2
         }
     };
@@ -79,6 +80,84 @@ fn keychain_secret(
     }
     let value = String::from_utf8_lossy(&output.stdout).trim().to_owned();
     if value.is_empty() { None } else { Some(value) }
+}
+
+fn launch(args: Vec<OsString>) -> i32 {
+    if args.len() < 4 {
+        eprintln!("agentmemory-tools: launch expects RUNTIME ENGINE_PORT KEYCHAIN_PATH BEARER_REFERENCE [ARGS…]");
+        return 2;
+    }
+    let engine_port = match args[1].to_string_lossy().parse::<u16>() {
+        Ok(port) if port > 0 => port,
+        _ => {
+            eprintln!("agentmemory-tools: launch engine port must be between 1 and 65535");
+            return 2;
+        }
+    };
+    clear_engine_listeners(engine_port);
+    let security = env::var("AGENTMEMORY_SECURITY_BIN")
+        .ok()
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "/usr/bin/security".to_owned());
+    let keychain = env::var("AGENTMEMORY_KEYCHAIN_PATH")
+        .ok()
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| args[2].to_string_lossy().into_owned());
+    let bearer = args[3].to_string_lossy();
+    let Some(secret) = keychain_secret(&security, &bearer, &keychain) else {
+        eprintln!("ERROR: AgentMemory bearer unavailable from macOS Keychain; daemon not started.");
+        eprintln!(
+            "Recover AgentMemory with: launchctl kickstart -k gui/{}/dev.dwsr.agentmemory",
+            current_user_number()
+        );
+        return 1;
+    };
+    let error = Command::new(&args[0])
+        .args(&args[4..])
+        .env("AGENTMEMORY_SECRET", secret)
+        .exec();
+    eprintln!("agentmemory-tools: could not exec AgentMemory runtime: {error}");
+    1
+}
+
+fn engine_listener_pids(lsof: &str, port: u16) -> Vec<i32> {
+    Command::new(lsof)
+        .arg(format!("-tiTCP:{port}"))
+        .arg("-sTCP:LISTEN")
+        .output()
+        .ok()
+        .map(|output| {
+            String::from_utf8_lossy(&output.stdout)
+                .split_whitespace()
+                .filter_map(|pid| pid.parse().ok())
+                .filter(|pid| *pid > 0)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn clear_engine_listeners(port: u16) {
+    let lsof = env::var("AGENTMEMORY_LAUNCH_LSOF_BIN")
+        .ok()
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "lsof".to_owned());
+    let kill = env::var("AGENTMEMORY_LAUNCH_KILL_BIN")
+        .ok()
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "/bin/kill".to_owned());
+    for pid in engine_listener_pids(&lsof, port) {
+        let _ = Command::new(&kill)
+            .arg(pid.to_string())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    for _ in 0..20 {
+        if engine_listener_pids(&lsof, port).is_empty() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
 }
 
 fn curl_get_json(url: &str, secret: Option<&str>, max_time: &str) -> Option<String> {

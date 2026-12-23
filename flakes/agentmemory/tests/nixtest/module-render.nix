@@ -93,7 +93,7 @@ let
 
   expectedSettingsLines = lib.mapAttrsToList (name: value: "${name}=${value}") expectedSettings;
 
-  expectedLaunchdEnvironment = builtins.removeAttrs expectedSettings [
+  expectedLaunchdEnvironment = removeAttrs expectedSettings [
     "AGENTMEMORY_URL"
     "AGENTMEMORY_VIEWER_URL"
   ];
@@ -121,6 +121,9 @@ let
     launchdProgramArgumentMatches = lib.hasSuffix "/bin/agentmemory" (
       lib.last enabled.launchd.programArguments
     );
+    launcherDelegatesToRust = lib.hasInfix "agentmemory-tools launch" (
+      builtins.readFile (lib.last enabled.launchd.programArguments)
+    );
     runAtLoad = enabled.launchd.runAtLoad;
     keepAlive = enabled.launchd.keepAlive;
     workingDirectory = enabled.launchd.workingDirectory;
@@ -144,6 +147,7 @@ let
     inherit launchdEnvironment;
     launchdLabel = "dev.dwsr.agentmemory";
     launchdProgramArgumentMatches = true;
+    launcherDelegatesToRust = true;
     runAtLoad = true;
     keepAlive = true;
     workingDirectory = "/tmp/agentmemory-fixture/runtime";
