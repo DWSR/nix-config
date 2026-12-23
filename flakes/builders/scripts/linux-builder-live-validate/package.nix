@@ -14,6 +14,7 @@ let
     pkgs.gzip
     pkgs.openssh
   ];
+  fabroRuntimePath = pkgs.lib.makeBinPath [ pkgs.coreutils ];
   binary = pkgs.rustPlatform.buildRustPackage {
     pname = "linux-builder-live-validate";
     version = "0.1.0";
@@ -33,5 +34,6 @@ pkgs.symlinkJoin {
   postBuild = ''
     wrapProgram $out/bin/linux-builder-live-validate --prefix PATH : ${mainRuntimePath}
     wrapProgram $out/bin/lima-deploy --prefix PATH : ${limaRuntimePath}
+    wrapProgram $out/bin/fabro-darwin-machines --prefix PATH : ${fabroRuntimePath}
   '';
 }

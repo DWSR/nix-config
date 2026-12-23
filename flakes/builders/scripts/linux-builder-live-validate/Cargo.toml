@@ -31,3 +31,7 @@ path = "src/bin/lima_deploy.rs"
 [[bin]]
 name = "lima-supervisor"
 path = "src/bin/lima_supervisor.rs"
+
+[[bin]]
+name = "fabro-darwin-machines"
+path = "src/bin/fabro_darwin_machines.rs"
