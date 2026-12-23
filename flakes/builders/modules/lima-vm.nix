@@ -178,21 +178,12 @@ let
     name = "lima-${cfg.name}-supervisor";
     runtimeInputs = [
       cfg.package
+      limaDeployTools
       pkgs.openssh
     ];
     text = ''
       export LIMA_HOME=${lib.escapeShellArg limaHome}
-
-      name=${lib.escapeShellArg cfg.name}
-      config=${lib.escapeShellArg limaConfigYaml}
-
-      # `limactl list --json NAME` exits non-zero when the named instance
-      # does not exist; create it from the rendered config on first run.
-      if ! limactl list --json "$name" >/dev/null 2>&1; then
-        limactl --tty=false create --name="$name" "$config"
-      fi
-
-      exec limactl --tty=false start --foreground "$name"
+      exec lima-supervisor ${lib.escapeShellArg cfg.name} ${lib.escapeShellArg limaConfigYaml}
     '';
   };
 
