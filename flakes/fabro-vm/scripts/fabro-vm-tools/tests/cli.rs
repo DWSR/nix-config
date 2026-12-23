@@ -320,3 +320,86 @@ fn keep_requires_digest_and_runs_without_pull() {
     assert!(calls.contains("run --rm --name fabro-sandbox-image-keep --pull=never"));
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn health_check_retries_until_the_endpoint_returns_success() {
+    let dir = temp();
+    let bin = dir.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    executable(
+        &bin.join("curl"),
+        r#"#!/bin/sh
+printf '%s\n' "$*" >> "$CURL_ARGS"
+if [ -e "$CURL_CALLS" ]; then
+  printf x >> "$CURL_CALLS"
+  exit 0
+fi
+printf x > "$CURL_CALLS"
+exit 1
+"#,
+    );
+    let calls = dir.join("curl-calls");
+    let call_args = dir.join("curl-args");
+    let output = Command::new(env!("CARGO_BIN_EXE_fabro-vm-tools"))
+        .args([
+            "health-check",
+            "http://fabro.test/api/v1/health",
+            "3",
+            "0",
+            "fabro-health-gate",
+            "/api/v1/health",
+            "--report-probes",
+        ])
+        .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+        .env("CURL_CALLS", &calls)
+        .env("CURL_ARGS", &call_args)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(fs::read_to_string(calls).unwrap(), "xx");
+    let call_args = fs::read_to_string(call_args).unwrap();
+    assert_eq!(call_args.lines().count(), 2);
+    assert!(call_args.lines().all(|line| line.contains("-fsS --connect-timeout 2 --max-time 4 -o /dev/null http://fabro.test/api/v1/health")));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("probe 1/3 failed, retrying"));
+    assert!(!String::from_utf8_lossy(&output.stderr).contains("never returned 200"));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn health_check_reports_the_final_failure_after_all_attempts() {
+    let dir = temp();
+    let bin = dir.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    executable(
+        &bin.join("curl"),
+        r#"#!/bin/sh
+printf x >> "$CURL_CALLS"
+exit 1
+"#,
+    );
+    let calls = dir.join("curl-calls");
+    let output = Command::new(env!("CARGO_BIN_EXE_fabro-vm-tools"))
+        .args([
+            "health-check",
+            "http://fabro.test/healthz",
+            "2",
+            "0",
+            "fabro-api-bridge-health-gate",
+            "/healthz",
+        ])
+        .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+        .env("CURL_CALLS", &calls)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(fs::read_to_string(calls).unwrap(), "xx");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        "fabro-api-bridge-health-gate: /healthz never returned 200\n"
+    );
+    fs::remove_dir_all(dir).unwrap();
+}

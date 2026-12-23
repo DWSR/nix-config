@@ -38,6 +38,7 @@ let
       };
       modules = [
         ../fabro.nix
+        ../api-bridge.nix
         {
           nixpkgs.overlays = [ (_final: _prev: { fabro = fixtureFabro; }) ];
         }
@@ -48,6 +49,7 @@ let
 
           config = {
             nixpkgs.config.allowUnfree = true;
+            services.fabro-api-bridge.enable = true;
             system.stateVersion = "26.05";
 
             sops.templates."fabro-env".path = expectedEnvironmentFile;
@@ -67,6 +69,7 @@ let
     }).config;
 
   service = fixture.systemd.services.fabro;
+  bridgeService = fixture.systemd.services.fabro-api-bridge;
   settingsInstalls = builtins.filter (
     entry: lib.hasInfix "fabro-settings.toml" entry
   ) service.serviceConfig.ExecStartPre;
@@ -77,6 +80,8 @@ let
     environmentFile = service.serviceConfig.EnvironmentFile;
     settingsInstallCount = builtins.length settingsInstalls;
     inherit (service.serviceConfig) User SupplementaryGroups;
+    fabroHealthGate = service.serviceConfig.ExecStartPost;
+    bridgeHealthGate = bridgeService.serviceConfig.ExecStartPost;
     inherit (service) wantedBy after requires;
   };
 in
@@ -86,6 +91,10 @@ assert lib.assertMsg (report.githubAllowedUsernames == expectedUsernames)
   "fabro-service-fixture: fabro.server.githubAllowedUsernames must be [ ${lib.concatStringsSep " " expectedUsernames} ], got [ ${lib.concatStringsSep " " report.githubAllowedUsernames} ].";
 assert lib.assertMsg (report.environmentFile == expectedEnvironmentFile)
   "fabro-service-fixture: the fabro service must consume the sops-rendered env file \"${expectedEnvironmentFile}\", got \"${report.environmentFile}\".";
+assert lib.assertMsg (lib.hasSuffix "/bin/fabro-health-gate" report.fabroHealthGate)
+  "fabro-service-fixture: the Fabro service must use the Rust-backed health gate, got \"${report.fabroHealthGate}\".";
+assert lib.assertMsg (lib.hasSuffix "/bin/fabro-api-bridge-health-gate" report.bridgeHealthGate)
+  "fabro-service-fixture: the API bridge must use the Rust-backed health gate, got \"${report.bridgeHealthGate}\".";
 assert lib.assertMsg (report.settingsInstallCount == 1)
   "fabro-service-fixture: exactly one ExecStartPre entry must install fabro-settings.toml, got ${toString report.settingsInstallCount}.";
 assert lib.assertMsg (report.User == expectedUser)

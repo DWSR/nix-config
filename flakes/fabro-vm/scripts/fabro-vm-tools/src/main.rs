@@ -2,6 +2,8 @@ use std::env;
 use std::fs;
 use std::path::Path;
 use std::process::{Command, ExitCode, Stdio};
+use std::thread;
+use std::time::Duration;
 
 fn main() -> ExitCode {
     let mut args = env::args().skip(1);
@@ -11,10 +13,11 @@ fn main() -> ExitCode {
         Some("sandbox-smoke") => smoke(args.collect()),
         Some("sandbox-env-reconcile") => reconcile(args.collect()),
         Some("sandbox-verify") => verify(args.collect()),
+        Some("health-check") => health_check(args.collect()),
         Some(other) => Err((2, format!("fabro-vm-tools: unknown command: {other}"))),
         None => Err((
             2,
-            "fabro-vm-tools: expected sandbox-image-load|sandbox-image-keep|sandbox-smoke|sandbox-env-reconcile|sandbox-verify"
+            "fabro-vm-tools: expected sandbox-image-load|sandbox-image-keep|sandbox-smoke|sandbox-env-reconcile|sandbox-verify|health-check"
                 .to_owned(),
         )),
     };
@@ -25,6 +28,53 @@ fn main() -> ExitCode {
             ExitCode::from(code as u8)
         }
     }
+}
+
+fn health_check(args: Vec<String>) -> Result<(), (i32, String)> {
+    const USAGE: &str = "fabro-vm-tools health-check: usage: <url> <attempts> <delay-ms> <name> <failure-path> [--report-probes]";
+    if !(5..=6).contains(&args.len()) {
+        return Err((2, USAGE.to_owned()));
+    }
+    let attempts = args[1]
+        .parse::<u32>()
+        .ok()
+        .filter(|attempts| *attempts > 0)
+        .ok_or_else(|| (2, USAGE.to_owned()))?;
+    let delay_ms = args[2]
+        .parse::<u64>()
+        .map_err(|_| (2, USAGE.to_owned()))?;
+    let report_probes = match args.get(5).map(String::as_str) {
+        None => false,
+        Some("--report-probes") => true,
+        Some(_) => return Err((2, USAGE.to_owned())),
+    };
+    let (url, name, failure_path) = (&args[0], &args[3], &args[4]);
+
+    for attempt in 1..=attempts {
+        let healthy = Command::new("curl")
+            .args([
+                "-fsS",
+                "--connect-timeout",
+                "2",
+                "--max-time",
+                "4",
+                "-o",
+                "/dev/null",
+                url,
+            ])
+            .status()
+            .is_ok_and(|status| status.success());
+        if healthy {
+            return Ok(());
+        }
+        if report_probes {
+            eprintln!("{name}: probe {attempt}/{attempts} failed, retrying");
+        }
+        if attempt < attempts && delay_ms > 0 {
+            thread::sleep(Duration::from_millis(delay_ms));
+        }
+    }
+    Err((1, format!("{name}: {failure_path} never returned 200")))
 }
 
 fn image_load(args: Vec<String>) -> Result<(), (i32, String)> {

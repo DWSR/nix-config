@@ -49,6 +49,7 @@
 }:
 let
   cfg = config.services.fabro-api-bridge;
+  fabroVmTools = pkgs.callPackage ./scripts/fabro-vm-tools/package.nix { };
 
   bridgePackage = pkgs.rustPlatform.buildRustPackage {
     pname = "fabro-api-bridge";
@@ -69,20 +70,11 @@ let
   # listener is reachable and not merely that the process spawned.
   bridgeHealthGate = pkgs.writeShellApplication {
     name = "fabro-api-bridge-health-gate";
-    runtimeInputs = [
-      pkgs.coreutils
-      pkgs.curl
-    ];
+    runtimeInputs = [ pkgs.curl ];
     text = ''
-      attempts=15
-      for (( i = 1; i <= attempts; i++ )); do
-        if curl -fsS --connect-timeout 2 --max-time 4 -o /dev/null "http://${listenAddress}:${toString listenPort}/healthz"; then
-          exit 0
-        fi
-        sleep 1
-      done
-      echo "fabro-api-bridge-health-gate: /healthz never returned 200" >&2
-      exit 1
+      exec ${lib.getExe fabroVmTools} health-check \
+        http://${listenAddress}:${toString listenPort}/healthz \
+        15 1000 fabro-api-bridge-health-gate /healthz
     '';
   };
 in
