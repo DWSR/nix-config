@@ -64,6 +64,7 @@ esac
         r##"#!/bin/sh
 printf 'jq %s\n' "$*" >> "$AUTH_TEST_LOG"
 [ "${FAKE_JQ_FAIL:-}" != yes ] || { printf '%s\n' 'fake jq error' >&2; exit 4; }
+while IFS= read -r _; do :; done
 printf '%s\n' "$FAKE_JQ_STATE"
 "##,
     );

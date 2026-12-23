@@ -241,7 +241,7 @@ jobs:
       # nix-community.cachix.org) are skipped; only local build results are
       # uploaded.
       - name: Configure Hestia Nix cache
-        uses: Mic92/hestia@v3.1.0
+        uses: mic92/hestia@v3.1.0
         with:
           upstream-cache-filter: "true"
 
@@ -356,7 +356,7 @@ jobs:
             extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
 
       - name: Configure Hestia Nix cache
-        uses: Mic92/hestia@v3.1.0
+        uses: mic92/hestia@v3.1.0
         with:
           upstream-cache-filter: "true"
 
@@ -755,7 +755,7 @@ jobs:
             extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
 
       - name: Configure Hestia Nix cache
-        uses: Mic92/hestia@v3.1.0
+        uses: mic92/hestia@v3.1.0
         with:
           upstream-cache-filter: "true"
 
@@ -932,7 +932,7 @@ jobs:
             extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
 
       - name: Configure Hestia Nix cache
-        uses: Mic92/hestia@v3.1.0
+        uses: mic92/hestia@v3.1.0
         with:
           upstream-cache-filter: "true"
 
