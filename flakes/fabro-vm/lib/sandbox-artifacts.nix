@@ -17,9 +17,15 @@ let
       archive,
       digest,
     }:
-    pkgs.callPackage ../scripts/fabro-sandbox-verify.nix {
-      inherit name archive digest;
+    import ../scripts/fabro-sandbox-verify.nix {
+      inherit
+        pkgs
+        name
+        archive
+        digest
+        ;
       smoke = mkSandboxSmoke { inherit pkgs name; };
+      tools = pkgs.callPackage ../scripts/fabro-vm-tools/package.nix { };
     };
 
   # The configured image's four operator-facing artifacts. `image` and

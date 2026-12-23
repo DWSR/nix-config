@@ -10,10 +10,11 @@ fn main() -> ExitCode {
         Some("sandbox-image-keep") => image_keep(args.collect()),
         Some("sandbox-smoke") => smoke(args.collect()),
         Some("sandbox-env-reconcile") => reconcile(args.collect()),
+        Some("sandbox-verify") => verify(args.collect()),
         Some(other) => Err((2, format!("fabro-vm-tools: unknown command: {other}"))),
         None => Err((
             2,
-            "fabro-vm-tools: expected sandbox-image-load|sandbox-image-keep|sandbox-smoke|sandbox-env-reconcile"
+            "fabro-vm-tools: expected sandbox-image-load|sandbox-image-keep|sandbox-smoke|sandbox-env-reconcile|sandbox-verify"
                 .to_owned(),
         )),
     };
@@ -362,5 +363,181 @@ fn response_parts(response: &[u8]) -> Option<(&[u8], &str)> {
     Some((
         &response[..split],
         std::str::from_utf8(&response[split + 1..]).ok()?,
+    ))
+}
+
+fn verify(args: Vec<String>) -> Result<(), (i32, String)> {
+    if args.len() < 4 {
+        return Err((2, "fabro-sandbox-verify: usage: fabro-sandbox-verify <name> <archive> <digest-path> <smoke-bin> <reproducibility|wiring|smoke|all|--help|--version>".to_owned()));
+    }
+    let (name, archive, digest_path, smoke_bin) = (&args[0], &args[1], &args[2], &args[3]);
+    let command = args.get(4).map(String::as_str).unwrap_or("");
+    if command == "--help" || command == "-h" {
+        println!("fabro-sandbox-verify: reproducibility | wiring | smoke | all");
+        println!("Environment overrides:");
+        println!("  FABRO_SANDBOX_ARCHIVE");
+        println!("  FABRO_SANDBOX_DIGEST_PATH");
+        println!("  FABRO_SANDBOX_DIGEST_FILE");
+        println!("  FABRO_API_BASE");
+        println!("  FABRO_DEV_TOKEN");
+        println!("  FABRO_SANDBOX_SMOKE_BIN");
+        return Ok(());
+    }
+    if command == "--version" || command == "-V" {
+        println!("fabro-sandbox-verify 0.1.0");
+        return Ok(());
+    }
+    let name = env::var("FABRO_SANDBOX_NAME").unwrap_or_else(|_| name.clone());
+    let archive = env::var("FABRO_SANDBOX_ARCHIVE").unwrap_or_else(|_| archive.clone());
+    let digest_path = env::var("FABRO_SANDBOX_DIGEST_PATH").unwrap_or_else(|_| digest_path.clone());
+    let smoke_bin = env::var("FABRO_SANDBOX_SMOKE_BIN").unwrap_or_else(|_| smoke_bin.clone());
+    let digest_file = env::var("FABRO_SANDBOX_DIGEST_FILE")
+        .unwrap_or_else(|_| "/run/fabro-sandbox/digest".to_owned());
+    let api_base =
+        env::var("FABRO_API_BASE").unwrap_or_else(|_| "http://127.0.0.1:32276/api/v1".to_owned());
+    if command == "reproducibility" || command == "all" {
+        verify_reproducibility(&archive, &digest_path)?;
+    }
+    if command == "wiring" || command == "all" {
+        verify_wiring(&name, &digest_file, &api_base)?;
+    }
+    if command == "smoke" || command == "all" {
+        verify_smoke(&smoke_bin)?;
+    }
+    if !["reproducibility", "wiring", "smoke", "all"].contains(&command) {
+        return verify_error(
+            "invalid_arguments",
+            format!("unknown subcommand: {command} (expected: reproducibility|wiring|smoke|all)"),
+        );
+    }
+    if command == "all" {
+        println!("fabro-sandbox-verify: all checks passed");
+    }
+    Ok(())
+}
+
+fn verify_reproducibility(archive: &str, digest_path: &str) -> Result<(), (i32, String)> {
+    if !Path::new(archive).exists() {
+        return verify_error(
+            "archive_missing",
+            format!("sandbox image archive not found: {archive}"),
+        );
+    }
+    let declared = fs::read_to_string(digest_path).map_err(|_| (1, format!("fabro-sandbox-verify: [verify-failure: digest_missing] sandbox image digest not found: {digest_path}")))?;
+    let output = Command::new("tar").args(["-xOf", archive, "index.json"]).output()
+        .map_err(|_| (1, format!("fabro-sandbox-verify: [verify-failure: digest_extract] archive index.json has no manifest digest: {archive}")))?;
+    let extracted = serde_json::from_slice::<serde_json::Value>(&output.stdout)
+        .ok()
+        .and_then(|value| {
+            value
+                .pointer("/manifests/0/digest")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned)
+        })
+        .unwrap_or_default();
+    if extracted.is_empty() {
+        return verify_error(
+            "digest_extract",
+            format!("archive index.json has no manifest digest: {archive}"),
+        );
+    }
+    if declared.trim() != extracted {
+        return verify_error(
+            "digest_mismatch",
+            format!("declared={} extracted={extracted}", declared.trim()),
+        );
+    }
+    let output = Command::new("nix-store").args(["--query", "--deriver", archive]).output()
+        .map_err(|_| (1, format!("fabro-sandbox-verify: [verify-failure: deriver_missing] no derivation recorded for {archive}")))?;
+    let drv = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    if !output.status.success() || drv.is_empty() || drv == "unknown-deriver" {
+        return verify_error(
+            "deriver_missing",
+            format!("no derivation recorded for {archive}"),
+        );
+    }
+    for args in [
+        &["--realise", drv.as_str()][..],
+        &["--realise", "--check", drv.as_str()][..],
+    ] {
+        if !Command::new("nix-store")
+            .args(args)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success())
+        {
+            return verify_error(
+                "not_reproducible",
+                format!("archive is not bit-reproducible: {drv}"),
+            );
+        }
+    }
+    println!(
+        "fabro-sandbox-verify: [reproducibility] digest {} reproduced from {archive}",
+        declared.trim()
+    );
+    Ok(())
+}
+
+fn verify_wiring(name: &str, digest_file: &str, api_base: &str) -> Result<(), (i32, String)> {
+    let digest = fs::read_to_string(digest_file).map_err(|_| (1, format!("fabro-sandbox-verify: [verify-failure: digest_missing] loader did not record the image digest: {digest_file}")))?;
+    let reference = format!("{name}@{}", digest.trim());
+    let token = env::var("FABRO_DEV_TOKEN").ok().filter(|token| !token.is_empty()).ok_or_else(|| (1, "fabro-sandbox-verify: [verify-failure: token_missing] FABRO_DEV_TOKEN must be set (sops fabro-env) to query the environments API".to_owned()))?;
+    let endpoint = format!("{}/environments/default", api_base.trim_end_matches('/'));
+    let output = Command::new("curl").args(["-sS", "-w", "\n%{http_code}", "-H"]).arg(format!("Authorization: Bearer {token}")).arg(&endpoint).output()
+        .map_err(|_| (1, format!("fabro-sandbox-verify: [verify-failure: get_transport] GET {endpoint} failed (transport error): declared={reference}")))?;
+    let (body, status) = response_parts(&output.stdout).ok_or_else(|| (1, format!("fabro-sandbox-verify: [verify-failure: get_transport] GET {endpoint} failed (transport error): declared={reference}")))?;
+    if !output.status.success() {
+        return verify_error(
+            "get_transport",
+            format!("GET {endpoint} failed (transport error): declared={reference}"),
+        );
+    }
+    let document =
+        serde_json::from_slice::<serde_json::Value>(body).unwrap_or(serde_json::Value::Null);
+    let persisted = document
+        .pointer("/image/docker")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("<unknown>");
+    if status != "200" {
+        return verify_error(
+            "get_status",
+            format!(
+                "GET {endpoint} failed (HTTP {status}): declared={reference} persisted={persisted}"
+            ),
+        );
+    }
+    if persisted != reference {
+        return verify_error(
+            "reference_mismatch",
+            format!("declared={reference} persisted={persisted}"),
+        );
+    }
+    println!("fabro-sandbox-verify: [wiring] default environment references {reference}");
+    Ok(())
+}
+
+fn verify_smoke(smoke_bin: &str) -> Result<(), (i32, String)> {
+    if !Path::new(smoke_bin).is_file() {
+        return verify_error(
+            "smoke_missing",
+            format!("fabro-sandbox-smoke is not executable: {smoke_bin}"),
+        );
+    }
+    if !Command::new(smoke_bin)
+        .status()
+        .is_ok_and(|status| status.success())
+    {
+        return verify_error("smoke_failed", "fabro-sandbox-smoke failed (home, env, tools, certs, store, daemon, or registry probe)".to_owned());
+    }
+    println!("fabro-sandbox-verify: [smoke] fabro-sandbox-smoke passed");
+    Ok(())
+}
+
+fn verify_error(label: &str, detail: String) -> Result<(), (i32, String)> {
+    Err((
+        1,
+        format!("fabro-sandbox-verify: [verify-failure: {label}] {detail}"),
     ))
 }

@@ -29,7 +29,7 @@ fn load_checks_digest_and_calls_podman_in_order() {
     executable(
         &bin.join("podman"),
         &format!(
-            "#!/usr/bin/env bash\nprintf '%s\\n' \"$*\" >> '{}'\n",
+            "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\n",
             log.display()
         ),
     );
@@ -78,7 +78,7 @@ fn smoke_runs_all_read_only_probes_by_immutable_reference() {
     executable(
         &bin.join("podman"),
         &format!(
-            "#!/usr/bin/env bash\nprintf '%s\\n' \"$*\" >> '{}'\n",
+            "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\n",
             log.display()
         ),
     );
@@ -115,9 +115,9 @@ fn reconcile_updates_environment_with_revision_guard_and_preserves_other_fields(
     executable(
         &bin.join("curl"),
         &format!(
-            r#"#!/usr/bin/env bash
+            r#"#!/bin/sh
 printf '%s\n' "$*" >> '{}'
-if [[ " $* " == *" -X PUT "* ]]; then printf '\n200'; else printf '%s\n200' "$FABRO_GET_BODY"; fi
+case " $* " in *" -X PUT "*) printf '\n200' ;; *) printf '%s\n200' "$FABRO_GET_BODY" ;; esac
 "#,
             log.display()
         ),
@@ -158,7 +158,7 @@ fn reconcile_is_idempotent_when_reference_already_matches() {
     executable(
         &bin.join("curl"),
         &format!(
-            r#"#!/usr/bin/env bash
+            r#"#!/bin/sh
 printf '%s\n' "$*" >> '{}'
 printf '%s\n200' "$FABRO_GET_BODY"
 "#,
@@ -189,6 +189,103 @@ printf '%s\n200' "$FABRO_GET_BODY"
 }
 
 #[test]
+fn verify_help_documents_subcommands_and_environment_overrides() {
+    let output = Command::new(env!("CARGO_BIN_EXE_fabro-vm-tools"))
+        .args([
+            "sandbox-verify",
+            "example/image",
+            "/archive",
+            "/digest",
+            "/smoke",
+            "--help",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let help = String::from_utf8_lossy(&output.stdout);
+    for item in [
+        "reproducibility",
+        "wiring",
+        "smoke",
+        "all",
+        "FABRO_SANDBOX_ARCHIVE",
+        "FABRO_SANDBOX_DIGEST_PATH",
+        "FABRO_SANDBOX_DIGEST_FILE",
+        "FABRO_API_BASE",
+        "FABRO_DEV_TOKEN",
+        "FABRO_SANDBOX_SMOKE_BIN",
+    ] {
+        assert!(help.contains(item), "help must document {item}: {help}");
+    }
+}
+
+#[test]
+fn verify_wiring_checks_the_persisted_immutable_reference() {
+    let dir = temp();
+    let bin = dir.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    executable(
+        &bin.join("curl"),
+        r#"#!/bin/sh
+printf '%s\n200' '{"image":{"docker":"example/image@sha256:deadbeef"}}'
+"#,
+    );
+    let digest = dir.join("digest");
+    fs::write(&digest, "sha256:deadbeef\n").unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_fabro-vm-tools"))
+        .args([
+            "sandbox-verify",
+            "example/image",
+            "/archive",
+            "/digest",
+            "/smoke",
+            "wiring",
+        ])
+        .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+        .env("FABRO_DEV_TOKEN", "unit-test-token")
+        .env("FABRO_SANDBOX_DIGEST_FILE", &digest)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(String::from_utf8_lossy(&output.stdout)
+        .contains("default environment references example/image@sha256:deadbeef"));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn verify_smoke_executes_the_configured_smoke_binary() {
+    let dir = temp();
+    let smoke = dir.join("smoke");
+    executable(&smoke, "#!/bin/sh\nexit 0\n");
+    let output = Command::new(env!("CARGO_BIN_EXE_fabro-vm-tools"))
+        .args([
+            "sandbox-verify",
+            "example/image",
+            "/archive",
+            "/digest",
+            smoke.to_str().unwrap(),
+            "smoke",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("fabro-sandbox-smoke passed"));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn keep_requires_digest_and_runs_without_pull() {
     let dir = temp();
     let log = dir.join("calls");
@@ -197,7 +294,7 @@ fn keep_requires_digest_and_runs_without_pull() {
     executable(
         &bin.join("podman"),
         &format!(
-            "#!/usr/bin/env bash\nprintf '%s\\n' \"$*\" >> '{}'\n",
+            "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\n",
             log.display()
         ),
     );

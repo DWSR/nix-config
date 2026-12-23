@@ -113,9 +113,11 @@ let
   # own archive/digest/smoke derivations so `fabro-sandbox-verify all` on the
   # guest rebuilds the exact image the loader loaded and compares it with the
   # digest the reconciler published.
-  verifyScript = pkgs.callPackage ./scripts/fabro-sandbox-verify.nix {
+  verifyScript = import ./scripts/fabro-sandbox-verify.nix {
+    inherit pkgs;
     inherit (cfg) name archive digest;
     smoke = smokeScript;
+    tools = sandboxTools;
   };
 in
 {
