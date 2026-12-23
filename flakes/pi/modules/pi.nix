@@ -107,6 +107,7 @@ in
 {
   xdg.configFile = lib.mkIf config.programs.pi.coding-agent.enable {
     "pi/agent/agents/kiro-spec-orchestrator.md".source = "${piKiroAgent}/kiro-spec-orchestrator.md";
+    "pi/agent/extensions/subagent/config.json".text = builtins.toJSON { timeoutMs = 3600000; };
   };
 
   home.packages = lib.mkIf config.programs.pi.coding-agent.enable piLensLspPackages;

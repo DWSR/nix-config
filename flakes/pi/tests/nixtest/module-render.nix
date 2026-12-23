@@ -107,6 +107,11 @@ let
         subagents = cfg.settings.subagents or { };
       };
       agentSource = if agentFile == null then null else discard (toString agentFile.source);
+      subagentConfig =
+        let
+          subagentConfigFile = config.xdg.configFile."pi/agent/extensions/subagent/config.json" or null;
+        in
+        if subagentConfigFile == null then null else builtins.fromJSON subagentConfigFile.text;
       activation =
         if activation == null then
           null
@@ -268,6 +273,8 @@ in
           enabledSummary.settings.subagents.defaultThinking == "xhigh";
         "settings default extensions equal the extension list" =
           enabledSummary.settings.subagents.defaultExtensions == enabledSummary.extensions;
+        "the pi-subagents timeout config is 60 minutes" =
+          enabledSummary.subagentConfig == { timeoutMs = 3600000; };
 
         "the agent source points at the rendered orchestrator agent" =
           enabledSummary.agentSource == discard (toString kiroAgentSource);
@@ -311,11 +318,17 @@ in
       expected = {
         enable = false;
         agentSource = null;
+        subagentConfig = null;
         activation = null;
         packages = [ ];
       };
       actual = {
-        inherit (disabledSummary) enable agentSource activation;
+        inherit (disabledSummary)
+          enable
+          agentSource
+          subagentConfig
+          activation
+          ;
         packages = builtins.filter (
           name: matches "(pi|pi-.*|rpiv-.*|ponytail-.*|@.*)" name
         ) disabledSummary.packageNames;
