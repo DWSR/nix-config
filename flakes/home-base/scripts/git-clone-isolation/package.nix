@@ -11,6 +11,7 @@ in
 pkgs.runCommand "git-cache-clone"
   {
     nativeBuildInputs = [ pkgs.makeWrapper ];
+    meta.mainProgram = "git-cache-clone";
   }
   ''
     mkdir -p $out/bin
