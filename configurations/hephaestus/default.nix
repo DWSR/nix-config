@@ -224,6 +224,24 @@ in
     enable = true;
     listenAddress = "127.0.0.1";
   };
+  services.prometheus.exporters.process = {
+    enable = true;
+    listenAddress = "127.0.0.1";
+    settings.process_names = [
+      {
+        name = "nix-daemon";
+        comm = [ "nix-daemon" ];
+      }
+      {
+        name = "sshd";
+        comm = [ "sshd" ];
+      }
+      {
+        name = "tailscaled";
+        comm = [ "tailscaled" ];
+      }
+    ];
+  };
 
   # The immutable image has no Nix channels; disable channel support so the
   # default NIX_PATH does not reference the missing root channels profile.
