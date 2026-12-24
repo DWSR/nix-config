@@ -220,6 +220,10 @@ in
     enable = true;
     listenAddress = "127.0.0.1";
   };
+  services.prometheus.exporters.smartctl = {
+    enable = true;
+    listenAddress = "127.0.0.1";
+  };
 
   # The immutable image has no Nix channels; disable channel support so the
   # default NIX_PATH does not reference the missing root channels profile.
