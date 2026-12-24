@@ -212,6 +212,11 @@ in
 
   services.journald.settings.Journal.SystemMaxUse = "500M";
 
+  services.prometheus.exporters.node = {
+    enable = true;
+    listenAddress = "127.0.0.1";
+  };
+
   # The immutable image has no Nix channels; disable channel support so the
   # default NIX_PATH does not reference the missing root channels profile.
   # `nixpkgs=flake:nixpkgs` still resolves through the pinned system registry.
