@@ -7,12 +7,12 @@ separately here because implementations have since moved.
 
 ## Migration status
 
-The migration is being delivered as one-commit PRs in native Stack [#1256](https://github.com/DWSR/nix-config/stacks/1256). These slices are implemented and stacked; merge and CI completion remain separate gates.
+Native Stacks [#1256](https://github.com/DWSR/nix-config/stacks/1256) and [#1299](https://github.com/DWSR/nix-config/stacks/1299) are merged. The remaining low-priority Home Base dispatcher migration is submitted as single-commit PR [#1307](https://github.com/DWSR/nix-config/pull/1307), stacked on the latest `main`; its local package and render checks pass.
 
-- **Queues 1–3:** implementation slices complete (root CI tools, Nixtest harness/companions, and Fabro workflow helpers).
-- **Queue 4:** deskflow certificate (#1219), Linux builder validation (#1220), Postgres contract (#1221), SQLite local-destination contract (#1226), persistent emergency-halt contract (#1232), and disk-pressure guard contract (#1242) are implemented. The `tests/fly-app/contract-smoke/` Rust CLI is in Stack #1256 as PR #1258. Workflow version pinning is implemented on local branch `stack/python-shell-rewrite/46-pin-workflow-versions`; its Nix package tests pass with a mock Fabro CLI. No live workflow registration was run, and the slice has not yet been added to the remote Stack.
-- **Queue 5:** `cc-sdd-init` (#1223), AgentMemory tools (#1224), Fabro Tailscale reconciliation (#1225), Fabro VM tools (#1227–#1230), and branches 31–45 are implemented and published in Stack #1256 as PRs #1259–#1273. The latter slices cover builder/MCP/Fabro secret sync, SQLite rclone verification, Git clone isolation, Fly deploy/publish/reconcile, and mac-builder tools. Their mock/offline validations passed; no live tailnet, builder SSH, Fly deployment, or credentials were used. The broader Queue 5 audit continues in other areas.
-- **Validation:** Re-check hosted CI after the latest Stack rebase. The last recorded results included cancelled dispatches affecting #1227–#1229 and failing area/prek checks on #1230.
+- **Queues 1–3:** complete and merged (root CI tools, Nixtest harness/companions, and Fabro workflow helpers).
+- **Queue 4:** the listed contracts and area tools are merged, including workflow version pinning. The old Home Base dispatcher is replaced by the area-owned Rust executable in PR #1307. The bootstrap script remains an explicit pre-Nix exception by user decision; `.git-issue/statuses.bash` remains generated externally and untouched.
+- **Queue 5:** the Pi/Home Base extractions in #1297, #1298, #1300, and #1305 are merged; #1304 fixed the separate Fly publisher test typing diagnostics. A complete pass over Nix indented strings found no other production shell scripts over 10 lines: the remaining matches are two thin builder `makeWrapper` derivations and two test fixtures.
+- **Validation:** prior migration PRs are merged. PR #1307 has passing local Rust integration tests (2/2) and the Home Base `shell-render` check; re-check hosted CI before merge.
 
 The tables below are the original scope inventory, not a claim that every row
 is still pending. Reconcile them against the status above when adding or
@@ -150,19 +150,19 @@ translation.
 | [`flakes/sqlite-backup/tests/sqlite-backup/disk-pressure-guard.test.sh`](../flakes/sqlite-backup/tests/sqlite-backup/disk-pressure-guard.test.sh), [`persistent-emergency-halts.test.sh`](../flakes/sqlite-backup/tests/sqlite-backup/persistent-emergency-halts.test.sh), [`local-google-drive-destination.test.sh`](../flakes/sqlite-backup/tests/sqlite-backup/local-google-drive-destination.test.sh) | 626 + 374 + 62 | Rust integration tests that invoke the packaged `sqlite-backup` wrapper with the same rendered fixtures (`SQLITE_BACKUP_*_RENDER` env). |
 | [`scripts/deskflow-generate-cert.sh`](../scripts/deskflow-generate-cert.sh) | 222 | Rust CLI wrapping `openssl`/`sops`/`git` subprocesses; keep the refusal-to-clobber, `--force` rotation, and SHA-256 fingerprint output. |
 | [`scripts/pin-workflow-versions.sh`](../scripts/pin-workflow-versions.sh) | 4 | Thin Nix launcher for `nix-config pin-workflow-versions`; Fabro workflow registration and JSON handling live in the root Rust CLI. |
-| [`flakes/home-base/modules/git-hooks/dispatcher.sh`](../flakes/home-base/modules/git-hooks/dispatcher.sh) | 29 | Nix-generated script or tiny Rust wrapper; low priority. Check whether a generated shell hook is acceptable under the ">10 lines in Nix literals" rule before inlining it. |
-| [`scripts/bootstrap-nix-github-token.sh`](../scripts/bootstrap-nix-github-token.sh) | 142 | **Constraint:** this must run on a freshly-imaged host *before* Nix exists. A Nix-built binary cannot be its delivery vehicle. Either keep it as an explicitly authorized trivial bootstrap exception, or decide on a prebuilt/notarized binary shipped outside Nix. Do not silently start the rewrite without that decision. |
+| [`flakes/home-base/scripts/git-hook-dispatcher/Cargo.toml`](../flakes/home-base/scripts/git-hook-dispatcher/Cargo.toml) | 29 | Rust executable in the Home Base area (PR #1307); preserves sorted global `.d` hooks, fail-fast exit codes, forwarded arguments, and repo-local hook delegation. |
+| [`scripts/bootstrap-nix-github-token.sh`](../scripts/bootstrap-nix-github-token.sh) | 142 | **Retained exception:** must run on a freshly-imaged host before Nix exists; by user decision it remains unchanged as an explicit pre-Nix bootstrap exception. |
 | [`.git-issue/statuses.bash`](../.git-issue/statuses.bash) | 36 | Generated by `git-issue-compile-statuses`; fix the generator (outside this repo) or leave alone. Do not hand-edit. |
 
 ## Queue 5 — remaining shell embedded in Nix and long literals
 
-`AGENTS.md` also forbids shell scripts longer than 10 lines inside Nix
-literals. This audit did not enumerate `writeShellScript*` bodies or heredocs in
-`.nix` files; treat that as the next measurement pass. Likely candidates are
-the packages under `flakes/*/scripts/*.nix` and wrapper derivations that
-`runCommand` shell blocks. Move each over 10 lines into the owning area's Rust
-crate as its own subcommand and keep Nix to a thin `makeWrapper`/`install`
-expression.
+`AGENTS.md` forbids shell scripts longer than 10 lines inside Nix literals.
+The measurement pass scanned indented strings in `flakes/**/*.nix`, including
+`writeShellScript*` bodies and `runCommand` blocks. The production shell bodies
+identified by the audit were extracted in the merged migration slices. The
+only remaining production matches are two builder `makeWrapper` derivations
+whose shell is just `mkdir` plus `makeWrapper`; the other two matches are
+intentional test fixtures. No additional Queue 5 production migration remains.
 
 ## Non-targets and authorized exceptions
 
