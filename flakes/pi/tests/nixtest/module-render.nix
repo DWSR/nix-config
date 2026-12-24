@@ -185,12 +185,24 @@ let
     "rm -f"
   ];
 
-  activationAssertions = builtins.listToAttrs (
-    map (pattern: {
-      name = "the activation data contains ${pattern}";
-      value = hasPattern pattern enabledSummary.activation.data;
-    }) activationPatterns
-  );
+  activationAssertions =
+    builtins.listToAttrs (
+      map (pattern: {
+        name = "the activation data contains ${pattern}";
+        value = hasPattern pattern enabledSummary.activation.data;
+      }) activationPatterns
+    )
+    // {
+      "the activation template has no unresolved substitutions" =
+        lib.all (token: !(lib.hasInfix token enabledSummary.activation.data))
+          [
+            "@secretFile@"
+            "@secretDir@"
+            "@timeout@"
+            "@bearerReference@"
+            "@keychainPath@"
+          ];
+    };
 in
 {
   suites."pi/module-render".tests = [

@@ -88,6 +88,17 @@ let
     name: "${config.programs.cc-sdd.skillsPackage}/skills/${name}"
   ) kiroSkillNames;
   agentmemoryKeychainPath = "${config.home.homeDirectory}/Library/Keychains/login.keychain-db";
+  piAgentMemorySecretActivation =
+    builtins.replaceStrings
+      [ "@secretFile@" "@secretDir@" "@timeout@" "@bearerReference@" "@keychainPath@" ]
+      [
+        (lib.escapeShellArg piAgentMemorySecretFile)
+        (lib.escapeShellArg config.programs.agentmemory.runtimeDir)
+        (lib.escapeShellArg "${pkgs.coreutils}/bin/timeout")
+        (lib.escapeShellArg config.programs.agentmemory.bearerReference)
+        (lib.escapeShellArg agentmemoryKeychainPath)
+      ]
+      (builtins.readFile ./pi-agentmemory-secret.sh);
 in
 {
   xdg.configFile = lib.mkIf config.programs.pi.coding-agent.enable {
@@ -97,27 +108,9 @@ in
 
   home.packages = lib.mkIf config.programs.pi.coding-agent.enable piLensLspPackages;
 
-  home.activation.piAgentMemorySecret =
-    lib.mkIf (config.programs.pi.coding-agent.enable && config.programs.agentmemory.enable)
-      (
-        lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-          secret_file=${lib.escapeShellArg piAgentMemorySecretFile}
-          secret_dir=${lib.escapeShellArg config.programs.agentmemory.runtimeDir}
-          mkdir -p "$secret_dir"
-          secret=$(${pkgs.coreutils}/bin/timeout --kill-after=2s 5s /usr/bin/security find-generic-password \
-            -s mcpproxy \
-            -a ${lib.escapeShellArg config.programs.agentmemory.bearerReference} \
-            -w ${lib.escapeShellArg agentmemoryKeychainPath} 2>/dev/null) || secret=""
-          if [ -n "$secret" ]; then
-            umask 077
-            printf '%s\n' "$secret" > "$secret_file"
-            chmod 600 "$secret_file"
-          else
-            rm -f "$secret_file"
-          fi
-          unset secret
-        ''
-      );
+  home.activation.piAgentMemorySecret = lib.mkIf (
+    config.programs.pi.coding-agent.enable && config.programs.agentmemory.enable
+  ) (lib.hm.dag.entryAfter [ "writeBoundary" ] piAgentMemorySecretActivation);
 
   programs.pi.coding-agent = {
     enable = true;
