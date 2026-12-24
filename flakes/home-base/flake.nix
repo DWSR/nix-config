@@ -103,9 +103,16 @@
 
       apps = evaluatorApps;
 
-      packages = forAllSystems (system: {
-        git-cache-clone = gitIsolation.${system}.gitCacheClone;
-      });
+      packages = forAllSystems (
+        system:
+        let
+          pkgs = import nixpkgs { inherit system; };
+        in
+        {
+          git-cache-clone = gitIsolation.${system}.gitCacheClone;
+          git-hook-dispatcher = pkgs.callPackage ./scripts/git-hook-dispatcher/package.nix { };
+        }
+      );
 
       checks = forAllSystems (
         system:
