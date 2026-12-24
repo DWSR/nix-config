@@ -6,7 +6,7 @@ workflows:
     '.github/workflows/auto-merge.yml':
         - 'dependabot/fetch-metadata@v3.1.0'
     '.github/workflows/cache-gc.yml':
-        - 'mic92/hestia@c31f9cba85e914ef6d10d2b578116148191a0caa'
+        - 'mic92/hestia@80c4ffcb41c6293e513efd3ee9a53355932c549f'
     '.github/workflows/ci.yml':
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
@@ -48,9 +48,9 @@ dependencies:
         commit: 'sha1-e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e'
         owner_id: 90395851
         repo_id: 242854909
-    'mic92/hestia@c31f9cba85e914ef6d10d2b578116148191a0caa':
+    'mic92/hestia@80c4ffcb41c6293e513efd3ee9a53355932c549f':
         ref: 'main'
-        commit: 'sha1-c31f9cba85e914ef6d10d2b578116148191a0caa'
+        commit: 'sha1-80c4ffcb41c6293e513efd3ee9a53355932c549f'
         owner_id: 96200
         repo_id: 1255744972
     'mic92/hestia@v3.1.0':
