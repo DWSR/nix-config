@@ -5,7 +5,7 @@
 }:
 let
   hooksDir = "${config.xdg.configHome}/git/hooks";
-  dispatcherSrc = ./git-hooks/dispatcher.sh;
+  dispatcher = pkgs.callPackage ../scripts/git-hook-dispatcher/package.nix { };
 
   # All standard git hook stages
   allStages = [
@@ -46,12 +46,11 @@ let
     "pre-push"
   ];
 
-  # Generate a dispatcher script for a hook stage
+  # Generate a thin wrapper for the area-owned Rust dispatcher.
   mkDispatcher =
     stage:
     pkgs.writeShellScript "git-hook-${stage}" ''
-      . "$(dirname "$0")/_dispatcher.sh"
-      _dispatch ${stage} "$@"
+      exec ${dispatcher}/bin/git-hook-dispatcher ${pkgs.lib.escapeShellArg hooksDir} ${pkgs.lib.escapeShellArg stage} "$@"
     '';
 
   # Generate a prek .d/ hook wrapper for a specific stage.
@@ -137,10 +136,6 @@ in
   programs.git.settings.core.hooksPath = hooksDir;
 
   xdg.configFile = {
-    "git/hooks/_dispatcher.sh" = {
-      source = dispatcherSrc;
-    };
-
     # commitlint only runs on commit-msg stage
     "git/hooks/commit-msg.d/00-commitlint" = {
       source = ./git-hooks/hooks.d/commitlint;

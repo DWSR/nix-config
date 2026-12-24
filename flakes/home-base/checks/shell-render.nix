@@ -140,6 +140,7 @@ let
   zshInit = cfg.programs.zsh.initContent;
   prekCommitMsgHook = builtins.readFile cfg.xdg.configFile."git/hooks/commit-msg.d/01-prek".source;
   prekPreRebaseHook = builtins.readFile cfg.xdg.configFile."git/hooks/pre-rebase.d/01-prek".source;
+  preCommitDispatcher = builtins.readFile cfg.xdg.configFile."git/hooks/pre-commit".source;
 in
 assert lib.assertMsg cfg.programs.zsh.enable "home-base: zsh must render";
 assert lib.assertMsg (
@@ -194,6 +195,11 @@ assert lib.assertMsg (
   && !(lib.hasInfix "@stage@" prekCommitMsgHook)
   && !(lib.hasInfix "@extraArgs@" prekPreRebaseHook)
 ) "home-base: generated prek hooks must substitute their stage-specific arguments";
+assert lib.assertMsg (
+  lib.hasInfix "git-hook-dispatcher" preCommitDispatcher
+  && lib.hasInfix "pre-commit" preCommitDispatcher
+  && !(builtins.hasAttr "git/hooks/_dispatcher.sh" cfg.xdg.configFile)
+) "home-base: generated Git hooks must invoke the Rust dispatcher directly";
 
 pkgs.runCommand "home-base-shell-render-${system}" { } ''
   touch $out

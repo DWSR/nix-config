@@ -15,6 +15,7 @@ updates:
       - /flakes/fabro/scripts/fabro-workflows
       - /flakes/fabro/scripts/fabro-sync-from-1password
       - /flakes/home-base/scripts/git-clone-isolation
+      - /flakes/home-base/scripts/git-hook-dispatcher
       - /flakes/fly/pkgs/fly-oidc-wrapper
       - /flakes/fly/scripts/fly-app-deploy-rust
       - /flakes/fly/scripts/fly-app-reconcile-rust
