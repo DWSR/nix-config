@@ -16,6 +16,7 @@ import tempfile
 import threading
 import time
 import unittest
+from typing import Optional
 import urllib.parse
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,6 +28,14 @@ TOKEN = "fixture-fly-token-do-not-store-4c81a2"
 AUTH = "Basic " + base64.b64encode(("x:" + TOKEN).encode()).decode()
 DOCKER_AUTH = base64.b64encode(("x:" + TOKEN).encode()).decode()
 STORE_PATH = re.compile(r"^/nix/store/([0-9abcdfghijklmnpqrsvwxyz]{32})-[^/]+$")
+
+
+def store_path_identity(path):
+    match = STORE_PATH.fullmatch(str(path))
+    if match is None:
+        raise AssertionError(f"not a Nix store path: {path}")
+    return match.group(1)
+
 
 STUB_PUBLISHER = """
 import hashlib
@@ -200,9 +209,9 @@ class RegistryState:
 
 
 class RegistryHandler(http.server.BaseHTTPRequestHandler):
-    state = None
+    state: RegistryState
 
-    def log_message(self, *_args):
+    def log_message(self, format, *args):
         pass
 
     def _respond(self, status, body, content_type="application/json", headers=None):
@@ -366,7 +375,7 @@ class FlyPublishTests(unittest.TestCase):
         path.write_text(json.dumps(spec) + "\n", encoding="utf-8")
         return path
 
-    def _environment(self, *, token=TOKEN, extra_env=None):
+    def _environment(self, *, token: Optional[str] = TOKEN, extra_env=None):
         env = os.environ.copy()
         env.pop("DOCKER_CONFIG", None)
         env.pop("FLY_API_TOKEN", None)
@@ -388,7 +397,7 @@ class FlyPublishTests(unittest.TestCase):
         package=None,
         *,
         spec,
-        token=TOKEN,
+        token: Optional[str] = TOKEN,
         extra_env=None,
         spec_name="spec.json",
         timeout=None,
@@ -402,7 +411,7 @@ class FlyPublishTests(unittest.TestCase):
             timeout=timeout,
         )
 
-    def _start(self, *, spec, spec_name, extra_env=None, token=TOKEN):
+    def _start(self, *, spec, spec_name, extra_env=None, token: Optional[str] = TOKEN):
         process = subprocess.Popen(
             [str(self.package), "--spec", str(self._spec(spec, spec_name))],
             env=self._environment(token=token, extra_env=extra_env),
@@ -445,7 +454,7 @@ class FlyPublishTests(unittest.TestCase):
         }
 
     def _identity(self, archive=None):
-        return STORE_PATH.match(str(archive or self.archive)).group(1)
+        return store_path_identity(archive or self.archive)
 
     def _tag(self, archive=None):
         return "nix-" + self._identity(archive)
@@ -510,12 +519,12 @@ class FlyPublishTests(unittest.TestCase):
         self.assertFalse(entry["token_in_environment"])
         self.assertNotIn(TOKEN, json.dumps(entry))
         state = self._state()
+        manifest = self.state.read_manifest("fly-alpha", self._tag())
+        if manifest is None:
+            self.fail("published manifest is missing")
         self.assertEqual(
             state["images"][self._identity()]["digest"],
-            "sha256:"
-            + hashlib.sha256(
-                self.state.read_manifest("fly-alpha", self._tag())
-            ).hexdigest(),
+            "sha256:" + hashlib.sha256(manifest).hexdigest(),
         )
 
         result, entries = self._skopeo_invoke()
@@ -583,13 +592,14 @@ class FlyPublishTests(unittest.TestCase):
     def test_first_publication_confirms_app_scoped_reference_and_digest(self):
         result = self._invoke(spec=self._derivation_spec())
         payload = self._result(result)
-        digest = STORE_PATH.match(str(self.archive)).group(1)
+        digest = store_path_identity(self.archive)
         reference = f"{self.host}/fly-alpha:nix-{digest}"
         self.assertEqual(payload["images"][0]["kind"], "derivation")
         self.assertEqual(payload["images"][0]["reference"], reference)
         self.assertTrue(payload["images"][0]["published"])
         manifest = self.state.read_manifest("fly-alpha", f"nix-{digest}")
-        self.assertIsNotNone(manifest)
+        if manifest is None:
+            self.fail("published manifest is missing")
         expected_digest = "sha256:" + hashlib.sha256(manifest).hexdigest()
         self.assertEqual(payload["images"][0]["digest"], expected_digest)
         self.assertEqual(payload["machines"]["web"]["image"]["reference"], reference)
@@ -855,7 +865,7 @@ class FlyPublishTests(unittest.TestCase):
         self.assertEqual(result.stdout, "")
         self.assertIn("publication failed", result.stderr)
         self.assertEqual(len(self._pushes()), 1)
-        self.assertIsNone(self.state.read_manifest("fly-alpha", "nix-" + STORE_PATH.match(str(self.archive)).group(1)))
+        self.assertIsNone(self.state.read_manifest("fly-alpha", "nix-" + store_path_identity(self.archive)))
         self.assertFalse(self._state_file().exists())
 
     def test_missing_or_empty_token_fails_before_publication(self):
@@ -1058,7 +1068,7 @@ class FlyPublishTests(unittest.TestCase):
         )
         for payload in payloads:
             image = payload["images"][0]
-            identity = STORE_PATH.match(image["source"]).group(1)
+            identity = store_path_identity(image["source"])
             self.assertEqual(records[identity]["reference"], image["reference"])
             self.assertEqual(records[identity]["digest"], image["digest"])
 
