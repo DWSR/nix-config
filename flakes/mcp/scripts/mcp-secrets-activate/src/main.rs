@@ -245,13 +245,13 @@ fn execute(
                 &[
                     "/usr/bin/security",
                     "add-generic-password",
-                    keychain,
                     "-U",
                     "-s",
                     service,
                     "-a",
                     name,
                     "-w",
+                    keychain,
                 ],
                 Some(&value),
             ) {
@@ -606,7 +606,7 @@ mod tests {
             .iter()
             .find(|(p, a, _)| p == "sudo" && a.contains(&"add-generic-password".into()))
             .unwrap();
-        assert!(add.1.contains(&"fixture-keychain".into()));
+        assert_eq!(add.1.last().map(String::as_str), Some("fixture-keychain"));
         assert!(add.1.contains(&"mcpproxy".into()));
         assert!(add.1.contains(&"api".into()));
         assert_eq!(add.2.as_deref(), Some(b"secret-value".as_slice()));
