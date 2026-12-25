@@ -1,0 +1,80 @@
+# Implementation Plan
+
+- [ ] 1. Establish the release package and local fixtures
+- [ ] 1.1 Package the sender and receiver with reproducible test prerequisites
+  - Add the Builders package and explicit Linux receiver and macOS/Linux sender build targets without changing the image builder.
+  - Establish the shared CLI entry points and pin dependencies used by later parallel tasks. Set up the local VM fixture with pinned tools, synthetic versioned sources, and a disposable ext4 volume.
+  - The package builds on the intended platforms and the guest can run pinned rsync and the sysupdate discovery command without production credentials or a remote builder.
+  - _Boundary: Release Package, Runtime Validation_
+  - _Requirements: 6.4_
+- [ ] 1.2 Sign and verify the exact release envelope
+  - Build the signed envelope from the actual artifact bytes using the pinned toolchain. Share strict typed parsing between the signing, admission, publisher, and receipt paths.
+  - A verified manifest binds the target, version, kinds, names, lengths, and hashes. Tests reject unsigned, wrong-key, wrong-target, duplicate, path, size overflow, and oversized metadata. No private signing key is needed by the verifier.
+  - _Boundary: Release Contract_
+  - _Requirements: 2.1, 2.2, 2.3_
+
+- [ ] 2. Build tailnet dialing and receiver admission
+- [ ] 2.1 (P) Make the sender's connection fail closed
+  - Validate the configured peer from the running Tailscale client, and connect only through a socket bound to that client's Tailscale interface. Use the same method for upload and receipt.
+  - Tests with a missing peer/interface or a competing normal network route report refusal without handing a stream to rsync. Check the macOS and Linux platform bindings, without a direct-dial or TLS fallback.
+  - _Boundary: Sender_
+  - _Depends: 1.1_
+  - _Requirements: 1.1, 1.4_
+- [ ] 2.2 (P) Enforce signed admission and a storage budget
+  - Accept signed size metadata before payload writes. Check the expected bounded mount, peak usage including the trusted copy, and configured headroom with checked arithmetic.
+  - Allocate one private inbox per admitted session and hold admission through post-transfer cleanup. Missing capacity, a wrong mount, or a second upload is denied before writing payload in the fixture.
+  - _Boundary: Admission and Storage_
+  - _Depends: 1.1, 1.2_
+  - _Requirements: 2.1, 2.2, 3.1, 3.2, 3.3, 5.3_
+
+- [ ] 3. Publish complete verified releases
+- [ ] 3.1 Integrate admission with separate verification of the complete inbox
+  - Receive only server-successful sessions over the restricted local handoff. Independently validate the envelope and copy exactly the expected regular files into publisher-owned storage before checking their bytes.
+  - Reject incomplete, unexpected, non-regular, or changed files without writing any candidate name. Clear failed, abandoned, or consumed unverified inboxes without touching accepted releases.
+  - _Boundary: Publisher and Receipts, Admission and Storage_
+  - _Depends: 1.2, 2.2_
+  - _Requirements: 3.3, 3.4, 4.1, 4.2, 5.3_
+- [ ] 3.2 Recover publication and make acceptance durable
+  - Journal trusted copies, enforce the running/accepted version floor, publish without replacing names and put the UKI last, then write the immutable receipt.
+  - A replay of the exact envelope returns the earlier receipt; a conflicting or stale version cannot publish. Restart checks cover interruption before the commit marker and between the marker and receipt. Conflicts fail closed, without touching accepted files.
+  - _Boundary: Publisher and Receipts_
+  - _Requirements: 4.2, 4.3, 4.4, 5.1, 5.3_
+
+- [ ] 4. Integrate the sender, daemon, and opt-in host
+- [ ] 4.1 Confirm acceptance in the publishing CLI
+  - Drive authenticated rsync over the guarded stream, and fetch the exact receipt on a bounded wait. Include a status-only retry for ambiguous outcomes.
+  - A matching receipt produces success. A zero rsync exit with a missing or different receipt does not. Credentials never appear in normal or error output.
+  - _Boundary: Sender, Publisher and Receipts_
+  - _Depends: 2.1, 3.2_
+  - _Requirements: 1.1, 1.2, 1.4, 5.1, 5.2, 5.3_
+- [ ] 4.2 Wire the protected mount and services into one feature contribution
+  - Bind unprivileged rsyncd to loopback, isolate credential and publisher paths, and expose the dedicated grant-controlled Serve port after prerequisites. Restrict upload/options and receipt access to the correct modules.
+  - The guest service accepts neither writes outside its capped filesystem nor remote access without the module credential. Removing the feature's listener leaves other Serve handlers intact.
+  - _Boundary: Host Wiring, Admission and Storage, Publisher and Receipts_
+  - _Depends: 2.2, 3.2_
+  - _Requirements: 1.1, 1.2, 1.3, 2.3, 3.1, 3.2, 3.3, 5.3, 6.5_
+- [ ] 4.3 Connect the verified source through an explicit Hephaestus selection
+  - Change only the opted-in update sources and mount prerequisite, leaving SSH, transfer patterns and targets, and update scheduling unchanged. Keep the stock host unselected until a separate enabling change.
+  - Eval fixtures show the stock source when unselected, verified-only sources when selected, and removal of the listener/source override without deleting accepted data when disabled. Document the runtime prerequisites, capacity procedure, and offline retention alongside the feature.
+  - _Boundary: Host Wiring_
+  - _Requirements: 1.3, 6.1, 6.2, 6.3, 6.5_
+
+- [ ] 5. Validate isolation and end-to-end behavior
+- [ ] 5.1 Prove the ordinary upload and rejection paths in a disposable local VM
+  - Confirm the valid triplet is discoverable by the real sysupdate CLI and its read-only receipt matches. Exercise bad credentials, wrong signer, declared oversize, changed payload with rsync exit zero, and actual ENOSPC from a larger-than-declared payload.
+  - The VM assertions show only the valid version is eligible and no test changes real boot slots or schedules a reboot.
+  - _Boundary: Runtime Validation_
+  - _Depends: 4.1, 4.2, 4.3_
+  - _Requirements: 1.2, 2.1, 2.2, 3.1, 3.2, 4.1, 4.2, 5.1, 5.2, 6.3, 6.4_
+- [ ] 5.2 Prove cleanup, concurrency, restart, and rollback safety
+  - Exercise a second simultaneous upload, interrupted payload, and both publication crash boundaries. Check that existing accepted files and receipts remain immutable and only complete authenticated sets become eligible.
+  - Evaluate the revert to the default source and check that architecture, slot/ESP targets, SSH, and timer settings retain their baseline behavior.
+  - _Boundary: Runtime Validation_
+  - _Depends: 3.2, 4.3_
+  - _Requirements: 3.3, 3.4, 4.2, 4.3, 4.4, 5.3, 6.1, 6.2, 6.4, 6.5_
+- [ ] 5.3 Verify the tailnet-only boundary before any host opt-in
+  - Use disposable peers in a separately authorized test tailnet. Prove an authorized publisher can push and fetch a receipt, an unauthorized peer and LAN peer cannot reach the service, and a sender with no tailnet path cannot fall back even with an ordinary route.
+  - Record the macOS/Linux results and required real-volume, slot, and ESP sizing evidence for the operator. If a test tailnet or capacity measurements are unavailable, leave real-host opt-in blocked rather than treating the local VM as proof. No live enablement or install is part of this task.
+  - _Boundary: Runtime Validation_
+  - _Depends: 2.1, 4.2, 4.3, 5.1_
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 3.1, 6.2, 6.4_
