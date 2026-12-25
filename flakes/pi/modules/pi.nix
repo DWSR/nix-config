@@ -15,6 +15,7 @@ let
   };
   piSubagents = pkgs.callPackage ../pkgs/pi-subagents.nix { };
   piPlan = pkgs.callPackage ../pkgs/pi-plan.nix { };
+  piModeSwitch = pkgs.callPackage ../pkgs/pi-mode-switch.nix { };
   rpivTodo = pkgs.callPackage ../pkgs/rpiv-todo.nix { };
   piNord = pkgs.callPackage ../pkgs/pi-nord.nix { };
   ponytail = pkgs.callPackage ../pkgs/ponytail.nix { };
@@ -131,6 +132,7 @@ in
       "${piMcpproxyGo}/index.ts"
       "${piSubagents}/index.ts"
       "${piPlan}/extensions/plan/index.ts"
+      "${piModeSwitch}/src/index.ts"
       "${rpivTodo}/index.ts"
       "${rpivAskUserQuestion}/index.ts"
       "${ponytail}/pi-extension/index.js"
