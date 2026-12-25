@@ -95,7 +95,6 @@
             src = ./extensions/pi-mcpproxy-go;
           };
           pi-subagents = pkgs.callPackage ./pkgs/pi-subagents.nix { };
-          pi-plan = pkgs.callPackage ./pkgs/pi-plan.nix { };
           pi-mode-switch = pkgs.callPackage ./pkgs/pi-mode-switch.nix { };
           pi-simplify = pkgs.callPackage ./pkgs/pi-simplify.nix { };
           pi-extension-settings = pkgs.callPackage ./pkgs/pi-extension-settings.nix { };

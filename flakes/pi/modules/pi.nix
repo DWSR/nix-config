@@ -14,7 +14,6 @@ let
     src = ../extensions/pi-mcpproxy-go;
   };
   piSubagents = pkgs.callPackage ../pkgs/pi-subagents.nix { };
-  piPlan = pkgs.callPackage ../pkgs/pi-plan.nix { };
   piModeSwitch = pkgs.callPackage ../pkgs/pi-mode-switch.nix { };
   piSimplify = pkgs.callPackage ../pkgs/pi-simplify.nix { };
   piExtensionSettings = pkgs.callPackage ../pkgs/pi-extension-settings.nix { };
@@ -110,6 +109,7 @@ in
 {
   xdg.configFile = lib.mkIf config.programs.pi.coding-agent.enable {
     "pi/agent/agents/kiro-spec-orchestrator.md".source = "${piKiroAgent}/kiro-spec-orchestrator.md";
+    "pi/agent/modes.yaml".source = ./modes.yaml;
     "pi/agent/extensions/subagent/config.json".text = builtins.toJSON { timeoutMs = 3600000; };
   };
 
@@ -137,7 +137,6 @@ in
       piAgentMemory
       "${piMcpproxyGo}/index.ts"
       "${piSubagents}/index.ts"
-      "${piPlan}/extensions/plan/index.ts"
       "${piModeSwitch}/src/index.ts"
       "${piSimplify}/dist/index.js"
       "${piExtensionSettings}/src/index.ts"
