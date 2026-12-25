@@ -8,7 +8,7 @@ modes:
   plan:
     model: openai-codex/gpt-6.2-sol
     thinkingLevel: xhigh
-    exludeTools: []
+    excludeTools: []
     skills: []
     instructions: |
       Analyze the request and repository, ask necessary questions, and produce
