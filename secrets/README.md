@@ -456,13 +456,14 @@ that carries the linux-builder role in place of the retired Lima
 | Item | Value |
 | --- | --- |
 | Encrypted file | `secrets/hephaestus.yaml` |
-| SOPS keys | `builder-ssh-host-key`, `builder-authorized-keys`, `builder-tailscale-oauth-secret` |
+| SOPS keys | `builder-ssh-host-key`, `builder-authorized-keys`, `builder-tailscale-oauth-secret`, `grafana-cloud-otel-username`, `grafana-cloud-otel-password` |
 | Recipient anchor | `&host_hephaestus` in `.sops.yaml` |
 | 1Password item (age key) | `op://Private/sops-age-key-hephaestus` (Secure Note, `notesPlain`) |
-| 1Password sources | `op://Infrastructure/Hephaestus Host Key/private key?ssh-format=openssh` (SSH Key item); `op://Infrastructure/mac-builder authorized keys/notesPlain`; `op://Infrastructure/mac-builder Tailscale OAuth/Client Secret` |
+| 1Password sources | `op://Infrastructure/Hephaestus Host Key/private key?ssh-format=openssh` (SSH Key item); `op://Infrastructure/mac-builder authorized keys/notesPlain`; `op://Infrastructure/mac-builder Tailscale OAuth/Client Secret`; `op://Infrastructure/grafana cloud metrics write token/username`; `op://Infrastructure/grafana cloud metrics write token/password` |
 | Host-key pin | `certificates/hephaestus/ssh_host_ed25519_key.pub` |
 | Age key on host | `/var/lib/sops-nix/key.txt` (mode `0600`, root), installed on first boot from the image's sealed ESP credential by `sops-nix-key-install` |
-| Runtime paths | `/run/secrets/builder-ssh-host-key`, `/run/secrets/builder-authorized-keys` (→ `/var/home/builder/.ssh/authorized_keys`), `/run/secrets/builder-tailscale-oauth-secret` (all mode `0400`, root) |
+| Runtime paths | `/run/secrets/builder-ssh-host-key`, `/run/secrets/builder-authorized-keys` (→ `/var/home/builder/.ssh/authorized_keys`), `/run/secrets/builder-tailscale-oauth-secret`, `/run/secrets/grafana-cloud-otel-username`, `/run/secrets/grafana-cloud-otel-password` (all mode `0400`, root) |
+| Grafana credential delivery | systemd loads the Grafana files with `LoadCredential=`; the collector reads `grafana-username` and `grafana-password` from its private credentials directory |
 
 The host's age private key is generated once with `age-keygen` and stashed in
 1Password under the item above, mirroring the per-host bootstrap. Its public

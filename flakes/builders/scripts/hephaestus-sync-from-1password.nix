@@ -17,12 +17,17 @@
 #         reach the builder account.
 #       - builder-tailscale-oauth-secret: the Tailscale OAuth client secret
 #         used by configurations/hephaestus to join the tailnet.
+#       - grafana-cloud-otel-username: the Grafana Cloud OTLP basic-auth
+#         username (instance ID).
+#       - grafana-cloud-otel-password: the Grafana Cloud OTLP write token.
 #
 # Source material (the operator-provisioned 1Password items):
 #   host age key            op://Private/sops-age-key-hephaestus/notesPlain
 #   host SSH host key       op://Infrastructure/Hephaestus Host Key/private key?ssh-format=openssh
 #   authorized public keys  op://Infrastructure/mac-builder authorized keys/notesPlain
 #   Tailscale OAuth secret  op://Infrastructure/mac-builder Tailscale OAuth/Client Secret
+#   Grafana OTLP username   op://Infrastructure/grafana cloud metrics write token/username
+#   Grafana OTLP password   op://Infrastructure/grafana cloud metrics write token/password
 #
 # Recipient handling: `.sops.yaml` records `&host_hephaestus` as the only
 # recipient of `secrets/hephaestus.yaml`. The script derives the recipient
@@ -120,6 +125,8 @@ pkgs.writeShellApplication {
     HOST_KEY_URI="op://Infrastructure/Hephaestus Host Key/private key?ssh-format=openssh"
     AUTHORIZED_KEYS_URI="op://Infrastructure/mac-builder authorized keys/notesPlain"
     TAILSCALE_SECRET_URI="op://Infrastructure/mac-builder Tailscale OAuth/Client Secret"
+    GRAFANA_OTLP_USERNAME_URI="op://Infrastructure/grafana cloud metrics write token/username"
+    GRAFANA_OTLP_PASSWORD_URI="op://Infrastructure/grafana cloud metrics write token/password"
 
     tmpdir="$(mktemp -d "$REPO_ROOT/secrets/.hephaestus-sync-XXXXXX")"
     chmod 0700 "$tmpdir"
@@ -167,10 +174,14 @@ pkgs.writeShellApplication {
 
     authorized_keys_file="$tmpdir/authorized-keys"
     tailscale_secret_file="$tmpdir/tailscale-oauth-secret"
+    grafana_username_file="$tmpdir/grafana-otlp-username"
+    grafana_password_file="$tmpdir/grafana-otlp-password"
     host_key_check="$tmpdir/hephaestus-host-key-check"
     read_secret "builder-ssh-host-key" "$HOST_KEY_URI" "$host_key_file"
     read_secret "builder-authorized-keys" "$AUTHORIZED_KEYS_URI" "$authorized_keys_file"
     read_secret "builder-tailscale-oauth-secret" "$TAILSCALE_SECRET_URI" "$tailscale_secret_file"
+    read_secret "grafana-cloud-otel-username" "$GRAFANA_OTLP_USERNAME_URI" "$grafana_username_file"
+    read_secret "grafana-cloud-otel-password" "$GRAFANA_OTLP_PASSWORD_URI" "$grafana_password_file"
 
     # Gather phase: validate every supplied value before writing anything.
     host_key="$(tr -d '\r' < "$host_key_file")"
@@ -238,11 +249,26 @@ pkgs.writeShellApplication {
       exit 3
     fi
 
+    grafana_username="$(cat "$grafana_username_file")"
+    if [[ -z "$grafana_username" || "$grafana_username" =~ [[:space:]] ]]; then
+      echo "hephaestus-sync-from-1password: error: grafana-cloud-otel-username is empty or contains whitespace" >&2
+      echo "  URI: $GRAFANA_OTLP_USERNAME_URI" >&2
+      exit 3
+    fi
+    grafana_password="$(cat "$grafana_password_file")"
+    if [[ -z "$grafana_password" || "$grafana_password" =~ [[:space:]] ]]; then
+      echo "hephaestus-sync-from-1password: error: grafana-cloud-otel-password is empty or contains whitespace" >&2
+      echo "  URI: $GRAFANA_OTLP_PASSWORD_URI" >&2
+      exit 3
+    fi
+
     # Emit the plaintext YAML document. JSON string syntax is valid YAML 1.2,
     # so multi-line public/private keys stay on one physical line and
     # round-trip exactly through sops.
     printf '%s' "$authorized_keys" | jq -Rs . > "$tmpdir/authorized-keys.json"
     printf '%s' "$tailscale_secret" | jq -Rs . > "$tmpdir/tailscale-secret.json"
+    printf '%s' "$grafana_username" | jq -Rs . > "$tmpdir/grafana-username.json"
+    printf '%s' "$grafana_password" | jq -Rs . > "$tmpdir/grafana-password.json"
     printf '%s\n' "$host_key" | jq -Rs . > "$tmpdir/host-key.json"
     {
       printf 'builder-ssh-host-key: '
@@ -251,9 +277,13 @@ pkgs.writeShellApplication {
       tr -d '\n' < "$tmpdir/authorized-keys.json"
       printf '\nbuilder-tailscale-oauth-secret: '
       tr -d '\n' < "$tmpdir/tailscale-secret.json"
+      printf '\ngrafana-cloud-otel-username: '
+      tr -d '\n' < "$tmpdir/grafana-username.json"
+      printf '\ngrafana-cloud-otel-password: '
+      tr -d '\n' < "$tmpdir/grafana-password.json"
       printf '\n'
     } > "$plaintext"
-    unset host_key host_public_key host_key_pin_text authorized_keys tailscale_secret
+    unset host_key host_public_key host_key_pin_text authorized_keys tailscale_secret grafana_username grafana_password
 
     if ! SOPS_AGE_KEY_FILE="$age_key" ${sopsBin} \
       --config "$REPO_ROOT/.sops.yaml" \
