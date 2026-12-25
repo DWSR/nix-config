@@ -1,0 +1,39 @@
+{
+  "name": "@juanibiapina/pi-powerbar",
+  "version": "0.18.0",
+  "description": "Pi extension that renders a persistent powerline status bar with left/right segments updated via events",
+  "type": "module",
+  "files": [
+    "src/**/*",
+    "README.md"
+  ],
+  "keywords": [
+    "pi",
+    "pi-package",
+    "extension",
+    "powerline",
+    "status-bar"
+  ],
+  "pi": {
+    "extensions": [
+      "./src",
+      "node_modules/@juanibiapina/pi-usage/index.ts"
+    ]
+  },
+  "author": "Juan Ibiapina",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/juanibiapina/pi-powerbar"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@juanibiapina/pi-extension-settings": "^0.10.0",
+    "@juanibiapina/pi-usage": "^0.6.0"
+  },
+  "bundleDependencies": [
+    "@juanibiapina/pi-usage"
+  ]
+}

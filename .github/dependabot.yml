@@ -60,6 +60,7 @@ updates:
       - /flakes/mcp/pkgs/observability-mcp
       - /flakes/mcp/pkgs/storage-mcp
       - /flakes/pi/pkgs/pi-mode-switch
+      - /flakes/pi/pkgs/pi-powerbar
       - /flakes/pi/pkgs/rpiv-todo
       - /flakes/home-base/tests/git-clone-isolation
       - /tests/fabro-darwin-builds
