@@ -86,6 +86,8 @@ in
         owner = "root";
         group = "root";
       };
+      grafana-cloud-otel-username.restartUnits = [ "opentelemetry-collector.service" ];
+      grafana-cloud-otel-password.restartUnits = [ "opentelemetry-collector.service" ];
     };
   };
 
@@ -241,6 +243,131 @@ in
         comm = [ "tailscaled" ];
       }
     ];
+  };
+
+  # Scrape the local Prometheus exporters and journald, forwarding both
+  # metrics and logs to the Grafana Cloud OTLP gateway. The persistent sending
+  # queue keeps batches on the encrypted /var state partition across reboots
+  # and network/Tailscale outages. systemd copies the root-only SOPS files
+  # into the collector's private credential directory at service start.
+  services.opentelemetry-collector = {
+    enable = true;
+    package = pkgs.opentelemetry-collector-contrib;
+    settings = {
+      extensions = {
+        file_storage = {
+          directory = "/var/lib/opentelemetry-collector/storage";
+          create_directory = true;
+        };
+        "basicauth/grafana".client_auth = {
+          username_file = "\${env:CREDENTIALS_DIRECTORY}/grafana-username";
+          password_file = "\${env:CREDENTIALS_DIRECTORY}/grafana-password";
+        };
+      };
+      receivers = {
+        prometheus.config.scrape_configs = [
+          {
+            job_name = "node";
+            scrape_interval = "30s";
+            static_configs = [ { targets = [ "127.0.0.1:9100" ]; } ];
+          }
+          {
+            job_name = "systemd";
+            scrape_interval = "30s";
+            static_configs = [ { targets = [ "127.0.0.1:9558" ]; } ];
+          }
+          {
+            job_name = "smartctl";
+            scrape_interval = "30s";
+            static_configs = [ { targets = [ "127.0.0.1:9633" ]; } ];
+          }
+          {
+            job_name = "process";
+            scrape_interval = "30s";
+            static_configs = [ { targets = [ "127.0.0.1:9256" ]; } ];
+          }
+        ];
+        journald = {
+          start_at = "end";
+        };
+      };
+      processors.batch = {
+        send_batch_size = 1024;
+        timeout = "10s";
+      };
+      exporters.otlphttp = {
+        endpoint = "https://otlp-gateway-prod-ca-east-0.grafana.net/otlp";
+        auth.authenticator = "basicauth/grafana";
+        retry_on_failure = {
+          enabled = true;
+          max_elapsed_time = "0s";
+        };
+        sending_queue = {
+          enabled = true;
+          queue_size = 10000;
+          storage = "file_storage";
+        };
+      };
+      service = {
+        extensions = [
+          "file_storage"
+          "basicauth/grafana"
+        ];
+        pipelines.metrics = {
+          receivers = [ "prometheus" ];
+          processors = [ "batch" ];
+          exporters = [ "otlphttp" ];
+        };
+        pipelines.logs = {
+          receivers = [ "journald" ];
+          processors = [ "batch" ];
+          exporters = [ "otlphttp" ];
+        };
+      };
+    };
+  };
+  systemd.services.opentelemetry-collector = {
+    after = [ "sops-install-secrets.service" ];
+    requires = [ "sops-install-secrets.service" ];
+    serviceConfig = {
+      LoadCredential = [
+        "grafana-username:${config.sops.secrets.grafana-cloud-otel-username.path}"
+        "grafana-password:${config.sops.secrets.grafana-cloud-otel-password.path}"
+      ];
+      StateDirectoryMode = "0700";
+      UMask = "0077";
+      # Hardening: the collector only needs loopback/outbound TCP and its
+      # state directory, so drop capabilities, devices, namespaces, and most
+      # system calls while keeping the persistent queue writable.
+      CapabilityBoundingSet = [ "" ];
+      LockPersonality = true;
+      MemoryDenyWriteExecute = true;
+      PrivateDevices = true;
+      PrivateTmp = true;
+      ProtectClock = true;
+      ProtectControlGroups = true;
+      ProtectHome = true;
+      ProtectHostname = true;
+      ProtectKernelLogs = true;
+      ProtectKernelModules = true;
+      ProtectKernelTunables = true;
+      ProtectProc = "invisible";
+      ProtectSystem = lib.mkForce "strict";
+      RemoveIPC = true;
+      RestrictAddressFamilies = [
+        "AF_INET"
+        "AF_INET6"
+        "AF_UNIX"
+      ];
+      RestrictNamespaces = true;
+      RestrictRealtime = true;
+      RestrictSUIDSGID = true;
+      SystemCallArchitectures = "native";
+      SystemCallFilter = [
+        "@system-service"
+        "~@privileged"
+      ];
+    };
   };
 
   # The immutable image has no Nix channels; disable channel support so the

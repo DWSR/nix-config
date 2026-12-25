@@ -51,6 +51,8 @@ imported here.
 | `builder-ssh-host-key` | OpenSSH Ed25519 host private key (public half pinned in `certificates/hephaestus/ssh_host_ed25519_key.pub`) |
 | `builder-authorized-keys` | Newline-separated client public keys installed to `/var/home/builder/.ssh/authorized_keys` |
 | `builder-tailscale-oauth-secret` | Tailscale OAuth client secret for persistent enrollment |
+| `grafana-cloud-otel-username` | Grafana Cloud OTLP basic-auth username / instance ID |
+| `grafana-cloud-otel-password` | Grafana Cloud OTLP write token |
 
 The age private key lives in 1Password at
 `op://Private/sops-age-key-hephaestus/notesPlain`. `hephaestus-image` seals it
@@ -59,6 +61,21 @@ into the image's ESP as `/sops-nix.cred`; the first-boot
 (mode `0600`, root) before `sops-install-secrets` decrypts the store. See
 [`secrets/README.md`](../../secrets/README.md) for refresh and verification
 steps; `hephaestus-sync-from-1password` refreshes the store from 1Password.
+
+## Observability
+
+`services.opentelemetry-collector` runs the contrib collector to scrape the
+host's local Prometheus exporters (`node` on `:9100`, `systemd` on `:9558`,
+`smartctl` on `:9633`, and `process` on `:9256`) plus the local systemd journal,
+then exports both metrics and logs over OTLP HTTP to the Grafana Cloud gateway
+(`https://otlp-gateway-prod-ca-east-0.grafana.net/otlp`). Basic-auth
+credentials are decrypted by sops-nix from `secrets/hephaestus.yaml` to
+root-only files. systemd passes private copies via `LoadCredential=`; the
+collector reads them as files, not as environment variables. Changes to either
+secret restart the collector so it picks up the new credentials.
+Batches are queued in the file-backed `file_storage` extension under
+`/var/lib/opentelemetry-collector` so telemetry survives reboots and
+connectivity outages.
 
 ## Image and registers
 
