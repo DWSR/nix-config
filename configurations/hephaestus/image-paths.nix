@@ -4,9 +4,13 @@
 # Mac-hosted nix-linux-builder (case-hacked terminfo path and a no-op
 # aggregateModules postBuild), then emits a flat key=value manifest consumed by
 # hephaestus-image. Every listed path is a build input so `nix build ... paths`
-# realizes the full closure before the guest VM starts.
+# realizes the full closure before the guest VM starts. Image labels use the
+# NixOS release and fixed-width Unix-millisecond timestamps; compact root-slot
+# labels keep GPT names within 36 characters while legacy labels stay matched.
 {
   repo ? builtins.toString ./../..,
+  commitTimestamp,
+  buildTimestamp,
 }:
 
 let
@@ -23,6 +27,7 @@ let
       ({ pkgs, lib, ... }: {
         boot.initrd.systemd.contents."/etc/terminfo/l/linux".source =
           lib.mkForce "${pkgs.ncurses}/share/terminfo/l~nix~case~hack~1/linux";
+        system.nixos.label = lib.mkForce "${c.config.system.nixos.release}.${commitTimestamp}.${buildTimestamp}";
         nixpkgs.overlays = [
           (_final: prev: {
             aggregateModules =

@@ -253,9 +253,6 @@ in
 
   # IMAGE_VERSION feeds `%A` in sysupdate's ProtectVersion, so the running
   # system's slot (`nixos_<label>`) is never overwritten or removed.
-  # Use a monotonically newer label than the initially flashed image so
-  # systemd-sysupdate treats staged artifacts as a new version.
-  system.nixos.label = lib.mkForce "26.11.20261221.1";
   system.image.version = config.system.nixos.label;
 
   # /usr/bin/env is baked into the immutable root image by hephaestus-image;
@@ -273,8 +270,9 @@ in
   # Uncompressed names are also matched for older artifacts.
   #
   # `10-root-verity` and `20-root` stamp the UUIDs captured from the source
-  # file names (`@u`) onto the `_empty` data/verity partitions and relabel them
-  # `nixos_<version>` / `nixos_<version>_verity`; `30-uki` runs last so the
+  # file names (`@u`) onto the `_empty` data/verity partitions and label them
+  # `v_<version>` / `n_<version>` (legacy `nixos_` labels remain matched);
+  # `30-uki` runs last so the
   # UKI is the single boot switch point. The artifact UKI cmdline contract is
   # `roothash=<hex> systemd.verity_root_data=/dev/disk/by-partuuid/<data uuid>
   # systemd.verity_root_hash=/dev/disk/by-partuuid/<hash uuid> rootfstype=ext4`:
@@ -298,7 +296,7 @@ in
         Target = {
           Type = "partition";
           Path = "auto";
-          MatchPattern = "nixos_@v_verity";
+          MatchPattern = "v_@v nixos_@v_verity";
           MatchPartitionType = "2C7357ED-EBD2-46D9-AEC1-23D437EC2BF5";
           InstancesMax = 2;
         };
@@ -313,7 +311,7 @@ in
         Target = {
           Type = "partition";
           Path = "auto";
-          MatchPattern = "nixos_@v";
+          MatchPattern = "n_@v nixos_@v";
           MatchPartitionType = "root-x86-64";
           InstancesMax = 2;
         };

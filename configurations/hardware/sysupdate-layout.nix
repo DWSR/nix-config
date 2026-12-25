@@ -12,8 +12,10 @@
 #
 # The root slots are immutable dm-verity pairs: sysupdate writes a plain
 # ext4 image into a `root-x86-64` partition and its verity hash tree into the
-# sibling `root-verity-x86-64` partition, both labelled `nixos_<version>` /
-# `nixos_<version>_verity` (empty candidate slots are `_empty`). Integrity is
+# sibling `root-verity-x86-64` partition. New slots use `n_<version>` /
+# `v_<version>` labels to fit GPT limits; legacy `nixos_<version>` /
+# `nixos_<version>_verity` labels remain supported. Empty candidate slots are
+# `_empty`. Integrity is
 # anchored in the signed UKI: each artifact's UKI cmdline carries
 #
 #   roothash=<hex>
