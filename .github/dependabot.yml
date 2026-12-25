@@ -59,6 +59,7 @@ updates:
       - /flakes/litellm/litellm-prisma
       - /flakes/mcp/pkgs/observability-mcp
       - /flakes/mcp/pkgs/storage-mcp
+      - /flakes/pi/pkgs/pi-mode-switch
       - /flakes/pi/pkgs/rpiv-todo
       - /flakes/home-base/tests/git-clone-isolation
       - /tests/fabro-darwin-builds

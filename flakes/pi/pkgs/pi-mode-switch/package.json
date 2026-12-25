@@ -1,0 +1,46 @@
+{
+  "name": "pi-mode-switch",
+  "version": "0.1.5",
+  "description": "YAML-defined model, tool, and skill modes for pi",
+  "type": "module",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "agent-modes"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/teristam/pi_mode_switch.git"
+  },
+  "bugs": {
+    "url": "https://github.com/teristam/pi_mode_switch/issues"
+  },
+  "homepage": "https://github.com/teristam/pi_mode_switch#readme",
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "modes.yaml"
+  ],
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
+  "dependencies": {
+    "yaml": "^2.9.0"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-agent-core": "*",
+    "@earendil-works/pi-ai": "*",
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
+    "typebox": "*"
+  }
+}
