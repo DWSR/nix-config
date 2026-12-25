@@ -17,6 +17,8 @@ let
   piPlan = pkgs.callPackage ../pkgs/pi-plan.nix { };
   piModeSwitch = pkgs.callPackage ../pkgs/pi-mode-switch.nix { };
   piSimplify = pkgs.callPackage ../pkgs/pi-simplify.nix { };
+  piExtensionSettings = pkgs.callPackage ../pkgs/pi-extension-settings.nix { };
+  piPowerbar = pkgs.callPackage ../pkgs/pi-powerbar.nix { };
   rpivTodo = pkgs.callPackage ../pkgs/rpiv-todo.nix { };
   piNord = pkgs.callPackage ../pkgs/pi-nord.nix { };
   ponytail = pkgs.callPackage ../pkgs/ponytail.nix { };
@@ -135,6 +137,15 @@ in
       "${piPlan}/extensions/plan/index.ts"
       "${piModeSwitch}/src/index.ts"
       "${piSimplify}/dist/index.js"
+      "${piExtensionSettings}/src/index.ts"
+      "${piPowerbar}/src/powerbar/index.ts"
+      "${piPowerbar}/src/powerbar-context/index.ts"
+      "${piPowerbar}/src/powerbar-git/index.ts"
+      "${piPowerbar}/src/powerbar-model/index.ts"
+      "${piPowerbar}/src/powerbar-provider/index.ts"
+      "${piPowerbar}/src/powerbar-sub/index.ts"
+      "${piPowerbar}/src/powerbar-tokens/index.ts"
+      "${piPowerbar}/node_modules/@juanibiapina/pi-usage/index.ts"
       "${rpivTodo}/index.ts"
       "${rpivAskUserQuestion}/index.ts"
       "${ponytail}/pi-extension/index.js"

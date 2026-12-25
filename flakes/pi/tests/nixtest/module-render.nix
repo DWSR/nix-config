@@ -156,13 +156,32 @@ let
       extension 4
     );
     "pi-simplify is the sixth extension" = matches ".*pi-simplify-[^/]*/dist/index\\.js" (extension 5);
-    "rpiv-todo is the seventh extension" = matches ".*rpiv-todo-[^/]*/index\\.ts" (extension 6);
-    "rpiv-ask-user-question is the eighth extension" =
-      matches ".*rpiv-ask-user-question-[^/]*/index\\.ts" (extension 7);
-    "ponytail is the ninth extension" = matches ".*ponytail-[^/]*/pi-extension/index\\.js" (
-      extension 8
+    "pi-extension-settings is the seventh extension" =
+      matches ".*pi-extension-settings-[^/]*/src/index\\.ts" (extension 6);
+    "pi-powerbar is the eighth extension" = matches ".*pi-powerbar-[^/]*/src/powerbar/index\\.ts" (
+      extension 7
     );
-    "pi-lens is the tenth extension" = matches ".*pi-lens-[^/]*/dist/index\\.js" (extension 9);
+    "pi-powerbar-context is the ninth extension" =
+      matches ".*pi-powerbar-[^/]*/src/powerbar-context/index\\.ts" (extension 8);
+    "pi-powerbar-git is the tenth extension" =
+      matches ".*pi-powerbar-[^/]*/src/powerbar-git/index\\.ts" (extension 9);
+    "pi-powerbar-model is the eleventh extension" =
+      matches ".*pi-powerbar-[^/]*/src/powerbar-model/index\\.ts" (extension 10);
+    "pi-powerbar-provider is the twelfth extension" =
+      matches ".*pi-powerbar-[^/]*/src/powerbar-provider/index\\.ts" (extension 11);
+    "pi-powerbar-sub is the thirteenth extension" =
+      matches ".*pi-powerbar-[^/]*/src/powerbar-sub/index\\.ts" (extension 12);
+    "pi-powerbar-tokens is the fourteenth extension" =
+      matches ".*pi-powerbar-[^/]*/src/powerbar-tokens/index\\.ts" (extension 13);
+    "pi-usage is the fifteenth extension" =
+      matches ".*pi-powerbar-[^/]*/node_modules/@juanibiapina/pi-usage/index\\.ts" (extension 14);
+    "rpiv-todo is the sixteenth extension" = matches ".*rpiv-todo-[^/]*/index\\.ts" (extension 15);
+    "rpiv-ask-user-question is the seventeenth extension" =
+      matches ".*rpiv-ask-user-question-[^/]*/index\\.ts" (extension 16);
+    "ponytail is the eighteenth extension" = matches ".*ponytail-[^/]*/pi-extension/index\\.js" (
+      extension 17
+    );
+    "pi-lens is the nineteenth extension" = matches ".*pi-lens-[^/]*/dist/index\\.js" (extension 18);
   };
 
   skillNames = map (skill: builtins.baseNameOf skill) enabledSummary.skills;
@@ -270,7 +289,7 @@ in
             };
           };
 
-        "exactly ten extensions are wired in order" = builtins.length enabledSummary.extensions == 10;
+        "exactly nineteen extensions are wired in order" = builtins.length enabledSummary.extensions == 19;
       }
       // extensionAssertions
       // {
