@@ -256,8 +256,10 @@ fn host_main(args: &[String]) -> Result<()> {
     key_write?;
     write_private(&aux_dst, &aux_data)?;
 
+    let (commit_timestamp, build_timestamp) = image_timestamps(&repo)?;
     eprintln!("hephaestus-image: evaluating Nix image inputs");
-    let paths_store = build_image_paths(&repo, &nix_paths_file)?;
+    let paths_store =
+        build_image_paths(&repo, &nix_paths_file, &commit_timestamp, &build_timestamp)?;
     let paths_text = fs::read_to_string(&paths_store)
         .map_err(|e| format!("cannot read path manifest {paths_store}: {e}"))?;
     let paths = PathSet::parse(&paths_text)?;
@@ -658,10 +660,59 @@ fn publish_output(src: &Path, dest: &Path) -> Result<()> {
     Ok(())
 }
 
-fn build_image_paths(repo: &Path, nix_file: &Path) -> Result<String> {
+fn image_timestamps(repo: &Path) -> Result<(String, String)> {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["show", "-s", "--format=%ct", "HEAD"])
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("failed to read source commit timestamp: {e}"))?;
+    if !output.status.success() {
+        return Err("git could not read the source commit timestamp".into());
+    }
+    let commit_seconds = String::from_utf8(output.stdout)
+        .map_err(|_| "git commit timestamp was not valid UTF-8")?
+        .trim()
+        .parse::<u128>()
+        .map_err(|_| "git commit timestamp was not a Unix timestamp")?;
+    let commit_timestamp = format_timestamp(
+        commit_seconds
+            .checked_mul(1_000)
+            .ok_or("git commit timestamp overflow")?,
+    )?;
+    let build_timestamp = format_timestamp(
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(|e| format!("system clock is before Unix epoch: {e}"))?
+            .as_millis(),
+    )?;
+    Ok((commit_timestamp, build_timestamp))
+}
+
+fn format_timestamp(timestamp: u128) -> Result<String> {
+    let formatted = format!("{timestamp:013}");
+    if formatted.len() != 13 {
+        return Err("timestamp exceeds the 13-digit sysupdate version field".into());
+    }
+    Ok(formatted)
+}
+
+fn build_image_paths(
+    repo: &Path,
+    nix_file: &Path,
+    commit_timestamp: &str,
+    build_timestamp: &str,
+) -> Result<String> {
     let mut cmd = Command::new("nix");
     cmd.args(["build", "--no-link", "--print-out-paths", "--impure", "-f"])
         .arg(nix_file)
+        .args(["--argstr", "repo"])
+        .arg(repo)
+        .args(["--argstr", "commitTimestamp"])
+        .arg(commit_timestamp)
+        .args(["--argstr", "buildTimestamp"])
+        .arg(build_timestamp)
         .arg("paths")
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit());
@@ -1622,6 +1673,21 @@ mod tests {
 
     fn args(items: &[&str]) -> Vec<String> {
         items.iter().map(|s| (*s).to_string()).collect()
+    }
+
+    #[test]
+    fn formats_timestamps_as_fixed_width_ordered_versions() {
+        let earlier = format_timestamp(35).unwrap();
+        let later = format_timestamp(36).unwrap();
+        assert_eq!(earlier, "0000000000035");
+        assert_eq!(later, "0000000000036");
+        assert!(earlier < later);
+        assert!(format_timestamp(10u128.pow(13)).is_err());
+
+        let version = format!("26.11.{earlier}.{later}");
+        assert_eq!(version.len(), 33);
+        assert_eq!(format!("n_{version}").len(), 35);
+        assert_eq!(format!("v_{version}").len(), 35);
     }
 
     #[test]
