@@ -19,6 +19,8 @@ let
   piSimplify = pkgs.callPackage ../pkgs/pi-simplify.nix { };
   piExtensionSettings = pkgs.callPackage ../pkgs/pi-extension-settings.nix { };
   piPowerbar = pkgs.callPackage ../pkgs/pi-powerbar.nix { };
+  piRalphWiggum = pkgs.callPackage ../pkgs/pi-ralph-wiggum.nix { };
+  piUsageExtension = pkgs.callPackage ../pkgs/pi-usage-extension.nix { };
   rpivTodo = pkgs.callPackage ../pkgs/rpiv-todo.nix { };
   piNord = pkgs.callPackage ../pkgs/pi-nord.nix { };
   ponytail = pkgs.callPackage ../pkgs/ponytail.nix { };
@@ -146,6 +148,8 @@ in
       "${piPowerbar}/src/powerbar-sub/index.ts"
       "${piPowerbar}/src/powerbar-tokens/index.ts"
       "${piPowerbar}/node_modules/@juanibiapina/pi-usage/index.ts"
+      "${piRalphWiggum}/index.ts"
+      "${piUsageExtension}/index.ts"
       "${rpivTodo}/index.ts"
       "${rpivAskUserQuestion}/index.ts"
       "${ponytail}/pi-extension/index.js"
@@ -155,6 +159,7 @@ in
     skills = kiroSkillPaths ++ [
       "${ponytail}/skills"
       "${piLens}/skills"
+      "${piRalphWiggum}/SKILL.md"
       agentSkills.process-flow-diagram
       agentSkills.architecture-diagram
     ];
