@@ -102,6 +102,7 @@
           pi-powerbar = pkgs.callPackage ./pkgs/pi-powerbar.nix { };
           pi-ralph-wiggum = pkgs.callPackage ./pkgs/pi-ralph-wiggum.nix { };
           pi-usage-extension = pkgs.callPackage ./pkgs/pi-usage-extension.nix { };
+          pi-autoresearch = pkgs.callPackage ./pkgs/pi-autoresearch.nix { };
           pi-nord = pkgs.callPackage ./pkgs/pi-nord.nix { };
           pi-lens = pkgs.callPackage ./pkgs/pi-lens.nix { };
           rpiv-todo = pkgs.callPackage ./pkgs/rpiv-todo.nix { };

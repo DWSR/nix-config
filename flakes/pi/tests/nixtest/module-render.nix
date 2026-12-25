@@ -180,13 +180,15 @@ let
     );
     "pi-usage-extension is the seventeenth extension" =
       matches ".*pi-usage-extension-[^/]*/index\\.ts" (extension 16);
-    "rpiv-todo is the eighteenth extension" = matches ".*rpiv-todo-[^/]*/index\\.ts" (extension 17);
-    "rpiv-ask-user-question is the nineteenth extension" =
-      matches ".*rpiv-ask-user-question-[^/]*/index\\.ts" (extension 18);
-    "ponytail is the twentieth extension" = matches ".*ponytail-[^/]*/pi-extension/index\\.js" (
-      extension 19
+    "pi-autoresearch is the eighteenth extension" =
+      matches ".*pi-autoresearch-[^/]*/extensions/pi-autoresearch/index\\.ts" (extension 17);
+    "rpiv-todo is the nineteenth extension" = matches ".*rpiv-todo-[^/]*/index\\.ts" (extension 18);
+    "rpiv-ask-user-question is the twentieth extension" =
+      matches ".*rpiv-ask-user-question-[^/]*/index\\.ts" (extension 19);
+    "ponytail is the twenty-first extension" = matches ".*ponytail-[^/]*/pi-extension/index\\.js" (
+      extension 20
     );
-    "pi-lens is the twenty-first extension" = matches ".*pi-lens-[^/]*/dist/index\\.js" (extension 20);
+    "pi-lens is the twenty-second extension" = matches ".*pi-lens-[^/]*/dist/index\\.js" (extension 21);
   };
 
   skillNames = map (skill: builtins.baseNameOf skill) enabledSummary.skills;
@@ -294,8 +296,8 @@ in
             };
           };
 
-        "exactly twenty-one extensions are wired in order" =
-          builtins.length enabledSummary.extensions == 21;
+        "exactly twenty-two extensions are wired in order" =
+          builtins.length enabledSummary.extensions == 22;
       }
       // extensionAssertions
       // {
@@ -309,6 +311,8 @@ in
         ) remainingSkills;
         "the pi-lens skill tree is added after the kiro skills" =
           lib.elem (discard "${piPackages.pi-lens}/skills") remainingSkills;
+        "the pi-autoresearch skill tree is wired" =
+          lib.elem (discard "${piPackages.pi-autoresearch}/skills") remainingSkills;
         "the pi-ralph-wiggum skill is wired" =
           lib.elem (discard "${piPackages.pi-ralph-wiggum}/SKILL.md") remainingSkills;
         "the process-flow-diagram skill tree is wired" =
