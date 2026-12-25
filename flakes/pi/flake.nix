@@ -97,6 +97,7 @@
           pi-subagents = pkgs.callPackage ./pkgs/pi-subagents.nix { };
           pi-plan = pkgs.callPackage ./pkgs/pi-plan.nix { };
           pi-mode-switch = pkgs.callPackage ./pkgs/pi-mode-switch.nix { };
+          pi-simplify = pkgs.callPackage ./pkgs/pi-simplify.nix { };
           pi-nord = pkgs.callPackage ./pkgs/pi-nord.nix { };
           pi-lens = pkgs.callPackage ./pkgs/pi-lens.nix { };
           rpiv-todo = pkgs.callPackage ./pkgs/rpiv-todo.nix { };
