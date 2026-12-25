@@ -21,6 +21,7 @@ let
   piPowerbar = pkgs.callPackage ../pkgs/pi-powerbar.nix { };
   piRalphWiggum = pkgs.callPackage ../pkgs/pi-ralph-wiggum.nix { };
   piUsageExtension = pkgs.callPackage ../pkgs/pi-usage-extension.nix { };
+  piAutoresearch = pkgs.callPackage ../pkgs/pi-autoresearch.nix { };
   rpivTodo = pkgs.callPackage ../pkgs/rpiv-todo.nix { };
   piNord = pkgs.callPackage ../pkgs/pi-nord.nix { };
   ponytail = pkgs.callPackage ../pkgs/ponytail.nix { };
@@ -150,6 +151,7 @@ in
       "${piPowerbar}/node_modules/@juanibiapina/pi-usage/index.ts"
       "${piRalphWiggum}/index.ts"
       "${piUsageExtension}/index.ts"
+      "${piAutoresearch}/extensions/pi-autoresearch/index.ts"
       "${rpivTodo}/index.ts"
       "${rpivAskUserQuestion}/index.ts"
       "${ponytail}/pi-extension/index.js"
@@ -160,6 +162,7 @@ in
       "${ponytail}/skills"
       "${piLens}/skills"
       "${piRalphWiggum}/SKILL.md"
+      "${piAutoresearch}/skills"
       agentSkills.process-flow-diagram
       agentSkills.architecture-diagram
     ];
