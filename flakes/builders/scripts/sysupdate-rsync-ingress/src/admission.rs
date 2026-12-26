@@ -5,9 +5,10 @@
 //!   the exported tree for the transfer; it never grants admission.
 //! - `pre-xfer exec` verifies the envelope against operator-pinned release
 //!   certificate material and calls [`AdmissionController::admit`] before any
-//!   payload write. A successful admission allocates one private, flat inbox
-//!   and holds the exclusive session guard through transfer, verification,
-//!   publication, and post-hook cleanup.
+//!   payload write. A successful admission allocates one flat inbox that is
+//!   owned by the publisher and shared-group writable for the rsync daemon
+//!   identity, and holds the exclusive session guard through transfer,
+//!   verification, publication, and post-hook cleanup.
 //! - The post hook and startup recovery must call [`AdmissionGuard::cleanup`]
 //!   on every exit path; dropping the guard performs the same inbox removal
 //!   and releases the exclusive session lock. The publisher, not this
@@ -18,7 +19,7 @@ use std::fmt;
 use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io;
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::os::unix::io::AsRawFd;
 use std::path::{Component, Path, PathBuf};
 
@@ -281,6 +282,7 @@ fn statfs_volume(_path: &Path) -> Result<VolumeStats, AdmissionError> {
 pub struct AdmissionConfig {
     pub staging_root: PathBuf,
     pub inbox_dir: PathBuf,
+    pub inbox_gid: u32,
     pub expected_mount_point: PathBuf,
     pub expected_device_id: u64,
     pub expected_filesystem: String,
@@ -317,6 +319,13 @@ impl AdmissionConfig {
         }
         validate_config_token(&self.expected_target, "expected release target")?;
         validate_safe_absolute_path(&self.pinned_release_cert, "pinned release certificate")?;
+        if let Some((_, gid)) = self.expected_owner {
+            if gid != self.inbox_gid {
+                return Err(config_error(
+                    "expected staging root group must match the configured shared inbox group",
+                ));
+            }
+        }
         Ok(())
     }
 }
@@ -325,7 +334,7 @@ fn config_error(reason: impl Into<String>) -> AdmissionError {
     AdmissionError::new(AdmissionStage::Config, reason)
 }
 
-fn validate_safe_absolute_path(path: &Path, label: &str) -> Result<(), AdmissionError> {
+pub(crate) fn validate_safe_absolute_path(path: &Path, label: &str) -> Result<(), AdmissionError> {
     if !path.is_absolute() {
         return Err(config_error(format!("{label} must be an absolute path")));
     }
@@ -537,47 +546,7 @@ impl<P: VolumeProbe> AdmissionController<P> {
     }
 
     fn acquire_lock(&self) -> Result<File, AdmissionError> {
-        let lock_path = self.config.staging_root.join(".admission.lock");
-        let mut options = OpenOptions::new();
-        options.read(true).write(true).create(true);
-        options.custom_flags(libc::O_NOFOLLOW);
-        let file = options.open(&lock_path).map_err(|error| {
-            AdmissionError::new(
-                AdmissionStage::Admission,
-                format!("cannot open admission lock: {error}"),
-            )
-        })?;
-        let metadata = file.metadata().map_err(|error| {
-            AdmissionError::new(
-                AdmissionStage::Admission,
-                format!("cannot inspect admission lock: {error}"),
-            )
-        })?;
-        if !metadata.is_file() {
-            return Err(AdmissionError::new(
-                AdmissionStage::Admission,
-                "admission lock path is not a regular file",
-            ));
-        }
-        let result = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
-        if result != 0 {
-            let error = io::Error::last_os_error();
-            let raw = error.raw_os_error();
-            if error.kind() == io::ErrorKind::WouldBlock
-                || raw == Some(libc::EWOULDBLOCK)
-                || raw == Some(libc::EAGAIN)
-            {
-                return Err(AdmissionError::new(
-                    AdmissionStage::Admission,
-                    "another upload, publication, or recovery is active; refusing concurrent admission",
-                ));
-            }
-            return Err(AdmissionError::new(
-                AdmissionStage::Admission,
-                format!("cannot lock admission session: {error}"),
-            ));
-        }
-        Ok(file)
+        acquire_admission_lock(&self.config.staging_root)
     }
 
     fn prepare_inbox(&self) -> Result<(), AdmissionError> {
@@ -602,11 +571,55 @@ impl AdmissionController<SystemVolumeProbe> {
     }
 }
 
+pub(crate) fn acquire_admission_lock(staging_root: &Path) -> Result<File, AdmissionError> {
+    let lock_path = staging_root.join(".admission.lock");
+    let mut options = OpenOptions::new();
+    options.read(true).write(true).create(true);
+    options.custom_flags(libc::O_NOFOLLOW);
+    let file = options.open(&lock_path).map_err(|error| {
+        AdmissionError::new(
+            AdmissionStage::Admission,
+            format!("cannot open admission lock: {error}"),
+        )
+    })?;
+    let metadata = file.metadata().map_err(|error| {
+        AdmissionError::new(
+            AdmissionStage::Admission,
+            format!("cannot inspect admission lock: {error}"),
+        )
+    })?;
+    if !metadata.is_file() {
+        return Err(AdmissionError::new(
+            AdmissionStage::Admission,
+            "admission lock path is not a regular file",
+        ));
+    }
+    let result = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
+    if result != 0 {
+        let error = io::Error::last_os_error();
+        let raw = error.raw_os_error();
+        if error.kind() == io::ErrorKind::WouldBlock
+            || raw == Some(libc::EWOULDBLOCK)
+            || raw == Some(libc::EAGAIN)
+        {
+            return Err(AdmissionError::new(
+                AdmissionStage::Admission,
+                "another upload, publication, or recovery is active; refusing concurrent admission",
+            ));
+        }
+        return Err(AdmissionError::new(
+            AdmissionStage::Admission,
+            format!("cannot lock admission session: {error}"),
+        ));
+    }
+    Ok(file)
+}
+
 fn canonical_or_raw(path: &Path) -> PathBuf {
     fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
-fn validate_staging_root(config: &AdmissionConfig) -> Result<(), AdmissionError> {
+pub(crate) fn validate_staging_root(config: &AdmissionConfig) -> Result<(), AdmissionError> {
     let metadata = fs::symlink_metadata(&config.staging_root).map_err(|error| {
         AdmissionError::new(
             AdmissionStage::Volume,
@@ -629,6 +642,18 @@ fn validate_staging_root(config: &AdmissionConfig) -> Result<(), AdmissionError>
         return Err(AdmissionError::new(
             AdmissionStage::Volume,
             "staging root permissions must not be group- or world-writable",
+        ));
+    }
+    if metadata.mode() & 0o777 != 0o750 {
+        return Err(AdmissionError::new(
+            AdmissionStage::Volume,
+            "staging root permissions must be 0750 (owner rwx, shared group rx, no other access)",
+        ));
+    }
+    if metadata.gid() != config.inbox_gid {
+        return Err(AdmissionError::new(
+            AdmissionStage::Volume,
+            "staging root group does not match the configured shared inbox group",
         ));
     }
     if let Some((uid, gid)) = config.expected_owner {
@@ -718,6 +743,13 @@ fn current_owner() -> (u32, u32) {
     unsafe { (libc::geteuid(), libc::getegid()) }
 }
 
+fn expected_inbox_uid(config: &AdmissionConfig) -> u32 {
+    config
+        .expected_owner
+        .map(|(uid, _)| uid)
+        .unwrap_or_else(|| current_owner().0)
+}
+
 fn inbox_error(reason: impl Into<String>) -> AdmissionError {
     AdmissionError::new(AdmissionStage::Inbox, reason)
 }
@@ -734,15 +766,14 @@ fn validate_existing_inbox(
             "inbox path is not a directory; refusing admission",
         ));
     }
-    if metadata.mode() & 0o077 != 0 {
+    if metadata.mode() & 0o777 != 0o770 {
         return Err(inbox_error(
-            "inbox permissions are not private; mode must exclude group and other access",
+            "inbox permissions must be 0770 (publisher owner and configured shared group only)",
         ));
     }
-    let (uid, gid) = config.expected_owner.unwrap_or_else(current_owner);
-    if metadata.uid() != uid || metadata.gid() != gid {
+    if metadata.uid() != expected_inbox_uid(config) || metadata.gid() != config.inbox_gid {
         return Err(inbox_error(
-            "inbox ownership does not match the configured service owner",
+            "inbox ownership does not match the publisher owner and shared group",
         ));
     }
     Ok(())
@@ -776,16 +807,32 @@ fn inspect_inbox_is_empty(inbox_dir: &Path) -> Result<(), AdmissionError> {
 
 fn create_private_inbox(config: &AdmissionConfig) -> Result<(), AdmissionError> {
     let mut builder = DirBuilder::new();
-    builder.mode(0o700);
+    builder.mode(0o770);
     if let Err(error) = builder.create(&config.inbox_dir) {
         return Err(inbox_error(format!(
-            "cannot allocate private inbox: {error}"
+            "cannot allocate shared-group inbox: {error}"
         )));
     }
     let setup = (|| -> Result<(), AdmissionError> {
-        fs::set_permissions(&config.inbox_dir, fs::Permissions::from_mode(0o700)).map_err(
-            |error| inbox_error(format!("cannot set private inbox permissions: {error}")),
-        )?;
+        let mut options = OpenOptions::new();
+        options.read(true);
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_DIRECTORY);
+        let directory = options.open(&config.inbox_dir).map_err(|error| {
+            inbox_error(format!("cannot open allocated inbox directory: {error}"))
+        })?;
+        let uid = expected_inbox_uid(config);
+        if unsafe { libc::fchown(directory.as_raw_fd(), uid, config.inbox_gid) } != 0 {
+            return Err(inbox_error(format!(
+                "cannot set inbox ownership to the configured shared group: {}",
+                io::Error::last_os_error()
+            )));
+        }
+        if unsafe { libc::fchmod(directory.as_raw_fd(), 0o770 as libc::mode_t) } != 0 {
+            return Err(inbox_error(format!(
+                "cannot set shared inbox permissions: {}",
+                io::Error::last_os_error()
+            )));
+        }
         let metadata = fs::symlink_metadata(&config.inbox_dir)
             .map_err(|error| inbox_error(format!("cannot inspect allocated inbox: {error}")))?;
         validate_existing_inbox(config, &metadata)?;
@@ -909,7 +956,7 @@ impl Drop for AdmissionGuard {
     }
 }
 
-fn verification_reason(error: ReleaseError) -> String {
+pub(crate) fn verification_reason(error: ReleaseError) -> String {
     match error {
         ReleaseError::EnvelopeTooLarge(size) => {
             format!("release envelope is {size} bytes; limit is {MAX_ENVELOPE_BYTES} bytes")
