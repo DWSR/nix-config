@@ -11,10 +11,11 @@ pkgs.buildNpmPackage {
   src = source;
 
   postPatch = ''
+    cp ${./rpiv-todo/package.json} package.json
     cp ${./rpiv-todo/package-lock.json} package-lock.json
   '';
 
-  npmDepsHash = "sha256-HHeYaXy2tnh7qPOKmC3FsvkJGViQ7NCyowKuiQ6oYw8=";
+  npmDepsHash = "sha256-Eay65srFIQKUbvPzfkDkhSdRFfe7uMdNeZlzmsLJiRI=";
   npmInstallFlags = [ "--legacy-peer-deps" ];
   npmPruneFlags = [
     "--legacy-peer-deps"
