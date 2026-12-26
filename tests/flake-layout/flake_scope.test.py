@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from typing import Any
 
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -61,7 +62,7 @@ def load_module():
     return module
 
 
-SCOPE = load_module()
+SCOPE: Any = load_module() if SCRIPT.is_file() else None
 
 
 def load(path):
@@ -72,6 +73,10 @@ def save(path, value):
     pathlib.Path(path).write_text(json.dumps(value, indent=2) + "\n")
 
 
+@unittest.skipUnless(
+    SCRIPT.is_file(),
+    "coverage moved to flake/test-cli/tests/flake_scope.rs",
+)
 class FlakeScopeTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -860,6 +865,10 @@ def docs_area_rows():
     return rows
 
 
+@unittest.skipUnless(
+    SCRIPT.is_file(),
+    "coverage moved to flake/test-cli/tests/flake_scope.rs",
+)
 class FinalRepositoryLayoutTests(unittest.TestCase):
     """Enforce the scoped area layout against the live checkout."""
 
@@ -1178,12 +1187,12 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
 
     def test_baseline_records_representative_host_and_root_consumers(self):
         hosts = self.baseline["hosts"]
-        # The Mac, the hephaestus host, and the generic live installer
-        # variants are the instantiated hosts.
+        # The Mac, physical Linux hosts, and generic live installer variants
+        # are the instantiated hosts.
         self.assertEqual(hosts["darwinConfigurations"], ["Brandons-MacBook-Pro"])
         self.assertEqual(
             hosts["nixosConfigurations"],
-            ["hephaestus", "installer", "installer-aarch64"],
+            ["Talos", "hephaestus", "installer", "installer-aarch64"],
         )
         checks = self.baseline["selectors"]["checks"]
         for name in (

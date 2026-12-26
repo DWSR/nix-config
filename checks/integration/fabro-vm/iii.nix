@@ -13,9 +13,9 @@ let
   # Evaluated (not rendered) engine configuration for the task 4.5
   # assertions below: the values come from the guest module evaluation, so
   # the check never reads the generated YAML derivation.
-  iiiConfigWorkers = guest.fabro.iii.config.workers or [ ];
+  iiiConfigWorkers = guest.iii.engine.config.workers or [ ];
   iiiConfigWorker = builtins.head iiiConfigWorkers;
-  iiiConfigSerialized = builtins.toJSON guest.fabro.iii.config;
+  iiiConfigSerialized = builtins.toJSON guest.iii.engine.config;
   iiiConfigNameCount =
     builtins.length (
       builtins.filter builtins.isString (builtins.split "iii-worker-manager" iiiConfigSerialized)
@@ -99,33 +99,33 @@ in
   (lib.assertMsg
     (
       (guest.systemd.services.iii.serviceConfig.WatchdogSec or null)
-      == toString guest.fabro.iii.watchdogSec
+      == toString guest.iii.engine.watchdogSec
     )
-    "fabro-vm: iii.service WatchdogSec must equal fabro.iii.watchdogSec (${toString guest.fabro.iii.watchdogSec}s; requirements 4.16, 4.18)."
+    "fabro-vm: iii.service WatchdogSec must equal iii.engine.watchdogSec (${toString guest.iii.engine.watchdogSec}s; requirements 4.16, 4.18)."
   )
   (lib.assertMsg
     (
       (guest.systemd.services.iii.serviceConfig.TimeoutStartSec or null)
-      == toString (guest.fabro.iii.readinessTimeoutSec * 2)
+      == toString (guest.iii.engine.readinessTimeoutSec * 2)
     )
-    "fabro-vm: iii.service TimeoutStartSec must be twice fabro.iii.readinessTimeoutSec (${
-      toString (guest.fabro.iii.readinessTimeoutSec * 2)
+    "fabro-vm: iii.service TimeoutStartSec must be twice iii.engine.readinessTimeoutSec (${
+      toString (guest.iii.engine.readinessTimeoutSec * 2)
     }s) so the supervisor's readiness timeout is the one that fails the start (requirement 4.14)."
   )
   (lib.assertMsg
     (
       (guest.systemd.services.iii.serviceConfig.TimeoutStopSec or null)
-      == toString (guest.fabro.iii.stopTimeoutSec * 2)
+      == toString (guest.iii.engine.stopTimeoutSec * 2)
     )
-    "fabro-vm: iii.service TimeoutStopSec must be twice fabro.iii.stopTimeoutSec (${
-      toString (guest.fabro.iii.stopTimeoutSec * 2)
+    "fabro-vm: iii.service TimeoutStopSec must be twice iii.engine.stopTimeoutSec (${
+      toString (guest.iii.engine.stopTimeoutSec * 2)
     }s) so the supervisor's SIGTERM→SIGKILL escalation completes (requirement 4.19)."
   )
   (lib.assertMsg (!(guest.systemd.services.iii.serviceConfig ? NotifySocket))
     "fabro-vm: iii.service must not configure a NotifySocket; sd-notify uses systemd's default filesystem notify socket (requirement 7.18)."
   )
-  (lib.assertMsg ((guest.fabro.iii.supervisorPackage.pname or "") == "iii-supervisor")
-    "fabro-vm: fabro.iii.supervisorPackage must be the local iii-supervisor package (pname \"iii-supervisor\"; requirements 4.15, 7.16)."
+  (lib.assertMsg ((guest.iii.engine.supervisorPackage.pname or "") == "iii-supervisor")
+    "fabro-vm: iii.engine.supervisorPackage must be the local iii-supervisor package (pname \"iii-supervisor\"; requirements 4.15, 7.16)."
   )
   (lib.assertMsg
     (
@@ -137,17 +137,17 @@ in
   (lib.assertMsg
     (
       let
-        configFile = builtins.unsafeDiscardStringContext (toString guest.fabro.iii.configFile);
+        configFile = builtins.unsafeDiscardStringContext (toString guest.iii.engine.configFile);
         expectedExecStart = lib.escapeShellArgs [
-          (lib.getExe guest.fabro.iii.supervisorPackage)
+          (lib.getExe guest.iii.engine.supervisorPackage)
           "--listen"
-          "${guest.fabro.iii.host}:${toString guest.fabro.iii.port}"
+          "${guest.iii.engine.host}:${toString guest.iii.engine.port}"
           "--ready-timeout"
-          (toString guest.fabro.iii.readinessTimeoutSec)
+          (toString guest.iii.engine.readinessTimeoutSec)
           "--stop-timeout"
-          (toString guest.fabro.iii.stopTimeoutSec)
+          (toString guest.iii.engine.stopTimeoutSec)
           "--"
-          (lib.getExe guest.fabro.iii.package)
+          (lib.getExe guest.iii.engine.package)
           "--config"
           configFile
           "--no-update-check"
@@ -155,48 +155,48 @@ in
       in
       guest.systemd.services.iii.serviceConfig.ExecStart == expectedExecStart
     )
-    "fabro-vm: iii.service ExecStart must run the supervisor with `--listen <host>:<port>`, the readiness and stop timeouts, then the `iii` engine with `--config <fabro.iii.configFile>` and `--no-update-check` (requirements 4.4, 4.9, 4.12, 4.15, 4.17)."
+    "fabro-vm: iii.service ExecStart must run the supervisor with `--listen <host>:<port>`, the readiness and stop timeouts, then the `iii` engine with `--config <iii.engine.configFile>` and `--no-update-check` (requirements 4.4, 4.9, 4.12, 4.15, 4.17)."
   )
-  (lib.assertMsg (lib.hasPrefix "/nix/store/" (builtins.unsafeDiscardStringContext (toString guest.fabro.iii.configFile))) "fabro-vm: fabro.iii.configFile must be a /nix/store path (the unit reads its engine configuration from a read-only store path, requirements 4.9 and 7.8).")
+  (lib.assertMsg (lib.hasPrefix "/nix/store/" (builtins.unsafeDiscardStringContext (toString guest.iii.engine.configFile))) "fabro-vm: iii.engine.configFile must be a /nix/store path (the unit reads its engine configuration from a read-only store path, requirements 4.9 and 7.8).")
   (lib.assertMsg (!(guest.systemd.services.iii.serviceConfig ? EnvironmentFile))
     "fabro-vm: iii.service must not declare an EnvironmentFile (the unit carries no secret material)."
   )
   # Rendered engine configuration (spec `iii-engine-on-the-fabro-host`, task
   # 4.5; design C3 "Rendered configuration" and C5 "Guest assertions";
   # requirements 5.1, 5.3–5.7, 7.9–7.11). Reads the evaluated
-  # `fabro.iii.config` value only — never the rendered YAML — so the check
+  # `iii.engine.config` value only — never the rendered YAML — so the check
   # stays pure and needs no Linux builder.
   (lib.assertMsg (builtins.length iiiConfigWorkers == 1)
-    "fabro-vm: fabro.iii.config.workers must declare exactly one engine-lifecycle entry (iii-worker-manager, no project worker), got ${toString (builtins.length iiiConfigWorkers)} entries (requirements 5.1, 5.7, 7.9)."
+    "fabro-vm: iii.engine.config.workers must declare exactly one engine-lifecycle entry (iii-worker-manager, no project worker), got ${toString (builtins.length iiiConfigWorkers)} entries (requirements 5.1, 5.7, 7.9)."
   )
   (lib.assertMsg ((iiiConfigWorker.name or "") == "iii-worker-manager")
-    "fabro-vm: fabro.iii.config.workers[0].name must be \"iii-worker-manager\", got \"${
+    "fabro-vm: iii.engine.config.workers[0].name must be \"iii-worker-manager\", got \"${
       toString (iiiConfigWorker.name or null)
     }\" (requirements 5.1, 5.7)."
   )
   (lib.assertMsg ((iiiConfigWorker.config.host or "") == "127.0.0.1")
-    "fabro-vm: fabro.iii.config.workers[0].config.host must be the loopback address \"127.0.0.1\", got \"${
+    "fabro-vm: iii.engine.config.workers[0].config.host must be the loopback address \"127.0.0.1\", got \"${
       toString (iiiConfigWorker.config.host or null)
     }\" (requirements 5.3–5.5, 7.10)."
   )
   (lib.assertMsg ((iiiConfigWorker.config.port or null) == 49134)
-    "fabro-vm: fabro.iii.config.workers[0].config.port must be 49134, got ${
+    "fabro-vm: iii.engine.config.workers[0].config.port must be 49134, got ${
       toString (iiiConfigWorker.config.port or null)
     } (requirements 5.3–5.4, 7.10)."
   )
-  (lib.assertMsg (builtins.attrNames guest.fabro.iii.config == [ "workers" ])
-    "fabro-vm: fabro.iii.config must declare only the `workers` key (no iii-stream, http-functions, sandbox, or module entry), got [ ${lib.concatStringsSep " " (builtins.attrNames guest.fabro.iii.config)} ] (requirements 5.1, 5.6–5.7)."
+  (lib.assertMsg (builtins.attrNames guest.iii.engine.config == [ "workers" ])
+    "fabro-vm: iii.engine.config must declare only the `workers` key (no iii-stream, http-functions, sandbox, or module entry), got [ ${lib.concatStringsSep " " (builtins.attrNames guest.iii.engine.config)} ] (requirements 5.1, 5.6–5.7)."
   )
   (lib.assertMsg (iiiConfigNameCount == 1)
-    "fabro-vm: the serialized fabro.iii.config must name iii-worker-manager exactly once (no added project worker), got ${toString iiiConfigNameCount} occurrences (requirements 5.1, 7.9)."
+    "fabro-vm: the serialized iii.engine.config must name iii-worker-manager exactly once (no added project worker), got ${toString iiiConfigNameCount} occurrences (requirements 5.1, 7.9)."
   )
   (lib.assertMsg (
     !(lib.hasInfix "0.0.0.0" iiiConfigSerialized)
-  ) "fabro-vm: the serialized fabro.iii.config must not bind 0.0.0.0 (requirement 5.5).")
+  ) "fabro-vm: the serialized iii.engine.config must not bind 0.0.0.0 (requirement 5.5).")
   (lib.assertMsg (!(lib.hasInfix ".ts.net" iiiConfigSerialized))
-    "fabro-vm: the serialized fabro.iii.config must not bind a tailnet (.ts.net) address (requirements 5.4–5.5, 7.11)."
+    "fabro-vm: the serialized iii.engine.config must not bind a tailnet (.ts.net) address (requirements 5.4–5.5, 7.11)."
   )
   (lib.assertMsg (!(lib.hasInfix "3112" iiiConfigSerialized))
-    "fabro-vm: the serialized fabro.iii.config must not reference a non-engine port (3112) (requirements 5.4, 7.10)."
+    "fabro-vm: the serialized iii.engine.config must not reference a non-engine port (3112) (requirements 5.4, 7.10)."
   )
 ]

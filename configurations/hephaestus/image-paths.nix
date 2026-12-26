@@ -3,13 +3,12 @@
 # Evaluates the host configuration with the two workarounds needed for the
 # Mac-hosted nix-linux-builder (case-hacked terminfo path and a no-op
 # aggregateModules postBuild), then emits a flat key=value manifest consumed by
-# `build-image hephaestus`. Every listed path is a build input so `nix build ... paths`
-# realizes the full closure before the guest VM starts. Image labels use the
-# NixOS release and fixed-width Unix-millisecond timestamps; compact root-slot
-# labels keep GPT names within 36 characters while legacy labels stay matched.
+# `build-image <host>`. Every listed path is a build input so `nix build ... paths`
+# realizes the full closure before the guest VM starts. Image labels use a
+# z-prefixed microsecond timestamp to sort after legacy labels within GPT limits.
 {
   repo ? builtins.toString ./../..,
-  commitTimestamp,
+  host ? "hephaestus",
   buildTimestamp,
 }:
 
@@ -21,13 +20,16 @@ let
 
   guestPkgs = flake.inputs.nixpkgs.legacyPackages.aarch64-linux;
   guestTool = guestPkgs.callPackage ../../flakes/builders/scripts/build-image.nix { };
+  imageVersion = "${
+    flake.nixosConfigurations.${host}.config.system.nixos.release
+  }.z${buildTimestamp}";
 
-  c = flake.nixosConfigurations.hephaestus.extendModules {
+  c = flake.nixosConfigurations.${host}.extendModules {
     modules = [
       ({ pkgs, lib, ... }: {
         boot.initrd.systemd.contents."/etc/terminfo/l/linux".source =
           lib.mkForce "${pkgs.ncurses}/share/terminfo/l~nix~case~hack~1/linux";
-        system.nixos.label = lib.mkForce "${c.config.system.nixos.release}.${commitTimestamp}.${buildTimestamp}";
+        system.nixos.label = lib.mkForce imageVersion;
         nixpkgs.overlays = [
           (_final: prev: {
             aggregateModules =
@@ -98,6 +100,7 @@ let
     guestPkgs.nix
   ];
 in
+assert builtins.stringLength "nixos_${imageVersion}_verity" <= 36;
 {
   paths = guestPkgs.runCommand "build-image-hephaestus-paths.txt" { buildInputs = builtPaths; } ''
     cat > "$out" <<'MANIFEST'

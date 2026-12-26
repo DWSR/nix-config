@@ -36,6 +36,9 @@ keys:
   # length limit; it is the same scalar the alias refers to.
   - &host_hephaestus
     age10lvqvdw3sez9frwgy7l40axxsplsdplqyq9c6kve9h30wjc6ru8slennj4
+  # Talos: physical Beelink U59. Its age private key is stored at
+  # op://Private/sops-age-key-talos/notesPlain.
+  - &host_talos age1nyu7wkr87746r8qd3rj6tmt43se5htw8n3a0nfld6zt7u9tzsafszttzf0
   # The linux-builder age identity is operator-provisioned at
   # op://Private/sops-age-key-linux-builder/notesPlain (design's
   # `## Operator Provisioning`). Its public recipient is deliberately not
@@ -70,6 +73,12 @@ creation_rules:
     key_groups:
       - age:
           - *host_hephaestus
+  # Talos's factory credentials and Tailscale OAuth key are isolated to its
+  # own host recipient.
+  - path_regex: secrets/Talos\.yaml$
+    key_groups:
+      - age:
+          - *host_talos
   # The linux-builder host's own store: its SSH host private key, authorized
   # client public keys, and Tailscale OAuth credential. The static recipient
   # list is empty on purpose. No `host_linux_builder` recipient is known at
