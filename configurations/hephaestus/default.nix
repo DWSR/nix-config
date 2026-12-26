@@ -107,6 +107,11 @@ in
   system.stateVersion = "26.11";
   networking.hostName = "hephaestus";
 
+  # Image appliance: updates are handled outside the running system, and
+  # account state is declared here rather than edited imperatively.
+  system.switch.enable = false;
+  users.mutableUsers = false;
+
   # Needed to copy sysupdate artifacts and images to the host from the
   # controlling workstation.
   environment.systemPackages = [ pkgs.rsync ];

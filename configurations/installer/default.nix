@@ -28,6 +28,9 @@ in
 
   system.stateVersion = "26.11";
   networking.hostName = "nixos-installer";
+
+  system.switch.enable = false;
+  users.mutableUsers = false;
   hardware.enableAllHardware = true;
 
   # Preset the live login so SSH works on first boot. The upstream
