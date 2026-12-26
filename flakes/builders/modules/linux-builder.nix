@@ -8,13 +8,25 @@ let
   cfg = config.linuxBuilder;
   builderHome =
     if cfg.builderIsSystemUser then "/var/home/${cfg.builderUser}" else "/home/${cfg.builderUser}";
+  # The SSH Nix session owns the inhibitor, not an individual derivation. It
+  # keeps an in-flight remote build from being interrupted by a planned reboot
+  # and is released as soon as the remote Nix command exits.
+  nixDaemonInhibited = pkgs.writeShellScriptBin "nix-daemon-inhibited" ''
+    exec ${config.systemd.package}/bin/systemd-inhibit \
+      --what=shutdown:sleep --mode=block --no-ask-password \
+      --who="Nix remote builder" --why="Remote Nix session is active" \
+      -- ${config.nix.package}/bin/nix-daemon "$@"
+  '';
 in
 {
   imports = [ ./linux-builder-options.nix ];
 
   networking.hostName = lib.mkDefault cfg.hostName;
 
-  environment.systemPackages = [ pkgs.btop ];
+  environment.systemPackages = [
+    pkgs.btop
+    nixDaemonInhibited
+  ];
 
   nix.enable = true;
   nix.settings = {
@@ -33,6 +45,18 @@ in
   # Operators with wheel keep passwordless sudo for deployment and recovery;
   # the builder account itself is not in wheel.
   security.sudo.wheelNeedsPassword = false;
+  # Remote builder sessions take logind inhibitor locks without an interactive
+  # polkit prompt. Restrict the exception to the two locks used by the wrapper.
+  security.polkit.enable = true;
+  security.polkit.extraConfig = ''
+    polkit.addRule(function(action, subject) {
+      if (subject.user === ${builtins.toJSON cfg.builderUser} &&
+          (action.id === "org.freedesktop.login1.inhibit-block-shutdown" ||
+           action.id === "org.freedesktop.login1.inhibit-block-sleep")) {
+        return polkit.Result.YES;
+      }
+    });
+  '';
 
   users.groups.${cfg.builderUser} = { };
   users.users.${cfg.builderUser} = {

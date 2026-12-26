@@ -33,7 +33,9 @@
     distributedBuilds = true;
     buildMachines = [
       {
-        hostName = "hephaestus.tuxedo-musical.ts.net";
+        # Hold a logind inhibitor on the remote builder for the lifetime of
+        # this Nix session, including connection setup and teardown.
+        hostName = "hephaestus.tuxedo-musical.ts.net?remote-program=/run/current-system/sw/bin/nix-daemon-inhibited";
         systems = [
           "x86_64-linux"
           "aarch64-linux"
