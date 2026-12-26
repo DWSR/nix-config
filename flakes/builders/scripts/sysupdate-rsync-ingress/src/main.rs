@@ -1,12 +1,17 @@
 use std::collections::BTreeMap;
 use std::env;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::time::Duration;
 
 use sysupdate_rsync_ingress::release::{
     ReleaseError, ReleaseManifest, envelope_sha256, read_envelope_file, sign_envelope,
     verify_envelope,
+};
+use sysupdate_rsync_ingress::sender::{
+    Acceptance, DEFAULT_RECEIPT_WAIT, MAX_RECEIPT_WAIT, PublishRequest, SenderConfig, SenderError,
+    StatusRequest,
 };
 use sysupdate_rsync_ingress::transport::{
     SenderEndpoint, SenderPurpose, SenderTransport, TransportError, bridge_stdio,
@@ -22,6 +27,20 @@ Usage:
       --envelope <envelope.der>
   sysupdate-rsync-ingress connect --tailscale <program> --peer-id <id>
       --peer-ipv4 <tailnet-ipv4> --port <port> --purpose upload|receipt
+  sysupdate-rsync-ingress publish --target <id> --version <version>
+      --root <file> --verity <file> --uki <file>
+      --cert <signer-cert.pem> --key <signer-key.pem> --pinned-cert <certs.pem>
+      --envelope-out <envelope.der>
+      --peer-id <id> --peer-ipv4 <tailnet-ipv4> --port <port>
+      --rsync-user <user> --password-file <file>
+      [--rsync <program>] [--tailscale <program>] [--connect-program <program>]
+      [--wait-seconds <1-3600>]
+  sysupdate-rsync-ingress status --target <id> --version <version>
+      --envelope <envelope.der> --pinned-cert <certs.pem>
+      --peer-id <id> --peer-ipv4 <tailnet-ipv4> --port <port>
+      --rsync-user <user> --password-file <file>
+      [--rsync <program>] [--tailscale <program>] [--connect-program <program>]
+      [--wait-seconds <1-3600>]
 
 sign builds the v1 release manifest from the actual root, verity, and UKI
 artifact bytes, signs it as an opaque CMS DER envelope, writes it to --out,
@@ -34,6 +53,27 @@ connect validates the configured peer and local Tailscale address against the
 running Tailscale client, binds the socket to the local Tailscale interface,
 connects only to the pinned peer address and port, and relays stdin/stdout for
 rsync's RSYNC_CONNECT_PROG. It never falls back to a direct dial or TLS.
+
+publish signs the exact release envelope once, persists it to --envelope-out
+without overwriting an existing file, uploads the three artifacts with rsync
+over the guarded RSYNC_CONNECT_PROG stream to the fixed write-only images
+module with --early-input set to the persisted envelope, then fetches the exact
+accepted/<version>.der receipt over the guarded receipt stream on the bounded
+--wait-seconds wait (default 1800, max 3600). Success prints
+accepted version=<version> receipt_sha256=<digest> only for an exact receipt
+byte match; rsync exit zero alone is not acceptance. If no matching receipt is
+observed before the deadline, or a receipt fetch fails authentication or
+connection, it reports an unconfirmed result on stderr and exits nonzero.
+--rsync defaults to rsync, --tailscale to tailscale, and --connect-program to
+the current executable. The password file is passed only by path and
+credentials are never printed; direct/proxy/remote-shell rsync environment
+overrides are cleared.
+
+status performs a status-only retry after an ambiguous publish outcome. It
+verifies the exact envelope in --envelope (without uploading or re-signing),
+fetches accepted/<version>.der over the guarded receipt stream, and confirms only
+an exact byte match within the bounded wait. Save publish's --envelope-out file
+and pass it to status; missing or different receipts remain unconfirmed.
 
 Manifest v1 wire format:
   format 1
@@ -83,6 +123,8 @@ fn run(args: &[String]) -> Result<String, CliError> {
         [command, rest @ ..] if command == "sign" => sign_command(rest),
         [command, rest @ ..] if command == "verify" => verify_command(rest),
         [command, rest @ ..] if command == "connect" => connect_command(rest),
+        [command, rest @ ..] if command == "publish" => publish_command(rest),
+        [command, rest @ ..] if command == "status" => status_command(rest),
         _ => Err(CliError::Usage(
             "unsupported arguments; run --help for usage".to_owned(),
         )),
@@ -171,12 +213,166 @@ fn connect_command(args: &[String]) -> Result<String, CliError> {
     Ok(String::new())
 }
 
+fn publish_command(args: &[String]) -> Result<String, CliError> {
+    let mut flags = parse_flags_with_optional(
+        args,
+        &[
+            "--target",
+            "--version",
+            "--root",
+            "--verity",
+            "--uki",
+            "--cert",
+            "--key",
+            "--pinned-cert",
+            "--envelope-out",
+            "--peer-id",
+            "--peer-ipv4",
+            "--port",
+            "--rsync-user",
+            "--password-file",
+        ],
+        &[
+            "--rsync",
+            "--tailscale",
+            "--connect-program",
+            "--wait-seconds",
+        ],
+    )?;
+    let config = sender_config_from_flags(&mut flags)?;
+    let request = PublishRequest {
+        target: take_flag(&mut flags, "--target")?,
+        version: take_flag(&mut flags, "--version")?,
+        root: PathBuf::from(take_flag(&mut flags, "--root")?),
+        verity: PathBuf::from(take_flag(&mut flags, "--verity")?),
+        uki: PathBuf::from(take_flag(&mut flags, "--uki")?),
+        signer_cert: PathBuf::from(take_flag(&mut flags, "--cert")?),
+        signer_key: PathBuf::from(take_flag(&mut flags, "--key")?),
+        pinned_cert: PathBuf::from(take_flag(&mut flags, "--pinned-cert")?),
+        envelope_out: PathBuf::from(take_flag(&mut flags, "--envelope-out")?),
+        config,
+    };
+    let acceptance = sysupdate_rsync_ingress::sender::publish(request).map_err(sender_error)?;
+    Ok(acceptance_line(&acceptance))
+}
+
+fn status_command(args: &[String]) -> Result<String, CliError> {
+    let mut flags = parse_flags_with_optional(
+        args,
+        &[
+            "--target",
+            "--version",
+            "--envelope",
+            "--pinned-cert",
+            "--peer-id",
+            "--peer-ipv4",
+            "--port",
+            "--rsync-user",
+            "--password-file",
+        ],
+        &[
+            "--rsync",
+            "--tailscale",
+            "--connect-program",
+            "--wait-seconds",
+        ],
+    )?;
+    let config = sender_config_from_flags(&mut flags)?;
+    let request = StatusRequest {
+        target: take_flag(&mut flags, "--target")?,
+        version: take_flag(&mut flags, "--version")?,
+        envelope: PathBuf::from(take_flag(&mut flags, "--envelope")?),
+        pinned_cert: PathBuf::from(take_flag(&mut flags, "--pinned-cert")?),
+        config,
+    };
+    let acceptance = sysupdate_rsync_ingress::sender::status(request).map_err(sender_error)?;
+    Ok(acceptance_line(&acceptance))
+}
+
+fn sender_config_from_flags(
+    flags: &mut BTreeMap<String, String>,
+) -> Result<SenderConfig, CliError> {
+    let peer_ipv4_text = take_flag(flags, "--peer-ipv4")?;
+    let peer_ipv4 = peer_ipv4_text.parse().map_err(|_| {
+        CliError::Usage(format!(
+            "invalid IPv4 address for --peer-ipv4: {peer_ipv4_text}"
+        ))
+    })?;
+    let port_text = take_flag(flags, "--port")?;
+    let port = port_text
+        .parse::<u16>()
+        .map_err(|_| CliError::Usage(format!("invalid port for --port: {port_text}")))?;
+    let endpoint = SenderEndpoint::new(take_flag(flags, "--peer-id")?, peer_ipv4, port)
+        .map_err(|error| sender_error(SenderError::config(error.to_string())))?;
+    let connect_program = match flags.remove("--connect-program") {
+        Some(value) => PathBuf::from(value),
+        None => env::current_exe().map_err(|error| {
+            CliError::Operation(format!("cannot resolve current executable path: {error}"))
+        })?,
+    };
+    let rsync_program = flags
+        .remove("--rsync")
+        .unwrap_or_else(|| "rsync".to_owned());
+    let tailscale_program = flags
+        .remove("--tailscale")
+        .unwrap_or_else(|| "tailscale".to_owned());
+    let receipt_wait = parse_receipt_wait(flags.remove("--wait-seconds"))?;
+    SenderConfig::new(
+        endpoint,
+        tailscale_program,
+        PathBuf::from(rsync_program),
+        connect_program,
+        take_flag(flags, "--rsync-user")?,
+        PathBuf::from(take_flag(flags, "--password-file")?),
+        receipt_wait,
+    )
+    .map_err(sender_error)
+}
+
+fn parse_receipt_wait(value: Option<String>) -> Result<Duration, CliError> {
+    let Some(value) = value else {
+        return Ok(DEFAULT_RECEIPT_WAIT);
+    };
+    let seconds = value
+        .parse::<u64>()
+        .map_err(|_| CliError::Usage(format!("invalid --wait-seconds: {value}")))?;
+    let max = MAX_RECEIPT_WAIT.as_secs();
+    if seconds == 0 || seconds > max {
+        return Err(CliError::Usage(format!(
+            "--wait-seconds must be between 1 and {max}"
+        )));
+    }
+    Ok(Duration::from_secs(seconds))
+}
+
+fn take_flag(flags: &mut BTreeMap<String, String>, flag: &str) -> Result<String, CliError> {
+    flags
+        .remove(flag)
+        .ok_or_else(|| CliError::Usage(format!("missing required argument {flag}")))
+}
+
+fn acceptance_line(acceptance: &Acceptance) -> String {
+    format!(
+        "accepted version={} receipt_sha256={}\n",
+        acceptance.version(),
+        acceptance.envelope_sha256()
+    )
+}
+
 fn parse_flags(args: &[String], required: &[&str]) -> Result<BTreeMap<String, String>, CliError> {
+    parse_flags_with_optional(args, required, &[])
+}
+
+fn parse_flags_with_optional(
+    args: &[String],
+    required: &[&str],
+    optional: &[&str],
+) -> Result<BTreeMap<String, String>, CliError> {
     let mut values = BTreeMap::new();
     let mut index = 0;
     while index < args.len() {
         let flag = args[index].as_str();
-        if !required.contains(&flag) {
+        if !required.contains(&flag) && !optional.contains(&flag) {
             return Err(CliError::Usage(format!("unknown argument {flag}")));
         }
         let value = args
@@ -200,5 +396,9 @@ fn operation_error(error: ReleaseError) -> CliError {
 }
 
 fn transport_error(error: TransportError) -> CliError {
+    CliError::Operation(error.to_string())
+}
+
+fn sender_error(error: SenderError) -> CliError {
     CliError::Operation(error.to_string())
 }
