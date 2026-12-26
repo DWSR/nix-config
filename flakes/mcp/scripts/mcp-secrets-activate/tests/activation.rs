@@ -30,7 +30,11 @@ fn spoofed_path_environment_cannot_redirect_production_run() {
 
     assert_eq!(output.status.code(), Some(1));
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("/run/secrets/token"), "stderr: {stderr}");
+    assert!(
+        stderr.contains("declared secret is missing"),
+        "stderr: {stderr}"
+    );
+    assert!(!stderr.contains("/run/secrets/token"));
     assert!(!root.join("registry").exists());
     let _ = fs::remove_dir_all(root);
 }

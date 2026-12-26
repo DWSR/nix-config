@@ -184,11 +184,7 @@ fn execute(
     // This complete preflight is intentionally before all filesystem or subprocess mutations.
     for name in &manifest.secrets {
         if !secrets_root.join(name).exists() {
-            eprintln!(
-                "mcp-secrets-activate: error: {}/{} does not exist",
-                secrets_root.display(),
-                name
-            );
+            eprintln!("mcp-secrets-activate: error: a declared secret is missing");
             eprintln!(
                 "  this usually means sops-nix did not run before this script;\n  check activation log for sops decryption errors."
             );
@@ -196,10 +192,7 @@ fn execute(
         }
     }
     if manifest.gh_auth_token && !secrets_root.join("gh-token").exists() {
-        eprintln!(
-            "mcp-secrets-activate: error: {}/gh-token does not exist (manifest declares ghAuthToken=true)",
-            secrets_root.display()
-        );
+        eprintln!("mcp-secrets-activate: error: declared GitHub token is missing");
         eprintln!(
             "  this usually means sops-nix did not run before this script;\n  check activation log for sops decryption errors."
         );
@@ -208,11 +201,7 @@ fn execute(
     if let Some(name) = &manifest.nix_token
         && !secrets_root.join(name).exists()
     {
-        eprintln!(
-            "mcp-secrets-activate: error: {}/{} does not exist (manifest declares nixAccessTokenSecret)",
-            secrets_root.display(),
-            name
-        );
+        eprintln!("mcp-secrets-activate: error: declared Nix access token is missing");
         return 1;
     }
 
@@ -264,11 +253,11 @@ fn execute(
         }
         if !ok {
             eprintln!(
-                "mcp-secrets-activate: error: failed to add Keychain entry {service}/{name}\n  unlock the login keychain in the target GUI session and rerun darwin-rebuild switch."
+                "mcp-secrets-activate: error: failed to add Keychain entry\n  unlock the login keychain in the target GUI session and rerun darwin-rebuild switch."
             );
             return 2;
         }
-        eprintln!("mcp-secrets: add-or-update {service}/{name}");
+        eprintln!("mcp-secrets: add-or-update Keychain entry");
     }
 
     if manifest.gh_auth_token {
@@ -408,7 +397,7 @@ fn execute(
             ],
             None,
         ) {
-            eprintln!("mcp-secrets: remove-legacy {name}/mcp-hub");
+            eprintln!("mcp-secrets: remove-legacy Keychain entry");
         }
     }
     for name in previous.difference(&current) {
@@ -427,7 +416,7 @@ fn execute(
             ],
             None,
         );
-        eprintln!("mcp-secrets: remove {service}/{name}");
+        eprintln!("mcp-secrets: remove Keychain entry");
     }
     let mut contents = current.iter().cloned().collect::<Vec<_>>().join("\n");
     contents.push('\n');
