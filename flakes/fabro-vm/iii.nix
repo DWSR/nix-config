@@ -1,17 +1,13 @@
-# iii engine configuration for the fabro-vm guest (spec
-# `iii-engine-on-the-fabro-host`). The engine is loopback-only: the rendered
-# YAML declares exactly one lifecycle entry, the `iii-worker-manager`, bound to
-# `iii.engine.host`:`iii.engine.port` (127.0.0.1:49134 by default). No project
-# worker, `configuration`, `iii-stream`, `http-functions`, or `sandbox` entry is
-# declared.
+# Loopback-only iii engine: local workers use the trusted listener on 49134.
+# Hosts can add a separate RBAC listener for remote workers without changing
+# the endpoint used by Compose or the auth worker.
 #
 # `iii.service` supervises one engine process from the store binary
 # (`lib.getExe config.iii.engine.package`, i.e. `pkgs.iii`) under the local
 # `iii-supervisor`: the supervisor is the unit's main process, preflight-binds
-# `iii.engine.host`:`iii.engine.port`, spawns the engine as its child, and only
-# reports readiness (systemd `Type=notify` with `NotifyAccess=main`) after the
-# child owns the listener. It sends watchdog keep-alives while the engine runs
-# and forwards SIGTERM with a bounded SIGKILL escalation. The unit still runs as
+# each configured endpoint, spawns the engine as its child, and only reports
+# readiness after the child owns all configured listeners. It sends watchdog
+# keep-alives and forwards SIGTERM with a bounded SIGKILL escalation. It runs as
 # a DynamicUser: no static account, no secret, and no `EnvironmentFile`. The
 # configuration is a read-only store path passed via `--config`, so a rendered
 # change alters `ExecStart` and `switch-to-configuration` restarts the unit on
@@ -19,8 +15,7 @@
 # `/var/lib/iii` (never on the `/var/lib/fabro` Lima share), which survives
 # service restarts, reboots, and switches. `--no-update-check` disables the
 # engine's update and advisory checks and `III_TELEMETRY_ENABLED=false` its
-# telemetry; neither changes the listener set. The `svc:iii` tailnet handler is
-# added by a later task.
+# telemetry. The token is only loaded into the separate auth worker.
 {
   config,
   lib,
@@ -44,9 +39,14 @@ let
     };
   };
 
-  # The single source of the rendered configuration: one worker-manager entry
-  # whose listener is derived from the host/port options, so an operator
-  # changes the bind in one place.
+  remoteEnabled = cfg.remote.tokenFile != null;
+  remoteAuthPackage = pkgs.rustPlatform.buildRustPackage {
+    pname = "iii-remote-auth";
+    version = "0.1.0";
+    src = lib.cleanSource ./iii-remote-auth;
+    cargoLock.lockFile = ./iii-remote-auth/Cargo.lock;
+    meta.mainProgram = "iii-remote-auth";
+  };
   defaultConfig = {
     workers = [
       {
@@ -55,7 +55,19 @@ let
           inherit (cfg) host port;
         };
       }
-    ];
+    ]
+    ++ lib.optional remoteEnabled {
+      name = "iii-worker-manager";
+      config = {
+        host = "127.0.0.1";
+        inherit (cfg.remote) port;
+        rbac = {
+          auth_function_id = "remote-auth::authorize";
+          on_observer_registration_function_id = "remote-auth::deny-observer";
+          expose_functions = cfg.remote.exposeFunctions;
+        };
+      };
+    };
   };
 
   configFormat = pkgs.formats.yaml { };
@@ -96,9 +108,8 @@ in
       type = lib.types.ints.positive;
       default = 15;
       description = ''
-        Seconds the supervisor waits for the engine child to own
-        {option}`iii.engine.host`:{option}`iii.engine.port` before it kills the
-        child and fails the start.
+        Seconds the supervisor waits for the engine child to own all configured
+        listeners before it kills the child and fails the start.
       '';
     };
 
@@ -115,9 +126,7 @@ in
       type = lib.types.str;
       default = "127.0.0.1";
       description = ''
-        Address the worker manager binds. It must stay a loopback address:
-        the guest exposes the engine to the tailnet only through the
-        `svc:iii` Tailscale Serve handler.
+        Loopback address of the trusted worker manager for local workers.
       '';
     };
 
@@ -129,15 +138,38 @@ in
       '';
     };
 
+    remote.port = lib.mkOption {
+      type = lib.types.port;
+      default = 49135;
+      description = "Loopback port of the authenticated worker listener.";
+    };
+
+    remote.exposeFunctions = lib.mkOption {
+      type = lib.types.listOf (
+        lib.types.submodule {
+          options = {
+            match = lib.mkOption { type = lib.types.str; };
+            namespace = lib.mkOption { type = lib.types.str; };
+          };
+        }
+      );
+      default = [ ];
+      description = "Explicit namespace and function grants for authenticated remote workers.";
+    };
+
+    remote.tokenFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "Runtime file with the remote worker bearer token, or null to disable the remote listener.";
+    };
+
     config = lib.mkOption {
       type = lib.types.attrs;
       readOnly = true;
       default = defaultConfig;
       description = ''
-        Read-only rendered engine configuration: exactly one
-        `iii-worker-manager` lifecycle entry derived from
-        {option}`iii.engine.host` and {option}`iii.engine.port`. It declares no
-        project worker.
+        Read-only rendered engine configuration. It declares the trusted
+        listener and, if configured, the authenticated remote listener.
       '';
     };
 
@@ -153,9 +185,39 @@ in
   };
 
   config = {
+    assertions = lib.optional remoteEnabled {
+      assertion = cfg.remote.port != cfg.port;
+      message = "The authenticated iii listener must use a different port from the trusted listener.";
+    };
+
+    systemd.services.iii-remote-auth = lib.mkIf remoteEnabled {
+      description = "Authorize remote iii workers";
+      wantedBy = [ "multi-user.target" ];
+      after = [ "iii.service" ];
+      requires = [ "iii.service" ];
+      partOf = [ "iii.service" ];
+      unitConfig.ConditionPathExists = cfg.remote.tokenFile;
+      environment = {
+        III_URL = "ws://${cfg.host}:${toString cfg.port}";
+        III_REMOTE_NAMESPACES = builtins.toJSON (
+          lib.genAttrs ([ "default" ] ++ map (grant: grant.namespace) cfg.remote.exposeFunctions) (_: [ ])
+        );
+      };
+      serviceConfig = {
+        ExecStart = lib.getExe remoteAuthPackage;
+        LoadCredential = "token:${cfg.remote.tokenFile}";
+        DynamicUser = true;
+        NoNewPrivileges = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        Restart = "on-failure";
+        RestartSec = 2;
+      };
+    };
+
     # One supervised engine process: the supervisor named by
     # `iii.engine.supervisorPackage` is the unit's main process; it receives the
-    # loopback listen address and the timeouts, then spawns the store engine
+    # loopback listen addresses and timeouts, then spawns the store engine
     # named by `iii.engine.package` (`lib.getExe` reads
     # `meta.mainProgram = "iii"`) with the read-only rendered config. No
     # dependency on the tailnet: before registration the engine is reachable on
@@ -173,7 +235,7 @@ in
       unitConfig.StartLimitBurst = 5;
       serviceConfig = {
         # Readiness is explicit: only the supervisor may notify, and it sends
-        # READY=1 after the engine child owns the loopback listener. The finite
+        # READY=1 after the engine child owns its loopback listeners. The finite
         # watchdog and start/stop timeouts bound a hung start, a dead
         # supervisor, and a slow child shutdown.
         Type = "notify";
@@ -182,20 +244,28 @@ in
         TimeoutStartSec = toString (cfg.readinessTimeoutSec * 2);
         TimeoutStopSec = toString (cfg.stopTimeoutSec * 2);
 
-        ExecStart = lib.escapeShellArgs [
-          (lib.getExe cfg.supervisorPackage)
-          "--listen"
-          "${cfg.host}:${toString cfg.port}"
-          "--ready-timeout"
-          (toString cfg.readinessTimeoutSec)
-          "--stop-timeout"
-          (toString cfg.stopTimeoutSec)
-          "--"
-          (lib.getExe cfg.package)
-          "--config"
-          (toString cfg.configFile)
-          "--no-update-check"
-        ];
+        ExecStart = lib.escapeShellArgs (
+          [
+            (lib.getExe cfg.supervisorPackage)
+            "--listen"
+            "${cfg.host}:${toString cfg.port}"
+          ]
+          ++ lib.optionals remoteEnabled [
+            "--listen"
+            "127.0.0.1:${toString cfg.remote.port}"
+          ]
+          ++ [
+            "--ready-timeout"
+            (toString cfg.readinessTimeoutSec)
+            "--stop-timeout"
+            (toString cfg.stopTimeoutSec)
+            "--"
+            (lib.getExe cfg.package)
+            "--config"
+            (toString cfg.configFile)
+            "--no-update-check"
+          ]
+        );
 
         # Dynamic identity: no static account is declared anywhere, and the
         # state directory is the only writable path systemd creates for it.

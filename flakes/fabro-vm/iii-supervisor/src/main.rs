@@ -8,7 +8,7 @@ fn main() {
         Err(message) => {
             eprintln!("iii-supervisor: {message}");
             eprintln!(
-                "usage: iii-supervisor --listen <ip:port> --ready-timeout <secs> --stop-timeout <secs> -- <engine> <args...>"
+                "usage: iii-supervisor --listen <ip:port> [--listen <ip:port> ...] --ready-timeout <secs> --stop-timeout <secs> -- <engine> <args...>"
             );
             exit(2);
         }

@@ -33,3 +33,23 @@ Refresh the store from 1Password:
 ```sh
 nix run .#sync-sops-nix-from-1password -- Talos
 ```
+
+### Remote iii workers
+
+Local workers still use the trusted `ws://127.0.0.1:49134` listener. `svc:iii`
+now forwards to the authenticated listener on `127.0.0.1:49135` at the same
+`wss://iii.tuxedo-musical.ts.net/` URL. Anonymous connections are rejected.
+`svc:iii-console` is unchanged.
+
+Before connecting the Fly worker, generate a dedicated random bearer token
+(for example, `openssl rand -hex 32`). Install it on Talos at
+`/var/lib/iii-remote-auth/token` (root-owned, mode `0400`, in a root-owned `0700`
+directory on encrypted `/var`) and restart `iii-remote-auth.service`. Add the
+same value to Fly secrets as `III_TOKEN`; iii SDK 0.26.x uses it for the
+`Authorization: Bearer` WebSocket header. Keep `svc:iii` private to the tailnet.
+Without a provisioned token and running auth worker the listener denies all
+remote workers; local workers are unaffected.
+
+The remote worker can call `webhook::ingest` in `software-factory` once an
+on-prem worker registers it. This change does not implement the ingest
+function. Remote workers cannot register functions or observers.
