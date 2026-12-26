@@ -13,6 +13,7 @@ use sysupdate_rsync_ingress::sender::{
     Acceptance, DEFAULT_RECEIPT_WAIT, MAX_RECEIPT_WAIT, PublishRequest, SenderConfig, SenderError,
     StatusRequest,
 };
+use sysupdate_rsync_ingress::service::{self, ServiceConfig, ServiceError};
 use sysupdate_rsync_ingress::transport::{
     SenderEndpoint, SenderPurpose, SenderTransport, TransportError, bridge_stdio,
 };
@@ -41,6 +42,10 @@ Usage:
       --rsync-user <user> --password-file <file>
       [--rsync <program>] [--tailscale <program>] [--connect-program <program>]
       [--wait-seconds <1-3600>]
+  sysupdate-rsync-ingress publisher --config <service.json>
+  sysupdate-rsync-ingress hook-early --config <service.json>
+  sysupdate-rsync-ingress hook-pre-xfer --config <service.json>
+  sysupdate-rsync-ingress hook-post-xfer --config <service.json>
 
 sign builds the v1 release manifest from the actual root, verity, and UKI
 artifact bytes, signs it as an opaque CMS DER envelope, writes it to --out,
@@ -74,6 +79,17 @@ verifies the exact envelope in --envelope (without uploading or re-signing),
 fetches accepted/<version>.der over the guarded receipt stream, and confirms only
 an exact byte match within the bounded wait. Save publish's --envelope-out file
 and pass it to status; missing or different receipts remain unconfirmed.
+
+publisher runs the long-lived publisher service from the shared JSON
+configuration: it resolves a null/zero expected device id from the expected
+mount point, clears stale numeric hook metadata, runs publisher startup
+cleanup/recovery before accepting handoff requests, and keeps a fresh empty
+inbox directory available for the loopback rsync daemon between sessions.
+
+hook-early, hook-pre-xfer, and hook-post-xfer are the rsync daemon module
+hooks. They read RSYNC_* environment variables, store hook metadata only under
+the configured hook directory, restrict uploads to the fixed images module
+root, and print sanitized diagnostics without credentials or envelope bytes.
 
 Manifest v1 wire format:
   format 1
@@ -125,10 +141,57 @@ fn run(args: &[String]) -> Result<String, CliError> {
         [command, rest @ ..] if command == "connect" => connect_command(rest),
         [command, rest @ ..] if command == "publish" => publish_command(rest),
         [command, rest @ ..] if command == "status" => status_command(rest),
+        [command, rest @ ..] if command == "publisher" => {
+            service_command(rest, |config| service::run_publisher(config.clone()))
+        }
+        [command, rest @ ..] if command == "hook-early" => {
+            service_command(rest, service::hook_early)
+        }
+        [command, rest @ ..] if command == "hook-pre-xfer" => pre_xfer_command(rest),
+        [command, rest @ ..] if command == "hook-post-xfer" => {
+            service_command(rest, service::hook_post_xfer)
+        }
         _ => Err(CliError::Usage(
             "unsupported arguments; run --help for usage".to_owned(),
         )),
     }
+}
+
+fn load_service_config(args: &[String]) -> Result<ServiceConfig, CliError> {
+    let flags = parse_flags(args, &["--config"])?;
+    ServiceConfig::load(Path::new(&flags["--config"])).map_err(service_error)
+}
+
+fn service_command<F>(args: &[String], operation: F) -> Result<String, CliError>
+where
+    F: FnOnce(&ServiceConfig) -> Result<(), ServiceError>,
+{
+    let config = load_service_config(args)?;
+    operation(&config).map_err(service_error)?;
+    Ok(String::new())
+}
+
+fn pre_xfer_command(args: &[String]) -> Result<String, CliError> {
+    let config = match load_service_config(args) {
+        Ok(config) => config,
+        Err(error) => {
+            if let CliError::Operation(message) = &error {
+                println!("pre-xfer rejected: {message}");
+            }
+            return Err(error);
+        }
+    };
+    match service::hook_pre_xfer(&config) {
+        Ok(()) => Ok(String::new()),
+        Err(error) => {
+            println!("pre-xfer rejected: {}", error.reason());
+            Err(service_error(error))
+        }
+    }
+}
+
+fn service_error(error: ServiceError) -> CliError {
+    CliError::Operation(error.to_string())
 }
 
 fn sign_command(args: &[String]) -> Result<String, CliError> {

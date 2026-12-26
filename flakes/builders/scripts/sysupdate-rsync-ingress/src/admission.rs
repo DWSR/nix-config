@@ -490,6 +490,14 @@ impl<P: VolumeProbe> AdmissionController<P> {
         &self.config
     }
 
+    /// Validates the configured staging volume (mount point, device,
+    /// filesystem, capacity, ownership, and mode) without writing state.
+    /// Startup calls this before exposing the publisher handoff listener so a
+    /// missing or misplaced volume fails closed before any service is bound.
+    pub fn validate_volume(&self) -> Result<(), AdmissionError> {
+        self.validated_volume().map(|_| ())
+    }
+
     /// Verifies the signed envelope and, before any payload write, checks the
     /// bounded volume, capacity budget, and fresh flat inbox. Holding the
     /// returned guard serializes admission through post-transfer cleanup.
@@ -829,6 +837,20 @@ fn inspect_inbox_is_empty(inbox_dir: &Path) -> Result<(), AdmissionError> {
         )));
     }
     Ok(())
+}
+
+/// Ensures the rsync module inbox path exists with its contract ownership and
+/// mode (0770 publisher owner and shared group) before a daemon connection
+/// reaches the module. Existing directories are validated without requiring
+/// them to be empty so this is safe while an admitted session is active.
+pub fn ensure_inbox_directory(config: &AdmissionConfig) -> Result<(), AdmissionError> {
+    match fs::symlink_metadata(&config.inbox_dir) {
+        Ok(metadata) => validate_existing_inbox(config, &metadata),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => create_private_inbox(config),
+        Err(error) => Err(inbox_error(format!(
+            "cannot inspect inbox directory: {error}"
+        ))),
+    }
 }
 
 fn create_private_inbox(config: &AdmissionConfig) -> Result<(), AdmissionError> {
