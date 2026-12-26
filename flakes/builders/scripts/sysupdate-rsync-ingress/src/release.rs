@@ -451,7 +451,7 @@ fn validate_target(target: &str) -> Result<(), ReleaseError> {
     Ok(())
 }
 
-fn validate_version(version: &str) -> Result<(), ReleaseError> {
+pub(crate) fn validate_version(version: &str) -> Result<(), ReleaseError> {
     if version.is_empty() || version.len() > VERSION_MAX_BYTES {
         return Err(ReleaseError::InvalidVersion(version.to_owned()));
     }

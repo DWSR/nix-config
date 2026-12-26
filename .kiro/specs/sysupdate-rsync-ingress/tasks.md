@@ -34,7 +34,7 @@
   - _Boundary: Publisher and Receipts, Admission and Storage_
   - _Depends: 1.2, 2.2_
   - _Requirements: 3.3, 3.4, 4.1, 4.2, 5.3_
-- [ ] 3.2 Recover publication and make acceptance durable
+- [x] 3.2 Recover publication and make acceptance durable
   - Journal trusted copies, enforce the running/accepted version floor, publish without replacing names and put the UKI last, then write the immutable receipt.
   - A replay of the exact envelope returns the earlier receipt; a conflicting or stale version cannot publish. Restart checks cover interruption before the commit marker and between the marker and receipt. Conflicts fail closed, without touching accepted files.
   - _Boundary: Publisher and Receipts_
@@ -88,3 +88,6 @@
 - 3.1 `PublisherClient::finish` waits using the bounded finish response timeout (default `DEFAULT_FINISH_RESPONSE_TIMEOUT`, 30 minutes; max 1 hour) separate from the 5-second request/write timeout; task 4.1 may configure with `with_finish_response_timeout` if needed.
 - 3.1 startup cleanup removes abandoned uncommitted `.incoming-*` pending staging directories while never touching `pending/<digest>` or ready/accepted data; task 3.2 recovery must preserve this distinction.
 - 3.1/4.2 session timeout must be configured comfortably above the maximum transfer duration: `serve_one` reaps expired active sessions after reading a request and before dispatching finish. When the handoff socket lives outside the staging root, only its direct parent is checked for symlinks; 4.2 must provision a non-symlinked socket parent directory.
+- 3.2 task 4.1/4.2 contract: `PublisherConfig` requires `ready_dir`, `accepted_dir`, `running_version`, and `systemd_analyze` (pinned `systemd-analyze` path); `ready_dir`/`accepted_dir` are 0750 publisher-owned with shared group (`inbox_gid`), accepted receipts are 0440 group-readable; finish responses now carry `version` and `receipt_path`; exact replay returns the earlier receipt without replacing files. Task 4.2 must provision these directories and the comparator path, and task 4.1 must consume the extended response and fetch/compare `accepted/<version>.der`.
+- 3.2 Linux runtime gaps for 5.1/5.3: real `systemd-analyze compare-versions <candidate> gt <floor>` (currently requires exit 0/1 with empty stdout/stderr; verify OP-mode output), `SO_PEERCRED`, `renameat2(RENAME_NOREPLACE)`, and `statfs`/mount checks were not executed on macOS; tests use a fake comparator. Recovery of a committed pending record intentionally does not re-run the running-version floor (commit marker is durable authorization); task 5.2 should verify crash-plus-newer-accepted/restart behavior. UKI-last ordering currently follows `ArtifactKind::ALL`; task 5.2 should assert link order explicitly.
+- 3.2 `src/admission.rs` `ExclusiveFlock` now explicitly calls `flock(LOCK_UN)` on drop (with `O_CLOEXEC`) to release locks even while forked children hold inherited duplicate descriptors; regression test uses `dup(2)`.
