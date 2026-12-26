@@ -545,7 +545,7 @@ impl<P: VolumeProbe> AdmissionController<P> {
         Ok(snapshot)
     }
 
-    fn acquire_lock(&self) -> Result<File, AdmissionError> {
+    fn acquire_lock(&self) -> Result<ExclusiveFlock, AdmissionError> {
         acquire_admission_lock(&self.config.staging_root)
     }
 
@@ -571,11 +571,37 @@ impl AdmissionController<SystemVolumeProbe> {
     }
 }
 
-pub(crate) fn acquire_admission_lock(staging_root: &Path) -> Result<File, AdmissionError> {
+/// Exclusive advisory `flock` handle. Unlocks explicitly on drop: a child
+/// forked while the descriptor is open inherits a duplicate reference to the
+/// same open file description, and `FD_CLOEXEC` only closes it after `exec`, so
+/// closing our descriptor alone would leave the lock held until the child
+/// execs. Explicit `LOCK_UN` releases the lock immediately for all references.
+#[derive(Debug)]
+pub(crate) struct ExclusiveFlock {
+    file: File,
+}
+
+impl ExclusiveFlock {
+    pub(crate) fn new(file: File) -> Self {
+        Self { file }
+    }
+}
+
+impl Drop for ExclusiveFlock {
+    fn drop(&mut self) {
+        unsafe {
+            libc::flock(self.file.as_raw_fd(), libc::LOCK_UN);
+        }
+    }
+}
+
+pub(crate) fn acquire_admission_lock(
+    staging_root: &Path,
+) -> Result<ExclusiveFlock, AdmissionError> {
     let lock_path = staging_root.join(".admission.lock");
     let mut options = OpenOptions::new();
     options.read(true).write(true).create(true);
-    options.custom_flags(libc::O_NOFOLLOW);
+    options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
     let file = options.open(&lock_path).map_err(|error| {
         AdmissionError::new(
             AdmissionStage::Admission,
@@ -612,7 +638,7 @@ pub(crate) fn acquire_admission_lock(staging_root: &Path) -> Result<File, Admiss
             format!("cannot lock admission session: {error}"),
         ));
     }
-    Ok(file)
+    Ok(ExclusiveFlock::new(file))
 }
 
 fn canonical_or_raw(path: &Path) -> PathBuf {
@@ -855,7 +881,7 @@ pub struct AdmissionGuard {
     envelope_sha256: Sha256Digest,
     plan: StoragePlan,
     inbox_dir: PathBuf,
-    _lock_file: File,
+    _lock_file: ExclusiveFlock,
     active: bool,
 }
 
@@ -1011,5 +1037,49 @@ pub(crate) fn verification_reason(error: ReleaseError) -> String {
                 kind.as_str()
             )
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn explicit_unlock_releases_lock_despite_inherited_duplicate_fd() {
+        let path = std::env::temp_dir().join(format!("sri-flock-inherit-{}", std::process::id()));
+        let _ = fs::remove_file(&path);
+        let mut options = OpenOptions::new();
+        options.read(true).write(true).create(true);
+        let file = options.open(&path).unwrap();
+        assert_eq!(
+            unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) },
+            0,
+            "initial flock: {}",
+            io::Error::last_os_error()
+        );
+        let duplicate = unsafe { libc::dup(file.as_raw_fd()) };
+        assert!(
+            duplicate >= 0,
+            "dup lock fd: {}",
+            io::Error::last_os_error()
+        );
+
+        drop(ExclusiveFlock::new(file));
+
+        let second = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&path)
+            .unwrap();
+        let result = unsafe { libc::flock(second.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
+        let error = io::Error::last_os_error();
+        unsafe {
+            libc::close(duplicate);
+        }
+        let _ = fs::remove_file(&path);
+        assert_eq!(
+            result, 0,
+            "explicit unlock must release the lock while an inherited duplicate fd remains open: {error}"
+        );
     }
 }

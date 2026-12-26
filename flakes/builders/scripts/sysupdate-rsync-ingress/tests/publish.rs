@@ -12,8 +12,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use sha2::{Digest, Sha256};
-
 use sysupdate_rsync_ingress::admission::{
     AdmissionConfig, AdmissionController, AdmissionError, AdmissionStage, VolumeProbe,
     VolumeSnapshot,
@@ -23,11 +21,14 @@ use sysupdate_rsync_ingress::publish::{
     PublisherError, PublisherService, PublisherStage, SessionId,
 };
 use sysupdate_rsync_ingress::release::{
-    ArtifactKind, ReleaseManifest, envelope_sha256, sign_envelope,
+    ArtifactKind, ReleaseManifest, Sha256Digest, envelope_sha256, sign_envelope,
 };
 
 const TARGET: &str = "hephaestus";
 const VERSION: &str = "26.11.20261204.a9fa3df";
+const RUNNING_VERSION: &str = "26.11.20261001.0000000";
+const ACCEPTED_VERSION: &str = "26.11.20261101.0000000";
+const HIGHER_VERSION: &str = "26.11.20261205.0000000";
 const DATA_UUID: &str = "b89af7d6-d21f-5872-448a-f32a8c029b5f";
 const HASH_UUID: &str = "bf39d530-a8f4-8b1d-8bd3-ee4be99be5d8";
 
@@ -68,19 +69,46 @@ fn other_uid() -> u32 {
     if uid == u32::MAX { 0 } else { uid + 1 }
 }
 
-fn hex_digest(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+fn artifact_names_for(version: &str) -> [String; 3] {
+    [
+        format!("nixos_{version}_{DATA_UUID}.root.zst"),
+        format!("nixos_{version}_{HASH_UUID}.verity.zst"),
+        format!("nixos_{version}.efi.zst"),
+    ]
 }
 
 fn artifact_names() -> [String; 3] {
-    [
-        format!("nixos_{VERSION}_{DATA_UUID}.root.zst"),
-        format!("nixos_{VERSION}_{HASH_UUID}.verity.zst"),
-        format!("nixos_{VERSION}.efi.zst"),
-    ]
+    artifact_names_for(VERSION)
+}
+
+fn set_mode(path: &Path, mode: u32) {
+    fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+}
+
+fn happy_comparator_script(log: Option<&Path>) -> String {
+    let log_line = match log {
+        Some(path) => format!("printf '%s\\n' \"$*\" >> '{}'\n", path.display()),
+        None => String::new(),
+    };
+    format!(
+        "#!/bin/sh\n\
+         [ \"$#\" -eq 4 ] && [ \"$1\" = \"compare-versions\" ] || exit 2\n\
+         a=\"$2\"; op=\"$3\"; b=\"$4\"\n\
+         {log_line}\
+\
+         res=$(awk -v a=\"$a\" -v b=\"$b\" 'BEGIN {{ if (a == b) print \"eq\"; else if (a > b) print \"gt\"; else print \"lt\" }}')\n\
+         case \"$op:$res\" in\n\
+           gt:gt|ge:gt|ge:eq|lt:lt|le:lt|le:eq|eq:eq|ne:gt|ne:lt) exit 0 ;;\n\
+           *) exit 1 ;;\n\
+         esac\n"
+    )
+}
+
+fn write_fake_program(dir: &TestDir, name: &str, contents: &str) -> PathBuf {
+    let path = dir.join(name);
+    fs::write(&path, contents).unwrap();
+    set_mode(&path, 0o755);
+    path
 }
 
 fn generate_signer(dir: &TestDir, name: &str) -> (PathBuf, PathBuf) {
@@ -159,6 +187,8 @@ struct Fixture {
     socket_path: PathBuf,
     cert: PathBuf,
     key: PathBuf,
+    systemd_analyze: PathBuf,
+    comparator_log: PathBuf,
     root_path: PathBuf,
     verity_path: PathBuf,
     uki_path: PathBuf,
@@ -178,6 +208,12 @@ impl Fixture {
         let ready_dir = staging_root.join("ready");
         let accepted_dir = staging_root.join("accepted");
         let socket_path = dir.join("h.sock");
+        let comparator_log = dir.join("systemd-analyze.log");
+        let systemd_analyze = write_fake_program(
+            &dir,
+            "systemd-analyze",
+            &happy_comparator_script(Some(&comparator_log)),
+        );
         let (cert, key) = generate_signer(&dir, "release-signer");
         let source = dir.join("source");
         fs::create_dir_all(&source).unwrap();
@@ -212,6 +248,8 @@ impl Fixture {
             socket_path,
             cert,
             key,
+            systemd_analyze,
+            comparator_log,
             root_path,
             verity_path,
             uki_path,
@@ -238,11 +276,19 @@ impl Fixture {
                 pinned_release_cert: self.cert.clone(),
             },
             pending_dir: self.pending_dir.clone(),
+            ready_dir: self.ready_dir.clone(),
+            accepted_dir: self.accepted_dir.clone(),
             handoff_socket: self.socket_path.clone(),
             socket_gid: current_owner().1,
             allowed_client_uids: vec![current_owner().0],
             session_timeout: Duration::from_secs(30),
+            running_version: RUNNING_VERSION.to_owned(),
+            systemd_analyze: self.systemd_analyze.clone(),
         }
+    }
+
+    fn receipt_path(&self, version: &str) -> PathBuf {
+        self.accepted_dir.join(format!("{version}.der"))
     }
 
     fn snapshot(&self) -> VolumeSnapshot {
@@ -273,9 +319,13 @@ impl Fixture {
 
     fn seed_trusted_state(&self) {
         fs::create_dir_all(&self.ready_dir).unwrap();
+        set_mode(&self.ready_dir, 0o750);
         fs::write(self.ready_dir.join("nixos_old.efi.zst"), b"old-ready").unwrap();
         fs::create_dir_all(&self.accepted_dir).unwrap();
-        fs::write(self.accepted_dir.join("old.der"), b"old-receipt").unwrap();
+        set_mode(&self.accepted_dir, 0o750);
+        let receipt = self.receipt_path(ACCEPTED_VERSION);
+        fs::write(&receipt, b"old-receipt").unwrap();
+        set_mode(&receipt, 0o440);
     }
 }
 
@@ -316,9 +366,12 @@ fn wait_until(mut condition: impl FnMut() -> bool) {
     }
 }
 
-fn started_service(fx: &Fixture) -> PublisherService<FakeProbe> {
+fn started_service_with_config(
+    fx: &Fixture,
+    config: PublisherConfig,
+) -> PublisherService<FakeProbe> {
     PublisherService::start(
-        fx.config(),
+        config,
         FakeProbe {
             snapshot: fx.snapshot(),
         },
@@ -326,14 +379,26 @@ fn started_service(fx: &Fixture) -> PublisherService<FakeProbe> {
     .expect("start publisher service")
 }
 
-fn spawn_serving(fx: &Fixture, requests: usize) -> JoinHandle<Result<(), PublisherError>> {
-    let mut service = started_service(fx);
+fn started_service(fx: &Fixture) -> PublisherService<FakeProbe> {
+    started_service_with_config(fx, fx.config())
+}
+
+fn spawn_serving_with_config(
+    fx: &Fixture,
+    config: PublisherConfig,
+    requests: usize,
+) -> JoinHandle<Result<(), PublisherError>> {
+    let mut service = started_service_with_config(fx, config);
     thread::spawn(move || {
         for _ in 0..requests {
             service.serve_one()?;
         }
         Ok(())
     })
+}
+
+fn spawn_serving(fx: &Fixture, requests: usize) -> JoinHandle<Result<(), PublisherError>> {
+    spawn_serving_with_config(fx, fx.config(), requests)
 }
 
 fn join_server(handle: JoinHandle<Result<(), PublisherError>>) {
@@ -347,7 +412,7 @@ fn assert_trusted_state_untouched(fx: &Fixture, context: &str) {
         "{context}: existing ready release must be unchanged"
     );
     assert_eq!(
-        fs::read(fx.accepted_dir.join("old.der")).unwrap(),
+        fs::read(fx.receipt_path(ACCEPTED_VERSION)).unwrap(),
         b"old-receipt",
         "{context}: existing accepted receipt must be unchanged"
     );
@@ -405,6 +470,112 @@ fn assert_pending_empty(fx: &Fixture, context: &str) {
     );
 }
 
+fn assert_dir_contract(path: &Path) {
+    let metadata = fs::symlink_metadata(path).unwrap();
+    assert!(metadata.is_dir() && !metadata.file_type().is_symlink());
+    assert_eq!(metadata.mode() & 0o777, 0o750);
+    assert_eq!(metadata.uid(), current_owner().0);
+    assert_eq!(metadata.gid(), current_owner().1);
+}
+
+fn assert_ready_artifacts(fx: &Fixture, manifest: &ReleaseManifest, artifact_bytes: &[Vec<u8>; 3]) {
+    for (index, artifact) in manifest.artifacts().iter().enumerate() {
+        let path = fx.ready_dir.join(artifact.basename());
+        let metadata = fs::symlink_metadata(&path).unwrap();
+        assert!(metadata.is_file() && !metadata.file_type().is_symlink());
+        assert_eq!(metadata.uid(), current_owner().0);
+        assert_eq!(
+            metadata.mode() & 0o022,
+            0,
+            "ready name must not be writable by group or other"
+        );
+        assert_eq!(metadata.len(), artifact.length());
+        assert_eq!(fs::read(&path).unwrap(), artifact_bytes[index]);
+    }
+}
+
+fn assert_receipt_contract(fx: &Fixture, version: &str, envelope: &[u8]) {
+    let path = fx.receipt_path(version);
+    let metadata = fs::symlink_metadata(&path).unwrap();
+    assert!(metadata.is_file() && !metadata.file_type().is_symlink());
+    assert_eq!(metadata.mode() & 0o777, 0o440);
+    assert_eq!(metadata.uid(), current_owner().0);
+    assert_eq!(metadata.gid(), current_owner().1);
+    assert_eq!(fs::read(&path).unwrap(), envelope);
+}
+
+fn ensure_pending_dir(fx: &Fixture) {
+    if !fx.pending_dir.exists() {
+        fs::create_dir_all(&fx.pending_dir).unwrap();
+        set_mode(&fx.pending_dir, 0o700);
+    }
+}
+
+fn seed_committed_pending(fx: &Fixture, digest: Sha256Digest) {
+    let cfg = fx.config();
+    ensure_pending_dir(fx);
+    let pending = cfg.pending_path(digest);
+    fs::create_dir_all(&pending).unwrap();
+    set_mode(&pending, 0o700);
+    fs::write(cfg.pending_envelope_path(digest), &fx.envelope).unwrap();
+    for (index, kind) in ArtifactKind::ALL.into_iter().enumerate() {
+        fs::write(
+            cfg.pending_artifact_path(digest, kind),
+            &fx.artifact_bytes[index],
+        )
+        .unwrap();
+    }
+    fs::write(cfg.pending_commit_path(digest), b"").unwrap();
+}
+
+fn seed_ready_link(fx: &Fixture, digest: Sha256Digest, kind: ArtifactKind) {
+    let cfg = fx.config();
+    if !fx.ready_dir.exists() {
+        fs::create_dir_all(&fx.ready_dir).unwrap();
+        set_mode(&fx.ready_dir, 0o750);
+    }
+    let index = ArtifactKind::ALL
+        .into_iter()
+        .position(|candidate| candidate == kind)
+        .unwrap();
+    let artifact = &fx.manifest.artifacts()[index];
+    fs::hard_link(
+        cfg.pending_artifact_path(digest, kind),
+        fx.ready_dir.join(artifact.basename()),
+    )
+    .unwrap();
+}
+
+fn write_inbox_release(fx: &Fixture, names: &[String; 3], artifact_bytes: &[Vec<u8>; 3]) {
+    for index in 0..3 {
+        fs::write(fx.inbox_dir.join(&names[index]), &artifact_bytes[index]).unwrap();
+    }
+}
+
+fn sign_release_with_bytes(
+    fx: &Fixture,
+    label: &str,
+    version: &str,
+    artifact_bytes: &[Vec<u8>; 3],
+) -> (Vec<u8>, ReleaseManifest, [String; 3]) {
+    let source = fx.dir.join(label);
+    fs::create_dir_all(&source).unwrap();
+    let names = artifact_names_for(version);
+    for index in 0..3 {
+        fs::write(source.join(&names[index]), &artifact_bytes[index]).unwrap();
+    }
+    let manifest = ReleaseManifest::from_artifact_files(
+        TARGET,
+        version,
+        &source.join(&names[0]),
+        &source.join(&names[1]),
+        &source.join(&names[2]),
+    )
+    .unwrap();
+    let envelope = sign_envelope(&manifest, &fx.cert, &fx.key).unwrap();
+    (envelope, manifest, names)
+}
+
 fn run_rejected_successful_finish(
     label: &str,
     expected_stage: PublisherStage,
@@ -429,7 +600,7 @@ fn run_rejected_successful_finish(
 }
 
 #[test]
-fn successful_session_copies_verified_artifacts_and_clears_inbox() {
+fn successful_session_publishes_verified_artifacts_and_clears_inbox() {
     let fx = Fixture::new("success");
     let server = spawn_serving(&fx, 2);
     let client = PublisherClient::new(fx.socket_path.clone());
@@ -438,41 +609,42 @@ fn successful_session_copies_verified_artifacts_and_clears_inbox() {
     assert!(fx.inbox_dir.is_dir());
     fx.write_inbox_artifacts();
 
-    let verified = client.finish(session, true).expect("verified completion");
+    let published = client.finish(session, true).expect("verified publication");
     let digest = envelope_sha256(&fx.envelope);
-    assert_eq!(verified.envelope_sha256(), digest);
-
-    let cfg = fx.config();
-    let pending = cfg.pending_path(digest);
-    assert!(pending.is_dir(), "publisher-owned pending record required");
-    let pending_meta = fs::symlink_metadata(&pending).unwrap();
-    assert_eq!(pending_meta.mode() & 0o777, 0o700);
-    assert_eq!(
-        fs::read(cfg.pending_envelope_path(digest)).unwrap(),
-        fx.envelope
-    );
-
-    for (index, kind) in ArtifactKind::ALL.into_iter().enumerate() {
-        let bytes = fs::read(cfg.pending_artifact_path(digest, kind)).unwrap();
-        let artifact = &fx.manifest.artifacts()[index];
-        assert_eq!(artifact.kind(), kind);
-        assert_eq!(bytes, fx.artifact_bytes[index]);
-        assert_eq!(bytes.len() as u64, artifact.length());
-        assert_eq!(hex_digest(&bytes), artifact.sha256().to_hex());
-    }
+    assert_eq!(published.envelope_sha256(), digest);
+    assert_eq!(published.version(), VERSION);
+    assert_eq!(published.receipt_path(), fx.receipt_path(VERSION));
 
     assert!(!fx.inbox_dir.exists(), "consumed inbox must be cleared");
-    assert!(!fx.ready_dir.exists(), "3.1 must not publish ready names");
-    assert!(!fx.accepted_dir.exists(), "3.1 must not write receipts");
-    assert_no_published_candidate_names(&fx);
+    assert_pending_empty(&fx, "success");
+    assert_dir_contract(&fx.ready_dir);
+    assert_dir_contract(&fx.accepted_dir);
+    assert_ready_artifacts(&fx, &fx.manifest, &fx.artifact_bytes);
+    assert_receipt_contract(&fx, VERSION, &fx.envelope);
+    let ready_entries: Vec<_> = fs::read_dir(&fx.ready_dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(
+        ready_entries.len(),
+        3,
+        "only the three verified artifact names may be published: {ready_entries:?}"
+    );
     join_server(server);
     assert!(
         !fx.socket_path.exists(),
         "service removes its socket on drop"
     );
 
+    // The comparator received the pinned systemd-analyze OP-mode syntax.
+    let comparator_log = fs::read_to_string(&fx.comparator_log).unwrap();
+    assert!(
+        comparator_log.contains(&format!("compare-versions {VERSION} gt {RUNNING_VERSION}")),
+        "unexpected comparator invocation: {comparator_log}"
+    );
+
     // Admission lock was released after post-transfer cleanup; a fresh
-    // admission succeeds and its cleanup leaves the pending record alone.
+    // admission succeeds and its cleanup leaves published state alone.
     let controller = AdmissionController::new(
         fx.config().admission,
         FakeProbe {
@@ -486,10 +658,8 @@ fn successful_session_copies_verified_artifacts_and_clears_inbox() {
     assert!(guard.inbox_path().is_dir());
     guard.cleanup().unwrap();
     assert!(!fx.inbox_dir.exists());
-    assert!(
-        pending.is_dir(),
-        "new session cleanup must not delete pending"
-    );
+    assert_dir_contract(&fx.ready_dir);
+    assert_receipt_contract(&fx, VERSION, &fx.envelope);
 }
 
 #[test]
@@ -686,7 +856,19 @@ fn raw_error_exchange(socket: &Path, bytes: &[u8]) -> (String, String) {
     if !bytes.is_empty() {
         stream.write_all(bytes).unwrap();
     }
-    stream.shutdown(Shutdown::Write).unwrap();
+    // The server may have already rejected the frame and closed its end, in
+    // which case macOS reports ENOTCONN for the client write-side shutdown.
+    if let Err(error) = stream.shutdown(Shutdown::Write) {
+        assert!(
+            matches!(
+                error.kind(),
+                std::io::ErrorKind::NotConnected
+                    | std::io::ErrorKind::BrokenPipe
+                    | std::io::ErrorKind::ConnectionReset
+            ),
+            "shutdown raw handoff client write side: {error}"
+        );
+    }
     let mut header = [0u8; 4];
     stream
         .read_exact(&mut header)
@@ -893,21 +1075,42 @@ fn enforces_single_session_socket_permissions_and_session_mismatch() {
     assert!(fx.inbox_dir.is_dir());
 
     fx.write_inbox_artifacts();
-    let verified = client.finish(session, true).expect("real finish");
+    let published = client.finish(session, true).expect("real finish");
+    assert_eq!(published.envelope_sha256(), envelope_sha256(&fx.envelope));
+    assert_eq!(published.version(), VERSION);
+    assert_eq!(published.receipt_path(), fx.receipt_path(VERSION));
     assert!(!fx.inbox_dir.exists());
-    assert!(
-        fx.config()
-            .pending_path(verified.envelope_sha256())
-            .is_dir()
-    );
+    assert_pending_empty(&fx, "session-published");
+    assert_ready_artifacts(&fx, &fx.manifest, &fx.artifact_bytes);
+    assert_receipt_contract(&fx, VERSION, &fx.envelope);
+    let ready_root_before = fs::symlink_metadata(fx.ready_dir.join(&artifact_names()[0]))
+        .unwrap()
+        .ino();
+    let receipt_before = fs::symlink_metadata(fx.receipt_path(VERSION))
+        .unwrap()
+        .ino();
 
-    // After cleanup, a new session is admitted; failed cleanup still clears.
+    // After cleanup, a new session is admitted; failed cleanup still clears
+    // without touching the already accepted release.
     let session = client.begin(&fx.envelope).expect("admission after cleanup");
     let err = client.finish(session, false).expect_err("failed transfer");
     assert_eq!(err.stage(), PublisherStage::Transfer, "{err}");
     assert!(!fx.inbox_dir.exists());
     assert_trusted_state_untouched(&fx, "session");
-    assert_no_published_candidate_names(&fx);
+    assert_eq!(
+        fs::symlink_metadata(fx.ready_dir.join(&artifact_names()[0]))
+            .unwrap()
+            .ino(),
+        ready_root_before,
+        "failed transfer must not replace published ready files"
+    );
+    assert_eq!(
+        fs::symlink_metadata(fx.receipt_path(VERSION))
+            .unwrap()
+            .ino(),
+        receipt_before,
+        "failed transfer must not replace the accepted receipt"
+    );
     join_server(server);
     assert!(
         !fx.socket_path.exists(),
@@ -916,23 +1119,25 @@ fn enforces_single_session_socket_permissions_and_session_mismatch() {
 }
 
 #[test]
-fn startup_cleanup_clears_abandoned_inbox_without_touching_trusted_state() {
+fn startup_removes_abandoned_inbox_and_uncommitted_pending_without_touching_trusted_state() {
     let fx = Fixture::new("startup");
     fx.seed_trusted_state();
 
-    // Pre-existing pending journal data and an abandoned unverified inbox.
+    // Pre-existing uncommitted pending data (no commit marker) and an
+    // abandoned unverified inbox.
     let digest = envelope_sha256(&fx.envelope);
-    let pending_existing = fx.config().pending_path(digest);
-    fs::create_dir_all(&pending_existing).unwrap();
-    fs::set_permissions(&fx.pending_dir, fs::Permissions::from_mode(0o700)).unwrap();
-    fs::write(pending_existing.join("root"), b"trusted-pending").unwrap();
+    ensure_pending_dir(&fx);
+    let pending_uncommitted = fx.config().pending_path(digest);
+    fs::create_dir_all(&pending_uncommitted).unwrap();
+    set_mode(&pending_uncommitted, 0o700);
+    fs::write(pending_uncommitted.join("root"), b"trusted-pending").unwrap();
     let abandoned_staging = fx.pending_dir.join(".incoming-deadbeef-session");
     fs::create_dir(&abandoned_staging).unwrap();
-    fs::set_permissions(&abandoned_staging, fs::Permissions::from_mode(0o700)).unwrap();
+    set_mode(&abandoned_staging, 0o700);
     fs::write(abandoned_staging.join("root"), b"partial-copy").unwrap();
 
     fs::create_dir(&fx.inbox_dir).unwrap();
-    fs::set_permissions(&fx.inbox_dir, fs::Permissions::from_mode(0o700)).unwrap();
+    set_mode(&fx.inbox_dir, 0o770);
     fs::write(fx.inbox_dir.join("partial"), b"abandoned").unwrap();
 
     let service = started_service(&fx);
@@ -942,12 +1147,13 @@ fn startup_cleanup_clears_abandoned_inbox_without_touching_trusted_state() {
         !abandoned_staging.exists(),
         "abandoned uncommitted pending staging must be removed"
     );
-    assert_eq!(
-        fs::read(pending_existing.join("root")).unwrap(),
-        b"trusted-pending",
-        "startup cleanup must not touch pending journal data"
+    assert!(
+        !pending_uncommitted.exists(),
+        "uncommitted pending record without a commit marker must be removed"
     );
+    assert_pending_empty(&fx, "startup");
     assert_trusted_state_untouched(&fx, "startup");
+    assert_no_published_candidate_names(&fx);
     let meta = fs::symlink_metadata(&fx.socket_path).unwrap();
     assert!(meta.file_type().is_socket());
     assert_eq!(meta.mode() & 0o777, 0o660);
@@ -1191,21 +1397,23 @@ fn explicit_reap_expired_clears_abandoned_session_and_releases_lock() {
 fn pending_commit_never_replaces_existing_record() {
     let fx = Fixture::new("pending-noreplace");
     fx.seed_trusted_state();
-    let server = spawn_serving(&fx, 4);
+    let server = spawn_serving(&fx, 2);
     let client = PublisherClient::new(fx.socket_path.clone());
     let digest = envelope_sha256(&fx.envelope);
     let cfg = fx.config();
 
-    let first = client.begin(&fx.envelope).expect("first begin");
-    fx.write_inbox_artifacts();
-    client.finish(first, true).expect("first pending commit");
-    let envelope_copy = fs::read(cfg.pending_envelope_path(digest)).unwrap();
-    let artifact_copy = fs::read(cfg.pending_artifact_path(digest, ArtifactKind::Root)).unwrap();
+    // An existing pending record that is neither replayed nor accepted must
+    // never be replaced by a new staging commit.
+    ensure_pending_dir(&fx);
+    let existing = cfg.pending_path(digest);
+    fs::create_dir(&existing).unwrap();
+    set_mode(&existing, 0o700);
+    fs::write(existing.join("root"), b"existing-pending").unwrap();
 
-    let second = client.begin(&fx.envelope).expect("second begin");
+    let session = client.begin(&fx.envelope).expect("begin");
     fx.write_inbox_artifacts();
     let err = client
-        .finish(second, true)
+        .finish(session, true)
         .expect_err("existing pending record must not be replaced");
     assert_eq!(err.stage(), PublisherStage::Pending, "{err}");
     assert!(
@@ -1213,13 +1421,10 @@ fn pending_commit_never_replaces_existing_record() {
         "{err}"
     );
     assert_eq!(
-        fs::read(cfg.pending_envelope_path(digest)).unwrap(),
-        envelope_copy
+        fs::read(existing.join("root")).unwrap(),
+        b"existing-pending"
     );
-    assert_eq!(
-        fs::read(cfg.pending_artifact_path(digest, ArtifactKind::Root)).unwrap(),
-        artifact_copy
-    );
+    assert!(!cfg.pending_commit_path(digest).exists());
     assert!(!fx.inbox_dir.exists());
     let entries: Vec<_> = fs::read_dir(&fx.pending_dir)
         .unwrap()
@@ -1263,6 +1468,8 @@ fn socket_inbox_staging_and_pending_follow_the_shared_group_contract() {
     assert!(pending.is_dir());
     assert_eq!(pending.mode() & 0o777, 0o700);
     assert_eq!((pending.uid(), pending.gid()), current_owner());
+    assert_dir_contract(&fx.ready_dir);
+    assert_dir_contract(&fx.accepted_dir);
 
     let server = thread::spawn(move || -> Result<(), PublisherError> {
         for _ in 0..2 {
@@ -1320,11 +1527,14 @@ fn response_write_failure_rolls_back_newly_admitted_session() {
         .begin(&fx.envelope)
         .expect("failed response write must release admission for the next session");
     fx.write_inbox_artifacts();
-    let verified = client.finish(session, true).expect("subsequent session");
-    assert_eq!(verified.envelope_sha256(), envelope_sha256(&fx.envelope));
+    let published = client.finish(session, true).expect("subsequent session");
+    assert_eq!(published.envelope_sha256(), envelope_sha256(&fx.envelope));
+    assert_eq!(published.version(), VERSION);
     assert!(!fx.inbox_dir.exists());
+    assert_pending_empty(&fx, "write-failure");
+    assert_ready_artifacts(&fx, &fx.manifest, &fx.artifact_bytes);
+    assert_receipt_contract(&fx, VERSION, &fx.envelope);
     assert_trusted_state_untouched(&fx, "write-failure");
-    assert_no_published_candidate_names(&fx);
     join_server(server);
 }
 
@@ -1426,9 +1636,18 @@ fn disallowed_peer_is_rejected_without_reading_a_request() {
     });
 
     let mut stream = UnixStream::connect(&fx.socket_path).unwrap();
-    stream
-        .set_read_timeout(Some(Duration::from_millis(800)))
-        .unwrap();
+    // A disallowed peer can be rejected and disconnected before this thread
+    // sets the read timeout; macOS then reports ENOTCONN or EINVAL from
+    // SO_RCVTIMEO, while the error frame is still queued for reading.
+    if let Err(error) = stream.set_read_timeout(Some(Duration::from_secs(2))) {
+        assert!(
+            matches!(
+                error.kind(),
+                std::io::ErrorKind::NotConnected | std::io::ErrorKind::InvalidInput
+            ),
+            "set disallowed peer read timeout: {error}"
+        );
+    }
     let started = Instant::now();
     // Send nothing: a disallowed peer must receive an error frame immediately
     // instead of holding the single-threaded publisher in a request read.
@@ -1512,6 +1731,613 @@ fn config_rejects_symlinked_inbox_or_socket_parent_components() {
     fs::remove_dir_all(&outside).unwrap();
 }
 
+fn assert_config_rejected(fx: &Fixture, label: &str, mutate: impl FnOnce(&mut PublisherConfig)) {
+    let mut cfg = fx.config();
+    mutate(&mut cfg);
+    let err = cfg.validate().unwrap_err();
+    assert_eq!(err.stage(), PublisherStage::Config, "{label}: {err}");
+}
+
+#[test]
+fn config_rejects_unsafe_ready_accepted_paths_and_comparator() {
+    let fx = Fixture::new("config-state");
+    assert!(fx.config().validate().is_ok());
+
+    let outside = fx.dir.join("outside-state");
+    assert_config_rejected(&fx, "ready outside root", |cfg| {
+        cfg.ready_dir = outside.clone()
+    });
+    assert_config_rejected(&fx, "accepted outside root", |cfg| {
+        cfg.accepted_dir = outside.clone()
+    });
+    assert_config_rejected(&fx, "ready equals inbox", |cfg| {
+        cfg.ready_dir = fx.inbox_dir.clone()
+    });
+    assert_config_rejected(&fx, "accepted equals pending", |cfg| {
+        cfg.accepted_dir = fx.pending_dir.clone()
+    });
+    assert_config_rejected(&fx, "accepted equals ready", |cfg| {
+        cfg.accepted_dir = cfg.ready_dir.clone()
+    });
+    assert_config_rejected(&fx, "socket inside ready", |cfg| {
+        cfg.handoff_socket = cfg.ready_dir.join("publisher.sock")
+    });
+    assert_config_rejected(&fx, "socket inside accepted", |cfg| {
+        cfg.handoff_socket = cfg.accepted_dir.join("publisher.sock")
+    });
+    assert_config_rejected(&fx, "invalid running version", |cfg| {
+        cfg.running_version = "bad version".to_owned()
+    });
+    assert_config_rejected(&fx, "empty running version", |cfg| {
+        cfg.running_version = String::new()
+    });
+    assert_config_rejected(&fx, "relative comparator", |cfg| {
+        cfg.systemd_analyze = PathBuf::from("bin/systemd-analyze")
+    });
+    assert_config_rejected(&fx, "comparator parent component", |cfg| {
+        cfg.systemd_analyze = fx.dir.join("..").join("systemd-analyze")
+    });
+
+    let outside_dir = fx.dir.join("outside-state-target");
+    fs::create_dir_all(&outside_dir).unwrap();
+    let link = fx.staging_root.join("state-link");
+    symlink(&outside_dir, &link).unwrap();
+    assert_config_rejected(&fx, "ready symlink component", |cfg| {
+        cfg.ready_dir = link.join("ready")
+    });
+    assert_config_rejected(&fx, "accepted symlink component", |cfg| {
+        cfg.accepted_dir = link.join("accepted")
+    });
+    let err = {
+        let mut cfg = fx.config();
+        cfg.ready_dir = link.join("ready");
+        cfg.validate().unwrap_err()
+    };
+    assert!(err.to_string().contains("symlink"), "{err}");
+    assert!(!outside_dir.join("ready").exists());
+    assert!(!outside_dir.join("accepted").exists());
+    fs::remove_file(&link).unwrap();
+    fs::remove_dir_all(&outside_dir).unwrap();
+
+    let fx_ready = Fixture::new("state-ready-mode");
+    fs::create_dir_all(&fx_ready.ready_dir).unwrap();
+    set_mode(&fx_ready.ready_dir, 0o755);
+    let err = PublisherService::start(
+        fx_ready.config(),
+        FakeProbe {
+            snapshot: fx_ready.snapshot(),
+        },
+    )
+    .err()
+    .expect("unsafe ready directory permissions must be refused");
+    assert_eq!(err.stage(), PublisherStage::Publication, "{err}");
+    assert!(!fx_ready.socket_path.exists());
+
+    let fx_accepted = Fixture::new("state-accepted-mode");
+    fs::create_dir_all(&fx_accepted.ready_dir).unwrap();
+    set_mode(&fx_accepted.ready_dir, 0o750);
+    fs::create_dir_all(&fx_accepted.accepted_dir).unwrap();
+    set_mode(&fx_accepted.accepted_dir, 0o755);
+    let err = PublisherService::start(
+        fx_accepted.config(),
+        FakeProbe {
+            snapshot: fx_accepted.snapshot(),
+        },
+    )
+    .err()
+    .expect("unsafe accepted directory permissions must be refused");
+    assert_eq!(err.stage(), PublisherStage::Receipt, "{err}");
+    assert!(!fx_accepted.socket_path.exists());
+}
+
+#[test]
+fn rejects_stale_or_equal_running_version_before_publication() {
+    for (label, running) in [("equal", VERSION), ("stale", HIGHER_VERSION)] {
+        let fx = Fixture::new(&format!("running-{label}"));
+        fx.seed_trusted_state();
+        let mut cfg = fx.config();
+        cfg.running_version = running.to_owned();
+        let server = spawn_serving_with_config(&fx, cfg, 2);
+        let client = PublisherClient::new(fx.socket_path.clone());
+        let session = client.begin(&fx.envelope).expect("admission");
+        fx.write_inbox_artifacts();
+        let err = client
+            .finish(session, true)
+            .expect_err("stale or equal running version must be refused");
+        assert_eq!(err.stage(), PublisherStage::Version, "{label}: {err}");
+        assert!(err.reason().contains(VERSION), "{label}: {err}");
+        assert!(
+            err.reason().contains("running") || err.reason().contains("newer"),
+            "{label}: {err}"
+        );
+        assert!(!fx.inbox_dir.exists());
+        assert_pending_empty(&fx, label);
+        assert_trusted_state_untouched(&fx, label);
+        assert_no_published_candidate_names(&fx);
+        join_server(server);
+    }
+}
+
+#[test]
+fn enforces_highest_accepted_version_floor_before_publication() {
+    let fx = Fixture::new("accepted-floor");
+    fx.seed_trusted_state();
+    let higher_receipt = fx.receipt_path(HIGHER_VERSION);
+    fs::write(&higher_receipt, b"higher-receipt").unwrap();
+    set_mode(&higher_receipt, 0o440);
+
+    let server = spawn_serving(&fx, 2);
+    let client = PublisherClient::new(fx.socket_path.clone());
+    let session = client.begin(&fx.envelope).expect("admission");
+    fx.write_inbox_artifacts();
+    let err = client
+        .finish(session, true)
+        .expect_err("candidate below highest accepted version must be refused");
+    assert_eq!(err.stage(), PublisherStage::Version, "{err}");
+    assert!(err.reason().contains(VERSION), "{err}");
+    assert!(err.reason().contains(HIGHER_VERSION), "{err}");
+    assert!(
+        err.reason().contains("accepted") || err.reason().contains("newer"),
+        "{err}"
+    );
+    assert!(!fx.inbox_dir.exists());
+    assert_pending_empty(&fx, "accepted-floor");
+    assert_eq!(fs::read(&higher_receipt).unwrap(), b"higher-receipt");
+    assert_trusted_state_untouched(&fx, "accepted-floor");
+    assert_no_published_candidate_names(&fx);
+    join_server(server);
+}
+
+#[test]
+fn exact_replay_returns_earlier_receipt_without_replacing_files() {
+    let fx = Fixture::new("replay");
+    let server = spawn_serving(&fx, 2);
+    let client = PublisherClient::new(fx.socket_path.clone());
+    let session = client.begin(&fx.envelope).expect("first admission");
+    fx.write_inbox_artifacts();
+    let first = client.finish(session, true).expect("first publication");
+    assert_eq!(first.version(), VERSION);
+    assert_eq!(first.envelope_sha256(), envelope_sha256(&fx.envelope));
+    assert_eq!(first.receipt_path(), fx.receipt_path(VERSION));
+    let ready_names = artifact_names();
+    let ready_inodes: Vec<u64> = ready_names
+        .iter()
+        .map(|name| fs::symlink_metadata(fx.ready_dir.join(name)).unwrap().ino())
+        .collect();
+    let receipt_ino = fs::symlink_metadata(fx.receipt_path(VERSION))
+        .unwrap()
+        .ino();
+    join_server(server);
+
+    // Replay the exact envelope after the running version has moved past it:
+    // the earlier receipt must still be returned without replacing any file.
+    let mut cfg = fx.config();
+    cfg.running_version = HIGHER_VERSION.to_owned();
+    let server = spawn_serving_with_config(&fx, cfg, 2);
+    let client = PublisherClient::new(fx.socket_path.clone());
+    let session = client.begin(&fx.envelope).expect("replay admission");
+    fx.write_inbox_artifacts();
+    let replay = client
+        .finish(session, true)
+        .expect("exact replay must return the earlier receipt");
+    assert_eq!(replay.envelope_sha256(), first.envelope_sha256());
+    assert_eq!(replay.version(), VERSION);
+    assert_eq!(replay.receipt_path(), first.receipt_path());
+    assert!(!fx.inbox_dir.exists());
+    assert_pending_empty(&fx, "replay");
+    assert_ready_artifacts(&fx, &fx.manifest, &fx.artifact_bytes);
+    assert_receipt_contract(&fx, VERSION, &fx.envelope);
+    for (name, inode) in ready_names.iter().zip(ready_inodes) {
+        assert_eq!(
+            fs::symlink_metadata(fx.ready_dir.join(name)).unwrap().ino(),
+            inode,
+            "replay must not replace ready {name}"
+        );
+    }
+    assert_eq!(
+        fs::symlink_metadata(fx.receipt_path(VERSION))
+            .unwrap()
+            .ino(),
+        receipt_ino,
+        "replay must not replace the accepted receipt"
+    );
+    let accepted_entries: Vec<_> = fs::read_dir(&fx.accepted_dir).unwrap().collect();
+    assert_eq!(accepted_entries.len(), 1);
+    join_server(server);
+}
+
+#[test]
+fn same_version_with_different_envelope_conflicts_without_touching_accepted() {
+    let fx = Fixture::new("same-version-conflict");
+    let server = spawn_serving(&fx, 4);
+    let client = PublisherClient::new(fx.socket_path.clone());
+    let session = client.begin(&fx.envelope).expect("first admission");
+    fx.write_inbox_artifacts();
+    client.finish(session, true).expect("first publication");
+    let ready_names = artifact_names();
+    let ready_inodes: Vec<u64> = ready_names
+        .iter()
+        .map(|name| fs::symlink_metadata(fx.ready_dir.join(name)).unwrap().ino())
+        .collect();
+    let receipt_bytes = fs::read(fx.receipt_path(VERSION)).unwrap();
+    let receipt_ino = fs::symlink_metadata(fx.receipt_path(VERSION))
+        .unwrap()
+        .ino();
+
+    let alt_bytes = [
+        b"alternate root bytes".to_vec(),
+        b"alternate verity bytes".to_vec(),
+        b"alternate uki bytes".to_vec(),
+    ];
+    let (alt_envelope, _alt_manifest, alt_names) =
+        sign_release_with_bytes(&fx, "alt-source", VERSION, &alt_bytes);
+    let session = client
+        .begin(&alt_envelope)
+        .expect("alternate envelope admission");
+    write_inbox_release(&fx, &alt_names, &alt_bytes);
+    let err = client
+        .finish(session, true)
+        .expect_err("different envelope for an accepted version must conflict");
+    assert_eq!(err.stage(), PublisherStage::Receipt, "{err}");
+    assert!(err.reason().contains(VERSION), "{err}");
+    assert!(
+        err.reason().contains("conflict") || err.reason().contains("accepted"),
+        "{err}"
+    );
+    assert!(!err.reason().contains("alternate"), "{err}");
+    assert!(!fx.inbox_dir.exists());
+    assert_pending_empty(&fx, "same-version-conflict");
+    assert_eq!(fs::read(fx.receipt_path(VERSION)).unwrap(), receipt_bytes);
+    assert_eq!(
+        fs::symlink_metadata(fx.receipt_path(VERSION))
+            .unwrap()
+            .ino(),
+        receipt_ino
+    );
+    for (index, name) in ready_names.iter().enumerate() {
+        assert_eq!(
+            fs::read(fx.ready_dir.join(name)).unwrap(),
+            fx.artifact_bytes[index]
+        );
+        assert_eq!(
+            fs::symlink_metadata(fx.ready_dir.join(name)).unwrap().ino(),
+            ready_inodes[index]
+        );
+    }
+    join_server(server);
+}
+
+#[test]
+fn comparator_failures_fail_closed_without_publication() {
+    let cases = [
+        ("cmp-exit", "#!/bin/sh\nexit 9\n"),
+        ("cmp-output", "#!/bin/sh\necho ambiguous\nexit 0\n"),
+        ("cmp-false", "#!/bin/sh\nexit 1\n"),
+    ];
+    for (label, script) in cases {
+        let fx = Fixture::new(label);
+        fx.seed_trusted_state();
+        let program = write_fake_program(&fx.dir, "fake-systemd-analyze", script);
+        let mut cfg = fx.config();
+        cfg.systemd_analyze = program;
+        let server = spawn_serving_with_config(&fx, cfg, 2);
+        let client = PublisherClient::new(fx.socket_path.clone());
+        let session = client.begin(&fx.envelope).expect("admission");
+        fx.write_inbox_artifacts();
+        let err = client
+            .finish(session, true)
+            .expect_err("broken version comparator must fail closed");
+        assert_eq!(err.stage(), PublisherStage::Version, "{label}: {err}");
+        assert!(err.reason().contains(VERSION), "{label}: {err}");
+        assert!(!fx.inbox_dir.exists(), "{label}: inbox must be cleared");
+        assert_pending_empty(&fx, label);
+        assert_trusted_state_untouched(&fx, label);
+        assert_no_published_candidate_names(&fx);
+        join_server(server);
+    }
+
+    let fx = Fixture::new("cmp-missing");
+    fx.seed_trusted_state();
+    let mut cfg = fx.config();
+    cfg.systemd_analyze = fx.dir.join("missing-systemd-analyze");
+    let server = spawn_serving_with_config(&fx, cfg, 2);
+    let client = PublisherClient::new(fx.socket_path.clone());
+    let session = client.begin(&fx.envelope).expect("admission");
+    fx.write_inbox_artifacts();
+    let err = client
+        .finish(session, true)
+        .expect_err("missing comparator must fail closed");
+    assert_eq!(err.stage(), PublisherStage::Version, "{err}");
+    assert!(err.reason().contains(VERSION), "{err}");
+    assert!(!fx.inbox_dir.exists());
+    assert_pending_empty(&fx, "cmp-missing");
+    assert_trusted_state_untouched(&fx, "cmp-missing");
+    assert_no_published_candidate_names(&fx);
+    join_server(server);
+}
+
+#[test]
+fn publish_fails_closed_on_conflicting_ready_name_and_restart_recovery_refuses() {
+    let fx = Fixture::new("ready-conflict");
+    fx.seed_trusted_state();
+    let names = artifact_names();
+    let conflict = fx.ready_dir.join(&names[2]);
+    fs::write(&conflict, b"conflicting-ready-name").unwrap();
+    set_mode(&conflict, 0o600);
+
+    let server = spawn_serving(&fx, 2);
+    let client = PublisherClient::new(fx.socket_path.clone());
+    let session = client.begin(&fx.envelope).expect("admission");
+    fx.write_inbox_artifacts();
+    let err = client
+        .finish(session, true)
+        .expect_err("conflicting ready name must fail closed");
+    assert_eq!(err.stage(), PublisherStage::Publication, "{err}");
+    assert!(err.reason().contains(VERSION), "{err}");
+    assert!(
+        err.reason().contains("ready") || err.reason().contains("conflict"),
+        "{err}"
+    );
+    assert_eq!(fs::read(&conflict).unwrap(), b"conflicting-ready-name");
+    assert!(!fx.ready_dir.join(&names[0]).exists());
+    assert!(!fx.ready_dir.join(&names[1]).exists());
+    assert!(!fx.receipt_path(VERSION).exists());
+    let digest = envelope_sha256(&fx.envelope);
+    assert!(fx.config().pending_path(digest).is_dir());
+    assert!(fx.config().pending_commit_path(digest).is_file());
+    assert!(!fx.inbox_dir.exists());
+    assert_trusted_state_untouched(&fx, "ready-conflict");
+    join_server(server);
+
+    let err = PublisherService::start(
+        fx.config(),
+        FakeProbe {
+            snapshot: fx.snapshot(),
+        },
+    )
+    .err()
+    .expect("restart recovery must fail closed on the conflict");
+    assert_eq!(err.stage(), PublisherStage::Recovery, "{err}");
+    assert!(err.reason().contains(VERSION), "{err}");
+    assert_eq!(fs::read(&conflict).unwrap(), b"conflicting-ready-name");
+    assert!(!fx.ready_dir.join(&names[0]).exists());
+    assert!(!fx.receipt_path(VERSION).exists());
+    assert!(fx.config().pending_path(digest).is_dir());
+    assert_trusted_state_untouched(&fx, "ready-conflict");
+    assert!(!fx.socket_path.exists());
+}
+
+#[test]
+fn startup_recovers_committed_pending_after_marker_before_receipt() {
+    let fx = Fixture::new("recover-partial");
+    fx.seed_trusted_state();
+    let digest = envelope_sha256(&fx.envelope);
+    seed_committed_pending(&fx, digest);
+    seed_ready_link(&fx, digest, ArtifactKind::Root);
+    seed_ready_link(&fx, digest, ArtifactKind::Verity);
+    let names = artifact_names();
+    let root_ino = fs::symlink_metadata(fx.ready_dir.join(&names[0]))
+        .unwrap()
+        .ino();
+    let verity_ino = fs::symlink_metadata(fx.ready_dir.join(&names[1]))
+        .unwrap()
+        .ino();
+    assert!(!fx.ready_dir.join(&names[2]).exists());
+    assert!(!fx.receipt_path(VERSION).exists());
+
+    let service = started_service(&fx);
+    assert_pending_empty(&fx, "recover-partial");
+    assert_ready_artifacts(&fx, &fx.manifest, &fx.artifact_bytes);
+    assert_receipt_contract(&fx, VERSION, &fx.envelope);
+    assert_eq!(
+        fs::symlink_metadata(fx.ready_dir.join(&names[0]))
+            .unwrap()
+            .ino(),
+        root_ino,
+        "recovery must keep the existing matching root link"
+    );
+    assert_eq!(
+        fs::symlink_metadata(fx.ready_dir.join(&names[1]))
+            .unwrap()
+            .ino(),
+        verity_ino,
+        "recovery must keep the existing matching verity link"
+    );
+    assert_trusted_state_untouched(&fx, "recover-partial");
+    assert_dir_contract(&fx.ready_dir);
+    assert_dir_contract(&fx.accepted_dir);
+    drop(service);
+
+    // Replay after recovery returns the recovered receipt without replacing
+    // files.
+    let uki_ino = fs::symlink_metadata(fx.ready_dir.join(&names[2]))
+        .unwrap()
+        .ino();
+    let receipt_ino = fs::symlink_metadata(fx.receipt_path(VERSION))
+        .unwrap()
+        .ino();
+    let server = spawn_serving(&fx, 2);
+    let client = PublisherClient::new(fx.socket_path.clone());
+    let session = client.begin(&fx.envelope).expect("replay admission");
+    fx.write_inbox_artifacts();
+    let replay = client
+        .finish(session, true)
+        .expect("replay after recovery must return receipt");
+    assert_eq!(replay.version(), VERSION);
+    assert_eq!(replay.receipt_path(), fx.receipt_path(VERSION));
+    assert_eq!(
+        fs::symlink_metadata(fx.ready_dir.join(&names[2]))
+            .unwrap()
+            .ino(),
+        uki_ino
+    );
+    assert_eq!(
+        fs::symlink_metadata(fx.receipt_path(VERSION))
+            .unwrap()
+            .ino(),
+        receipt_ino
+    );
+    assert_pending_empty(&fx, "recover-partial-replay");
+    assert_trusted_state_untouched(&fx, "recover-partial-replay");
+    join_server(server);
+}
+
+#[test]
+fn startup_recreates_missing_receipt_when_ready_is_already_complete() {
+    let fx = Fixture::new("recover-receipt");
+    fx.seed_trusted_state();
+    let digest = envelope_sha256(&fx.envelope);
+    seed_committed_pending(&fx, digest);
+    for kind in ArtifactKind::ALL {
+        seed_ready_link(&fx, digest, kind);
+    }
+    let names = artifact_names();
+    let ready_inodes: Vec<u64> = names
+        .iter()
+        .map(|name| fs::symlink_metadata(fx.ready_dir.join(name)).unwrap().ino())
+        .collect();
+    assert!(!fx.receipt_path(VERSION).exists());
+
+    let service = started_service(&fx);
+    assert_pending_empty(&fx, "recover-receipt");
+    assert_ready_artifacts(&fx, &fx.manifest, &fx.artifact_bytes);
+    assert_receipt_contract(&fx, VERSION, &fx.envelope);
+    for (name, inode) in names.iter().zip(ready_inodes) {
+        assert_eq!(
+            fs::symlink_metadata(fx.ready_dir.join(name)).unwrap().ino(),
+            inode,
+            "recovery must not replace complete ready {name}"
+        );
+    }
+    assert_trusted_state_untouched(&fx, "recover-receipt");
+    drop(service);
+}
+
+#[test]
+fn startup_does_not_recreate_ready_when_receipt_already_exists() {
+    let fx = Fixture::new("recover-retired");
+    fs::create_dir_all(&fx.accepted_dir).unwrap();
+    set_mode(&fx.accepted_dir, 0o750);
+    let receipt = fx.receipt_path(VERSION);
+    fs::write(&receipt, &fx.envelope).unwrap();
+    set_mode(&receipt, 0o440);
+    let digest = envelope_sha256(&fx.envelope);
+    seed_committed_pending(&fx, digest);
+
+    let service = started_service(&fx);
+    assert_pending_empty(&fx, "recover-retired");
+    assert_dir_contract(&fx.ready_dir);
+    assert_dir_contract(&fx.accepted_dir);
+    assert_receipt_contract(&fx, VERSION, &fx.envelope);
+    for name in artifact_names() {
+        assert!(
+            !fx.ready_dir.join(&name).exists(),
+            "startup must not resurrect a retired ready source: {name}"
+        );
+    }
+    drop(service);
+}
+
+#[test]
+fn startup_fails_closed_on_conflicting_accepted_receipt() {
+    let fx = Fixture::new("recover-accepted-conflict");
+    fx.seed_trusted_state();
+    let digest = envelope_sha256(&fx.envelope);
+    seed_committed_pending(&fx, digest);
+    let receipt = fx.receipt_path(VERSION);
+    fs::write(&receipt, b"conflicting-receipt").unwrap();
+    set_mode(&receipt, 0o440);
+
+    let err = PublisherService::start(
+        fx.config(),
+        FakeProbe {
+            snapshot: fx.snapshot(),
+        },
+    )
+    .err()
+    .expect("conflicting accepted receipt must fail closed");
+    assert_eq!(err.stage(), PublisherStage::Recovery, "{err}");
+    assert!(err.reason().contains(VERSION), "{err}");
+    assert!(
+        err.reason().contains("conflict") || err.reason().contains("accepted"),
+        "{err}"
+    );
+    assert!(!err.reason().contains("conflicting-receipt"), "{err}");
+    assert_eq!(fs::read(&receipt).unwrap(), b"conflicting-receipt");
+    assert!(fx.config().pending_path(digest).is_dir());
+    for name in artifact_names() {
+        assert!(
+            !walk_contains_name(&fx.ready_dir, &name),
+            "conflicting accepted receipt must not publish ready {name}"
+        );
+    }
+    assert_trusted_state_untouched(&fx, "recover-accepted-conflict");
+    assert!(!fx.socket_path.exists());
+}
+
+#[test]
+fn startup_fails_closed_on_unexplained_pending_and_accepted_entries() {
+    // Unexplained pending directory entry name.
+    let fx = Fixture::new("recover-unexplained-pending");
+    fx.seed_trusted_state();
+    ensure_pending_dir(&fx);
+    let unexpected = fx.pending_dir.join("unexpected-entry");
+    fs::write(&unexpected, b"unexplained").unwrap();
+    let err = PublisherService::start(
+        fx.config(),
+        FakeProbe {
+            snapshot: fx.snapshot(),
+        },
+    )
+    .err()
+    .expect("unexplained pending entry must fail closed");
+    assert_eq!(err.stage(), PublisherStage::Recovery, "{err}");
+    assert_eq!(fs::read(&unexpected).unwrap(), b"unexplained");
+    assert_trusted_state_untouched(&fx, "recover-unexplained-pending");
+    assert_no_published_candidate_names(&fx);
+    assert!(!fx.socket_path.exists());
+
+    // Unexplained extra entry inside a committed pending record.
+    let fx = Fixture::new("recover-unexplained-extra");
+    fx.seed_trusted_state();
+    let digest = envelope_sha256(&fx.envelope);
+    seed_committed_pending(&fx, digest);
+    let extra = fx.config().pending_path(digest).join("extra");
+    fs::write(&extra, b"unexplained-extra").unwrap();
+    let err = PublisherService::start(
+        fx.config(),
+        FakeProbe {
+            snapshot: fx.snapshot(),
+        },
+    )
+    .err()
+    .expect("unexplained pending record entry must fail closed");
+    assert_eq!(err.stage(), PublisherStage::Recovery, "{err}");
+    assert_eq!(fs::read(&extra).unwrap(), b"unexplained-extra");
+    assert_trusted_state_untouched(&fx, "recover-unexplained-extra");
+    assert_no_published_candidate_names(&fx);
+    assert!(!fx.socket_path.exists());
+
+    // Unexplained accepted storage entry name.
+    let fx = Fixture::new("recover-unexplained-accepted");
+    fx.seed_trusted_state();
+    let bad_receipt = fx.accepted_dir.join("unexpected.txt");
+    fs::write(&bad_receipt, b"bad-receipt-name").unwrap();
+    let err = PublisherService::start(
+        fx.config(),
+        FakeProbe {
+            snapshot: fx.snapshot(),
+        },
+    )
+    .err()
+    .expect("unexplained accepted entry must fail closed");
+    assert_eq!(err.stage(), PublisherStage::Recovery, "{err}");
+    assert_eq!(fs::read(&bad_receipt).unwrap(), b"bad-receipt-name");
+    assert_trusted_state_untouched(&fx, "recover-unexplained-accepted");
+    assert_no_published_candidate_names(&fx);
+    assert!(!fx.socket_path.exists());
+}
+
 fn read_framed_request(stream: &mut UnixStream) -> Vec<u8> {
     let mut header = [0u8; 4];
     stream.read_exact(&mut header).unwrap();
@@ -1521,11 +2347,22 @@ fn read_framed_request(stream: &mut UnixStream) -> Vec<u8> {
     body
 }
 
-fn write_finish_ok(stream: &mut UnixStream, digest: [u8; 32]) -> std::io::Result<()> {
-    let mut body = Vec::with_capacity(2 + 32);
+fn write_finish_ok(
+    stream: &mut UnixStream,
+    digest: [u8; 32],
+    version: &str,
+    receipt_path: &Path,
+) -> std::io::Result<()> {
+    let version = version.as_bytes();
+    let path = receipt_path.as_os_str().as_bytes();
+    let mut body = Vec::with_capacity(2 + 32 + 4 + version.len() + 4 + path.len());
     body.push(0);
     body.push(2);
     body.extend_from_slice(&digest);
+    body.extend_from_slice(&(version.len() as u32).to_be_bytes());
+    body.extend_from_slice(version);
+    body.extend_from_slice(&(path.len() as u32).to_be_bytes());
+    body.extend_from_slice(path);
     stream.write_all(&framed(&body))?;
     stream.flush()
 }
@@ -1547,6 +2384,8 @@ fn finish_waits_with_default_verification_timeout_not_short_request_timeout() {
     let listener = UnixListener::bind(&socket).unwrap();
     let session = SessionId::from_bytes([0x42; 16]);
     let digest = [0xab; 32];
+    let receipt_path = PathBuf::from(format!("/volume/accepted/{VERSION}.der"));
+    let server_receipt = receipt_path.clone();
     let server = thread::spawn(move || {
         let (mut stream, _) = listener.accept().unwrap();
         let body = read_framed_request(&mut stream);
@@ -1555,7 +2394,7 @@ fn finish_waits_with_default_verification_timeout_not_short_request_timeout() {
         assert_eq!(&body[2..18], &[0x42; 16]);
         assert_eq!(body[18], 1);
         thread::sleep(Duration::from_millis(250));
-        write_finish_ok(&mut stream, digest).unwrap();
+        write_finish_ok(&mut stream, digest, VERSION, &server_receipt).unwrap();
     });
 
     let client = PublisherClient::new(socket).with_request_timeout(Duration::from_millis(40));
@@ -1563,6 +2402,8 @@ fn finish_waits_with_default_verification_timeout_not_short_request_timeout() {
         .finish(session, true)
         .expect("finish must wait past the short request timeout for verification");
     assert_eq!(pending.envelope_sha256().to_hex(), "ab".repeat(32));
+    assert_eq!(pending.version(), VERSION);
+    assert_eq!(pending.receipt_path(), receipt_path);
     server.join().unwrap();
 }
 
@@ -1572,11 +2413,13 @@ fn finish_response_timeout_is_configurable_and_bounded() {
     let socket = dir.join("a.sock");
     let listener = UnixListener::bind(&socket).unwrap();
     let session = SessionId::from_bytes([0x43; 16]);
+    let reply_path = PathBuf::from(format!("/volume/accepted/{VERSION}.der"));
+    let server_path = reply_path.clone();
     let server = thread::spawn(move || {
         let (mut stream, _) = listener.accept().unwrap();
         let _ = read_framed_request(&mut stream);
         thread::sleep(Duration::from_millis(250));
-        write_finish_ok(&mut stream, [0xcd; 32]).unwrap();
+        write_finish_ok(&mut stream, [0xcd; 32], VERSION, &server_path).unwrap();
     });
     let client = PublisherClient::new(socket)
         .with_request_timeout(Duration::from_millis(40))
@@ -1590,11 +2433,12 @@ fn finish_response_timeout_is_configurable_and_bounded() {
 
     let timeout_socket = dir.join("b.sock");
     let listener = UnixListener::bind(&timeout_socket).unwrap();
+    let timeout_reply_path = PathBuf::from(format!("/volume/accepted/{VERSION}.der"));
     let server = thread::spawn(move || {
         let (mut stream, _) = listener.accept().unwrap();
         let _ = read_framed_request(&mut stream);
         thread::sleep(Duration::from_millis(300));
-        let _ = write_finish_ok(&mut stream, [0xef; 32]);
+        let _ = write_finish_ok(&mut stream, [0xef; 32], VERSION, &timeout_reply_path);
     });
     let client = PublisherClient::new(timeout_socket)
         .with_request_timeout(Duration::from_millis(40))

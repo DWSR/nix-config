@@ -1,30 +1,43 @@
 //! Publisher-side verification and restricted local handoff for received
 //! releases.
 //!
-//! Scope of this layer (task 3.1): a persistent publisher owns the admission
+//! Scope of this layer (task 3.2): a persistent publisher owns the admission
 //! session across the transfer, receives only server-successful completion
 //! over a private Unix socket, independently re-verifies the signed envelope,
 //! copies exactly the signed flat regular files into publisher-owned pending
-//! storage, and verifies the hashes of those copies before clearing the
-//! unverified inbox. It never writes `ready` names or receipts; publication,
-//! version policy, receipts, and recovery belong to later tasks.
+//! storage with a commit marker, enforces the running/accepted version floor
+//! with `systemd-analyze compare-versions`, publishes verified copies into
+//! `ready` without replacing names (UKI last), and writes the immutable
+//! `accepted/<version>.der` receipt. Exact envelope replays return the earlier
+//! receipt. Startup reconciles publisher-owned pending runs before binding the
+//! listener; conflicts stop the publisher without touching accepted files.
 //!
 //! Shared-group/UID/mode contract for host wiring (task 4.2):
 //! - staging root: exact mode `0750`, owned by the publisher, group = `inbox_gid`;
 //!   when `expected_owner` is set its group must equal `inbox_gid`.
 //! - inbox: allocated `0770`, publisher owner and shared `inbox_gid` group via
 //!   `fchown`/`fchmod`.
-//! - pending: `0700`, publisher effective UID/GID.
+//! - pending: `0700`, publisher effective UID/GID; each publisher-owned record
+//!   is `0700` and contains the signed envelope, verified copies, and an empty
+//!   `commit` marker file when committed.
+//! - ready and accepted directories: exact mode `0750`, publisher owner,
+//!   group = `inbox_gid`; accepted receipts are `0440` publisher owner/shared
+//!   group so the read-only receipt module can serve them without write access.
 //! - handoff socket: `0660`, group = `socket_gid`, with a traversable parent.
 //! - `allowed_client_uids` must include the rsync daemon/hook UID; peer
 //!   credentials are validated with `getpeereid` on macOS and `SO_PEERCRED` on
 //!   Linux.
 //! - the publisher identity must be able to chown to the shared group.
 //! - `.publisher.lock` is the singleton publisher lock.
+//! - `systemd_analyze` is the pinned `systemd-analyze` program path; comparison
+//!   uses the OP mode `compare-versions <candidate> gt <floor>` where exit 0 is
+//!   true, exit 1 is false, and any other status or output fails closed.
+//! - the finish handoff response carries the verified version, envelope digest,
+//!   and absolute accepted receipt path for the sender/hook (task 4.1).
 //! - Linux `SO_PEERCRED` and `renameat2` branches are statically checked but
 //!   untested on macOS.
 
-use std::ffi::CString;
+use std::ffi::{CString, OsStr};
 use std::fmt;
 use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{self, Read, Write};
@@ -33,6 +46,7 @@ use std::os::unix::fs::{DirBuilderExt, FileTypeExt, MetadataExt, OpenOptionsExt,
 use std::os::unix::io::AsRawFd;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Component, Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use sha2::{Digest, Sha256};
@@ -43,7 +57,7 @@ use crate::admission::{
 };
 use crate::release::{
     Artifact, ArtifactKind, MAX_ENVELOPE_BYTES, ReleaseError, ReleaseManifest, Sha256Digest,
-    verify_envelope,
+    VerifiedRelease, envelope_sha256, validate_version, verify_envelope,
 };
 
 const WIRE_VERSION: u8 = 1;
@@ -68,7 +82,11 @@ pub const DEFAULT_FINISH_RESPONSE_TIMEOUT: Duration = Duration::from_secs(30 * 6
 pub const MAX_FINISH_RESPONSE_TIMEOUT: Duration = Duration::from_secs(60 * 60);
 const MAX_SESSION_TIMEOUT: Duration = Duration::from_secs(24 * 60 * 60);
 const PENDING_ENVELOPE_NAME: &str = "envelope";
+const PENDING_COMMIT_NAME: &str = "commit";
+const PENDING_RECEIPT_TEMP_NAME: &str = "receipt.tmp";
+const RECEIPT_SUFFIX: &str = ".der";
 const PUBLISHER_LOCK_NAME: &str = ".publisher.lock";
+const MAX_RECEIPT_PATH_BYTES: usize = 4000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PublisherStage {
@@ -82,6 +100,11 @@ pub enum PublisherStage {
     Inbox,
     Pending,
     Digest,
+    Version,
+    Journal,
+    Publication,
+    Receipt,
+    Recovery,
     Cleanup,
 }
 
@@ -98,6 +121,11 @@ impl PublisherStage {
             Self::Inbox => "inbox",
             Self::Pending => "pending",
             Self::Digest => "digest",
+            Self::Version => "version",
+            Self::Journal => "journal",
+            Self::Publication => "publication",
+            Self::Receipt => "receipt",
+            Self::Recovery => "recovery",
             Self::Cleanup => "cleanup",
         }
     }
@@ -114,6 +142,11 @@ impl PublisherStage {
             "inbox" => Self::Inbox,
             "pending" => Self::Pending,
             "digest" => Self::Digest,
+            "version" => Self::Version,
+            "journal" => Self::Journal,
+            "publication" => Self::Publication,
+            "receipt" => Self::Receipt,
+            "recovery" => Self::Recovery,
             "cleanup" => Self::Cleanup,
             _ => return None,
         })
@@ -190,11 +223,35 @@ impl fmt::Display for SessionId {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VerifiedPending {
     envelope_sha256: Sha256Digest,
+    version: String,
+    receipt_path: PathBuf,
 }
 
 impl VerifiedPending {
     pub fn envelope_sha256(&self) -> Sha256Digest {
         self.envelope_sha256
+    }
+
+    /// Version carried by the signed release envelope.
+    pub fn version(&self) -> &str {
+        &self.version
+    }
+
+    /// Absolute path of the immutable `accepted/<version>.der` receipt.
+    pub fn receipt_path(&self) -> &Path {
+        &self.receipt_path
+    }
+}
+
+fn verified_pending(
+    config: &PublisherConfig,
+    version: &str,
+    digest: Sha256Digest,
+) -> VerifiedPending {
+    VerifiedPending {
+        envelope_sha256: digest,
+        version: version.to_owned(),
+        receipt_path: config.accepted_path(version),
     }
 }
 
@@ -202,10 +259,14 @@ impl VerifiedPending {
 pub struct PublisherConfig {
     pub admission: AdmissionConfig,
     pub pending_dir: PathBuf,
+    pub ready_dir: PathBuf,
+    pub accepted_dir: PathBuf,
     pub handoff_socket: PathBuf,
     pub socket_gid: u32,
     pub allowed_client_uids: Vec<u32>,
     pub session_timeout: Duration,
+    pub running_version: String,
+    pub systemd_analyze: PathBuf,
 }
 
 fn publisher_lock_path(staging_root: &Path) -> PathBuf {
@@ -313,6 +374,61 @@ impl PublisherConfig {
                 "pending directory must not be an admission or publisher lock path",
             ));
         }
+        let root = self.admission.staging_root.as_path();
+        for (label, dir) in [
+            ("ready directory", self.ready_dir.as_path()),
+            ("accepted directory", self.accepted_dir.as_path()),
+        ] {
+            admission::validate_safe_absolute_path(dir, label)
+                .map_err(|error| config_error(error.reason().to_owned()))?;
+            if dir == root || !dir.starts_with(root) {
+                return Err(config_error(format!(
+                    "{label} must be a path strictly below the staging root"
+                )));
+            }
+            validate_no_symlink_components(root, dir, label)?;
+            if dir == self.admission.inbox_dir
+                || dir.starts_with(&self.admission.inbox_dir)
+                || self.admission.inbox_dir.starts_with(dir)
+            {
+                return Err(config_error(format!(
+                    "{label} must be separate from the inbox directory"
+                )));
+            }
+            if dir == self.pending_dir
+                || dir.starts_with(&self.pending_dir)
+                || self.pending_dir.starts_with(dir)
+            {
+                return Err(config_error(format!(
+                    "{label} must be separate from the pending directory"
+                )));
+            }
+            if dir == lock_path || dir == publisher_lock {
+                return Err(config_error(format!(
+                    "{label} must not be an admission or publisher lock path"
+                )));
+            }
+        }
+        if self.ready_dir == self.accepted_dir
+            || self.ready_dir.starts_with(&self.accepted_dir)
+            || self.accepted_dir.starts_with(&self.ready_dir)
+        {
+            return Err(config_error(
+                "ready directory must be separate from the accepted directory",
+            ));
+        }
+        if self.accepted_dir.as_os_str().len() > MAX_RECEIPT_PATH_BYTES {
+            return Err(config_error(
+                "accepted directory path is too long for the handoff receipt response",
+            ));
+        }
+        if validate_version(&self.running_version).is_err() {
+            return Err(config_error(
+                "running version is not a valid release version token",
+            ));
+        }
+        admission::validate_safe_absolute_path(&self.systemd_analyze, "systemd-analyze program")
+            .map_err(|error| config_error(error.reason().to_owned()))?;
         admission::validate_safe_absolute_path(&self.handoff_socket, "handoff socket")
             .map_err(|error| config_error(error.reason().to_owned()))?;
         if self.handoff_socket == self.admission.staging_root
@@ -322,9 +438,13 @@ impl PublisherConfig {
             || self.handoff_socket.starts_with(&self.admission.inbox_dir)
             || self.handoff_socket == self.pending_dir
             || self.handoff_socket.starts_with(&self.pending_dir)
+            || self.handoff_socket == self.ready_dir
+            || self.handoff_socket.starts_with(&self.ready_dir)
+            || self.handoff_socket == self.accepted_dir
+            || self.handoff_socket.starts_with(&self.accepted_dir)
         {
             return Err(config_error(
-                "handoff socket must not be inside inbox, pending, or lock storage",
+                "handoff socket must not be inside inbox, pending, ready, accepted, or lock storage",
             ));
         }
         validate_handoff_socket_parent(&self.admission.staging_root, &self.handoff_socket)?;
@@ -358,6 +478,14 @@ impl PublisherConfig {
         self.pending_path(envelope_sha256)
             .join(pending_artifact_name(kind))
     }
+
+    pub fn pending_commit_path(&self, envelope_sha256: Sha256Digest) -> PathBuf {
+        self.pending_path(envelope_sha256).join(PENDING_COMMIT_NAME)
+    }
+
+    pub fn accepted_path(&self, version: &str) -> PathBuf {
+        self.accepted_dir.join(format!("{version}{RECEIPT_SUFFIX}"))
+    }
 }
 
 fn config_error(reason: impl Into<String>) -> PublisherError {
@@ -370,6 +498,35 @@ fn handoff_error(reason: impl Into<String>) -> PublisherError {
 
 fn pending_error(reason: impl Into<String>) -> PublisherError {
     PublisherError::new(PublisherStage::Pending, reason)
+}
+
+fn version_error(version: &str, reason: impl AsRef<str>) -> PublisherError {
+    PublisherError::new(
+        PublisherStage::Version,
+        format!("version {version}: {}", reason.as_ref()),
+    )
+}
+
+fn journal_error(reason: impl Into<String>) -> PublisherError {
+    PublisherError::new(PublisherStage::Journal, reason)
+}
+
+fn publication_error(version: &str, reason: impl AsRef<str>) -> PublisherError {
+    PublisherError::new(
+        PublisherStage::Publication,
+        format!("version {version}: {}", reason.as_ref()),
+    )
+}
+
+fn receipt_error(version: &str, reason: impl AsRef<str>) -> PublisherError {
+    PublisherError::new(
+        PublisherStage::Receipt,
+        format!("version {version}: {}", reason.as_ref()),
+    )
+}
+
+fn recovery_error(reason: impl Into<String>) -> PublisherError {
+    PublisherError::new(PublisherStage::Recovery, reason)
 }
 
 fn map_admission(error: AdmissionError) -> PublisherError {
@@ -405,9 +562,11 @@ fn current_owner() -> (u32, u32) {
     unsafe { (libc::geteuid(), libc::getegid()) }
 }
 
-/// Startup cleanup of an abandoned unverified inbox. The admission lock is
-/// acquired non-blocking so an active session is never disturbed; ready,
-/// accepted, and pending storage are never touched.
+/// Startup cleanup of an abandoned unverified inbox and abandoned pending
+/// staging directories. The admission lock is acquired non-blocking so an
+/// active session is never disturbed; final pending records, ready names, and
+/// accepted receipts are never touched here (pending reconciliation happens in
+/// [`recover_pending_publications`]).
 pub fn cleanup_abandoned(config: &PublisherConfig) -> Result<(), PublisherError> {
     config.validate()?;
     let admission = &config.admission;
@@ -597,6 +756,949 @@ fn validate_pending_dir(metadata: &fs::Metadata) -> Result<(), PublisherError> {
     Ok(())
 }
 
+fn publisher_uid(config: &PublisherConfig) -> u32 {
+    config
+        .admission
+        .expected_owner
+        .map(|(uid, _)| uid)
+        .unwrap_or_else(|| current_owner().0)
+}
+
+fn sync_directory(path: &Path, stage: PublisherStage, label: &str) -> Result<(), PublisherError> {
+    let directory = File::open(path).map_err(|error| {
+        PublisherError::new(stage, format!("cannot open {label} for sync: {error}"))
+    })?;
+    directory
+        .sync_all()
+        .map_err(|error| PublisherError::new(stage, format!("cannot sync {label}: {error}")))
+}
+
+fn prepare_state_dirs(config: &PublisherConfig) -> Result<(), PublisherError> {
+    prepare_publisher_dir(
+        config,
+        &config.ready_dir,
+        "ready directory",
+        PublisherStage::Publication,
+    )?;
+    prepare_publisher_dir(
+        config,
+        &config.accepted_dir,
+        "accepted directory",
+        PublisherStage::Receipt,
+    )
+}
+
+fn prepare_publisher_dir(
+    config: &PublisherConfig,
+    dir: &Path,
+    label: &str,
+    stage: PublisherStage,
+) -> Result<(), PublisherError> {
+    match fs::symlink_metadata(dir) {
+        Ok(_) => validate_publisher_dir(config, dir, label, stage),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            let mut builder = DirBuilder::new();
+            builder.mode(0o750);
+            builder
+                .create(dir)
+                .map_err(|create| error_with(stage, label, format!("cannot allocate: {create}")))?;
+            let setup = (|| -> Result<(), PublisherError> {
+                let mut options = OpenOptions::new();
+                options.read(true);
+                options.custom_flags(libc::O_NOFOLLOW | libc::O_DIRECTORY);
+                let directory = options
+                    .open(dir)
+                    .map_err(|open| error_with(stage, label, format!("cannot open: {open}")))?;
+                let fd = directory.as_raw_fd();
+                if unsafe { libc::fchown(fd, publisher_uid(config), config.admission.inbox_gid) }
+                    != 0
+                {
+                    return Err(error_with(
+                        stage,
+                        label,
+                        format!(
+                            "cannot set ownership to the configured shared group: {}",
+                            io::Error::last_os_error()
+                        ),
+                    ));
+                }
+                if unsafe { libc::fchmod(fd, 0o750 as libc::mode_t) } != 0 {
+                    return Err(error_with(
+                        stage,
+                        label,
+                        format!("cannot set permissions: {}", io::Error::last_os_error()),
+                    ));
+                }
+                validate_publisher_dir(config, dir, label, stage)?;
+                sync_directory(&config.admission.staging_root, stage, "staging root")?;
+                Ok(())
+            })();
+            if let Err(setup_error) = setup {
+                let _ = fs::remove_dir(dir);
+                return Err(setup_error);
+            }
+            Ok(())
+        }
+        Err(error) => Err(error_with(stage, label, format!("cannot inspect: {error}"))),
+    }
+}
+
+fn error_with(stage: PublisherStage, label: &str, reason: String) -> PublisherError {
+    PublisherError::new(stage, format!("{label}: {reason}"))
+}
+
+fn validate_publisher_dir(
+    config: &PublisherConfig,
+    dir: &Path,
+    label: &str,
+    stage: PublisherStage,
+) -> Result<(), PublisherError> {
+    let error = |reason: String| error_with(stage, label, reason);
+    let metadata =
+        fs::symlink_metadata(dir).map_err(|inspect| error(format!("cannot inspect: {inspect}")))?;
+    if metadata.file_type().is_symlink() {
+        return Err(error("path is a symlink; refusing storage".to_owned()));
+    }
+    if !metadata.is_dir() {
+        return Err(error(
+            "path is not a directory; refusing storage".to_owned(),
+        ));
+    }
+    if metadata.mode() & 0o777 != 0o750 {
+        return Err(error(
+            "permissions must be 0750 (publisher owner, shared group traversal, no other access)"
+                .to_owned(),
+        ));
+    }
+    let uid = publisher_uid(config);
+    if metadata.uid() != uid || metadata.gid() != config.admission.inbox_gid {
+        return Err(error(
+            "ownership does not match the publisher identity and configured shared group"
+                .to_owned(),
+        ));
+    }
+    validate_same_device(&config.admission.staging_root, dir, stage, label)
+}
+
+fn validate_same_device(
+    staging_root: &Path,
+    dir: &Path,
+    stage: PublisherStage,
+    label: &str,
+) -> Result<(), PublisherError> {
+    let error = |reason: String| error_with(stage, label, reason);
+    let root = fs::symlink_metadata(staging_root)
+        .map_err(|inspect| error(format!("cannot inspect staging root filesystem: {inspect}")))?;
+    if root.file_type().is_symlink() || !root.is_dir() {
+        return Err(error(
+            "staging root is not a directory; refusing storage".to_owned(),
+        ));
+    }
+    let target = fs::symlink_metadata(dir)
+        .map_err(|inspect| error(format!("cannot inspect storage filesystem: {inspect}")))?;
+    if target.file_type().is_symlink() || !target.is_dir() {
+        return Err(error(
+            "storage is not a directory; refusing storage".to_owned(),
+        ));
+    }
+    if root.dev() != target.dev() {
+        return Err(error(
+            "storage is not on the same filesystem/device as the staging root".to_owned(),
+        ));
+    }
+    Ok(())
+}
+
+fn compare_version_greater(
+    config: &PublisherConfig,
+    version: &str,
+    floor: &str,
+    floor_label: &str,
+) -> Result<bool, PublisherError> {
+    let output = Command::new(&config.systemd_analyze)
+        .arg("compare-versions")
+        .arg(version)
+        .arg("gt")
+        .arg(floor)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .map_err(|error| {
+            version_error(
+                version,
+                format!("cannot execute systemd-analyze version comparator: {error}"),
+            )
+        })?;
+    match output.status.code() {
+        Some(0) if output.stdout.is_empty() && output.stderr.is_empty() => Ok(true),
+        Some(1) if output.stdout.is_empty() && output.stderr.is_empty() => Ok(false),
+        Some(code) => Err(version_error(
+            version,
+            format!(
+                "version comparison against {floor_label} {floor} returned unexpected status {code} or output"
+            ),
+        )),
+        None => Err(version_error(
+            version,
+            "version comparator terminated by signal",
+        )),
+    }
+}
+
+fn scan_accepted_versions(
+    config: &PublisherConfig,
+    stage: PublisherStage,
+) -> Result<Vec<String>, PublisherError> {
+    let error = |reason: String| PublisherError::new(stage, reason);
+    let metadata = fs::symlink_metadata(&config.accepted_dir)
+        .map_err(|inspect| error(format!("cannot inspect accepted storage: {inspect}")))?;
+    if metadata.file_type().is_symlink() || !metadata.is_dir() {
+        return Err(error(
+            "accepted storage path is not a directory; refusing storage".to_owned(),
+        ));
+    }
+    let entries = fs::read_dir(&config.accepted_dir)
+        .map_err(|read| error(format!("cannot read accepted storage: {read}")))?;
+    let mut versions = Vec::new();
+    for entry in entries {
+        let entry = entry.map_err(|inspect| {
+            error(format!("cannot inspect accepted storage entry: {inspect}"))
+        })?;
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else {
+            return Err(error(
+                "accepted storage contains a non-UTF-8 entry name".to_owned(),
+            ));
+        };
+        let Some(version) = name.strip_suffix(RECEIPT_SUFFIX) else {
+            return Err(error(format!(
+                "accepted storage contains unexplained entry {name:?}"
+            )));
+        };
+        if validate_version(version).is_err() {
+            return Err(error(format!(
+                "accepted receipt name for version {version:?} is invalid"
+            )));
+        }
+        let path = entry.path();
+        let entry_meta = fs::symlink_metadata(&path).map_err(|inspect| {
+            error(format!(
+                "cannot inspect accepted receipt for version {version}: {inspect}"
+            ))
+        })?;
+        if entry_meta.file_type().is_symlink() || !entry_meta.is_file() {
+            return Err(error(format!(
+                "accepted receipt for version {version} is not a regular file"
+            )));
+        }
+        if entry_meta.uid() != publisher_uid(config)
+            || entry_meta.gid() != config.admission.inbox_gid
+        {
+            return Err(error(format!(
+                "accepted receipt for version {version} ownership does not match the publisher and shared group"
+            )));
+        }
+        if entry_meta.mode() & 0o022 != 0 {
+            return Err(error(format!(
+                "accepted receipt for version {version} must not be group- or world-writable"
+            )));
+        }
+        if entry_meta.len() == 0 || entry_meta.len() > MAX_ENVELOPE_BYTES as u64 {
+            return Err(error(format!(
+                "accepted receipt for version {version} has an invalid length"
+            )));
+        }
+        versions.push(version.to_owned());
+    }
+    Ok(versions)
+}
+
+enum AcceptedReceiptState {
+    Missing,
+    Exact,
+}
+
+fn accepted_receipt_state(
+    config: &PublisherConfig,
+    version: &str,
+    envelope: &[u8],
+    stage: PublisherStage,
+) -> Result<AcceptedReceiptState, PublisherError> {
+    let error = |reason: String| PublisherError::new(stage, reason);
+    let path = config.accepted_path(version);
+    match fs::symlink_metadata(&path) {
+        Err(inspect) if inspect.kind() == io::ErrorKind::NotFound => {
+            Ok(AcceptedReceiptState::Missing)
+        }
+        Err(inspect) => Err(error(format!(
+            "cannot inspect accepted receipt for version {version}: {inspect}"
+        ))),
+        Ok(metadata) => {
+            if metadata.file_type().is_symlink() || !metadata.is_file() {
+                return Err(error(format!(
+                    "accepted receipt for version {version} is not a regular file; refusing to replace it"
+                )));
+            }
+            if metadata.len() > MAX_ENVELOPE_BYTES as u64 {
+                return Err(error(format!(
+                    "accepted receipt for version {version} conflicts with the submitted envelope; refusing to replace it"
+                )));
+            }
+            let bytes = fs::read(&path).map_err(|read| {
+                error(format!(
+                    "cannot read accepted receipt for version {version}: {read}"
+                ))
+            })?;
+            if bytes == envelope {
+                Ok(AcceptedReceiptState::Exact)
+            } else {
+                Err(error(format!(
+                    "accepted receipt for version {version} conflicts with the submitted envelope; refusing to replace it"
+                )))
+            }
+        }
+    }
+}
+
+fn enforce_version_floor(config: &PublisherConfig, version: &str) -> Result<(), PublisherError> {
+    if !compare_version_greater(config, version, &config.running_version, "running version")? {
+        return Err(version_error(
+            version,
+            format!(
+                "is not newer than running version {}",
+                config.running_version
+            ),
+        ));
+    }
+    let accepted_versions = scan_accepted_versions(config, PublisherStage::Receipt)?;
+    let mut highest: Option<String> = None;
+    for accepted in accepted_versions {
+        match &highest {
+            None => highest = Some(accepted),
+            Some(current) => {
+                if compare_version_greater(config, &accepted, current, "accepted version")? {
+                    highest = Some(accepted);
+                }
+            }
+        }
+    }
+    if let Some(highest) = highest {
+        if !compare_version_greater(config, version, &highest, "accepted version")? {
+            return Err(version_error(
+                version,
+                format!("is not newer than highest accepted version {highest}"),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn file_matches_digest(path: &Path, expected: Sha256Digest) -> io::Result<bool> {
+    let mut file = File::open(path)?;
+    let mut hasher = Sha256::new();
+    let mut buffer = [0u8; 64 * 1024];
+    loop {
+        let read = file.read(&mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+    }
+    let mut digest = [0u8; 32];
+    digest.copy_from_slice(&hasher.finalize());
+    Ok(Sha256Digest::from_bytes(digest) == expected)
+}
+
+fn validate_existing_ready_target(
+    config: &PublisherConfig,
+    target: &Path,
+    metadata: &fs::Metadata,
+    source: &Path,
+    artifact: &Artifact,
+    version: &str,
+) -> Result<(), PublisherError> {
+    let kind = artifact.kind().as_str();
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
+        return Err(publication_error(
+            version,
+            format!(
+                "ready {kind} name already exists as a non-regular entry; refusing to replace it"
+            ),
+        ));
+    }
+    if metadata.uid() != publisher_uid(config) || metadata.mode() & 0o022 != 0 {
+        return Err(publication_error(
+            version,
+            format!(
+                "ready {kind} name already exists with unexpected ownership or writable permissions; refusing to replace it"
+            ),
+        ));
+    }
+    let source_meta = fs::symlink_metadata(source).map_err(|inspect| {
+        publication_error(
+            version,
+            format!("cannot inspect verified pending {kind} copy: {inspect}"),
+        )
+    })?;
+    if source_meta.dev() == metadata.dev() && source_meta.ino() == metadata.ino() {
+        if metadata.len() != artifact.length() {
+            return Err(publication_error(
+                version,
+                format!("ready {kind} name length does not match the verified pending copy"),
+            ));
+        }
+        return Ok(());
+    }
+    if metadata.len() != artifact.length() {
+        return Err(publication_error(
+            version,
+            format!(
+                "ready {kind} name already exists with different content; refusing to replace it"
+            ),
+        ));
+    }
+    let matches = file_matches_digest(target, artifact.sha256()).map_err(|read| {
+        publication_error(
+            version,
+            format!("cannot read existing ready {kind} name: {read}"),
+        )
+    })?;
+    if !matches {
+        return Err(publication_error(
+            version,
+            format!(
+                "ready {kind} name already exists with different content; refusing to replace it"
+            ),
+        ));
+    }
+    Ok(())
+}
+
+fn publish_ready_artifacts(
+    config: &PublisherConfig,
+    digest: Sha256Digest,
+    manifest: &ReleaseManifest,
+    version: &str,
+) -> Result<(), PublisherError> {
+    validate_publisher_dir(
+        config,
+        &config.ready_dir,
+        "ready directory",
+        PublisherStage::Publication,
+    )?;
+    let mut missing: Vec<(&Artifact, PathBuf, PathBuf)> = Vec::new();
+    for artifact in manifest.artifacts() {
+        let source = config.pending_artifact_path(digest, artifact.kind());
+        let source_meta = fs::symlink_metadata(&source).map_err(|inspect| {
+            publication_error(
+                version,
+                format!(
+                    "cannot inspect pending {} copy: {inspect}",
+                    artifact.kind().as_str()
+                ),
+            )
+        })?;
+        if source_meta.file_type().is_symlink()
+            || !source_meta.is_file()
+            || source_meta.len() != artifact.length()
+        {
+            return Err(publication_error(
+                version,
+                format!(
+                    "pending {} copy is not a verified regular file",
+                    artifact.kind().as_str()
+                ),
+            ));
+        }
+        let target = config.ready_dir.join(artifact.basename());
+        match fs::symlink_metadata(&target) {
+            Ok(metadata) => validate_existing_ready_target(
+                config, &target, &metadata, &source, artifact, version,
+            )?,
+            Err(inspect) if inspect.kind() == io::ErrorKind::NotFound => {
+                missing.push((artifact, source, target));
+            }
+            Err(inspect) => {
+                return Err(publication_error(
+                    version,
+                    format!(
+                        "cannot inspect ready {} name: {inspect}",
+                        artifact.kind().as_str()
+                    ),
+                ));
+            }
+        }
+    }
+    for (artifact, source, target) in missing {
+        match fs::hard_link(&source, &target) {
+            Ok(()) => {
+                sync_directory(
+                    &config.ready_dir,
+                    PublisherStage::Publication,
+                    "ready directory",
+                )?;
+            }
+            Err(link_error)
+                if link_error.kind() == io::ErrorKind::AlreadyExists
+                    || link_error.raw_os_error() == Some(libc::EEXIST) =>
+            {
+                let metadata = fs::symlink_metadata(&target).map_err(|inspect| {
+                    publication_error(
+                        version,
+                        format!(
+                            "cannot inspect ready {} name after collision: {inspect}",
+                            artifact.kind().as_str()
+                        ),
+                    )
+                })?;
+                validate_existing_ready_target(
+                    config, &target, &metadata, &source, artifact, version,
+                )?;
+            }
+            Err(link_error) => {
+                return Err(publication_error(
+                    version,
+                    format!(
+                        "cannot publish ready {} name without replacement: {link_error}",
+                        artifact.kind().as_str()
+                    ),
+                ));
+            }
+        }
+    }
+    sync_directory(
+        &config.ready_dir,
+        PublisherStage::Publication,
+        "ready directory",
+    )?;
+    Ok(())
+}
+
+fn write_receipt_from_pending(
+    config: &PublisherConfig,
+    digest: Sha256Digest,
+    version: &str,
+    envelope: &[u8],
+) -> Result<PathBuf, PublisherError> {
+    validate_publisher_dir(
+        config,
+        &config.accepted_dir,
+        "accepted directory",
+        PublisherStage::Receipt,
+    )?;
+    let pending = config.pending_path(digest);
+    let temp = pending.join(PENDING_RECEIPT_TEMP_NAME);
+    match fs::symlink_metadata(&temp) {
+        Ok(metadata) => {
+            if metadata.file_type().is_symlink() || !metadata.is_file() {
+                return Err(receipt_error(
+                    version,
+                    "pending receipt staging path is not a regular file; refusing to replace it",
+                ));
+            }
+            fs::remove_file(&temp).map_err(|remove| {
+                receipt_error(
+                    version,
+                    format!("cannot remove stale pending receipt staging: {remove}"),
+                )
+            })?;
+            sync_directory(&pending, PublisherStage::Receipt, "pending record")?;
+        }
+        Err(inspect) if inspect.kind() == io::ErrorKind::NotFound => {}
+        Err(inspect) => {
+            return Err(receipt_error(
+                version,
+                format!("cannot inspect pending receipt staging: {inspect}"),
+            ));
+        }
+    }
+    let write_result = (|| -> Result<(), PublisherError> {
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true).mode(0o440);
+        options.custom_flags(libc::O_NOFOLLOW);
+        let mut file = options.open(&temp).map_err(|create| {
+            receipt_error(
+                version,
+                format!("cannot create pending receipt staging: {create}"),
+            )
+        })?;
+        let fd = file.as_raw_fd();
+        if unsafe { libc::fchown(fd, publisher_uid(config), config.admission.inbox_gid) } != 0 {
+            return Err(receipt_error(
+                version,
+                format!(
+                    "cannot set receipt ownership to shared group: {}",
+                    io::Error::last_os_error()
+                ),
+            ));
+        }
+        if unsafe { libc::fchmod(fd, 0o440 as libc::mode_t) } != 0 {
+            return Err(receipt_error(
+                version,
+                format!(
+                    "cannot set receipt permissions: {}",
+                    io::Error::last_os_error()
+                ),
+            ));
+        }
+        file.write_all(envelope)
+            .map_err(|write| receipt_error(version, format!("cannot write receipt: {write}")))?;
+        file.sync_all()
+            .map_err(|sync| receipt_error(version, format!("cannot sync receipt: {sync}")))?;
+        sync_directory(&pending, PublisherStage::Receipt, "pending record")?;
+        Ok(())
+    })();
+    if let Err(write_error) = write_result {
+        let _ = fs::remove_file(&temp);
+        return Err(write_error);
+    }
+    let target = config.accepted_path(version);
+    match rename_noreplace(&temp, &target) {
+        Ok(()) => {
+            sync_directory(
+                &config.accepted_dir,
+                PublisherStage::Receipt,
+                "accepted storage",
+            )?;
+            Ok(target)
+        }
+        Err(rename_error)
+            if rename_error.kind() == io::ErrorKind::AlreadyExists
+                || rename_error.raw_os_error() == Some(libc::EEXIST) =>
+        {
+            let _ = fs::remove_file(&temp);
+            match accepted_receipt_state(config, version, envelope, PublisherStage::Receipt)? {
+                AcceptedReceiptState::Exact => {
+                    sync_directory(
+                        &config.accepted_dir,
+                        PublisherStage::Receipt,
+                        "accepted storage",
+                    )?;
+                    Ok(target)
+                }
+                AcceptedReceiptState::Missing => Err(receipt_error(
+                    version,
+                    "accepted receipt disappeared during publication; refusing to replace it",
+                )),
+            }
+        }
+        Err(rename_error) => {
+            let _ = fs::remove_file(&temp);
+            Err(receipt_error(
+                version,
+                format!("cannot commit accepted receipt without replacement: {rename_error}"),
+            ))
+        }
+    }
+}
+
+fn remove_pending_record(
+    config: &PublisherConfig,
+    digest: Sha256Digest,
+    version: Option<&str>,
+) -> Result<(), PublisherError> {
+    let path = config.pending_path(digest);
+    let reason_prefix = version
+        .map(|version| format!("version {version}: "))
+        .unwrap_or_default();
+    match fs::symlink_metadata(&path) {
+        Err(inspect) if inspect.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(inspect) => Err(PublisherError::new(
+            PublisherStage::Cleanup,
+            format!("{reason_prefix}cannot inspect pending record during cleanup: {inspect}"),
+        )),
+        Ok(metadata) => {
+            if metadata.file_type().is_symlink() || !metadata.is_dir() {
+                return Err(PublisherError::new(
+                    PublisherStage::Cleanup,
+                    format!(
+                        "{reason_prefix}pending record during cleanup is not a directory; refusing cleanup"
+                    ),
+                ));
+            }
+            fs::remove_dir_all(&path).map_err(|remove| {
+                PublisherError::new(
+                    PublisherStage::Cleanup,
+                    format!("{reason_prefix}cannot remove committed pending record: {remove}"),
+                )
+            })?;
+            sync_directory(
+                &config.pending_dir,
+                PublisherStage::Cleanup,
+                "pending storage",
+            )
+        }
+    }
+}
+
+fn finalize_committed_pending(
+    config: &PublisherConfig,
+    digest: Sha256Digest,
+    verified: &VerifiedRelease,
+    envelope: &[u8],
+) -> Result<VerifiedPending, PublisherError> {
+    let version = verified.manifest().version().to_owned();
+    publish_ready_artifacts(config, digest, verified.manifest(), &version)?;
+    write_receipt_from_pending(config, digest, &version, envelope)?;
+    remove_pending_record(config, digest, Some(&version))?;
+    Ok(verified_pending(config, &version, digest))
+}
+
+fn parse_pending_digest_name(name: &str) -> Option<Sha256Digest> {
+    if name.len() != 64 {
+        return None;
+    }
+    Sha256Digest::parse_hex(name).ok()
+}
+
+fn validate_recoverable_pending_dir(metadata: &fs::Metadata) -> Result<(), PublisherError> {
+    if metadata.file_type().is_symlink() || !metadata.is_dir() {
+        return Err(recovery_error(
+            "pending record is not a directory; refusing recovery",
+        ));
+    }
+    if metadata.mode() & 0o777 != 0o700 {
+        return Err(recovery_error(
+            "pending record permissions must be 0700; refusing recovery",
+        ));
+    }
+    let (uid, gid) = current_owner();
+    if metadata.uid() != uid || metadata.gid() != gid {
+        return Err(recovery_error(
+            "pending record ownership does not match the publisher identity; refusing recovery",
+        ));
+    }
+    Ok(())
+}
+
+fn validate_committed_pending(
+    config: &PublisherConfig,
+    digest: Sha256Digest,
+    path: &Path,
+) -> Result<(Vec<u8>, VerifiedRelease), PublisherError> {
+    let metadata = fs::symlink_metadata(path).map_err(|inspect| {
+        recovery_error(format!(
+            "cannot inspect committed pending record: {inspect}"
+        ))
+    })?;
+    validate_recoverable_pending_dir(&metadata)?;
+    let mut seen_envelope = false;
+    let mut seen_artifacts = [false; 3];
+    let mut seen_commit = false;
+    let entries = fs::read_dir(path)
+        .map_err(|read| recovery_error(format!("cannot read committed pending record: {read}")))?;
+    for entry in entries {
+        let entry = entry.map_err(|inspect| {
+            recovery_error(format!("cannot inspect pending record entry: {inspect}"))
+        })?;
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else {
+            return Err(recovery_error(
+                "pending record contains a non-UTF-8 entry name; refusing recovery",
+            ));
+        };
+        let entry_path = entry.path();
+        let entry_meta = fs::symlink_metadata(&entry_path).map_err(|inspect| {
+            recovery_error(format!(
+                "cannot inspect pending record entry {name:?}: {inspect}"
+            ))
+        })?;
+        if entry_meta.file_type().is_symlink() || !entry_meta.is_file() {
+            return Err(recovery_error(format!(
+                "pending record contains a non-regular entry {name:?}; refusing recovery"
+            )));
+        }
+        match name {
+            PENDING_ENVELOPE_NAME => {
+                if seen_envelope {
+                    return Err(recovery_error(
+                        "pending record contains duplicate envelope entries; refusing recovery",
+                    ));
+                }
+                seen_envelope = true;
+            }
+            PENDING_COMMIT_NAME => {
+                if seen_commit || entry_meta.len() != 0 {
+                    return Err(recovery_error(
+                        "pending commit marker is not a single empty regular file; refusing recovery",
+                    ));
+                }
+                seen_commit = true;
+            }
+            PENDING_RECEIPT_TEMP_NAME => {}
+            other => {
+                let Some(index) = ArtifactKind::ALL
+                    .into_iter()
+                    .position(|kind| kind.as_str() == other)
+                else {
+                    return Err(recovery_error(format!(
+                        "pending record contains unexplained entry {other:?}; refusing recovery"
+                    )));
+                };
+                if seen_artifacts[index] {
+                    return Err(recovery_error(format!(
+                        "pending record contains duplicate {other} entries; refusing recovery"
+                    )));
+                }
+                seen_artifacts[index] = true;
+            }
+        }
+    }
+    if !seen_envelope || !seen_commit || !seen_artifacts.iter().all(|seen| *seen) {
+        return Err(recovery_error(
+            "committed pending record is incomplete; refusing recovery",
+        ));
+    }
+    let envelope = fs::read(config.pending_envelope_path(digest))
+        .map_err(|read| recovery_error(format!("cannot read pending envelope record: {read}")))?;
+    if envelope.is_empty() || envelope.len() > MAX_ENVELOPE_BYTES {
+        return Err(recovery_error(
+            "pending envelope record has an invalid length; refusing recovery",
+        ));
+    }
+    if envelope_sha256(&envelope) != digest {
+        return Err(recovery_error(
+            "pending record digest does not match its envelope; refusing recovery",
+        ));
+    }
+    let verified = verify_envelope(
+        &envelope,
+        &config.admission.pinned_release_cert,
+        &config.admission.expected_target,
+    )
+    .map_err(|error| {
+        recovery_error(format!(
+            "pending envelope verification failed: {}",
+            verification_reason(error)
+        ))
+    })?;
+    if verified.envelope_sha256() != digest {
+        return Err(recovery_error(
+            "pending envelope digest does not match the record name; refusing recovery",
+        ));
+    }
+    for artifact in verified.manifest().artifacts() {
+        if let Err(error) = verify_pending_copy(
+            &config.pending_artifact_path(digest, artifact.kind()),
+            artifact,
+        ) {
+            return Err(recovery_error(format!(
+                "pending {} copy failed verification: {}",
+                artifact.kind().as_str(),
+                error.reason()
+            )));
+        }
+    }
+    Ok((envelope, verified))
+}
+
+fn recover_pending_publications(config: &PublisherConfig) -> Result<(), PublisherError> {
+    let _ = scan_accepted_versions(config, PublisherStage::Recovery)?;
+    match fs::symlink_metadata(&config.pending_dir) {
+        Err(inspect) if inspect.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(inspect) => {
+            return Err(recovery_error(format!(
+                "cannot inspect pending storage during recovery: {inspect}"
+            )));
+        }
+        Ok(metadata) => {
+            if metadata.file_type().is_symlink() || !metadata.is_dir() {
+                return Err(recovery_error(
+                    "pending storage path is not a directory; refusing recovery",
+                ));
+            }
+        }
+    }
+    let entries = fs::read_dir(&config.pending_dir).map_err(|read| {
+        recovery_error(format!(
+            "cannot read pending storage during recovery: {read}"
+        ))
+    })?;
+    let mut paths = Vec::new();
+    for entry in entries {
+        let entry = entry.map_err(|inspect| {
+            recovery_error(format!("cannot inspect pending storage entry: {inspect}"))
+        })?;
+        paths.push(entry.path());
+    }
+    paths.sort();
+    for path in paths {
+        let name = path
+            .file_name()
+            .and_then(OsStr::to_str)
+            .ok_or_else(|| recovery_error("pending storage contains a non-UTF-8 entry name"))?;
+        if name.starts_with(".incoming-") {
+            return Err(recovery_error(format!(
+                "abandoned pending staging remains after cleanup: {name}"
+            )));
+        }
+        let Some(digest) = parse_pending_digest_name(name) else {
+            return Err(recovery_error(format!(
+                "pending storage contains unexplained entry {name:?}; refusing recovery"
+            )));
+        };
+        let metadata = fs::symlink_metadata(&path).map_err(|inspect| {
+            recovery_error(format!("cannot inspect pending record {name}: {inspect}"))
+        })?;
+        validate_recoverable_pending_dir(&metadata)?;
+        let commit_path = config.pending_commit_path(digest);
+        match fs::symlink_metadata(&commit_path) {
+            Err(inspect) if inspect.kind() == io::ErrorKind::NotFound => {
+                fs::remove_dir_all(&path).map_err(|remove| {
+                    recovery_error(format!(
+                        "cannot remove uncommitted pending record {name}: {remove}"
+                    ))
+                })?;
+                sync_directory(
+                    &config.pending_dir,
+                    PublisherStage::Recovery,
+                    "pending storage",
+                )?;
+            }
+            Err(inspect) => {
+                return Err(recovery_error(format!(
+                    "cannot inspect pending commit marker for {name}: {inspect}"
+                )));
+            }
+            Ok(commit_metadata) => {
+                if commit_metadata.file_type().is_symlink()
+                    || !commit_metadata.is_file()
+                    || commit_metadata.len() != 0
+                {
+                    return Err(recovery_error(format!(
+                        "pending commit marker for {name} is not a valid empty regular file"
+                    )));
+                }
+                let (envelope, verified) = validate_committed_pending(config, digest, &path)?;
+                let version = verified.manifest().version().to_owned();
+                match accepted_receipt_state(config, &version, &envelope, PublisherStage::Recovery)?
+                {
+                    AcceptedReceiptState::Exact => {
+                        remove_pending_record(config, digest, Some(&version)).map_err(|error| {
+                            recovery_error(format!(
+                                "cannot clean committed pending record for version {version}: {}",
+                                error.reason()
+                            ))
+                        })?;
+                    }
+                    AcceptedReceiptState::Missing => {
+                        if let Err(error) =
+                            finalize_committed_pending(config, digest, &verified, &envelope)
+                        {
+                            return Err(recovery_error(format!(
+                                "cannot recover publication for version {version}: {}",
+                                error.reason()
+                            )));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 fn prepare_handoff_socket(path: &Path, socket_gid: u32) -> Result<UnixListener, PublisherError> {
     match fs::symlink_metadata(path) {
         Ok(metadata) => {
@@ -749,14 +1851,34 @@ fn rename_noreplace(source: &Path, destination: &Path) -> io::Result<()> {
     }
 }
 
-fn acquire_publisher_lock(staging_root: &Path) -> Result<File, PublisherError> {
+fn set_close_on_exec(fd: i32) -> io::Result<()> {
+    let flags = unsafe { libc::fcntl(fd, libc::F_GETFD) };
+    if flags < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    if flags & libc::FD_CLOEXEC == 0 {
+        if unsafe { libc::fcntl(fd, libc::F_SETFD, flags | libc::FD_CLOEXEC) } != 0 {
+            return Err(io::Error::last_os_error());
+        }
+    }
+    Ok(())
+}
+
+fn acquire_publisher_lock(
+    staging_root: &Path,
+) -> Result<admission::ExclusiveFlock, PublisherError> {
     let lock_path = publisher_lock_path(staging_root);
     let mut options = OpenOptions::new();
     options.read(true).write(true).create(true).mode(0o600);
-    options.custom_flags(libc::O_NOFOLLOW);
+    options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
     let file = options
         .open(&lock_path)
         .map_err(|error| handoff_error(format!("cannot open publisher singleton lock: {error}")))?;
+    set_close_on_exec(file.as_raw_fd()).map_err(|error| {
+        handoff_error(format!(
+            "cannot mark publisher singleton lock close-on-exec: {error}"
+        ))
+    })?;
     let metadata = file.metadata().map_err(|error| {
         handoff_error(format!("cannot inspect publisher singleton lock: {error}"))
     })?;
@@ -773,15 +1895,16 @@ fn acquire_publisher_lock(staging_root: &Path) -> Result<File, PublisherError> {
             || raw == Some(libc::EWOULDBLOCK)
             || raw == Some(libc::EAGAIN)
         {
-            return Err(handoff_error(
-                "another publisher instance is active; refusing startup",
-            ));
+            return Err(handoff_error(format!(
+                "another publisher instance is active for {}; refusing startup",
+                lock_path.display()
+            )));
         }
         return Err(handoff_error(format!(
             "cannot lock publisher singleton file: {error}"
         )));
     }
-    Ok(file)
+    Ok(admission::ExclusiveFlock::new(file))
 }
 
 struct ActiveSession {
@@ -796,7 +1919,7 @@ pub struct PublisherService<P: VolumeProbe> {
     controller: AdmissionController<P>,
     listener: UnixListener,
     socket_path: PathBuf,
-    _publisher_lock: File,
+    _publisher_lock: admission::ExclusiveFlock,
     active: Option<ActiveSession>,
 }
 
@@ -808,7 +1931,9 @@ impl<P: VolumeProbe> PublisherService<P> {
             AdmissionController::new(config.admission.clone(), probe).map_err(map_admission)?;
         let publisher_lock = acquire_publisher_lock(&config.admission.staging_root)?;
         prepare_pending_dir(&config)?;
+        prepare_state_dirs(&config)?;
         cleanup_abandoned(&config)?;
+        recover_pending_publications(&config)?;
         let listener = prepare_handoff_socket(&config.handoff_socket, config.socket_gid)?;
         let socket_path = config.handoff_socket.clone();
         Ok(Self {
@@ -1056,28 +2181,31 @@ fn complete_active_session(
             Err(error) => Err(error),
         };
     }
-    let outcome = verify_and_stage_pending(config, &id, &envelope, &guard);
-    match outcome {
-        Ok(pending) => match guard.cleanup().map_err(map_admission) {
-            Ok(()) => Ok(pending),
-            Err(error) => {
-                let _ = fs::remove_dir_all(config.pending_path(pending.envelope_sha256()));
-                Err(error)
+    let outcome = (|| -> Result<VerifiedPending, PublisherError> {
+        let verified = verify_session_envelope(config, &envelope, &guard)?;
+        let digest = verified.envelope_sha256();
+        let version = verified.manifest().version().to_owned();
+        match accepted_receipt_state(config, &version, &envelope, PublisherStage::Receipt)? {
+            AcceptedReceiptState::Exact => {
+                return Ok(verified_pending(config, &version, digest));
             }
-        },
-        Err(error) => match guard.cleanup().map_err(map_admission) {
-            Ok(()) => Err(error),
-            Err(cleanup_error) => Err(cleanup_error),
-        },
+            AcceptedReceiptState::Missing => {}
+        }
+        enforce_version_floor(config, &version)?;
+        stage_committed_pending(config, &id, &envelope, &verified, &guard)?;
+        finalize_committed_pending(config, digest, &verified, &envelope)
+    })();
+    match guard.cleanup().map_err(map_admission) {
+        Ok(()) => outcome,
+        Err(cleanup_error) => Err(cleanup_error),
     }
 }
 
-fn verify_and_stage_pending(
+fn verify_session_envelope(
     config: &PublisherConfig,
-    session: &SessionId,
     envelope: &[u8],
     guard: &AdmissionGuard,
-) -> Result<VerifiedPending, PublisherError> {
+) -> Result<VerifiedRelease, PublisherError> {
     let verified = verify_envelope(
         envelope,
         &config.admission.pinned_release_cert,
@@ -1092,6 +2220,16 @@ fn verify_and_stage_pending(
             "independently verified envelope does not match the admitted session",
         ));
     }
+    Ok(verified)
+}
+
+fn stage_committed_pending(
+    config: &PublisherConfig,
+    session: &SessionId,
+    envelope: &[u8],
+    verified: &VerifiedRelease,
+    guard: &AdmissionGuard,
+) -> Result<(), PublisherError> {
     let manifest = verified.manifest();
     let digest = verified.envelope_sha256();
     validate_pending_same_device(&config.admission.staging_root, &config.pending_dir)?;
@@ -1122,6 +2260,7 @@ fn verify_and_stage_pending(
             let destination = temp.join(pending_artifact_name(artifact.kind()));
             copy_and_verify_artifact(&source, &destination, artifact)?;
         }
+        sync_directory(&temp, PublisherStage::Journal, "pending staging directory")?;
         Ok(())
     })();
     if let Err(error) = stage_result {
@@ -1143,8 +2282,36 @@ fn verify_and_stage_pending(
             "cannot commit pending record: {error}"
         )));
     }
-    Ok(VerifiedPending {
-        envelope_sha256: digest,
+    sync_directory(
+        &config.pending_dir,
+        PublisherStage::Journal,
+        "pending storage",
+    )?;
+    // The commit marker is the durable commit point: without it a crashed
+    // pending record is treated as uncommitted and removed on startup; with
+    // it the pending record is completed idempotently.
+    let version = verified.manifest().version();
+    if let Err(error) = write_commit_marker(&config.pending_commit_path(digest), version) {
+        let _ = fs::remove_dir_all(&final_path);
+        return Err(error);
+    }
+    sync_directory(&final_path, PublisherStage::Journal, "pending record")?;
+    Ok(())
+}
+
+fn write_commit_marker(path: &Path, version: &str) -> Result<(), PublisherError> {
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true).mode(0o600);
+    options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+    let file = options.open(path).map_err(|error| {
+        journal_error(format!(
+            "version {version}: cannot create pending commit marker: {error}"
+        ))
+    })?;
+    file.sync_all().map_err(|error| {
+        journal_error(format!(
+            "version {version}: cannot sync pending commit marker: {error}"
+        ))
     })
 }
 
@@ -1590,10 +2757,16 @@ fn encode_ok_response(response: HandoffResponse) -> Vec<u8> {
             body
         }
         HandoffResponse::Finish(pending) => {
-            let mut body = Vec::with_capacity(2 + 32);
+            let version = pending.version().as_bytes();
+            let receipt_path = pending.receipt_path().as_os_str().as_bytes();
+            let mut body = Vec::with_capacity(2 + 32 + 4 + version.len() + 4 + receipt_path.len());
             body.push(RESPONSE_OK);
             body.push(REQUEST_FINISH);
             body.extend_from_slice(pending.envelope_sha256().as_bytes());
+            body.extend_from_slice(&(version.len() as u32).to_be_bytes());
+            body.extend_from_slice(version);
+            body.extend_from_slice(&(receipt_path.len() as u32).to_be_bytes());
+            body.extend_from_slice(receipt_path);
             body
         }
     }
@@ -1645,13 +2818,53 @@ fn parse_handoff_response(body: &[u8]) -> Result<ClientResponse, PublisherError>
                 Ok(ClientResponse::Begin(SessionId(session_bytes)))
             }
             REQUEST_FINISH => {
-                if body.len() != 2 + 32 {
+                if body.len() < 2 + 32 + 4 + 4 {
                     return Err(handoff_error("malformed handoff finish response"));
                 }
                 let mut digest = [0u8; 32];
                 digest.copy_from_slice(&body[2..34]);
+                let mut offset = 34usize;
+                let version_len = u32::from_be_bytes(
+                    body[offset..offset + 4]
+                        .try_into()
+                        .map_err(|_| handoff_error("malformed handoff finish response"))?,
+                ) as usize;
+                offset += 4;
+                let version_end = offset
+                    .checked_add(version_len)
+                    .ok_or_else(|| handoff_error("malformed handoff finish response"))?;
+                if body.len() < version_end.saturating_add(4) {
+                    return Err(handoff_error("malformed handoff finish response"));
+                }
+                let version = std::str::from_utf8(&body[offset..version_end])
+                    .map_err(|_| handoff_error("malformed handoff finish response version"))?;
+                if validate_version(version).is_err() {
+                    return Err(handoff_error("malformed handoff finish response version"));
+                }
+                offset = version_end;
+                let path_len = u32::from_be_bytes(
+                    body[offset..offset + 4]
+                        .try_into()
+                        .map_err(|_| handoff_error("malformed handoff finish response"))?,
+                ) as usize;
+                offset += 4;
+                let path_end = offset
+                    .checked_add(path_len)
+                    .ok_or_else(|| handoff_error("malformed handoff finish response"))?;
+                if body.len() != path_end {
+                    return Err(handoff_error("malformed handoff finish response"));
+                }
+                let receipt_path = PathBuf::from(OsStr::from_bytes(&body[offset..path_end]));
+                if receipt_path.as_os_str().is_empty()
+                    || !receipt_path.is_absolute()
+                    || receipt_path.as_os_str().len() > MAX_RECEIPT_PATH_BYTES
+                {
+                    return Err(handoff_error("malformed handoff finish receipt path"));
+                }
                 Ok(ClientResponse::Finish(VerifiedPending {
                     envelope_sha256: Sha256Digest::from_bytes(digest),
+                    version: version.to_owned(),
+                    receipt_path,
                 }))
             }
             _ => Err(handoff_error("malformed handoff response kind")),
@@ -1804,17 +3017,13 @@ impl PublisherClient {
         })?;
         let _ = stream.set_write_timeout(Some(self.request_timeout));
         let _ = stream.set_read_timeout(Some(response_timeout));
-        if let Err(write_error) = write_frame(&mut stream, request_body) {
+        if write_frame(&mut stream, request_body).is_err() {
             // A disallowed peer is rejected without reading the request, so
             // the server may close before the request write completes. Prefer
-            // its sanitized error response when it is already readable.
+            // its decoded response (including a sanitized error frame) when it
+            // is already readable.
             let _ = stream.set_read_timeout(Some(self.request_timeout));
-            return match read_handoff_response(&mut stream) {
-                Ok(response) => Ok(response),
-                Err(_) => Err(handoff_error(format!(
-                    "cannot write handoff request: {write_error}"
-                ))),
-            };
+            return read_handoff_response(&mut stream);
         }
         read_handoff_response(&mut stream)
     }
@@ -1841,6 +3050,35 @@ mod tests {
         }
         let error = validate_pending_same_device(&staging_root, pending_dir).unwrap_err();
         assert_eq!(error.stage(), PublisherStage::Pending, "{error}");
+        assert!(
+            error.reason().contains("same filesystem") || error.reason().contains("device"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn rejects_state_directory_on_a_different_filesystem() {
+        let staging_root = fs::canonicalize(std::env::temp_dir()).unwrap();
+        let other_dir = if cfg!(target_os = "linux") {
+            Path::new("/proc")
+        } else {
+            Path::new("/dev")
+        };
+        let Ok(other_meta) = fs::symlink_metadata(other_dir) else {
+            return;
+        };
+        let staging_meta = fs::symlink_metadata(&staging_root).unwrap();
+        if staging_meta.dev() == other_meta.dev() {
+            return;
+        }
+        let error = validate_same_device(
+            &staging_root,
+            other_dir,
+            PublisherStage::Publication,
+            "ready directory",
+        )
+        .unwrap_err();
+        assert_eq!(error.stage(), PublisherStage::Publication, "{error}");
         assert!(
             error.reason().contains("same filesystem") || error.reason().contains("device"),
             "{error}"
