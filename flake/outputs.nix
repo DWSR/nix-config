@@ -266,6 +266,11 @@ in
           ;
       };
 
+      sysupdateRsyncIngressHostWiring = import ../checks/integration/sysupdate-rsync-ingress.nix {
+        inherit pkgs;
+        inherit (self) nixosConfigurations;
+      };
+
       # Nixvim checks (only available on aarch64-darwin where darwin configs
       # exist).
       nixvimTests =
@@ -1626,6 +1631,17 @@ in
                 src = ../.;
               };
             };
+        # Host-wiring eval proof for the opt-in sysupdate-rsync-ingress
+        # feature (spec sysupdate-rsync-ingress, task 4.3; requirements 1.3,
+        # 6.1, 6.2, 6.3, 6.5). Evaluates the real hephaestus NixOS
+        # configuration stock, selected, and disabled after selection;
+        # asserts only the three Source.Path values and sysupdate mount
+        # prerequisite change while SSH, firewall, patterns, targets, and
+        # scheduling stay at baseline. Pure evaluation, available on both
+        # supported check systems without a Linux VM.
+        sysupdate-rsync = {
+          sysupdate-rsync-ingress-host-wiring = sysupdateRsyncIngressHostWiring;
+        };
       };
     }
   );

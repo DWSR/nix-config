@@ -878,6 +878,25 @@ fn plan_sops_single_file_check_triggers_on_config_and_store_changes() {
 }
 
 #[test]
+fn plan_sysupdate_rsync_ingress_host_wiring_triggers_on_feature_check_and_fixtures() {
+    let Some(fx) = PlanFixture::new() else { return };
+    for path in [
+        "checks/integration/sysupdate-rsync-ingress.nix",
+        "tests/sysupdate-rsync/selected.nix",
+        "flake/features/sysupdate-rsync-ingress.nix",
+        "configurations/hephaestus/default.nix",
+    ] {
+        let (result, plan) = fx.plan(&[path], "scoped", None);
+        assert!(result.status.success(), "{}", stderr_text(&result));
+        assert!(
+            string_list(&plan["rootSelectors"])
+                .contains(&"sysupdate-rsync-ingress-host-wiring".to_string()),
+            "{path}"
+        );
+    }
+}
+
+#[test]
 fn plan_invalid_inventory_in_an_unselected_area_still_fails_planning() {
     let Some(fx) = PlanFixture::new() else { return };
     let workdir = TempDir::new("fixture-invalid");

@@ -9,8 +9,10 @@ builder over Tailscale.
   secrets.
 - `default.nix` — the host: hardware profile, A/B dm-verity sysupdate layout,
   LUKS-encrypted persistent state, first-boot TPM2/sops credentials, the
-  portable `linuxBuilder` role from `flakes/builders`, and the SOPS wiring for
-  `secrets/hephaestus.yaml`.
+  portable `linuxBuilder` role from `flakes/builders`, the SOPS wiring for
+  `secrets/hephaestus.yaml`, and the imported but unselected
+  `sysupdateRsyncIngress` feature (see [Sysupdate rsync
+  ingress](#sysupdate-rsync-ingress-opt-in)).
 - `../installer/` — the generic signed live installer/flasher environment.
 
 ## Builder role
@@ -53,6 +55,8 @@ imported here.
 | `builder-tailscale-oauth-secret` | Tailscale OAuth client secret for persistent enrollment |
 | `grafana-cloud-otel-username` | Grafana Cloud OTLP basic-auth username / instance ID |
 | `grafana-cloud-otel-password` | Grafana Cloud OTLP write token |
+| `sysupdate-rsync-release-pinned-cert` | Opt-in ingress only: operator-pinned release-signer certificate(s) (public PEM; no signing private key) |
+| `sysupdate-rsync-credential` | Opt-in ingress only: rsync daemon credential file in `uploadUser:password` format |
 
 The age private key lives in 1Password at
 `op://Private/sops-age-key-hephaestus/notesPlain`. `build-image hephaestus` seals it
@@ -125,3 +129,151 @@ signed UKI and `/etc/os-release`, and as `source_commit` in `IMAGE-INFO.txt`.
 Each build also writes a signed PKCS#7 `Uapi16Manifest` beside the compressed
 artifacts: its root `xNixConfigSourceCommit` extension binds the commit, and
 its file objects bind the three artifact sizes and SHA-256 digests.
+## Sysupdate rsync ingress (opt-in)
+
+`flake/features/sysupdate-rsync-ingress.nix` is imported by `default.nix` but
+stays unselected (`sysupdateRsyncIngress.enable = false`) until a separate
+enabling change. With the feature off, the host keeps all three
+`/var/lib/sysupdate` source paths, the existing SSH/builder setup, and no
+ingress listener, service, user, secret, or mount. When selected, only the
+three `systemd.sysupdate.transfers.*.Source.Path` values move to
+`${stagingRoot}/ready` (default `/var/lib/sysupdate-rsync-ingress/ready`) and
+the sysupdate units gain `RequiresMountsFor = [ stagingRoot ]`; transfer
+patterns, targets, `ProtectVersion`, timer scheduling, SSH, firewall, and
+installed slots/ESP stay at baseline. The ingress publishes verified releases
+and never triggers install or reboot; `systemd-sysupdate` keeps ownership of
+installation, rollback, and boot.
+
+### Runtime prerequisites
+
+- **Tailscale Serve**: Hephaestus's existing `tailscaled` owns the dedicated
+  tailnet TCP port (default `servePort = 873`) forwarded to the unprivileged
+  loopback rsyncd on `127.0.0.1:18730` (default `rsyncPort`). Restrict that
+  port to the publisher principal in tailnet grants; do not use Funnel,
+  subnet routes, or a wildcard handler, and do not open LAN or public
+  firewall ports. The serve unit waits for `tailscaled.service`,
+  `rsync.service`, the publisher, and `builder-tailscale-auth.service` via
+  `servePrerequisiteServices = [ "builder-tailscale-auth.service" ]` because
+  this host enrolls through the linux-builder OAuth unit rather than
+  `tailscaled-autoconnect.service`.
+- **Dedicated staging volume and mount**: All ingress state (`incoming`,
+  private `pending`, `ready`, `accepted`, and hook metadata) must live on a
+  preallocated ext4 filesystem mounted at `/var/lib/sysupdate-rsync-ingress`
+  (`stagingRoot`). Prefer a dedicated ext4 volume on the persistent encrypted
+  state or a dedicated block device; label or address it in
+  `sysupdateRsyncIngress.volumeDevice` so the module declares the mount, or
+  declare the mount separately with the same `stagingRoot`. The module never
+  auto-formats or provisions storage and does not fall back to a plain
+  directory on shared `/var`: with `volumeDevice = null`, the publisher fails
+  closed at startup unless `stagingRoot` is already a real ext4 mount point
+  with expected capacity, device, and ownership. The module's declared mount
+  uses `noatime,nodev,nosuid` and `expectedFilesystem = "ext4"`.
+- **SOPS keys**: add `sysupdate-rsync-release-pinned-cert` (operator-pinned
+  release-signer certificate(s) in PEM; readable only by the publisher at
+  mode `0400`) and `sysupdate-rsync-credential` (rsync daemon secrets file
+  in `uploadUser:password` format — for the default upload user,
+  `sysupdate-rsync:<password>`; owner upload user, group shared group, mode
+  `0400` for rsyncd `strict modes`). Both are
+  materialized under `/run/secrets/` by sops-nix. Keep the release-signing
+  private key off the host; it is distinct from the UKI Secure Boot key and
+  from the upload credential. The sender's `--password-file` is the rsync
+  client password file containing only the password, also mode `0400`.
+- **Ownership boundaries**: the upload identity (`sysupdate-rsync`, uid 922)
+  can write only the `images` module's inbox/hooks; the publisher
+  (`sysupdate-publisher`, uid 921) owns `pending`, `ready`, and receipts and
+  alone can write published releases. Neither service key can access boot
+  slots or the ESP, and neither has signing private material. Accepting an
+  upload only makes a verified version eligible for the next sysupdate timer;
+  it does not install, mark a pending slot, or reboot.
+
+### Capacity procedure
+
+1. From the built artifact triplet, record the compressed root image, verity
+   tree, and UKI file lengths.
+2. Compute the peak admission requirement for one release: each declared
+   artifact rounded up to the staging filesystem block size, one full trusted
+   publisher copy of that rounded total, `metadataReserveBytes` (default
+   16 MiB), and `headroomBytes` (default 512 MiB); admission requires
+   `available_bytes >= peak_bytes` before any payload write. Already retained
+   `ready` versions, `accepted` receipts, and pending copies consume additional
+   blocks; there is no automatic source GC. The filesystem total must also be
+   at least `minimumCapacityBytes` (default 8 GiB). Adjust
+   `minimumCapacityBytes`, `metadataReserveBytes`, or `headroomBytes` in the
+   host configuration to the measured sizes plus retained history sharing the
+   volume.
+3. Separately verify slot and ESP capacity for the expanded artifacts: the
+   current layout provides 8 GiB per root data slot, 128 MiB per verity slot,
+   and a 512 MiB ESP (`../hardware/sysupdate-layout.nix`). The ingress budget
+   covers only staging/trusted copies and does not include A/B slot or ESP
+   writes, which `systemd-sysupdate` performs later. Do not opt in until those
+   measurements fit alongside existing entries.
+4. Format and mount the volume once as an operator step (never in the module),
+   confirm it is mounted at `stagingRoot`, then deploy the enabled generation.
+
+### Operator workflow
+
+- Build the three compressed artifacts with `hephaestus-image`, then sign and
+  push from the workstation with the packaged
+  `sysupdate-rsync-ingress publish` CLI (or `sign` then `publish`) using the
+  release key, pinned signer certificate, peer ID/tailnet IPv4, dedicated
+  tailnet port (default 873), rsync user, and password file. `publish` signs
+  once, persists the exact envelope with `--envelope-out`, uploads to the
+  fixed `images` module with `--early-input`, and confirms only an exact
+  `accepted/<version>.der` receipt byte match within `--wait-seconds`
+  (default 1800).
+- Success is `accepted version=<version> receipt_sha256=<digest>`; rsync exit
+  zero alone is not acceptance. If the result is `unconfirmed` (missing or
+  mismatched receipt), keep the saved `--envelope-out` file and run
+  `sysupdate-rsync-ingress status` with the same envelope, peer, and auth
+  arguments; `status` only fetches/compares the receipt, never uploads or
+  re-signs.
+- Invoke the sender only through the configured Tailscale peer/interface path.
+  The sender validates the peer and local tailnet address against the running
+  Tailscale client, binds the socket to that interface, and uses a fixed
+  `RSYNC_CONNECT_PROG` helper for upload and receipt; it fails closed without
+  a direct-dial or TLS fallback. Ensure the tailnet grant permits only the
+  publisher principal to reach Hephaestus on the dedicated Serve port.
+- `accepted/<version>.der` is the read-only receipt module (`accepted`);
+  receipts and version history are retained for replay and version-floor
+  checks. No install or reboot is triggered by publication; the existing
+  sysupdate timer consumes a new `ready` version on its own schedule.
+
+### Enable procedure
+
+1. Provision the ext4 staging volume/mount at `stagingRoot` and set
+   `sysupdateRsyncIngress.volumeDevice` (or the separate host mount).
+2. Add the two SOPS keys to `secrets/hephaestus.yaml` (encrypted to the host
+   age recipient) and refresh the store through the normal secrets workflow.
+3. Grant the publisher principal the dedicated tailnet Serve port; leave the
+   firewall, SSH, and public/LAN interfaces unchanged.
+4. Set `sysupdateRsyncIngress.enable = true` in the host configuration and
+   deploy the new generation. Leave the old `/var/lib/sysupdate` directory
+   untouched; there is no implicit migration of manually staged files.
+5. Verify the ingress units, mount, and absence of any LAN/public listener,
+   then push a test release from the Tailscale-connected workstation and
+   confirm the receipt. Real-host opt-in remains blocked until the local VM
+   and tailnet/volume/capacity validation in tasks 5.1-5.3 is recorded; do
+   not treat evaluation-only checks as Linux runtime proof.
+
+### Disablement and offline retention
+
+- Setting `sysupdateRsyncIngress.enable = false` (or removing the selection)
+  produces a generation with no ingress listener, publisher/rsync/dirs
+  service, feature users/secrets, or module-declared mount entry, and restores
+  all three sysupdate `Source.Path` values to `/var/lib/sysupdate`. The Serve
+  unit's `ExecStop` removes only its own port handler, leaving unrelated
+  Tailscale Serve handlers intact.
+- Disabling does not delete or format the staging volume, `ready` releases,
+  `accepted` receipts, or `pending`/inbox data, and no tmpfiles or feature
+  service deletion rule targets those paths. Installed A/B slots, verity
+  partitions, and ESP contents are never touched by ingress code.
+- There is no automatic source GC. For offline retirement, first stop or
+  quiesce `systemd-sysupdate` and the ingress units, then manually retire only
+  complete `ready` sets while preserving `accepted` receipts and version
+  history for recovery and future opt-in; never alter installed slots or the
+  ESP as part of source retirement.
+- Linux runtime validation (real ext4 mount and publisher startup probe,
+  rsyncd strict modes/auth/hooks with pinned rsync, Tailscale Serve/grant/LAN
+  isolation, systemd namespace behavior, and the local VM upload/rejection/
+  recovery scenarios) is pending tasks 5.1-5.3; this repository change only
+  proves the evaluated host wiring.
