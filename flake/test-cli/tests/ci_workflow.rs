@@ -107,8 +107,8 @@ fn inventory_root_check_records_every_lane_and_filtered_name() {
             assert!(pattern.is_match(name), "{name}");
         }
     }
-    assert_eq!(root.len(), 65);
-    assert_eq!(root.values().filter(|s| *s == "aarch64-darwin").count(), 59);
+    assert_eq!(root.len(), 66);
+    assert_eq!(root.values().filter(|s| *s == "aarch64-darwin").count(), 60);
     assert_eq!(root.values().filter(|s| *s == "aarch64-linux").count(), 6);
     assert_eq!(
         root.get("dependency-cooldown").map(String::as_str),
@@ -135,6 +135,7 @@ fn inventory_root_check_records_every_lane_and_filtered_name() {
         "sops-single-file-per-config",
         "sops-store-closure",
         "sync-sops-nix-from-1password",
+        "sysupdate-rsync-ingress-host-wiring",
     ] {
         assert_eq!(
             root.get(name).map(String::as_str),

@@ -45,6 +45,31 @@ in
     ../observability.nix
     inputs.area-builders.nixosModules.linux-builder
     inputs.sops-nix.nixosModules.default
+    ../../flake/features/sysupdate-rsync-ingress.nix
+    # Opt-in handoff for the verified ingress source: only the three
+    # Source.Path values and the mount guard on the sysupdate units change
+    # when the feature is selected. The stock /var/lib/sysupdate transfer
+    # definitions stay untouched and the old source directory is not migrated.
+    # The sysupdate.enable guard keeps this module from defining orphan unit
+    # config if sysupdate itself is disabled.
+    (
+      { config, lib, ... }:
+      lib.mkIf (config.sysupdateRsyncIngress.enable && config.systemd.sysupdate.enable) {
+        systemd.sysupdate.transfers = {
+          "10-root-verity".Source.Path = lib.mkForce "${config.sysupdateRsyncIngress.stagingRoot}/ready";
+          "20-root".Source.Path = lib.mkForce "${config.sysupdateRsyncIngress.stagingRoot}/ready";
+          "30-uki".Source.Path = lib.mkForce "${config.sysupdateRsyncIngress.stagingRoot}/ready";
+        };
+        systemd.services.systemd-sysupdate-update.unitConfig.RequiresMountsFor = [
+          config.sysupdateRsyncIngress.stagingRoot
+        ];
+        # systemd-sysupdated spawns systemd-sysupdate for D-Bus requests, so it
+        # also needs the verified source mount before serving those requests.
+        systemd.services.systemd-sysupdated.unitConfig.RequiresMountsFor = [
+          config.sysupdateRsyncIngress.stagingRoot
+        ];
+      }
+    )
   ];
 
   linuxBuilder = {
@@ -302,6 +327,15 @@ in
   # new root fails to verify. `build-image hephaestus` writes these three compressed
   # artifacts beside the disk image; copy them into `/var/lib/sysupdate` to stage
   # an update.
+  # Hephaestus-specific defaults for the opt-in ingress; enable stays false
+  # here until a separate enabling change selects it. The host enrolls its
+  # tailnet node through the linux-builder OAuth unit rather than
+  # tailscaled-autoconnect, so the Serve listener waits for that unit.
+  sysupdateRsyncIngress = {
+    target = lib.mkDefault "hephaestus";
+    servePrerequisiteServices = lib.mkDefault [ "builder-tailscale-auth.service" ];
+  };
+
   systemd.sysupdate = {
     enable = true;
     transfers = {

@@ -414,9 +414,9 @@ class InventoryCrossCheckTests(unittest.TestCase):
                 self.assertTrue(pattern.match(name), name)
         # Deliberate pin: adding or removing a root selector is a reviewed
         # routing change, so this count must be updated in the same slice.
-        self.assertEqual(len(root), 64)
+        self.assertEqual(len(root), 65)
         self.assertEqual(sum(1 for system in root.values()
-                             if system == "aarch64-darwin"), 58)
+                             if system == "aarch64-darwin"), 59)
         self.assertEqual(sum(1 for system in root.values()
                              if system == "aarch64-linux"), 6)
         self.assertIn("dependency-cooldown", root)
@@ -441,6 +441,7 @@ class InventoryCrossCheckTests(unittest.TestCase):
                 self.assertEqual(root[name], "aarch64-darwin")
         self.assertIn("sops-single-file-per-config", root)
         self.assertIn("sops-store-closure", root)
+        self.assertEqual(root["sysupdate-rsync-ingress-host-wiring"], "aarch64-darwin")
         self.assertNotIn("lima-vm-config-validate", root)
         # The full build uses the inventory-filtered selector list instead of
         # a second regex, so a migrated check cannot reappear on macOS.

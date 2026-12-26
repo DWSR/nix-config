@@ -450,6 +450,12 @@
       "owner": "checks/integration/sqlite-backup-verify.nix",
       "system": "aarch64-darwin",
       "triggers": ["flakes/sqlite-backup/**", "flakes/mcp/**", "checks/integration/sqlite-backup-verify.nix", "configurations/common-darwin/sqlite-backup-verify.nix"]
+    },
+    "sysupdate-rsync-ingress-host-wiring": {
+      "lane": "root",
+      "owner": "checks/integration/sysupdate-rsync-ingress.nix",
+      "system": "aarch64-darwin",
+      "triggers": ["flake/features/sysupdate-rsync-ingress.nix", "configurations/hephaestus/**", "checks/integration/sysupdate-rsync-ingress.nix", "tests/sysupdate-rsync/**"]
     }
   }
 }
