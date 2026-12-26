@@ -115,7 +115,7 @@
   ...
 }:
 let
-  cfg = config.fabro.iiiSoftwareFactory;
+  cfg = config.iii.softwareFactory;
   stateDir = "iii-software-factory";
   configFormat = pkgs.formats.yaml { };
 
@@ -471,7 +471,7 @@ let
   runtimeProject = "/var/lib/${stateDir}/software-factory";
 in
 {
-  options.fabro.iiiSoftwareFactory = {
+  options.iii.softwareFactory = {
     llmRouterPackage = lib.mkOption {
       type = lib.types.package;
       default = pkgs.iii-workers.llm-router;
@@ -635,7 +635,7 @@ in
 
     engineUrl = lib.mkOption {
       type = lib.types.str;
-      default = "ws://${config.fabro.iii.host}:${toString config.fabro.iii.port}";
+      default = "ws://${config.iii.engine.host}:${toString config.iii.engine.port}";
       description = ''
         Existing iii engine WebSocket URL the Compose project connects to.
       '';
@@ -667,7 +667,7 @@ in
       default = composeConfig;
       description = ''
         Read-only `software-factory` Compose project rendered into
-        {option}`fabro.iiiSoftwareFactory.projectDirectory`.
+        {option}`iii.softwareFactory.projectDirectory`.
       '';
     };
   };
@@ -678,7 +678,7 @@ in
         assertion =
           (cfg.judgeOpenaiPackage.passthru.endpoint or cfg.litellmDecisionsApiUrl)
           == cfg.litellmDecisionsApiUrl;
-        message = "fabro.iiiSoftwareFactory: litellmDecisionsApiUrl must match the endpoint compiled into judgeOpenaiPackage (${
+        message = "iii.softwareFactory: litellmDecisionsApiUrl must match the endpoint compiled into judgeOpenaiPackage (${
           toString (cfg.judgeOpenaiPackage.passthru.endpoint or "<unknown>")
         }).";
       }
@@ -726,7 +726,7 @@ in
         # supervises them as child processes.
         Type = "simple";
         ExecStart = lib.escapeShellArgs [
-          (lib.getExe config.fabro.iii.package)
+          (lib.getExe config.iii.engine.package)
           "compose"
           "--engine"
           cfg.engineUrl

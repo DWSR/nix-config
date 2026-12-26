@@ -1652,16 +1652,14 @@ in
 
   overlays = import ../overlays { inherit inputs; };
 
-  # Host configurations. `Brandons-MacBook-Pro` runs nix-darwin. `hephaestus`
-  # is the physical Beelink Mini S carrying the linux-builder role
-  # (SSH remote builds over Tailscale). `installer` is the generic signed live
+  # Host configurations. `hephaestus` and `Talos` are physical Beelink hosts;
+  # Talos runs the iii software factory. `installer` is the generic signed live
   # NixOS installer/flasher environment, independent of any host configuration.
-  # The fabro software-factory host and the mac builder are the remaining
-  # physical machines; their reusable modules live in configurations/ and
-  # flakes/, and their flake outputs appear here once the hardware does. The
-  # output name stays present for the root inventory readers
-  # (`checks/integration/sops-*.nix`, the flake-layout baseline).
   nixosConfigurations = {
+    Talos = nixpkgs.lib.nixosSystem {
+      specialArgs = { inherit inputs outputs; };
+      modules = [ ../configurations/talos ];
+    };
     hephaestus = nixpkgs.lib.nixosSystem {
       specialArgs = { inherit inputs outputs; };
       modules = [ ../configurations/hephaestus ];

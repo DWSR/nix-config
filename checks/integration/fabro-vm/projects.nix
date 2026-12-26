@@ -16,7 +16,7 @@
 let
   inherit (pkgs) lib;
   factoryExecStart = guest.systemd.services.iii-software-factory.serviceConfig.ExecStart or "";
-  factoryCompose = guest.fabro.iiiSoftwareFactory.composeConfig or { };
+  factoryCompose = guest.iii.softwareFactory.composeConfig or { };
   factoryContainers = factoryCompose.containers or { };
   factoryRouter = factoryContainers.llm-router or { };
   factoryProvider = factoryContainers.provider-openai or { };
@@ -49,10 +49,10 @@ let
   factoryHarnessOverride = factoryHarness.config_override or { };
   factoryWorktreeOverride = factoryWorktree.config_override or { };
   expectedFactoryExecStart = lib.escapeShellArgs [
-    (lib.getExe guest.fabro.iii.package)
+    (lib.getExe guest.iii.engine.package)
     "compose"
     "--engine"
-    guest.fabro.iiiSoftwareFactory.engineUrl
+    guest.iii.softwareFactory.engineUrl
     "--namespace"
     "software-factory"
     "--up"
@@ -102,7 +102,7 @@ in
       "fabro-vm: iii-software-factory ExecStart must run `iii compose --engine <loopback> --namespace software-factory --up -f /var/lib/iii-software-factory/software-factory/worker-compose.yaml` against the existing engine, got '${factoryExecStart}'.";
     assert lib.assertMsg
       (lib.hasInfix
-        (builtins.unsafeDiscardStringContext "${guest.fabro.iiiSoftwareFactory.projectDirectory}/software-factory")
+        (builtins.unsafeDiscardStringContext "${guest.iii.softwareFactory.projectDirectory}/software-factory")
         (builtins.unsafeDiscardStringContext (guest.systemd.services.iii-software-factory.preStart or ""))
       )
       "fabro-vm: iii-software-factory must copy the generated project out of the read-only store before Compose writes its lock file.";
@@ -157,9 +157,9 @@ in
       (
         lib.hasInfix "--http-host 127.0.0.1" factoryAdeRun
         && lib.hasInfix "--http-port 3113" factoryAdeRun
-        && lib.hasInfix "--url ${guest.fabro.iiiSoftwareFactory.engineUrl}" factoryAdeRun
+        && lib.hasInfix "--url ${guest.iii.softwareFactory.engineUrl}" factoryAdeRun
       )
-      "fabro-vm: the ade worker must bind loopback 127.0.0.1:3113 and connect to ${guest.fabro.iiiSoftwareFactory.engineUrl}, got '${factoryAdeRun}'.";
+      "fabro-vm: the ade worker must bind loopback 127.0.0.1:3113 and connect to ${guest.iii.softwareFactory.engineUrl}, got '${factoryAdeRun}'.";
     assert lib.assertMsg ((factoryAde.environment.III_CONSOLE_ONBOARDING_AUTO_OPEN or "") == "false")
       "fabro-vm: the ade worker must keep the console onboarding page from auto-opening in the headless guest.";
     assert lib.assertMsg (
@@ -221,7 +221,7 @@ in
         toString (factoryKanban.config_name or null)
       }'.";
     assert lib.assertMsg
-      ((factoryGithubOverride.gh_executable or "") == lib.getExe guest.fabro.iiiSoftwareFactory.ghPackage)
+      ((factoryGithubOverride.gh_executable or "") == lib.getExe guest.iii.softwareFactory.ghPackage)
       "fabro-vm: the github container must pin gh_executable to lib.getExe ghPackage, got '${
         toString (factoryGithubOverride.gh_executable or null)
       }'.";
@@ -246,12 +246,9 @@ in
         toString (factoryJudgeOpenaiOverride.model or null)
       }'.";
     assert lib.assertMsg
-      (
-        (guest.fabro.iiiSoftwareFactory.litellmDecisionsApiUrl or "")
-        == "http://127.0.0.1:4000/v1/decisions"
-      )
+      ((guest.iii.softwareFactory.litellmDecisionsApiUrl or "") == "http://127.0.0.1:4000/v1/decisions")
       "fabro-vm: litellmDecisionsApiUrl must be LiteLLM's Decisions endpoint http://127.0.0.1:4000/v1/decisions, got '${
-        toString (guest.fabro.iiiSoftwareFactory.litellmDecisionsApiUrl or null)
+        toString (guest.iii.softwareFactory.litellmDecisionsApiUrl or null)
       }'.";
     assert lib.assertMsg
       ((factoryRouterOpenai.api_url or "") == "http://127.0.0.1:4000/v1/chat/completions")
@@ -319,35 +316,31 @@ in
       }'.";
     assert lib.assertMsg
       (
-        toString guest.fabro.iiiSoftwareFactory.llmRouterPackage
-        == toString guestPkgs.iii-workers.llm-router
+        toString guest.iii.softwareFactory.llmRouterPackage == toString guestPkgs.iii-workers.llm-router
         &&
-          toString guest.fabro.iiiSoftwareFactory.providerOpenaiPackage
+          toString guest.iii.softwareFactory.providerOpenaiPackage
           == toString guestPkgs.iii-workers.provider-openai
-        && toString guest.fabro.iiiSoftwareFactory.statePackage == toString guestPkgs.iii-workers.state
+        && toString guest.iii.softwareFactory.statePackage == toString guestPkgs.iii-workers.state
         &&
-          toString guest.fabro.iiiSoftwareFactory.sessionManagerPackage
+          toString guest.iii.softwareFactory.sessionManagerPackage
           == toString guestPkgs.iii-workers.session-manager
-        && toString guest.fabro.iiiSoftwareFactory.queuePackage == toString guestPkgs.iii-workers.queue
+        && toString guest.iii.softwareFactory.queuePackage == toString guestPkgs.iii-workers.queue
         &&
-          toString guest.fabro.iiiSoftwareFactory.contextManagerPackage
+          toString guest.iii.softwareFactory.contextManagerPackage
           == toString guestPkgs.iii-workers.context-manager
-        && toString guest.fabro.iiiSoftwareFactory.harnessPackage == toString guestPkgs.iii-workers.harness
-        &&
-          toString guest.fabro.iiiSoftwareFactory.worktreePackage == toString guestPkgs.iii-workers.worktree
-        &&
-          toString guest.fabro.iiiSoftwareFactory.workflowPackage == toString guestPkgs.iii-workers.workflow
-        && toString guest.fabro.iiiSoftwareFactory.cronPackage == toString guestPkgs.iii-workers.cron
-        && toString guest.fabro.iiiSoftwareFactory.githubPackage == toString guestPkgs.iii-workers.github
-        && toString guest.fabro.iiiSoftwareFactory.idePackage == toString guestPkgs.iii-workers.ide
-        && toString guest.fabro.iiiSoftwareFactory.kanbanPackage == toString guestPkgs.iii-workers.kanban
-        && toString guest.fabro.iiiSoftwareFactory.ghPackage == toString guestPkgs.gh
-        && toString guest.fabro.iiiSoftwareFactory.judgePackage == toString guestPkgs.iii-workers.judge
-        &&
-          toString guest.fabro.iiiSoftwareFactory.judgeOpenaiPackage == toString guestPkgs.judgeOpenAiLitellm
-        && toString guest.fabro.iiiSoftwareFactory.adePackage == toString guestPkgs.iii-workers.ade
+        && toString guest.iii.softwareFactory.harnessPackage == toString guestPkgs.iii-workers.harness
+        && toString guest.iii.softwareFactory.worktreePackage == toString guestPkgs.iii-workers.worktree
+        && toString guest.iii.softwareFactory.workflowPackage == toString guestPkgs.iii-workers.workflow
+        && toString guest.iii.softwareFactory.cronPackage == toString guestPkgs.iii-workers.cron
+        && toString guest.iii.softwareFactory.githubPackage == toString guestPkgs.iii-workers.github
+        && toString guest.iii.softwareFactory.idePackage == toString guestPkgs.iii-workers.ide
+        && toString guest.iii.softwareFactory.kanbanPackage == toString guestPkgs.iii-workers.kanban
+        && toString guest.iii.softwareFactory.ghPackage == toString guestPkgs.gh
+        && toString guest.iii.softwareFactory.judgePackage == toString guestPkgs.iii-workers.judge
+        && toString guest.iii.softwareFactory.judgeOpenaiPackage == toString guestPkgs.judgeOpenAiLitellm
+        && toString guest.iii.softwareFactory.adePackage == toString guestPkgs.iii-workers.ade
       )
-      "fabro-vm: fabro.iiiSoftwareFactory must use the pinned pkgs.iii-workers.{llm-router,provider-openai,state,session-manager,queue,context-manager,harness,worktree,workflow,cron,github,ide,kanban,judge,ade} packages, pkgs.gh, and the source-built pkgs.judgeOpenAiLitellm.";
+      "fabro-vm: iii.softwareFactory must use the pinned pkgs.iii-workers.{llm-router,provider-openai,state,session-manager,queue,context-manager,harness,worktree,workflow,cron,github,ide,kanban,judge,ade} packages, pkgs.gh, and the source-built pkgs.judgeOpenAiLitellm.";
     assert lib.assertMsg
       (lib.hasInfix ("GH_TOKEN" + "=") guest.sops.templates."iii-software-factory-env".content)
       "fabro-vm: the iii-software-factory-env template must export GH_TOKEN for the github worker's child gh processes.";

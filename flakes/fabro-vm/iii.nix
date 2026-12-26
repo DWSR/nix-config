@@ -1,14 +1,14 @@
 # iii engine configuration for the fabro-vm guest (spec
 # `iii-engine-on-the-fabro-host`). The engine is loopback-only: the rendered
 # YAML declares exactly one lifecycle entry, the `iii-worker-manager`, bound to
-# `fabro.iii.host`:`fabro.iii.port` (127.0.0.1:49134 by default). No project
+# `iii.engine.host`:`iii.engine.port` (127.0.0.1:49134 by default). No project
 # worker, `configuration`, `iii-stream`, `http-functions`, or `sandbox` entry is
 # declared.
 #
 # `iii.service` supervises one engine process from the store binary
-# (`lib.getExe config.fabro.iii.package`, i.e. `pkgs.iii`) under the local
+# (`lib.getExe config.iii.engine.package`, i.e. `pkgs.iii`) under the local
 # `iii-supervisor`: the supervisor is the unit's main process, preflight-binds
-# `fabro.iii.host`:`fabro.iii.port`, spawns the engine as its child, and only
+# `iii.engine.host`:`iii.engine.port`, spawns the engine as its child, and only
 # reports readiness (systemd `Type=notify` with `NotifyAccess=main`) after the
 # child owns the listener. It sends watchdog keep-alives while the engine runs
 # and forwards SIGTERM with a bounded SIGKILL escalation. The unit still runs as
@@ -28,7 +28,7 @@
   ...
 }:
 let
-  cfg = config.fabro.iii;
+  cfg = config.iii.engine;
 
   # The unit's main process: a repository-owned Rust supervisor that owns the
   # readiness gate, the systemd watchdog, and signal forwarding, and spawns the
@@ -61,7 +61,7 @@ let
   configFormat = pkgs.formats.yaml { };
 in
 {
-  options.fabro.iii = {
+  options.iii.engine = {
     package = lib.mkOption {
       type = lib.types.package;
       default = pkgs.iii;
@@ -78,7 +78,7 @@ in
       description = ''
         Read-only local `iii-supervisor` package built from
         `flakes/fabro-vm/iii-supervisor/`. It is the main process of
-        `iii.service` and spawns {option}`fabro.iii.package`.
+        `iii.service` and spawns {option}`iii.engine.package`.
       '';
     };
 
@@ -97,7 +97,7 @@ in
       default = 15;
       description = ''
         Seconds the supervisor waits for the engine child to own
-        {option}`fabro.iii.host`:{option}`fabro.iii.port` before it kills the
+        {option}`iii.engine.host`:{option}`iii.engine.port` before it kills the
         child and fails the start.
       '';
     };
@@ -125,7 +125,7 @@ in
       type = lib.types.port;
       default = 49134;
       description = ''
-        TCP port the worker manager binds on {option}`fabro.iii.host`.
+        TCP port the worker manager binds on {option}`iii.engine.host`.
       '';
     };
 
@@ -136,7 +136,7 @@ in
       description = ''
         Read-only rendered engine configuration: exactly one
         `iii-worker-manager` lifecycle entry derived from
-        {option}`fabro.iii.host` and {option}`fabro.iii.port`. It declares no
+        {option}`iii.engine.host` and {option}`iii.engine.port`. It declares no
         project worker.
       '';
     };
@@ -147,16 +147,16 @@ in
       default = configFormat.generate "iii-config.yaml" cfg.config;
       description = ''
         Read-only Nix store path of the YAML rendered from
-        {option}`fabro.iii.config`.
+        {option}`iii.engine.config`.
       '';
     };
   };
 
   config = {
     # One supervised engine process: the supervisor named by
-    # `fabro.iii.supervisorPackage` is the unit's main process; it receives the
+    # `iii.engine.supervisorPackage` is the unit's main process; it receives the
     # loopback listen address and the timeouts, then spawns the store engine
-    # named by `fabro.iii.package` (`lib.getExe` reads
+    # named by `iii.engine.package` (`lib.getExe` reads
     # `meta.mainProgram = "iii"`) with the read-only rendered config. No
     # dependency on the tailnet: before registration the engine is reachable on
     # loopback only.

@@ -23,6 +23,7 @@ boundary of this pipeline.
 | ShopifyLaptop          | `shopify`       | Employee        | `op://Employee/sops-age-key-shopify` | `secrets/mcp.shopify.yaml`  |
 | Brandons-MacBook-Pro   | `personal`      | Private         | `op://Private/sops-age-key-personal` | `secrets/Brandons-MacBook-Pro.yaml` |
 | fabro (fabro-vm Lima VM guest) | `fabro`  | Private         | `op://Private/sops-age-key-fabro` | `secrets/fabro-vm.yaml`       |
+| Talos (physical Beelink U59) | `talos` | Private | `op://Private/sops-age-key-talos` | `secrets/Talos.yaml` |
 | mac-builder (macOS remote builder guest) | `mac-builder` | Private | `op://Private/sops-age-key-mac-builder` | `secrets/mac-builder.yaml` |
 | linux-builder (NixOS Linux remote builder guest) | `linux-builder` | Private | `op://Private/sops-age-key-linux-builder` | `secrets/linux-builder.yaml` |
 
@@ -30,7 +31,7 @@ From a nix-config checkout, sign in with `op signin`, then run:
 
 ```sh
 nix run .#sync-sops-nix-from-1password -- Brandons-MacBook-Pro hephaestus
-nix run .#sync-sops-nix-from-1password  # all five host stores
+nix run .#sync-sops-nix-from-1password  # all configured host stores
 ```
 
 Use the configuration names in `flake/sops-sync-configurations.nix`;
@@ -68,6 +69,33 @@ One secret has a third consumer outside the Keychain:
 `mcp-github-token` is also exposed to Nix itself as
 `access-tokens = github.com=<token>`. See
 "Nix GitHub access token" below.
+
+## Talos host store (physical NixOS host)
+
+`secrets/Talos.yaml` is encrypted only to Talos's `&host_talos` recipient.
+Its age private key is stored in the Private vault as
+`op://Private/sops-age-key-talos/notesPlain` and installed at
+`/var/lib/sops-nix/key.txt` from the signed ESP bootstrap credential during
+initial image preparation.
+The store contains the LiteLLM master key, the factory's GitHub token, and
+Tailscale OAuth credential. Talos uses the `client secret` field from
+`op://Infrastructure/iii tailscale oauth credentials/client secret` because
+`services.tailscale.authKeyFile` requires the auth-key-compatible
+`tskey-client-…` value, not the standalone client ID. It advertises
+`tag:iii`. The factory calls the existing LiteLLM service at
+`litellm.tuxedo-musical.ts.net`; it does not run a second local proxy.
+
+| SOPS key | 1Password source | Consumer |
+| --- | --- | --- |
+| `litellm-master-key` | `op://Private/LiteLLM/Master Key` | `OPENAI_API_KEY` in `iii-software-factory-env` |
+| `github-token` | `op://Private/GitHub/Tokens/Fabro` | `GH_TOKEN` in `iii-software-factory-env` |
+| `tailscale-oauth-secret` | `op://Infrastructure/iii tailscale oauth credentials/client secret` | `services.tailscale.authKeyFile` |
+
+Refresh the store from 1Password:
+
+```sh
+nix run .#sync-sops-nix-from-1password -- Talos
+```
 
 ## Fabro host store (NixOS guest)
 

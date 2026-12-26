@@ -17,13 +17,13 @@ use crate::VERSION;
 
 const SYSUPDATE_VERITY_BYTES: u64 = 128 * 1024 * 1024;
 
-fn host_usage() -> String {
+fn host_usage(host: &str) -> String {
     format!(
-        "build-image hephaestus {VERSION}\n\
-Build a signed hephaestus disk image with a LUKS-encrypted state partition.\n\
+        "build-image {host} {VERSION}\n\
+Build a signed {host} disk image with a LUKS-encrypted state partition.\n\
 \n\
 Usage:\n\
-  build-image hephaestus --op-ref <op://vault/item/field> --sops-age-ref <op://vault/item/field> \\\n\
+  build-image {host} --op-ref <op://vault/item/field> --sops-age-ref <op://vault/item/field> \\\n\
     --pki-ref <op://vault/item> --output <path> [--repo <dir>]\n\
 \n\
 Options:\n\
@@ -88,14 +88,14 @@ fn parse_host_args(args: &[String]) -> Result<HostParse> {
     }))
 }
 
-pub fn host_main(args: &[String]) -> Result<()> {
+pub fn host_main(host: &str, args: &[String]) -> Result<()> {
     let args = match parse_host_args(args)? {
         HostParse::Help => {
-            print!("{}", host_usage());
+            print!("{}", host_usage(host));
             return Ok(());
         }
         HostParse::Version => {
-            println!("build-image hephaestus {VERSION}");
+            println!("build-image {host} {VERSION}");
             return Ok(());
         }
         HostParse::Run(a) => a,
@@ -106,7 +106,10 @@ pub fn host_main(args: &[String]) -> Result<()> {
     if !repo.join("flake.nix").is_file() {
         return Err(format!("--repo {} is not a flake checkout", repo.display()));
     }
-    let nix_paths_file = repo.join("configurations/hephaestus/image-paths.nix");
+    let nix_paths_file = repo
+        .join("configurations")
+        .join(host)
+        .join("image-paths.nix");
     if !nix_paths_file.is_file() {
         return Err(format!(
             "missing image path expression: {}",
@@ -131,7 +134,7 @@ pub fn host_main(args: &[String]) -> Result<()> {
     }
     let sops_age_key = normalize_age_key(read_op_value(&args.sops_age_ref)?)?;
 
-    let temp = TempDir::new("build-image-hephaestus")?;
+    let temp = TempDir::new(&format!("build-image-{host}"))?;
     let stage = temp.path.clone();
     for d in ["keys", "secrets", "out", "build"] {
         fs::create_dir_all(stage.join(d))
@@ -159,14 +162,13 @@ pub fn host_main(args: &[String]) -> Result<()> {
     key_write?;
     write_private(&aux_dst, &aux_data)?;
 
-    let (commit_timestamp, build_timestamp) = image_timestamps(&repo)?;
+    let build_timestamp = image_timestamp()?;
     eprintln!("build-image[hephaestus]: evaluating Nix image inputs");
     let paths_store = build_image_paths(
         &repo,
         &nix_paths_file,
         &[
             ("repo", repo.as_os_str()),
-            ("commitTimestamp", OsStr::new(&commit_timestamp)),
             ("buildTimestamp", OsStr::new(&build_timestamp)),
         ],
     )?;
@@ -338,40 +340,19 @@ fn publish_sysupdate_artifacts(
     Ok(())
 }
 
-fn image_timestamps(repo: &Path) -> Result<(String, String)> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(["show", "-s", "--format=%ct", "HEAD"])
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|e| format!("failed to read source commit timestamp: {e}"))?;
-    if !output.status.success() {
-        return Err("git could not read the source commit timestamp".into());
-    }
-    let commit_seconds = String::from_utf8(output.stdout)
-        .map_err(|_| "git commit timestamp was not valid UTF-8")?
-        .trim()
-        .parse::<u128>()
-        .map_err(|_| "git commit timestamp was not a Unix timestamp")?;
-    let commit_timestamp = format_timestamp(
-        commit_seconds
-            .checked_mul(1_000)
-            .ok_or("git commit timestamp overflow")?,
-    )?;
-    let build_timestamp = format_timestamp(
+fn image_timestamp() -> Result<String> {
+    format_timestamp(
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_err(|e| format!("system clock is before Unix epoch: {e}"))?
-            .as_millis(),
-    )?;
-    Ok((commit_timestamp, build_timestamp))
+            .as_micros(),
+    )
 }
 
 fn format_timestamp(timestamp: u128) -> Result<String> {
-    let formatted = format!("{timestamp:013}");
-    if formatted.len() != 13 {
-        return Err("timestamp exceeds the 13-digit sysupdate version field".into());
+    let formatted = format!("{timestamp:016}");
+    if formatted.len() != 16 {
+        return Err("timestamp exceeds the 16-digit sysupdate version field".into());
     }
     Ok(formatted)
 }
@@ -771,18 +752,12 @@ mod tests {
     }
 
     #[test]
-    fn formats_timestamps_as_fixed_width_ordered_versions() {
-        let earlier = format_timestamp(35).unwrap();
-        let later = format_timestamp(36).unwrap();
-        assert_eq!(earlier, "0000000000035");
-        assert_eq!(later, "0000000000036");
-        assert!(earlier < later);
-        assert!(format_timestamp(10u128.pow(13)).is_err());
-
-        let version = format!("26.11.{earlier}.{later}");
-        assert_eq!(version.len(), 33);
-        assert_eq!(format!("n_{version}").len(), 35);
-        assert_eq!(format!("v_{version}").len(), 35);
+    fn formats_timestamps_as_fixed_width_numeric_versions() {
+        assert_eq!(
+            format_timestamp(1_768_000_000_000_000).unwrap(),
+            "1768000000000000"
+        );
+        assert!(format_timestamp(10u128.pow(16)).is_err());
     }
 
     #[test]

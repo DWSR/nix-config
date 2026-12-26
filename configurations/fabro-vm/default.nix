@@ -70,7 +70,7 @@ in
     # credential in any sandbox environment. The guest owns its identity and
     # the firewall binding below.
     areaFabroVm.nixosModules.fabro-api-bridge
-    # The loopback-only iii engine: the `fabro.iii` configuration
+    # The loopback-only iii engine: the `iii.engine` configuration
     # rendered to a store path plus `iii.service` (DynamicUser, state in
     # /var/lib/iii) that executes the `iii` package installed below.
     areaFabroVm.nixosModules.iii

@@ -26,6 +26,7 @@ Usage:\n\
 \n\
 Targets:\n\
   hephaestus   signed hephaestus host image and sysupdate artifacts\n\
+  talos        signed Talos host image and sysupdate artifacts\n\
   installer    signed live NixOS installer/flasher image\n\
 \n\
 Run `build-image <target> --help` for target options.\n"
@@ -50,10 +51,11 @@ fn run() -> Result<()> {
             println!("build-image {VERSION}");
             Ok(())
         }
-        "hephaestus" => hephaestus::host_main(&args[1..]),
+        "hephaestus" => hephaestus::host_main("hephaestus", &args[1..]),
+        "talos" => hephaestus::host_main("talos", &args[1..]),
         "installer" => installer::host_main(&args[1..]),
         other => Err(format!(
-            "unknown target `{other}` (expected hephaestus or installer; try --help)"
+            "unknown target `{other}` (expected hephaestus, talos, or installer; try --help)"
         )),
     }
 }
@@ -63,7 +65,7 @@ fn guest_main(args: &[String]) -> Result<()> {
         return Err("missing guest target".into());
     };
     match target.as_str() {
-        "hephaestus" => hephaestus::guest_main(&args[1..]),
+        "hephaestus" | "talos" => hephaestus::guest_main(&args[1..]),
         "installer" => installer::guest_main(&args[1..]),
         other => Err(format!("unknown guest target `{other}`")),
     }

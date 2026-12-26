@@ -61,6 +61,15 @@ in
       inherit sources;
       carry = carryFrom self.nixosConfigurations.hephaestus.config sources;
     };
+  Talos = {
+    file = "Talos.yaml";
+    ageKey = "sops-age-key-talos";
+    sources = {
+      litellm-master-key = "op://Private/LiteLLM/Master Key";
+      github-token = "op://Private/GitHub/Tokens/Fabro";
+      tailscale-oauth-secret = "op://Infrastructure/iii tailscale oauth credentials/client secret";
+    };
+  };
   linux-builder = builderHost "linux-builder" "Linux-Builder Host Key" // {
     # No static recipient is recorded for this retired guest.
     deriveRecipient = true;
