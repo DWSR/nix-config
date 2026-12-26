@@ -1,6 +1,6 @@
 # First-boot install of the sops-nix age key from the ESP bootstrap credential.
 #
-# `hephaestus-image` reads the host's sops-nix age key from 1Password and seals
+# `build-image hephaestus` reads the host's sops-nix age key from 1Password and seals
 # it on the ESP with the same null-key systemd credential pattern as the LUKS
 # recovery credential:
 #

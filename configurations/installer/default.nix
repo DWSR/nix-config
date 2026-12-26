@@ -4,7 +4,7 @@
 # environment with the NixOS installer tools, disk-flashing utilities, and
 # Raspberry Pi tooling, built as a signed UEFI disk image by:
 #
-#   installer-image --system <x86_64-linux|aarch64-linux> \
+#   build-image installer --system <x86_64-linux|aarch64-linux> \
 #     --pki-ref <op://vault/item> --output <path> --repo .
 #
 # The image uses a writable ext4 live root, signed systemd-boot and a signed
@@ -65,7 +65,7 @@ in
     ]
     ++ [ rpiEepromTools ];
 
-  # The live disk image layout written by `installer-image`.
+  # The live disk image layout written by `build-image installer`.
   fileSystems = {
     "/" = {
       device = "/dev/disk/by-label/nixos-installer";

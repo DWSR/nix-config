@@ -469,7 +469,7 @@ The host's age private key is generated once with `age-keygen` and stashed in
 1Password under the item above, mirroring the per-host bootstrap. Its public
 recipient is recorded as `&host_hephaestus`; the creation rule for
 `secrets/hephaestus\.yaml$` lists that recipient as the only key, so the
-store is unreadable from every other host's age key. `hephaestus-image` seals
+store is unreadable from every other host's age key. `build-image hephaestus` seals
 the age key into the image's ESP as `/sops-nix.cred`; the first-boot
 `sops-nix-key-install` service installs it at `/var/lib/sops-nix/key.txt`
 before `sops-install-secrets` decrypts the store. Without it,

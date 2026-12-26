@@ -7,7 +7,18 @@ rustPlatform.buildRustPackage {
   pname = "flash-image";
   version = "0.1.0";
 
-  src = lib.cleanSource ../flash-image;
+  src = lib.fileset.toSource {
+    root = ../.;
+    fileset = lib.fileset.unions [
+      ../flash-image/Cargo.toml
+      ../flash-image/Cargo.lock
+      ../flash-image/src
+      ../host-image-common/Cargo.toml
+      ../host-image-common/src
+    ];
+  };
+  cargoRoot = "flash-image";
+  buildAndTestSubdir = "flash-image";
   cargoLock.lockFile = ../flash-image/Cargo.lock;
 
   doCheck = true;

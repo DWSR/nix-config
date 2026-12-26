@@ -55,7 +55,7 @@ imported here.
 | `grafana-cloud-otel-password` | Grafana Cloud OTLP write token |
 
 The age private key lives in 1Password at
-`op://Private/sops-age-key-hephaestus/notesPlain`. `hephaestus-image` seals it
+`op://Private/sops-age-key-hephaestus/notesPlain`. `build-image hephaestus` seals it
 into the image's ESP as `/sops-nix.cred`; the first-boot
 `sops-nix-key-install` service installs it at `/var/lib/sops-nix/key.txt`
 (mode `0600`, root) before `sops-install-secrets` decrypts the store. See
@@ -79,7 +79,7 @@ connectivity outages.
 
 ## Image and registers
 
-The signed image and its sysupdate artifacts are built by `hephaestus-image`
+The signed image and its sysupdate artifacts are built by `build-image hephaestus`
 (see the root flake's `flakes/builders` area). The host boots from signed
 systemd-boot UKIs on the ESP and `systemd-sysupdate` swaps the A/B dm-verity
 root slots. The persistent state partition is LUKS2; first boot installs the

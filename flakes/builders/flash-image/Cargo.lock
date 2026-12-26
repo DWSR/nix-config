@@ -5,3 +5,10 @@ version = 4
 [[package]]
 name = "flash-image"
 version = "0.1.0"
+dependencies = [
+ "host-image-common",
+]
+
+[[package]]
+name = "host-image-common"
+version = "0.1.0"

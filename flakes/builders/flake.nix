@@ -92,8 +92,7 @@
           hephaestus-sync-from-1password = pkgs.callPackage ./scripts/hephaestus-sync-from-1password.nix { };
           fabro-darwin-machines = pkgs.callPackage ./scripts/fabro-darwin-machines.nix { };
           fabro-darwin-build-smoke = pkgs.callPackage ./scripts/fabro-darwin-build-smoke.nix { };
-          hephaestus-image = pkgs.callPackage ./scripts/hephaestus-image.nix { };
-          installer-image = pkgs.callPackage ./scripts/installer-image.nix { };
+          build-image = pkgs.callPackage ./scripts/build-image.nix { };
           flash-image = pkgs.callPackage ./scripts/flash-image.nix { };
         }
       );

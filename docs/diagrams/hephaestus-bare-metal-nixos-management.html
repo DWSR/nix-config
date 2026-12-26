@@ -283,7 +283,7 @@
         <text x="755" y="143" fill="#a78bfa" font-size="8" text-anchor="middle">⚡ Automated</text>
         <rect x="670" y="155" width="170" height="90" rx="8" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
         <text x="755" y="185" fill="white" font-size="11" font-weight="600" text-anchor="middle">Build Signed Image</text>
-        <text x="755" y="203" fill="#94a3b8" font-size="9" text-anchor="middle">hephaestus-image in disposable</text>
+        <text x="755" y="203" fill="#94a3b8" font-size="9" text-anchor="middle">build-image hephaestus in disposable</text>
         <text x="755" y="217" fill="#94a3b8" font-size="9" text-anchor="middle">nix-linux-builder VM: dm-verity</text>
         <text x="755" y="231" fill="#94a3b8" font-size="9" text-anchor="middle">roothash + signed UKI + ESP creds</text>
 
@@ -310,7 +310,7 @@
         <rect x="1150" y="155" width="170" height="90" rx="8" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
         <text x="1235" y="185" fill="white" font-size="11" font-weight="600" text-anchor="middle">Flash via Installer</text>
         <text x="1235" y="203" fill="#94a3b8" font-size="9" text-anchor="middle">flash-image over SSH →</text>
-        <text x="1235" y="217" fill="#94a3b8" font-size="9" text-anchor="middle">installer-image writes GPT:</text>
+        <text x="1235" y="217" fill="#94a3b8" font-size="9" text-anchor="middle">build-image installer writes GPT:</text>
         <text x="1235" y="231" fill="#94a3b8" font-size="9" text-anchor="middle">ESP + A/B slots + LUKS state</text>
 
         <!-- Phase wrap connector: end of row 1 -> start of row 2 -->
@@ -490,8 +490,8 @@
           <h3>Tools &amp; Artifacts</h3>
         </div>
         <ul>
-          <li>• hephaestus-image (signed image + sysupdate artifacts)</li>
-          <li>• flash-image / installer-image (SSH flash)</li>
+          <li>• build-image hephaestus (signed image + sysupdate artifacts)</li>
+          <li>• flash-image / build-image installer (SSH flash)</li>
           <li>• hephaestus-sync-from-1password, sops-nix, systemd-creds</li>
           <li>• sbsign/sbverify, sbsigntool, ukify, veritysetup, sysupdate</li>
         </ul>
