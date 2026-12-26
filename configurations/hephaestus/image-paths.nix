@@ -3,7 +3,7 @@
 # Evaluates the host configuration with the two workarounds needed for the
 # Mac-hosted nix-linux-builder (case-hacked terminfo path and a no-op
 # aggregateModules postBuild), then emits a flat key=value manifest consumed by
-# hephaestus-image. Every listed path is a build input so `nix build ... paths`
+# `build-image hephaestus`. Every listed path is a build input so `nix build ... paths`
 # realizes the full closure before the guest VM starts. Image labels use the
 # NixOS release and fixed-width Unix-millisecond timestamps; compact root-slot
 # labels keep GPT names within 36 characters while legacy labels stay matched.
@@ -20,7 +20,7 @@ let
   inherit (flake.inputs.nixpkgs) lib;
 
   guestPkgs = flake.inputs.nixpkgs.legacyPackages.aarch64-linux;
-  guestTool = guestPkgs.callPackage ../../flakes/builders/scripts/hephaestus-image.nix { };
+  guestTool = guestPkgs.callPackage ../../flakes/builders/scripts/build-image.nix { };
 
   c = flake.nixosConfigurations.hephaestus.extendModules {
     modules = [
@@ -99,7 +99,7 @@ let
   ];
 in
 {
-  paths = guestPkgs.runCommand "hephaestus-image-paths.txt" { buildInputs = builtPaths; } ''
+  paths = guestPkgs.runCommand "build-image-hephaestus-paths.txt" { buildInputs = builtPaths; } ''
     cat > "$out" <<'MANIFEST'
     ${manifest}
     MANIFEST

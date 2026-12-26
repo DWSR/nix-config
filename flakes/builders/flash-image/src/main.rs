@@ -1,3 +1,4 @@
+use host_image_common::{parse_flags, FlagParse, Result};
 use std::env;
 use std::fs::{self, File};
 use std::io::Read;
@@ -5,8 +6,6 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
-
-type Result<T> = std::result::Result<T, String>;
 
 const VERSION: &str = "0.1.0";
 const ZSTD_MAGIC: [u8; 4] = [0x28, 0xb5, 0x2f, 0xfd];
@@ -59,53 +58,15 @@ enum ParsedArgs {
 }
 
 fn parse_args(args: &[String]) -> Result<ParsedArgs> {
-    let mut ssh = None;
-    let mut image = None;
-    let mut device = None;
-    let mut i = 0;
+    let mut values = match parse_flags(args, &["--ssh", "--image", "--device"])? {
+        FlagParse::Help => return Ok(ParsedArgs::Help),
+        FlagParse::Version => return Ok(ParsedArgs::Version),
+        FlagParse::Values(values) => values,
+    };
 
-    while i < args.len() {
-        let arg = &args[i];
-        match arg.as_str() {
-            "-h" | "--help" => return Ok(ParsedArgs::Help),
-            "-V" | "--version" => return Ok(ParsedArgs::Version),
-            _ => {}
-        }
-
-        let (name, inline_value) = match arg.split_once('=') {
-            Some((name, value)) => (name, Some(value)),
-            None => (arg.as_str(), None),
-        };
-        if !matches!(name, "--ssh" | "--image" | "--device") {
-            return Err(format!("unknown argument `{arg}` (try --help)"));
-        }
-
-        let value = if let Some(value) = inline_value {
-            value.to_string()
-        } else {
-            i += 1;
-            if i >= args.len() {
-                return Err(format!("{name} requires a value"));
-            }
-            args[i].clone()
-        };
-        if value.is_empty() {
-            return Err(format!("{name} must not be empty"));
-        }
-
-        let slot = match name {
-            "--ssh" => &mut ssh,
-            "--image" => &mut image,
-            "--device" => &mut device,
-            _ => unreachable!(),
-        };
-        if slot.replace(value).is_some() {
-            return Err(format!("{name} specified more than once"));
-        }
-        i += 1;
-    }
-
-    let ssh = ssh.ok_or_else(|| "missing required --ssh".to_string())?;
+    let ssh = values
+        .remove("--ssh")
+        .ok_or_else(|| "missing required --ssh".to_string())?;
     if ssh.starts_with('-') || ssh.chars().any(char::is_whitespace) {
         return Err(format!(
             "--ssh must be an SSH destination such as user@host, got `{ssh}`"
@@ -113,8 +74,14 @@ fn parse_args(args: &[String]) -> Result<ParsedArgs> {
     }
     Ok(ParsedArgs::Run(HostArgs {
         ssh,
-        image: PathBuf::from(image.ok_or_else(|| "missing required --image".to_string())?),
-        device: device.ok_or_else(|| "missing required --device".to_string())?,
+        image: PathBuf::from(
+            values
+                .remove("--image")
+                .ok_or_else(|| "missing required --image".to_string())?,
+        ),
+        device: values
+            .remove("--device")
+            .ok_or_else(|| "missing required --device".to_string())?,
     }))
 }
 

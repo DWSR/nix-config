@@ -6,7 +6,7 @@ A workstation operator needs to push signed updates to Hephaestus and similar sy
 
 ## Current State
 
-`hephaestus-image` builds a compressed root image, dm-verity tree, and signed UKI for each version. Hephaestus discovers local files under `/var/lib/sysupdate`; that source type does not authenticate the release. SSH is still needed for the unrelated Nix builder role. An isolated local ARM VM prototype proved the rsync hook, signed manifest, hard staging limit, and publication receipt behavior; it used stunnel and synthetic payloads, not live Tailscale or a bootable Hephaestus release.
+`build-image hephaestus` builds a compressed root image, dm-verity tree, and signed UKI for each version. Hephaestus discovers local files under `/var/lib/sysupdate`; that source type does not authenticate the release. SSH is still needed for the unrelated Nix builder role. An isolated local ARM VM prototype proved the rsync hook, signed manifest, hard staging limit, and publication receipt behavior; it used stunnel and synthetic payloads, not live Tailscale or a bootable Hephaestus release.
 
 ## Desired Outcome
 

@@ -4,5 +4,8 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[dependencies]
+host-image-common = { path = "../host-image-common" }
+
 [profile.release]
 strip = true

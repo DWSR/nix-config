@@ -3,5 +3,12 @@
 version = 4
 
 [[package]]
-name = "hephaestus-image"
+name = "build-image"
+version = "0.1.0"
+dependencies = [
+ "host-image-common",
+]
+
+[[package]]
+name = "host-image-common"
 version = "0.1.0"

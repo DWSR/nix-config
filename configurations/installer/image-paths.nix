@@ -2,7 +2,7 @@
 #
 # Evaluates the selected configurations/installer variant with the Mac-hosted
 # builder workarounds, then emits a flat key=value manifest consumed by
-# `installer-image`.
+# `build-image installer`.
 {
   repo ? builtins.toString ./../..,
   system ? "x86_64-linux",
@@ -20,10 +20,10 @@ let
     else if system == "aarch64-linux" then
       "installer-aarch64"
     else
-      throw "installer-image-paths: unsupported system `${system}`";
+      throw "build-image-installer-paths: unsupported system `${system}`";
 
   guestPkgs = flake.inputs.nixpkgs.legacyPackages.aarch64-linux;
-  guestTool = guestPkgs.callPackage ../../flakes/builders/scripts/installer-image.nix { };
+  guestTool = guestPkgs.callPackage ../../flakes/builders/scripts/build-image.nix { };
 
   c = flake.nixosConfigurations.${configName}.extendModules {
     modules = [
@@ -106,7 +106,7 @@ let
   ];
 in
 {
-  paths = guestPkgs.runCommand "installer-image-paths.txt" { buildInputs = builtPaths; } ''
+  paths = guestPkgs.runCommand "build-image-installer-paths.txt" { buildInputs = builtPaths; } ''
     cat > "$out" <<'MANIFEST'
     ${manifest}
     MANIFEST

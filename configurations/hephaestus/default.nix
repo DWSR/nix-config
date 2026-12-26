@@ -255,7 +255,7 @@ in
   # system's slot (`nixos_<label>`) is never overwritten or removed.
   system.image.version = config.system.nixos.label;
 
-  # /usr/bin/env is baked into the immutable root image by hephaestus-image;
+  # /usr/bin/env is baked into the immutable root image by build-image hephaestus;
   # the upstream activation step cannot write into the read-only verity root.
   system.activationScripts.usrbinenv = lib.mkForce "";
 
@@ -280,7 +280,7 @@ in
   # systemd-veritysetup-generator assembles `/dev/mapper/root`,
   # fstab-generator mounts it as /sysroot, the initrd prepares the persistent
   # state directories, and boot counting falls back to the previous UKI if the
-  # new root fails to verify. `hephaestus-image` writes these three compressed
+  # new root fails to verify. `build-image hephaestus` writes these three compressed
   # artifacts beside the disk image; copy them into `/var/lib/sysupdate` to stage
   # an update.
   systemd.sysupdate = {
