@@ -135,19 +135,15 @@ in
         type = "app";
         program = "${inputs.area-home-base.packages.${system}.git-cache-clone}/bin/git-cache-clone";
       };
-      mcp-sync-from-1password = {
+      sync-sops-nix-from-1password = {
         type = "app";
-        program = "${mcpPackages.mcp-sync-from-1password}/bin/mcp-sync-from-1password";
+        program = "${
+          self.packages.${system}.sync-sops-nix-from-1password
+        }/bin/sync-sops-nix-from-1password";
       };
       mcp-verify-secrets = {
         type = "app";
         program = "${mcpPackages.mcp-verify-secrets}/bin/mcp-verify-secrets";
-      };
-      fabro-sync-from-1password = {
-        type = "app";
-        program = "${
-          inputs.area-fabro.packages.${system}.fabro-sync-from-1password
-        }/bin/fabro-sync-from-1password";
       };
       git-mcp-secure-enclave-acceptance = {
         type = "app";
@@ -880,6 +876,7 @@ in
         # with an exact baseline so new direct references fail immediately.
         # Follow-up migrations remove their entries as they land.
         security = {
+          sync-sops-nix-from-1password = self.packages.${system}.sync-sops-nix-from-1password;
           no-direct-sops-unit-paths = import ../checks/integration/systemd-credentials {
             inherit pkgs nixpkgs;
             inherit (pkgs) lib;
@@ -1685,6 +1682,11 @@ in
     };
   };
 
+  sopsSyncConfigurations = import ./sops-sync-configurations.nix {
+    inherit self;
+    inherit (nixpkgs) lib;
+  };
+
   # Per-app Fly deployment runtime (spec nix-module-for-fly-io-app).
   # `lib.mkFlyApps` wraps this package as one `deploy-<app>` flake app per
   # declared app; the wrapper fixes the selected app specification while
@@ -1698,6 +1700,12 @@ in
   packages = forAllSystems (system: {
     fly-app-deploy = inputs.area-fly.packages.${system}.fly-app-deploy;
     nix-config = (import ./test-cli/default.nix { pkgs = nixpkgs.legacyPackages.${system}; }).package;
+    sync-sops-nix-from-1password = import ../scripts/sync-sops-nix-from-1password/package.nix {
+      pkgs = import nixpkgs {
+        inherit system;
+        config.allowUnfree = true;
+      };
+    };
   });
 
   darwinConfigurations = {

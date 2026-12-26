@@ -11,9 +11,8 @@ updates:
       - /flakes/fabro-vm/tests/postgres-contract
       - /flakes/fabro-vm/scripts/fabro-vm-tools
       - /flakes/builders/scripts/linux-builder-live-validate
-      - /flakes/builders/scripts/linux-builder-sync-from-1password
+      - /scripts/sync-sops-nix-from-1password
       - /flakes/fabro/scripts/fabro-workflows
-      - /flakes/fabro/scripts/fabro-sync-from-1password
       - /flakes/home-base/scripts/git-clone-isolation
       - /flakes/home-base/scripts/git-hook-dispatcher
       - /flakes/fly/pkgs/fly-oidc-wrapper
@@ -25,7 +24,6 @@ updates:
       - /flakes/agentmemory/scripts/agentmemory-tools
       - /flakes/sqlite-backup/scripts/sqlite-backup-verify
       - /flakes/mcp/scripts/mcp-verify-secrets
-      - /flakes/mcp/scripts/mcp-sync-from-1password
       - /flakes/mcp/scripts/mcp-secrets-activate
       - /flakes/packages/systemd-credential-env
       - /flakes/sqlite-backup/tests/sqlite-backup/contract

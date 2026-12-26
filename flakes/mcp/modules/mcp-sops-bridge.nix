@@ -83,7 +83,7 @@ let
   # name under `-s mcpproxy`), so it is 1Password-backed, rotatable, and
   # enumerated by mcp-verify-secrets like every other entry. This list is
   # kept for genuine future exceptions; adding a name here means it MUST
-  # also be accounted for in mcp-sync-from-1password's carry-forward.
+  # also be accounted for in the host SOPS sync's carry-forward.
   bridgeOwnedKeychainSecrets = [ ];
 
   allKeychainSecretNames = builtins.attrNames hmMcp.keychainSecrets ++ bridgeOwnedKeychainSecrets;

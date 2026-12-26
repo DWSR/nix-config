@@ -167,10 +167,7 @@ let
   operators = {
     macBuilderDeploy = (pkgs.callPackage ../../scripts/mac-builder-deploy.nix { }).name;
     macBuilderReadiness = (pkgs.callPackage ../../scripts/mac-builder-readiness.nix { }).name;
-    macBuilderSync = (pkgs.callPackage ../../scripts/mac-builder-sync-from-1password.nix { }).name;
     macBuilderTailscaleAuth = (pkgs.callPackage ../../scripts/mac-builder-tailscale-auth.nix { }).name;
-    linuxBuilderSync = (pkgs.callPackage ../../scripts/linux-builder-sync-from-1password.nix { }).name;
-    hephaestusSync = (pkgs.callPackage ../../scripts/hephaestus-sync-from-1password.nix { }).name;
     linuxBuilderLiveValidate =
       (pkgs.callPackage ../../scripts/linux-builder-live-validate/package.nix { }).name;
     darwinMachines =
@@ -312,10 +309,7 @@ in
       expected = {
         macBuilderDeploy = "mac-builder-deploy";
         macBuilderReadiness = "mac-builder-readiness";
-        macBuilderSync = "mac-builder-sync-from-1password";
         macBuilderTailscaleAuth = "mac-builder-tailscale-auth";
-        linuxBuilderSync = "linux-builder-sync-from-1password";
-        hephaestusSync = "hephaestus-sync-from-1password";
         linuxBuilderLiveValidate = "linux-builder-live-validate";
         darwinMachines = "fabro-darwin-machines";
         darwinBuildSmoke = "fabro-darwin-build-smoke";

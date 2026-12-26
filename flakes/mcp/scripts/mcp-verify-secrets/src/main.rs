@@ -162,7 +162,7 @@ fn run(args: &[String]) -> i32 {
     let path = root.join("secrets/Brandons-MacBook-Pro.yaml");
     if !path.is_file() {
         eprintln!(
-            "mcp-verify-secrets: error: {} not found\n  run \"mcp-sync-from-1password personal\" first",
+            "mcp-verify-secrets: error: {} not found\n  run \"nix run .#sync-sops-nix-from-1password -- Brandons-MacBook-Pro\" first",
             path.display()
         );
         return 2;

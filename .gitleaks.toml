@@ -75,7 +75,6 @@ paths = [
   '''tests/shopify-remote-builder/proxy\.test\.js''',
   '''flakes/mcp/pkgs/gh-stack-mcp/internal/stackmcp/.*_test\.go''',
   '''secrets/README\.md''',
-  '''scripts/fabro-sync-from-1password\.nix''',
   '''tests/linux-nix-remote-builder/combined-check\.test\.js''',
   '''tests/linux-nix-remote-builder/negative-fixtures\.test\.js''',
   '''tests/linux-nix-remote-builder/fixtures/personal-client-dispatch\.nix''',

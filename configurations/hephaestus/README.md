@@ -60,7 +60,7 @@ into the image's ESP as `/sops-nix.cred`; the first-boot
 `sops-nix-key-install` service installs it at `/var/lib/sops-nix/key.txt`
 (mode `0600`, root) before `sops-install-secrets` decrypts the store. See
 [`secrets/README.md`](../../secrets/README.md) for refresh and verification
-steps; `hephaestus-sync-from-1password` refreshes the store from 1Password.
+steps; `nix run .#sync-sops-nix-from-1password -- hephaestus` refreshes the store from 1Password.
 
 ## Observability
 
