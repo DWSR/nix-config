@@ -8,6 +8,9 @@ use sysupdate_rsync_ingress::release::{
     ReleaseError, ReleaseManifest, envelope_sha256, read_envelope_file, sign_envelope,
     verify_envelope,
 };
+use sysupdate_rsync_ingress::transport::{
+    SenderEndpoint, SenderPurpose, SenderTransport, TransportError, bridge_stdio,
+};
 
 const HELP: &str = "\
 Usage:
@@ -17,6 +20,8 @@ Usage:
       --cert <signer-cert.pem> --key <signer-key.pem> --out <envelope.der>
   sysupdate-rsync-ingress verify --target <id> --pinned-cert <certs.pem>
       --envelope <envelope.der>
+  sysupdate-rsync-ingress connect --tailscale <program> --peer-id <id>
+      --peer-ipv4 <tailnet-ipv4> --port <port> --purpose upload|receipt
 
 sign builds the v1 release manifest from the actual root, verity, and UKI
 artifact bytes, signs it as an opaque CMS DER envelope, writes it to --out,
@@ -24,6 +29,11 @@ and prints the envelope SHA-256 receipt identifier.
 
 verify checks the envelope against only the operator-pinned release-signer
 certificate(s) and the expected target, then prints the canonical manifest.
+
+connect validates the configured peer and local Tailscale address against the
+running Tailscale client, binds the socket to the local Tailscale interface,
+connects only to the pinned peer address and port, and relays stdin/stdout for
+rsync's RSYNC_CONNECT_PROG. It never falls back to a direct dial or TLS.
 
 Manifest v1 wire format:
   format 1
@@ -72,6 +82,7 @@ fn run(args: &[String]) -> Result<String, CliError> {
         [flag] if flag == "--help" || flag == "-h" => Ok(format!("{HELP}\n")),
         [command, rest @ ..] if command == "sign" => sign_command(rest),
         [command, rest @ ..] if command == "verify" => verify_command(rest),
+        [command, rest @ ..] if command == "connect" => connect_command(rest),
         _ => Err(CliError::Usage(
             "unsupported arguments; run --help for usage".to_owned(),
         )),
@@ -124,6 +135,42 @@ fn verify_command(args: &[String]) -> Result<String, CliError> {
     Ok(verified.manifest().to_wire())
 }
 
+fn connect_command(args: &[String]) -> Result<String, CliError> {
+    let flags = parse_flags(
+        args,
+        &[
+            "--tailscale",
+            "--peer-id",
+            "--peer-ipv4",
+            "--port",
+            "--purpose",
+        ],
+    )?;
+    let peer_ipv4 = flags["--peer-ipv4"].parse().map_err(|_| {
+        CliError::Usage(format!(
+            "invalid IPv4 address for --peer-ipv4: {}",
+            flags["--peer-ipv4"]
+        ))
+    })?;
+    let port = flags["--port"]
+        .parse::<u16>()
+        .map_err(|_| CliError::Usage(format!("invalid port for --port: {}", flags["--port"])))?;
+    let purpose = SenderPurpose::parse(&flags["--purpose"]).ok_or_else(|| {
+        CliError::Usage(format!(
+            "--purpose must be upload or receipt: {}",
+            flags["--purpose"]
+        ))
+    })?;
+    let endpoint = SenderEndpoint::new(flags["--peer-id"].clone(), peer_ipv4, port)
+        .map_err(transport_error)?;
+    let transport =
+        SenderTransport::new(endpoint, flags["--tailscale"].clone()).map_err(transport_error)?;
+    let stream = transport.connect(purpose).map_err(transport_error)?;
+    bridge_stdio(stream)
+        .map_err(|error| CliError::Operation(format!("cannot relay rsync connection: {error}")))?;
+    Ok(String::new())
+}
+
 fn parse_flags(args: &[String], required: &[&str]) -> Result<BTreeMap<String, String>, CliError> {
     let mut values = BTreeMap::new();
     let mut index = 0;
@@ -149,5 +196,9 @@ fn parse_flags(args: &[String], required: &[&str]) -> Result<BTreeMap<String, St
 }
 
 fn operation_error(error: ReleaseError) -> CliError {
+    CliError::Operation(error.to_string())
+}
+
+fn transport_error(error: TransportError) -> CliError {
     CliError::Operation(error.to_string())
 }

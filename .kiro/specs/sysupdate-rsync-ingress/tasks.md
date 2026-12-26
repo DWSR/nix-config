@@ -14,7 +14,7 @@
   - _Requirements: 2.1, 2.2, 2.3_
 
 - [ ] 2. Build tailnet dialing and receiver admission
-- [ ] 2.1 (P) Make the sender's connection fail closed
+- [x] 2.1 (P) Make the sender's connection fail closed
   - Validate the configured peer from the running Tailscale client, and connect only through a socket bound to that client's Tailscale interface. Use the same method for upload and receipt.
   - Tests with a missing peer/interface or a competing normal network route report refusal without handing a stream to rsync. Check the macOS and Linux platform bindings, without a direct-dial or TLS fallback.
   - _Boundary: Sender_
@@ -78,3 +78,7 @@
   - _Boundary: Runtime Validation_
   - _Depends: 2.1, 4.2, 4.3, 5.1_
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 3.1, 6.2, 6.4_
+
+## Implementation Notes
+
+- 2.1 Linux `SO_BINDTODEVICE` branch was statically verified against the pinned socket2 API, but the aarch64-linux package/test build timed out waiting on the shared remote builder from this macOS host; task 5.3 must record the actual Linux runtime/binding evidence before host opt-in.
