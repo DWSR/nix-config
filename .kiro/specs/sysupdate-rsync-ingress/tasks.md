@@ -7,7 +7,7 @@
   - The package builds on the intended platforms and the guest can run pinned rsync and the sysupdate discovery command without production credentials or a remote builder.
   - _Boundary: Release Package, Runtime Validation_
   - _Requirements: 6.4_
-- [ ] 1.2 Sign and verify the exact release envelope
+- [x] 1.2 Sign and verify the exact release envelope
   - Build the signed envelope from the actual artifact bytes using the pinned toolchain. Share strict typed parsing between the signing, admission, publisher, and receipt paths.
   - A verified manifest binds the target, version, kinds, names, lengths, and hashes. Tests reject unsigned, wrong-key, wrong-target, duplicate, path, size overflow, and oversized metadata. No private signing key is needed by the verifier.
   - _Boundary: Release Contract_
