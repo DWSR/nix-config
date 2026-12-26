@@ -1,6 +1,7 @@
 # Local VM validation of the production sysupdate-rsync-ingress receiver
-# boundary (spec sysupdate-rsync-ingress, task 5.1; requirements 1.2, 2.1,
-# 2.2, 3.1, 3.2, 4.1, 4.2, 5.1, 5.2, 6.3, 6.4).
+# boundary (spec sysupdate-rsync-ingress, tasks 5.1 and 5.2; requirements 1.2,
+# 2.1, 2.2, 3.1, 3.2, 3.3, 3.4, 4.1, 4.2, 4.3, 4.4, 5.1, 5.2, 5.3, 6.1, 6.2,
+# 6.3, 6.4, 6.5).
 #
 # The node runs the packaged receiver CLI, the production-style loopback
 # rsyncd configuration and hooks, the publisher service, and the real
@@ -8,8 +9,13 @@
 # It proves one valid signed submission is listed and receipted while bad
 # credentials, an untrusted signer, declared oversize, changed payload with
 # rsync exit zero, and a real ENOSPC from a larger-than-declared payload never
-# create a candidate. No boot slots or real targets are touched and no
-# sysupdate timer or reboot is scheduled.
+# create a candidate. It also exercises a simultaneous second upload, an
+# interrupted payload followed by a valid retry, startup cleanup of an
+# uncommitted pending record, and startup recovery at both committed crash
+# boundaries (before the UKI link and after all ready links but before the
+# receipt), asserting existing accepted files and receipts stay immutable.
+# No boot slots or real targets are touched and no sysupdate timer or reboot
+# is scheduled.
 #
 # `disableKvm` exists only so the same test can run under emulation in a
 # KVM-less disposable Linux VM (for example a Lima guest); CI keeps the default
@@ -438,6 +444,134 @@ pkgs.testers.runNixOSTest {
         assert CREDENTIAL not in output, "sanitized output leaked the upload credential"
         assert WRONG_CREDENTIAL not in output, "sanitized output leaked a rejected credential"
 
+    def ready_paths(version):
+        return [READY + "/" + name for name in names_for(version)]
+
+    def accepted_path(version):
+        return ACCEPTED + "/" + version + ".der"
+
+    def file_identity(path):
+        stat = shell_value("stat -c '%i %a %u %g' " + path).split()
+        digest = shell_value("sha256sum " + path + " | cut -d' ' -f1")
+        return (stat[0], stat[1], stat[2], stat[3], digest)
+
+    def snapshot_immutable(versions):
+        paths = []
+        for version in versions:
+            paths.extend(ready_paths(version))
+            paths.append(accepted_path(version))
+        return {path: file_identity(path) for path in paths}
+
+    def assert_immutable(baseline):
+        for path, expected in baseline.items():
+            actual = file_identity(path)
+            assert actual == expected, (
+                "existing accepted state changed for "
+                + path
+                + ": expected "
+                + repr(expected)
+                + " got "
+                + repr(actual)
+            )
+
+    def assert_ready_triplet(version, envelope, digest):
+        for source, name in zip(release_paths(version), names_for(version)):
+            target = READY + "/" + name
+            machine.succeed("test -f " + target)
+            machine.succeed("cmp " + source + " " + target)
+            mode, uid, gid = stat_fields(target).split()
+            assert uid == "921" and gid == "920", "ready ownership: " + target
+            assert int(mode, 8) & 0o022 == 0, "ready file is group/world writable: " + target
+        receipt = accepted_path(version)
+        machine.succeed("cmp " + envelope + " " + receipt)
+        assert stat_fields(receipt) == "440 921 920"
+        assert shell_value("sha256sum " + receipt + " | cut -d' ' -f1") == digest
+
+    def assert_no_ready_or_receipt(version):
+        for name in names_for(version):
+            machine.fail("test -e " + READY + "/" + name)
+        machine.fail("test -e " + accepted_path(version))
+
+    def sysupdate_list():
+        return machine.succeed(SYSTEMD_SYSUPDATE + " list --definitions=/etc/sysupdate.d 2>&1")
+
+    def make_pending_fixture(version, envelope, digest, commit, ready_kinds):
+        record = PENDING + "/" + digest
+        machine.succeed("install -d -m 0700 -o 921 -g 920 " + record)
+        machine.succeed("install -m 0600 -o 921 -g 920 " + envelope + " " + record + "/envelope")
+        kinds = ["root", "verity", "uki"]
+        for kind, source in zip(kinds, release_paths(version)):
+            machine.succeed(
+                "install -m 0600 -o 921 -g 920 " + source + " " + record + "/" + kind
+            )
+        if commit:
+            machine.succeed("install -m 0600 -o 921 -g 920 /dev/null " + record + "/commit")
+        else:
+            machine.fail("test -e " + record + "/commit")
+        assert stat_fields(record) == "700 921 920"
+        assert (
+            shell_value("sha256sum " + record + "/envelope | cut -d' ' -f1") == digest
+        )
+        for kind, name in zip(kinds, names_for(version)):
+            if kind in ready_kinds:
+                machine.succeed("ln " + record + "/" + kind + " " + READY + "/" + name)
+            else:
+                machine.fail("test -e " + READY + "/" + name)
+        return record
+
+    def start_stopped_at_session(version, envelope, password_file, out, pidfile):
+        remote = "rsync://sysupdate-rsync@127.0.0.1:18730/images/"
+        command = (
+            "rsync --early-input="
+            + envelope
+            + " --password-file="
+            + password_file
+            + " "
+            + " ".join(release_paths(version))
+            + " "
+            + remote
+        )
+        machine.succeed(
+            "nohup "
+            + command
+            + " > "
+            + out
+            + " 2>&1 < /dev/null & pid=$!; echo $pid > "
+            + pidfile
+            + "; while kill -0 \"$pid\" 2>/dev/null; do "
+            + "if ls -A "
+            + HOOKS
+            + " | grep -F '.session' >/dev/null; then "
+            + "if kill -STOP \"$pid\" 2>/dev/null; then exit 0; fi; fi; "
+            + "sleep 0.005; done; exit 1"
+        )
+        machine.fail("flock -n " + STAGING_ROOT + "/.admission.lock -c true")
+        return shell_value("cat " + pidfile).strip()
+
+
+    def stop_publisher():
+        old_inode = shell_value("stat -c %i " + HANDOFF_SOCKET + " 2>/dev/null || true")
+        machine.succeed("systemctl stop sysupdate-rsync-ingress-publisher")
+        machine.fail("systemctl is-active --quiet sysupdate-rsync-ingress-publisher")
+        return old_inode
+
+    def start_publisher(old_inode):
+        machine.succeed("systemctl start sysupdate-rsync-ingress-publisher")
+        machine.wait_until_succeeds(
+            "systemctl is-active --quiet sysupdate-rsync-ingress-publisher && test -S "
+            + HANDOFF_SOCKET
+            + " && test \"$(stat -c %i "
+            + HANDOFF_SOCKET
+            + ")\" != \""
+            + old_inode
+            + "\" && test -d "
+            + INBOX
+            + " && test -z \"$(ls -A "
+            + INBOX
+            + ")\"",
+            timeout=60,
+        )
+
     machine.succeed("rsync --version | grep -F 'rsync  version 3.5.2'")
     machine.succeed(SYSTEMD_SYSUPDATE + " --version | grep -F '262.2'")
     machine.succeed("test -x " + RECEIVER)
@@ -544,6 +678,19 @@ pkgs.testers.runNixOSTest {
     assert_no_secret(receipt_output)
     machine.succeed("cmp " + valid_envelope + " " + fetched_receipt)
     assert shell_value("sha256sum " + fetched_receipt + " | cut -d' ' -f1") == valid_digest
+
+    bad_receipt_output = machine.fail(
+        "rsync --password-file="
+        + WRONG_PASS
+        + " rsync://sysupdate-rsync@127.0.0.1:18730/accepted/"
+        + VALID_VERSION
+        + ".der "
+        + WORK
+        + "/bad-receipt.der 2>&1"
+    )
+    assert_no_secret(bad_receipt_output)
+    assert "auth failed" in bad_receipt_output.lower(), bad_receipt_output
+    machine.fail("test -e " + WORK + "/bad-receipt.der")
 
     read_only_output = machine.fail(
         "rsync --password-file="
@@ -661,6 +808,272 @@ pkgs.testers.runNixOSTest {
         assert rejected_version not in final_listing, (
             "rejected version became eligible: " + rejected_version
         )
+
+    # Task 5.2 baseline: capture inode, mode, ownership, and SHA-256 for the
+    # accepted 1.1.0 release and receipt before concurrency, interruption, and
+    # crash recovery. Every later scenario asserts this snapshot is unchanged.
+    immutable = snapshot_immutable([VALID_VERSION])
+    assert_immutable(immutable)
+
+    # A second simultaneous upload is refused while the first admitted session
+    # is genuinely in flight (its pre-xfer session metadata exists, the inbox
+    # is receiving payload bytes, and the exclusive admission lock is held).
+    # The slow first upload is completed afterward and its triplet/receipt are
+    # confirmed unchanged; the denied second version never becomes a candidate.
+    concurrent_version = "1.7.0"
+    second_version = "1.8.0"
+    make_release(concurrent_version, "9M", "2M", "1M")
+    concurrent_envelope, concurrent_digest = sign_release(
+        concurrent_version, SIGNER_CERT, SIGNER_KEY
+    )
+    make_release(second_version, "128K", "64K", "32K")
+    second_envelope, _ = sign_release(second_version, SIGNER_CERT, SIGNER_KEY)
+    slow_out = WORK + "/concurrent.out"
+    slow_pid = WORK + "/concurrent.pid"
+    slow_client_pid = start_stopped_at_session(
+        concurrent_version, concurrent_envelope, VALID_PASS, slow_out, slow_pid
+    )
+    assert slow_client_pid.isdigit(), "unexpected slow client pid: " + slow_client_pid
+    second_output = machine.fail(
+        upload_command(release_paths(second_version), second_envelope, VALID_PASS)
+    )
+    assert_no_secret(second_output)
+    assert any(
+        token in second_output.lower()
+        for token in [
+            "max connections",
+            "concurrent",
+            "admission",
+            "another upload",
+            "busy",
+            "try again",
+        ]
+    ), "second simultaneous upload denial was not explained: " + second_output
+    assert_no_ready_or_receipt(second_version)
+    machine.fail("flock -n " + STAGING_ROOT + "/.admission.lock -c true")
+    machine.succeed("kill -CONT " + slow_client_pid)
+    machine.wait_until_succeeds("test -e " + accepted_path(concurrent_version), timeout=180)
+    machine.wait_until_succeeds("! kill -0 " + slow_client_pid + " 2>/dev/null", timeout=60)
+    assert_no_secret(shell_value("cat " + slow_out))
+    assert_empty_dir(INBOX)
+    assert_empty_dir(PENDING)
+    assert_empty_dir(HOOKS)
+    assert_ready_triplet(concurrent_version, concurrent_envelope, concurrent_digest)
+    machine.succeed("flock -n " + STAGING_ROOT + "/.admission.lock -c true")
+    concurrent_listing = sysupdate_list()
+    assert concurrent_version in concurrent_listing
+    assert second_version not in concurrent_listing
+    assert_immutable(immutable)
+    immutable.update(snapshot_immutable([concurrent_version]))
+
+    # Interrupt a slow valid upload by killing its rsync client mid-transfer.
+    # The post-hook or publisher cleanup reclaims the unverified inbox, hook
+    # metadata, and admission lock without creating a candidate or touching
+    # accepted data; retrying the same signed release then succeeds.
+    interrupted_version = "1.9.0"
+    make_release(interrupted_version, "9M", "2M", "1M")
+    interrupted_envelope, interrupted_digest = sign_release(
+        interrupted_version, SIGNER_CERT, SIGNER_KEY
+    )
+    interrupted_out = WORK + "/interrupted.out"
+    interrupted_snapshot = WORK + "/interrupted.inbox"
+    interrupted_unit = "sysupdate-interrupted-upload"
+    machine.succeed(
+        "systemd-run --unit="
+        + interrupted_unit
+        + " --collect --property=CPUQuota=1% /bin/sh -c 'exec ${pkgs.rsync}/bin/rsync --early-input="
+        + interrupted_envelope
+        + " --password-file="
+        + VALID_PASS
+        + " "
+        + " ".join(release_paths(interrupted_version))
+        + " rsync://sysupdate-rsync@127.0.0.1:18730/images/ > "
+        + interrupted_out
+        + " 2>&1'"
+    )
+    machine.succeed(
+        "while systemctl is-active --quiet "
+        + interrupted_unit
+        + ".service; do "
+        + "if ls -A "
+        + HOOKS
+        + " | grep -F '.session' >/dev/null; then "
+        + "for f in $(ls -A "
+        + INBOX
+        + " 2>/dev/null); do "
+        + "if [ \"$(stat -c %s "
+        + INBOX
+        + "/$f 2>/dev/null || echo 0)\" -gt 0 ]; then "
+        + "ls -A "
+        + INBOX
+        + " > "
+        + interrupted_snapshot
+        + "; systemctl kill --kill-whom=all -s KILL "
+        + interrupted_unit
+        + ".service; exit 0; fi; done; fi; sleep 0.005; done; exit 1"
+    )
+    machine.fail("flock -n " + STAGING_ROOT + "/.admission.lock -c true")
+    machine.wait_until_succeeds(
+        "test -d "
+        + INBOX
+        + " && test -z \"$(ls -A "
+        + INBOX
+        + ")\" && test -z \"$(ls -A "
+        + HOOKS
+        + ")\" && test -z \"$(ls -A "
+        + PENDING
+        + ")\" && flock -n "
+        + STAGING_ROOT
+        + "/.admission.lock -c true",
+        timeout=120,
+    )
+    assert shell_value("cat " + interrupted_snapshot).strip() != "", (
+        "interrupted payload was not present in the inbox mid-transfer"
+    )
+    assert_no_secret(shell_value("cat " + interrupted_out))
+    assert_no_ready_or_receipt(interrupted_version)
+    interrupted_listing = sysupdate_list()
+    assert interrupted_version not in interrupted_listing
+    assert_immutable(immutable)
+    retry_output = machine.succeed(
+        upload_command(release_paths(interrupted_version), interrupted_envelope, VALID_PASS)
+    )
+    assert_no_secret(retry_output)
+    assert_empty_dir(INBOX)
+    assert_empty_dir(PENDING)
+    assert_empty_dir(HOOKS)
+    assert_ready_triplet(interrupted_version, interrupted_envelope, interrupted_digest)
+    assert_immutable(immutable)
+    immutable.update(snapshot_immutable([interrupted_version]))
+
+    # Crash boundary before the durable commit marker: a valid publisher-owned
+    # pending record without `commit` must be removed by startup cleanup, with
+    # no ready names or receipt and no effect on accepted state.
+    precommit_version = "1.10.0"
+    make_release(precommit_version, "128K", "64K", "32K")
+    precommit_envelope, precommit_digest = sign_release(
+        precommit_version, SIGNER_CERT, SIGNER_KEY
+    )
+    old_inode = stop_publisher()
+    make_pending_fixture(
+        precommit_version,
+        precommit_envelope,
+        precommit_digest,
+        commit=False,
+        ready_kinds=[],
+    )
+    start_publisher(old_inode)
+    assert_empty_dir(PENDING)
+    assert_empty_dir(HOOKS)
+    assert_empty_dir(INBOX)
+    assert_no_ready_or_receipt(precommit_version)
+    precommit_listing = sysupdate_list()
+    assert precommit_version not in precommit_listing
+    assert VALID_VERSION in precommit_listing
+    assert_immutable(immutable)
+
+    # Crash boundary after the commit marker but before the UKI link: recovery
+    # must complete the UKI hardlink (UKI-last ordering), keep the already
+    # linked root/verity inodes unchanged, remove the pending record, and
+    # recreate the exact accepted receipt. The incomplete ready set is not
+    # eligible for systemd-sysupdate while the publisher is stopped.
+    partial_version = "1.11.0"
+    make_release(partial_version, "128K", "64K", "32K")
+    partial_envelope, partial_digest = sign_release(
+        partial_version, SIGNER_CERT, SIGNER_KEY
+    )
+    old_inode = stop_publisher()
+    make_pending_fixture(
+        partial_version,
+        partial_envelope,
+        partial_digest,
+        commit=True,
+        ready_kinds=["root", "verity"],
+    )
+    partial_ready_before = {
+        path: file_identity(path) for path in ready_paths(partial_version)[:2]
+    }
+    machine.fail("test -e " + accepted_path(partial_version))
+    partial_listing_before = sysupdate_list()
+    assert partial_version not in partial_listing_before
+    assert VALID_VERSION in partial_listing_before
+    start_publisher(old_inode)
+    assert_empty_dir(PENDING)
+    assert_empty_dir(HOOKS)
+    for path, expected in partial_ready_before.items():
+        assert file_identity(path) == expected, "recovery replaced existing ready link: " + path
+    assert_ready_triplet(partial_version, partial_envelope, partial_digest)
+    partial_listing_after = sysupdate_list()
+    assert partial_version in partial_listing_after
+    assert precommit_version not in partial_listing_after
+    assert_immutable(immutable)
+    immutable.update(snapshot_immutable([partial_version]))
+
+    # Crash boundary after the commit marker, the UKI link, and all ready
+    # names but before the receipt: recovery must recreate only the exact
+    # receipt and leave every ready inode, mode, owner, and hash unchanged.
+    afteruki_version = "1.12.0"
+    make_release(afteruki_version, "128K", "64K", "32K")
+    afteruki_envelope, afteruki_digest = sign_release(
+        afteruki_version, SIGNER_CERT, SIGNER_KEY
+    )
+    old_inode = stop_publisher()
+    make_pending_fixture(
+        afteruki_version,
+        afteruki_envelope,
+        afteruki_digest,
+        commit=True,
+        ready_kinds=["root", "verity", "uki"],
+    )
+    afteruki_ready_before = {
+        path: file_identity(path) for path in ready_paths(afteruki_version)
+    }
+    machine.fail("test -e " + accepted_path(afteruki_version))
+    start_publisher(old_inode)
+    assert_empty_dir(PENDING)
+    assert_empty_dir(HOOKS)
+    for path, expected in afteruki_ready_before.items():
+        assert file_identity(path) == expected, "receipt recovery replaced ready file: " + path
+    assert_ready_triplet(afteruki_version, afteruki_envelope, afteruki_digest)
+    assert_immutable(immutable)
+    immutable.update(snapshot_immutable([afteruki_version]))
+
+    accepted_versions = [
+        VALID_VERSION,
+        concurrent_version,
+        interrupted_version,
+        partial_version,
+        afteruki_version,
+    ]
+    final_listing = sysupdate_list()
+    print("task 5.2 final systemd-sysupdate list output:")
+    print(final_listing)
+    for accepted_version in accepted_versions:
+        assert accepted_version in final_listing, (
+            "accepted version not eligible: " + accepted_version
+        )
+    for ineligible_version in [
+        second_version,
+        precommit_version,
+        bad_cred_version,
+        wrong_signer_version,
+        oversize_version,
+        changed_version,
+        enospc_version,
+    ]:
+        assert ineligible_version not in final_listing, (
+            "ineligible version became eligible: " + ineligible_version
+        )
+    expected_ready_names = set()
+    for accepted_version in accepted_versions:
+        expected_ready_names.update(names_for(accepted_version))
+    assert set(shell_value("ls -1 " + READY).splitlines()) == expected_ready_names, (
+        "unexpected ready set after cleanup/recovery: " + shell_value("ls -1 " + READY)
+    )
+    assert set(shell_value("ls -1 " + ACCEPTED).splitlines()) == {
+        accepted_version + ".der" for accepted_version in accepted_versions
+    }
+    assert_immutable(immutable)
 
     assert_empty_dir(TARGET_DIR)
     assert_empty_dir(INBOX)
