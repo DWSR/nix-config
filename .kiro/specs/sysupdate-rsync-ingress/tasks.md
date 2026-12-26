@@ -20,7 +20,7 @@
   - _Boundary: Sender_
   - _Depends: 1.1_
   - _Requirements: 1.1, 1.4_
-- [ ] 2.2 (P) Enforce signed admission and a storage budget
+- [x] 2.2 (P) Enforce signed admission and a storage budget
   - Accept signed size metadata before payload writes. Check the expected bounded mount, peak usage including the trusted copy, and configured headroom with checked arithmetic.
   - Allocate one private inbox per admitted session and hold admission through post-transfer cleanup. Missing capacity, a wrong mount, or a second upload is denied before writing payload in the fixture.
   - _Boundary: Admission and Storage_
@@ -82,3 +82,5 @@
 ## Implementation Notes
 
 - 2.1 Linux `SO_BINDTODEVICE` branch was statically verified against the pinned socket2 API, but the aarch64-linux package/test build timed out waiting on the shared remote builder from this macOS host; task 5.3 must record the actual Linux runtime/binding evidence before host opt-in.
+- 2.2 Linux `statfs`/ext filesystem mapping and mount-point device walking were not compiled or runtime-tested on this macOS host; mount-point discovery fails closed on same-device bind mounts, and ext2/ext3/ext4 report as `ext4`. Tasks 5.1/5.3 must verify this on Linux.
+- 2.2 `AdmissionGuard` holds the exclusive flock and cleans the inbox on `Drop`; a one-shot rsync `pre-xfer exec` process would drop it before payload writes. Task 3.1/4.2 must keep the admission session/lock alive in a process that outlives the transfer (or explicitly hand off the held lock) rather than returning a guard from a short-lived hook.
