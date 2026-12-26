@@ -194,9 +194,31 @@ impl std::error::Error for PublisherError {}
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SessionId([u8; 16]);
 
+fn hex_nibble(byte: u8) -> Option<u8> {
+    match byte {
+        b'0'..=b'9' => Some(byte - b'0'),
+        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
+        _ => None,
+    }
+}
+
 impl SessionId {
     pub fn from_bytes(bytes: [u8; 16]) -> Self {
         Self(bytes)
+    }
+
+    pub fn parse_hex(hex: &str) -> Option<Self> {
+        if hex.len() != 32 {
+            return None;
+        }
+        let mut bytes = [0u8; 16];
+        for (index, chunk) in hex.as_bytes().chunks_exact(2).enumerate() {
+            let high = hex_nibble(chunk[0])?;
+            let low = hex_nibble(chunk[1])?;
+            bytes[index] = (high << 4) | low;
+        }
+        Some(Self(bytes))
     }
 
     pub fn to_hex(&self) -> String {
@@ -1929,6 +1951,7 @@ impl<P: VolumeProbe> PublisherService<P> {
         admission::validate_staging_root(&config.admission).map_err(map_admission)?;
         let controller =
             AdmissionController::new(config.admission.clone(), probe).map_err(map_admission)?;
+        controller.validate_volume().map_err(map_admission)?;
         let publisher_lock = acquire_publisher_lock(&config.admission.staging_root)?;
         prepare_pending_dir(&config)?;
         prepare_state_dirs(&config)?;

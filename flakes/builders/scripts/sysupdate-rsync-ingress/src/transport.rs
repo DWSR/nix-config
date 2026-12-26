@@ -1034,7 +1034,7 @@ mod tests {
             "{missing:?}"
         );
 
-        let invalid = SenderTransport::new(endpoint("127.0.0.1", 41641), "/bin/echo")
+        let invalid = SenderTransport::new(endpoint("127.0.0.1", 41641), "true")
             .unwrap()
             .connect(SenderPurpose::Receipt)
             .unwrap_err();
