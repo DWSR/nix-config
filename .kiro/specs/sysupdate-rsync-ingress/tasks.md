@@ -78,6 +78,7 @@
   - _Boundary: Runtime Validation_
   - _Depends: 2.1, 4.2, 4.3, 5.1_
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 3.1, 6.2, 6.4_
+  - _Blocked: no separately authorized disposable test tailnet/peers and no real-volume, slot, or ESP capacity measurements are available in this environment; real-host opt-in remains disabled/blocked as recorded in `configurations/hephaestus/sysupdate-rsync-validation.md`._
 
 ## Implementation Notes
 

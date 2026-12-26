@@ -251,9 +251,10 @@ installation, rollback, and boot.
    untouched; there is no implicit migration of manually staged files.
 5. Verify the ingress units, mount, and absence of any LAN/public listener,
    then push a test release from the Tailscale-connected workstation and
-   confirm the receipt. Real-host opt-in remains blocked until the local VM
-   and tailnet/volume/capacity validation in tasks 5.1-5.3 is recorded; do
-   not treat evaluation-only checks as Linux runtime proof.
+   confirm the receipt. See [sysupdate-rsync validation](sysupdate-rsync-validation.md):
+   local VM upload/rejection/recovery checks passed, while the separately
+   authorized test-tailnet and real-volume/slot/ESP capacity evidence in task
+   5.3 is still required; real-host opt-in remains blocked until then.
 
 ### Disablement and offline retention
 
@@ -272,8 +273,9 @@ installation, rollback, and boot.
   complete `ready` sets while preserving `accepted` receipts and version
   history for recovery and future opt-in; never alter installed slots or the
   ESP as part of source retirement.
-- Linux runtime validation (real ext4 mount and publisher startup probe,
-  rsyncd strict modes/auth/hooks with pinned rsync, Tailscale Serve/grant/LAN
-  isolation, systemd namespace behavior, and the local VM upload/rejection/
-  recovery scenarios) is pending tasks 5.1-5.3; this repository change only
-  proves the evaluated host wiring.
+- Local Linux VM validation (real ext4 mount, publisher startup probe,
+  rsyncd strict modes/auth/hooks with pinned rsync, systemd namespace
+  behavior, and upload/rejection/recovery scenarios) passed in a disposable
+  Lima guest; see [sysupdate-rsync validation](sysupdate-rsync-validation.md).
+  Tailscale Serve/grant/LAN isolation and real host volume/slot/ESP capacity
+  measurements remain required before opt-in.
