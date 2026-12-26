@@ -75,6 +75,19 @@ fn usage_invalid_host_and_auth_failure_leave_destination_untouched() {
 }
 
 #[test]
+fn eval_failures_do_not_log_the_username_or_nix_stderr() {
+    let f = Fixture::new();
+    f.setup();
+    f.script("nix", "printf 'sensitive user: %s\\n' \"$3\" >&2; exit 1");
+    let result = f.run(&["personal"]);
+    assert_eq!(result.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(stderr.contains("failed to evaluate keychainSecrets"));
+    assert!(!stderr.contains("testuser"));
+    assert!(!stderr.contains("sensitive user"));
+}
+
+#[test]
 fn uri_failure_and_success_are_atomic_deterministic_and_secret_quiet() {
     let f = Fixture::new();
     f.setup();
