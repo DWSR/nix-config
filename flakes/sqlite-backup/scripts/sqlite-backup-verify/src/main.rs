@@ -76,8 +76,7 @@ fn verify(manifest_path: &str, commands: &Commands<'_>) -> Result<(), (i32, Stri
             return Err((
                 11,
                 format!(
-                    "{PREFIX}: missing passphrase in Keychain: {secret} (service: {})\n  ensure the secret is present in the host configuration's SOPS store and declared in 'home.mcp.keychainSecrets',\n  then re-run 'darwin-rebuild switch' so the mcp-secrets bridge populates the Keychain entry.\n",
-                    manifest.keychain_service
+                    "{PREFIX}: missing passphrase in Keychain\n  ensure the secret is present in the host configuration's SOPS store and declared in 'home.mcp.keychainSecrets',\n  then re-run 'darwin-rebuild switch' so the mcp-secrets bridge populates the Keychain entry.\n"
                 ),
             ));
         }
@@ -93,10 +92,9 @@ fn verify(manifest_path: &str, commands: &Commands<'_>) -> Result<(), (i32, Stri
         return Err((
             12,
             format!(
-                "{PREFIX}: rclone config not found at {}\n  run 'rclone config' as the operator to create it and add destinations: {}\n  then encrypt with 'rclone config encryption set' using the passphrase stored in Keychain ({}).\n",
+                "{PREFIX}: rclone config not found at {}\n  run 'rclone config' as the operator to create it and add destinations: {}\n  then encrypt with 'rclone config encryption set' using the passphrase stored in Keychain.\n",
                 manifest.rclone_config_path,
-                if declared.is_empty() { "<none declared>" } else { &declared },
-                manifest.rclone_passphrase_secret
+                if declared.is_empty() { "<none declared>" } else { &declared }
             ),
         ));
     }
@@ -127,13 +125,12 @@ fn verify(manifest_path: &str, commands: &Commands<'_>) -> Result<(), (i32, Stri
         {
             return Err((
                 13,
-                format!("{PREFIX}: rclone config is plaintext at {}\n  run 'rclone config encryption set' and use the passphrase stored in Keychain ({}).\n", manifest.rclone_config_path, manifest.rclone_passphrase_secret),
+                format!("{PREFIX}: rclone config is plaintext at {}\n  run 'rclone config encryption set' and use the passphrase stored in Keychain.\n", manifest.rclone_config_path),
             ));
         }
-        let message = output.trim_end();
         return Err((
             14,
-            format!("{PREFIX}: rclone config encrypted but Keychain passphrase does not match (rclone exit {})\n  rclone output: {message}\n  either re-encrypt with the Keychain value (rclone config encryption remove; rclone config encryption set)\n  or update the 1Password entry referenced by '{}' to match the passphrase rclone was encrypted with.\n", encryption.status.code().unwrap_or(1), manifest.rclone_passphrase_secret),
+            format!("{PREFIX}: rclone config encrypted but Keychain passphrase does not match (rclone exit {})\n  either re-encrypt with the Keychain value (rclone config encryption remove; rclone config encryption set)\n  or update the 1Password passphrase entry to match the passphrase rclone was encrypted with.\n", encryption.status.code().unwrap_or(1)),
         ));
     }
 
@@ -260,7 +257,7 @@ mod tests {
                 std::fs::write(&config, "config").unwrap();
             }
             let manifest = dir.join("manifest.json");
-            std::fs::write(&manifest, format!(r#"{{"rcloneConfigPath":"{}","rcloneConfigPassphraseSecret":"rclone","archivePassphraseSecret":"archive","keychainService":"svc","rcloneConfigDestinations":{},"databases":[{{"name":"db-a","remote":"missing"}},{{"name":"db-b","remote":"wrong"}}]}}"#, config.display(), destinations)).unwrap();
+            std::fs::write(&manifest, format!(r#"{{"rcloneConfigPath":"{}","rcloneConfigPassphraseSecret":"sentinel-account","archivePassphraseSecret":"archive","keychainService":"svc","rcloneConfigDestinations":{},"databases":[{{"name":"db-a","remote":"missing"}},{{"name":"db-b","remote":"wrong"}}]}}"#, config.display(), destinations)).unwrap();
             let security = Box::leak(security.to_string_lossy().into_owned().into_boxed_str());
             let rclone = Box::leak(rclone.to_string_lossy().into_owned().into_boxed_str());
             (
@@ -284,16 +281,25 @@ mod tests {
         drop(fixture);
 
         let (fixture, path, commands) = Fixture::new("success", true, true, "{}");
-        assert_eq!(verify(&path, &commands).unwrap_err().0, 11);
+        let error = verify(&path, &commands).unwrap_err();
+        assert_eq!(error.0, 11);
+        assert!(!error.1.contains("sentinel-account"));
         drop(fixture);
         let (fixture, path, commands) = Fixture::new("success", false, false, "{}");
-        assert_eq!(verify(&path, &commands).unwrap_err().0, 12);
+        let error = verify(&path, &commands).unwrap_err();
+        assert_eq!(error.0, 12);
+        assert!(!error.1.contains("sentinel-account"));
         drop(fixture);
         let (fixture, path, commands) = Fixture::new("plaintext", false, true, "{}");
-        assert_eq!(verify(&path, &commands).unwrap_err().0, 13);
+        let error = verify(&path, &commands).unwrap_err();
+        assert_eq!(error.0, 13);
+        assert!(!error.1.contains("sentinel-account"));
         drop(fixture);
         let (fixture, path, commands) = Fixture::new("wrong", false, true, "{}");
-        assert_eq!(verify(&path, &commands).unwrap_err().0, 14);
+        let error = verify(&path, &commands).unwrap_err();
+        assert_eq!(error.0, 14);
+        assert!(!error.1.contains("sentinel-account"));
+        assert!(!error.1.contains("bad password"));
         drop(fixture);
         let (fixture, path, commands) = Fixture::new(
             "success",
