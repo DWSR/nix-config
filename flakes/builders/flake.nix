@@ -87,6 +87,10 @@
           fabro-darwin-build-smoke = pkgs.callPackage ./scripts/fabro-darwin-build-smoke.nix { };
           build-image = pkgs.callPackage ./scripts/build-image.nix { };
           flash-image = pkgs.callPackage ./scripts/flash-image.nix { };
+          sysupdate-rsync-sender = pkgs.callPackage ./scripts/sysupdate-rsync-ingress/package.nix { };
+        }
+        // nixpkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          sysupdate-rsync-receiver = pkgs.callPackage ./scripts/sysupdate-rsync-ingress/package.nix { };
         }
       );
 
@@ -109,6 +113,9 @@
             inherit pkgs nixtest nixtest-support;
             homeManager = home-manager;
           };
+        }
+        // nixpkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          sysupdate-rsync-ingress-vm = import ./checks/sysupdate-rsync-ingress-vm.nix { inherit pkgs; };
         }
       );
     };

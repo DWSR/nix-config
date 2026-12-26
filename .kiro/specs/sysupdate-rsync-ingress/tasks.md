@@ -1,7 +1,7 @@
 # Implementation Plan
 
 - [ ] 1. Establish the release package and local fixtures
-- [ ] 1.1 Package the sender and receiver with reproducible test prerequisites
+- [x] 1.1 Package the sender and receiver with reproducible test prerequisites
   - Add the Builders package and explicit Linux receiver and macOS/Linux sender build targets without changing the image builder.
   - Establish the shared CLI entry points and pin dependencies used by later parallel tasks. Set up the local VM fixture with pinned tools, synthetic versioned sources, and a disposable ext4 volume.
   - The package builds on the intended platforms and the guest can run pinned rsync and the sysupdate discovery command without production credentials or a remote builder.
