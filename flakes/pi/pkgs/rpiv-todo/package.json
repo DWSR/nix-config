@@ -8,6 +8,9 @@
 		"@juicesharp/rpiv-config": "^2.10.1",
 		"typebox": "^1.1.24"
 	},
+	"overrides": {
+		"semver": "7.8.6"
+	},
 	"peerDependencies": {
 		"@juicesharp/rpiv-i18n": "*",
 		"@earendil-works/pi-ai": "*",
