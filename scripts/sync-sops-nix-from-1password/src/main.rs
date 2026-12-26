@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 const NAME: &str = "sync-sops-nix-from-1password";
-const USAGE: &str = "Usage: sync-sops-nix-from-1password [CONFIGURATION ...]\n\nRefresh the named SOPS stores from 1Password (all stores if none are named).\nConfigurations: Brandons-MacBook-Pro (alias: personal), fabro-vm, hephaestus,\n                linux-builder, mac-builder.\nRun from the nix-config checkout with an authenticated 1Password CLI.";
+const USAGE: &str = "Usage: sync-sops-nix-from-1password [CONFIGURATION ...]\n\nRefresh the named SOPS stores from 1Password (all stores if none are named).\nConfigurations: Brandons-MacBook-Pro (alias: personal), fabro-vm, hephaestus,\n                Talos, linux-builder, mac-builder.\nRun from the nix-config checkout with an authenticated 1Password CLI.";
 const OPENSSH_HEADER: &str = concat!("-----BEGIN ", "OPENSSH PRIVATE KEY-----");
 
 type Result<T> = std::result::Result<T, String>;

@@ -1581,7 +1581,7 @@ fn live_baseline_records_representative_host_and_root_consumers() {
     );
     assert_eq!(
         hosts["nixosConfigurations"],
-        json!(["hephaestus", "installer", "installer-aarch64"])
+        json!(["Talos", "hephaestus", "installer", "installer-aarch64"])
     );
     let selectors_checks = baseline["selectors"]["checks"].as_object().unwrap();
     for name in ["fly-app-generator", "fly-app-deploy"] {

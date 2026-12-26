@@ -45,6 +45,24 @@
       "path": "/run/secrets/builder-ssh-host-key",
       "count": 1,
       "note": "Generated sshd_config names the SOPS host key path; sshd requires a file path."
+    },
+    {
+      "host": "Talos",
+      "manager": "system",
+      "unit": "iii-software-factory.service",
+      "field": "Service.EnvironmentFile",
+      "path": "/run/secrets/rendered/iii-software-factory-env",
+      "count": 1,
+      "note": "The upstream factory service consumes its SOPS-rendered environment file through EnvironmentFile."
+    },
+    {
+      "host": "Talos",
+      "manager": "system",
+      "unit": "tailscaled-autoconnect.service",
+      "field": "script",
+      "path": "/run/secrets/tailscale-oauth-secret",
+      "count": 1,
+      "note": "NixOS's generated Tailscale autoconnect script consumes the SOPS auth-key file."
     }
   ]
 }

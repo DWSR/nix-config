@@ -67,16 +67,17 @@ tests with the same cases.
 
 | Target | Lines | Replacement | Preserve |
 | --- | --- | --- | --- |
-| [`scripts/flake-scope.py`](../scripts/flake-scope.py) | 1,160 | `nix-config` Rust CLI subcommand `flake-scope` (`validate`, `matrix`) exposed from a root or `flakes/builders`/CI package | Every named diagnostic, exit code, the reviewable CI execution policy JSON semantics, and lock-identity fields (`type`, `owner`, `repo`, `rev`, `dir`, `narHash`). Update callers in `flake/outputs.nix`/`flake.nix`, `.github/workflows/ci.yml`, `docs/nixtest.md`, `docs/flake-layout.md`. |
+| `nix-config flake-scope` (Python predecessor: 1,160 lines) | — | Rust CLI subcommand `flake-scope` (`validate`, `matrix`) exposed from a root or `flakes/builders`/CI package | Every named diagnostic, exit code, the reviewable CI execution policy JSON semantics, and lock-identity fields (`type`, `owner`, `repo`, `rev`, `dir`, `narHash`). Update callers in `flake/outputs.nix`/`flake.nix`, `.github/workflows/ci.yml`, `docs/nixtest.md`, `docs/flake-layout.md`. |
 | [`scripts/ci-plan.py`](../scripts/ci-plan.py) | 1,114 | same CLI subcommand `ci-plan` (`dispatch`, `plan`, `check-inventory`) | `nix-mode` of `off` / `scoped` / `full`, 60 KB plan bound, lane names, root selector companionship rules, `.github/ci-root-checks.json` comparison. |
 | [`scripts/nixtest-stage-inputs.py`](../scripts/nixtest-stage-inputs.py) | 788 | same CLI subcommand `nixtest-stage-inputs` (`stage`, `check`) | Cache key construction, manifest fields under the runner cache (never inside the checkout), `--offline` propagation, named stale/missing diagnostics. |
 
-Keep the Python CLI wrappers out of the repo once the binary is exported:
-update the README/guides that say `python3 scripts/...` to the Nix-built
-binary. The suites [`tests/flake-layout/flake_scope.test.py`](../tests/flake-layout/flake_scope.test.py),
-[`tests/ci-workflow/ci.test.py`](../tests/ci-workflow/ci.test.py), and
-[`tests/nixtest-migration/staging.test.py`](../tests/nixtest-migration/staging.test.py)
-are the parity oracle; port their fixtures, then delete them.
+Keep the remaining Python CLI wrappers out of the repo once the binary is
+exported: update README/guides that say `python3 scripts/...` to the Nix-built
+binary. Flake-scope coverage now lives in
+[`flake/test-cli/tests/flake_scope.rs`](../flake/test-cli/tests/flake_scope.rs);
+the suites [`tests/ci-workflow/ci.test.py`](../tests/ci-workflow/ci.test.py)
+and [`tests/nixtest-migration/staging.test.py`](../tests/nixtest-migration/staging.test.py)
+remain parity oracles until their fixtures are ported.
 
 ## Queue 2 — Nixtest harness and companion apps
 
