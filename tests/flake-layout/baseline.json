@@ -8,11 +8,11 @@
       "aarch64-linux": [ "aarch64-linux-devshell", "ast-grep-mcp", "dependency-cooldown", "fabro-sandbox-pinned", "fabro-tailscale-reconcile", "fabro-workflows-model-fallbacks", "fabro-workflows-validate", "fly-app-deploy", "fly-app-generator", "fly-app-image", "fly-app-module", "formatting", "git-cache-clone", "git-cache-clone-package", "git-clone-isolation", "git-clone-isolation-package", "github-mcp-server", "grep-app-mcp", "hammerspoon-keybindings", "iii-agentmemory-isolation", "iii-packages", "litellm-affinity-bridge", "litellm-service", "nixtest-root-ast-grep", "nixtest-root-fly-source", "nixtest-root-grep-app", "nixtest-root-lima", "nixtest-root-litellm-catalog", "nixtest-root-personal-tailscale", "pre-commit-check", "sops-store-closure" ]
     },
     "apps": {
-      "aarch64-darwin": [ "deploy-moodist", "deploy-tailscale", "git-cache-clone", "git-clone-isolation", "git-mcp-secure-enclave-acceptance", "mcp-sync-from-1password", "mcp-verify-secrets", "nixtest-eval-root-git-mcp-signing", "nixtest-eval-root-litellm-catalog", "nixtest-eval-root-litellm-service", "nixtest-eval-root-registration" ],
-      "aarch64-linux": [ "deploy-moodist", "deploy-tailscale", "git-cache-clone", "git-clone-isolation", "git-mcp-secure-enclave-acceptance", "mcp-sync-from-1password", "mcp-verify-secrets", "nixtest-eval-root-git-mcp-signing", "nixtest-eval-root-litellm-catalog", "nixtest-eval-root-litellm-service", "nixtest-eval-root-registration" ]
+      "aarch64-darwin": [ "deploy-moodist", "deploy-tailscale", "git-cache-clone", "git-clone-isolation", "git-mcp-secure-enclave-acceptance", "mcp-verify-secrets", "nixtest-eval-root-git-mcp-signing", "nixtest-eval-root-litellm-catalog", "nixtest-eval-root-litellm-service", "nixtest-eval-root-registration", "sync-sops-nix-from-1password" ],
+      "aarch64-linux": [ "deploy-moodist", "deploy-tailscale", "git-cache-clone", "git-clone-isolation", "git-mcp-secure-enclave-acceptance", "mcp-verify-secrets", "nixtest-eval-root-git-mcp-signing", "nixtest-eval-root-litellm-catalog", "nixtest-eval-root-litellm-service", "nixtest-eval-root-registration", "sync-sops-nix-from-1password" ]
     },
     "devShells": { "aarch64-darwin": [ "default" ], "aarch64-linux": [ "default" ] },
-    "packages": { "aarch64-darwin": [ "fly-app-deploy" ], "aarch64-linux": [ "fly-app-deploy" ] },
+    "packages": { "aarch64-darwin": [ "fly-app-deploy", "sync-sops-nix-from-1password" ], "aarch64-linux": [ "fly-app-deploy", "sync-sops-nix-from-1password" ] },
     "formatter": [ "aarch64-darwin", "aarch64-linux" ],
     "overlays": [ "custom-packages", "fabro", "fixed-packages", "tailscale", "unstable-packages" ],
     "lib": [ "flyAppModule", "mkFlyAppImage", "mkFlyApps" ]

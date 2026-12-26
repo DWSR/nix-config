@@ -87,7 +87,6 @@
           gitMcpAdmin = pkgs.callPackage ./scripts/git-mcp-secure-enclave-admin.nix { };
         in
         {
-          mcp-sync-from-1password = import ./scripts/mcp-sync-from-1password.nix { inherit pkgs; };
           mcp-verify-secrets = import ./scripts/mcp-verify-secrets.nix { inherit pkgs; };
           mcp-secrets-activate = import ./scripts/mcp-secrets-activate.nix { inherit pkgs; };
           git-mcp-secure-enclave-admin = gitMcpAdmin;

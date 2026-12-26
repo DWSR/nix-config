@@ -79,17 +79,10 @@
         {
           mac-builder-deploy = pkgs.callPackage ./scripts/mac-builder-deploy.nix { };
           mac-builder-readiness = pkgs.callPackage ./scripts/mac-builder-readiness.nix { };
-          mac-builder-sync-from-1password =
-            pkgs.callPackage ./scripts/mac-builder-sync-from-1password.nix
-              { };
           mac-builder-tailscale-auth = pkgs.callPackage ./scripts/mac-builder-tailscale-auth.nix { };
-          linux-builder-sync-from-1password =
-            pkgs.callPackage ./scripts/linux-builder-sync-from-1password.nix
-              { };
           linux-builder-live-validate =
             pkgs.callPackage ./scripts/linux-builder-live-validate/package.nix
               { };
-          hephaestus-sync-from-1password = pkgs.callPackage ./scripts/hephaestus-sync-from-1password.nix { };
           fabro-darwin-machines = pkgs.callPackage ./scripts/fabro-darwin-machines.nix { };
           fabro-darwin-build-smoke = pkgs.callPackage ./scripts/fabro-darwin-build-smoke.nix { };
           build-image = pkgs.callPackage ./scripts/build-image.nix { };

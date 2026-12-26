@@ -433,6 +433,12 @@
       "system": "aarch64-darwin",
       "triggers": ["checks/integration/sops-store-closure.nix", "tests/sops-store-closure/**", "secrets/**", "flakes/builders/**", "flakes/fabro-vm/**"]
     },
+    "sync-sops-nix-from-1password": {
+      "lane": "root",
+      "owner": "scripts/sync-sops-nix-from-1password/package.nix",
+      "system": "aarch64-darwin",
+      "triggers": ["flake/sops-sync-configurations.nix", "scripts/sync-sops-nix-from-1password/**", ".sops.yaml", "configurations/**"]
+    },
     "sqlite-backup-tests": {
       "lane": "root",
       "owner": "flakes/sqlite-backup",

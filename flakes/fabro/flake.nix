@@ -93,7 +93,6 @@
           fabro-workflows = pkgs.callPackage ./scripts/fabro-workflows/package.nix { };
         in
         {
-          fabro-sync-from-1password = pkgs.callPackage ./scripts/fabro-sync-from-1password/package.nix { };
           fabro-tailscale-reconcile = pkgs.callPackage ./scripts/fabro-tailscale-reconcile.nix {
             inherit fabro-workflows;
           };

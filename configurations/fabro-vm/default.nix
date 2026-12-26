@@ -88,22 +88,13 @@ in
     ./tailscale.nix
   ];
 
-  # 1Password source manifest for the guest's sops store
-  # (secrets/fabro-vm.yaml): each entry maps a `sops.secrets` name to
-  # the 1Password item field it is mirrored from. Nothing on the guest
-  # reads this option at runtime — sops-nix deploys the decrypted store —
-  # it is evaluated by `nix run '.#fabro-sync-from-1password'` (see
-  # flakes/fabro/scripts/fabro-sync-from-1password.nix), which `op read`s every URI
-  # and rewrites the encrypted store. Keys declared in `sops.secrets`
-  # without an entry here are carried forward from the prior store by
-  # that sync instead. Editing a URI here takes effect on the next sync
-  # run without rebuilding anything.
+  # Operator-only 1Password references shared with the root SOPS sync tool.
   options.fabro.onePasswordSecrets = lib.mkOption {
     type = lib.types.attrsOf lib.types.str;
     default = { };
     description = ''
       Map of sops secret name to the 1Password URI its value is mirrored
-      from, consumed by the fabro-sync-from-1password helper.
+      from, consumed by sync-sops-nix-from-1password.
     '';
   };
 
@@ -143,25 +134,7 @@ in
       SupplementaryGroups = [ "podman" ];
     };
 
-    fabro.onePasswordSecrets = {
-      "fabro-session-secret" = "op://Private/Fabro/Session Secret";
-      "fabro-dev-token" = "op://Private/Fabro/Dev Token";
-      "litellm-master-key" = "op://Private/LiteLLM/Master Key";
-      "opencode-api-key" = "op://Private/OpenCode/API Key";
-      # The fabro host's GitHub PAT (the `Tokens` section of the `GitHub`
-      # item holds one field per host). See the github-token entry in
-      # sops.secrets below.
-      "github-token" = "op://Private/GitHub/Tokens/Fabro";
-      "tailscale-oauth-secret" = "op://Infrastructure/Fabro Host Tailscale Credentials/Client Secret";
-      "build-client-key" =
-        "op://Infrastructure/Fabro nix remote builder key/private key?ssh-format=openssh";
-      "build-host-key" = "op://Infrastructure/Fabro mac-builder Build Credentials/Host Public Key";
-      # The Fabro VM reuses the same build client key for both the mac and
-      # Linux builders, so the Linux builder client key is mirrored from the
-      # same 1Password item as build-client-key (not a separate item).
-      "linux-builder-client-key" =
-        "op://Infrastructure/Fabro nix remote builder key/private key?ssh-format=openssh";
-    };
+    fabro.onePasswordSecrets = import ./one-password-secrets.nix;
 
     # nixpkgs' rsync bump to 3.5.0 broke the kernel build's post-install
     # rsync of the module sources (a local-copy regression in
@@ -258,7 +231,7 @@ in
         };
 
         # The fabro host's GitHub PAT (source: op://Private/GitHub/Tokens/
-        # Fabro, mirrored by fabro-sync-from-1password). Consumed through
+        # Fabro, mirrored by sync-sops-nix-from-1password). Consumed through
         # the fabro-env template below as GITHUB_TOKEN, which is ALSO the
         # rendered source for the server-vault GITHUB_TOKEN the
         # token-strategy GitHub integration actually reads

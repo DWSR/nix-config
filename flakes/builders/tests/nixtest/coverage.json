@@ -128,11 +128,11 @@
         "test": "portable builder operator tools resolve from the area"
       },
       "registration": "flakes/builders/checks/default.nix:builder-roles-fixture",
-      "subject": "flakes/builders/scripts/mac-builder-deploy.nix, flakes/builders/scripts/mac-builder-readiness.nix, flakes/builders/scripts/mac-builder-sync-from-1password.nix, flakes/builders/scripts/mac-builder-tailscale-auth.nix, flakes/builders/scripts/linux-builder-sync-from-1password.nix, flakes/builders/scripts/linux-builder-live-validate/package.nix, flakes/builders/scripts/fabro-darwin-machines.nix, flakes/builders/scripts/fabro-darwin-build-smoke.nix",
+      "subject": "flakes/builders/scripts/mac-builder-deploy.nix, flakes/builders/scripts/mac-builder-readiness.nix, flakes/builders/scripts/mac-builder-tailscale-auth.nix, flakes/builders/scripts/linux-builder-live-validate/package.nix, flakes/builders/scripts/fabro-darwin-machines.nix, flakes/builders/scripts/fabro-darwin-build-smoke.nix",
       "fixture": "builder-roles-fixture JSON rendered at evaluation from the linux-builder NixOS fixture (modules/linux-builder.nix + modules/linux-builder-options.nix with the test builder values) and the mac-builder-substituters fixture, passed as BUILDER_ROLES_FIXTURE.",
       "gate": "builder-roles-fixture node check builds on both declared systems (aarch64-darwin, aarch64-linux); the fixture evaluates an aarch64-linux NixOS config on either host with no platform branch.",
       "expectedOutcome": "pass",
-      "expectedBehavior": "The eight operator script derivations expose the expected binary names from the area: mac-builder-deploy, mac-builder-readiness, mac-builder-sync-from-1password, mac-builder-tailscale-auth, linux-builder-sync-from-1password, linux-builder-live-validate, fabro-darwin-machines, and fabro-darwin-build-smoke.",
+      "expectedBehavior": "The six operator script derivations expose the expected binary names from the area: mac-builder-deploy, mac-builder-readiness, mac-builder-tailscale-auth, linux-builder-live-validate, fabro-darwin-machines, and fabro-darwin-build-smoke.",
       "runtimeDisposition": "port",
       "replacement": {
         "selector": "builders/builder-roles",

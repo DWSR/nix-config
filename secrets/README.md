@@ -26,10 +26,19 @@ boundary of this pipeline.
 | mac-builder (macOS remote builder guest) | `mac-builder` | Private | `op://Private/sops-age-key-mac-builder` | `secrets/mac-builder.yaml` |
 | linux-builder (NixOS Linux remote builder guest) | `linux-builder` | Private | `op://Private/sops-age-key-linux-builder` | `secrets/linux-builder.yaml` |
 
-The short-name (`personal` / `fabro`) is the value passed to helper apps
-such as `mcp-sync-from-1password` and `mcp-verify-secrets`. The encrypted
-filename uses the exact host-configuration name. The `.sops.yaml` anchor
-uses the role short-name.
+From a nix-config checkout, sign in with `op signin`, then run:
+
+```sh
+nix run .#sync-sops-nix-from-1password -- Brandons-MacBook-Pro hephaestus
+nix run .#sync-sops-nix-from-1password  # all five host stores
+```
+
+Use the configuration names in `flake/sops-sync-configurations.nix`;
+`personal` is an alias for `Brandons-MacBook-Pro`. The installer images
+and Fly app stores are not host sync targets. Every selected store must
+have an accessible 1Password age key. The command prepares and verifies
+all selected stores before replacing any file, then replaces each file
+atomically. It does not deploy or print secret values.
 
 The `fabro` host is the NixOS guest of the `fabro-vm` Lima VM
 (`nixosConfigurations.fabro-vm`, guest hostname `fabro`). It is
@@ -87,7 +96,7 @@ Private-vault note `sops-age-key-fabro`.
 
 The `opencode-signing-key` row differs from the token rows: its 1Password
 source is an **SSH Key item** (not a note/text field), so the value is a
-multi-line PEM. `fabro-sync-from-1password` supports that — multi-line
+multi-line PEM. `sync-sops-nix-from-1password` supports that — multi-line
 values are emitted as YAML double-quoted scalars (every key stays on one
 physical line, which the carry-forward parser and coverage gate rely on).
 If 1Password renames the key field, the fallback field-id form is
@@ -115,33 +124,19 @@ runs in-guest.
 
 ### Syncing the store from 1Password
 
-`nix run '.#fabro-sync-from-1password'` rewrites the whole store from
-the 1Password items in the table above: it evaluates the
-`fabro.onePasswordSecrets` manifest from the guest configuration,
-`op read`s every URI, and atomically re-encrypts
-`secrets/fabro-vm.yaml` against the `&host_fabro` recipient. It
-pulls the fabro host's age key from the `sops-age-key-fabro` note (the
-mac's `/var/lib/sops-nix/key.txt` is the personal key and cannot open
-this store), carries forward any declared-but-manifest-less keys from
-the prior store, and aborts — leaving the store untouched — if a sync
-would drop a declared key or any URI fails to resolve. `op` must be
-signed in (`op signin`) for the run.
+The sync reads the references in
+`configurations/fabro-vm/one-password-secrets.nix`, encrypts to
+`&host_fabro`, and verifies that the age key from `sops-age-key-fabro`
+can decrypt the result before replacing the store. Entries outside the
+manifest are carried forward from the existing store.
 
 ```sh
-nix run '.#fabro-sync-from-1password'
+nix run .#sync-sops-nix-from-1password -- fabro-vm
 ```
 
-Adding a secret: declare it in `sops.secrets`
-(`configurations/fabro-vm/default.nix`), add its URI to
-`fabro.onePasswordSecrets` in the same file, run the sync, commit the
-re-encrypted store, then deploy the guest. **Ordering matters**: each
-`sops.secrets` entry becomes active on the guest's next
-`nixos-rebuild switch`, which fails at sops activation until the store
-actually contains that key — sync (and commit) before switching.
-
-Exit codes: 0 success; 1 not a git working tree / flake-eval failure;
-2 `op` not authenticated; 3 a 1Password URI unresolvable; 4 sops
-failure; 5 the sync would drop a declared key.
+To add a secret, declare it in `sops.secrets` in the Fabro profile and
+add its reference to `one-password-secrets.nix`. Sync and commit the
+re-encrypted store before deploying the guest.
 
 ### Editing / rotating
 
@@ -312,7 +307,7 @@ mode-0400 path.
 
 The SSH client key is sourced from
 `op://Infrastructure/mpbezzwylhzlupl7epao2mp5za/private key` and updated in
-the personal host store by `nix run '.#mac-builder-sync-from-1password'`.
+the personal host store by `nix run .#sync-sops-nix-from-1password -- Brandons-MacBook-Pro`.
 The personal host age key is read from
 `op://Private/sops-age-key-personal/notesPlain` for that update.
 
@@ -347,7 +342,7 @@ as `builder-tailscale-oauth-client-id`. The console owns the OAuth client's
 Refresh the builder's OAuth values from 1Password with:
 
 ```sh
-nix run '.#mac-builder-sync-from-1password'
+nix run .#sync-sops-nix-from-1password -- mac-builder
 ```
 
 The command reads the mac-builder age key from its 1Password Secure Note,
@@ -414,7 +409,7 @@ of truth.
 3. Refresh the fabro store from 1Password:
 
    ```sh
-   nix run '.#fabro-sync-from-1password'
+   nix run .#sync-sops-nix-from-1password -- fabro-vm
    ```
 
    The sync aborts instead of dropping a declared key, so the store always
@@ -424,7 +419,7 @@ of truth.
    line), then refresh the builder store:
 
    ```sh
-   nix run '.#mac-builder-sync-from-1password'
+   nix run .#sync-sops-nix-from-1password -- mac-builder
    ```
 5. Verify with `sops -d --extract` for each key using the store's own host key;
    never print a value. The `build-host-key` value must match the builder's
@@ -436,7 +431,7 @@ of truth.
 `builder-authorized-keys` holds every client public key the builder accepts,
 including the public half of the fabro `build-client-key`. Rotate one client
 key by generating the new pair, updating the fabro store's 1Password item and
-re-running `nix run '.#fabro-sync-from-1password'`, then replacing only that
+re-running `nix run .#sync-sops-nix-from-1password -- fabro-vm`, then replacing only that
 key's public half in `builder-authorized-keys` and re-encrypting
 `secrets/mac-builder.yaml` against `&host_mac_builder`.
 Preserve the other authorized keys, and never drop a recipient or weaken the
@@ -484,19 +479,14 @@ client is authorized for `tag:nix-remote-builder`, and hephaestus joins with
 the same tag but **persistently** (`ephemeral=false`, unlike the Lima guest's
 `ephemeral=true`), so its tailnet node and address survive restarts.
 
-Refresh the store from 1Password (no secret is minted or rotated; inputs are
-validated before either file is written, and the store is replaced by atomic
-rename):
+Refresh the store from 1Password:
 
 ```sh
-nix run 'path:.?dir=flakes/builders#packages.aarch64-darwin.hephaestus-sync-from-1password'
+nix run .#sync-sops-nix-from-1password -- hephaestus
 ```
 
-It reads the 1Password items in the table above, refuses to write if the
-recipient derived from `op://Private/sops-age-key-hephaestus/notesPlain`
-disagrees with the `&host_hephaestus` anchor, and encrypts with `--age`.
-Exit codes: 0 success; 1 not a git working tree or invalid invocation; 2 `op`
-not authenticated; 3 an unresolvable URI or invalid value; 4 sops failure.
+The sync uses the `&host_hephaestus` creation rule and checks that the
+result decrypts with the age key from `sops-age-key-hephaestus`.
 
 ## Linux builder host store (retired Lima remote builder)
 
@@ -615,17 +605,12 @@ what the previous step installed.
    secret value carries the client ID, so no separate field is mirrored.
    (The linux builder now shares the mac builder's OAuth client and tag.)
 
-4. **Sync the stores from 1Password.** This creates the builder and personal
-   client stores from the SSH host key, current 1Password values, and client
-   keys above, so every later activation can decrypt what it declares. The
-    builder sync verifies that the host key's public half matches the
-    committed `certificates/linux-builder/ssh_host_ed25519_key.pub` pin. The
-    flake does not register a `linux-builder-sync-from-1password` app yet, so run the builder sync with
-   the checkout invocation in "Syncing the stores from 1Password" below, then
-   the Fabro store sync:
+4. **Sync the stores from 1Password.** The builder's host key must match
+   the committed pin. Include the MacBook and Fabro configurations to
+   refresh their Linux-builder client keys too:
 
    ```sh
-   nix run '.#fabro-sync-from-1password'
+   nix run .#sync-sops-nix-from-1password -- linux-builder Brandons-MacBook-Pro fabro-vm
    ```
 
    Commit the stores and the `.sops.yaml` change before continuing.
@@ -682,56 +667,18 @@ what the previous step installed.
 
 ### Syncing the stores from 1Password
 
-The builder sync command `linux-builder-sync-from-1password` refreshes both
-Linux-builder stores in one gather-then-commit pass:
-
-1. It resolves the builder age key, the SSH host private key, the personal age
-   key, the authorized-key note, the Tailscale OAuth secret, and the personal
-   client key from the 1Password references in the table above.
-2. It validates every value before writing anything. The host key and client
-   key must be valid OpenSSH private keys; the host key must be Ed25519 and
-   match the checked-in public pin. The age keys must be well-formed, every
-   authorized-keys line must be a public key, and the OAuth secret must be a
-   single non-empty token. A bad input leaves both prior stores untouched.
-3. It writes each store through a mode-`0700` temporary directory under
-   `secrets/` and an atomic rename, addressing the builder store to the
-   recipient derived from the builder age key and the personal store to
-   `&host_personal`.
-
-The command never mints, generates, rotates, or prints a secret value. Run it
-from the repository checkout after `op signin`:
+The Linux builder sync validates its SSH host key against the
+checked-in Ed25519 pin, checks the authorized-key note and OAuth token,
+and derives the SOPS recipient from the Linux builder's 1Password age
+key because there is no static recipient in `.sops.yaml`. Client keys
+belong to their own stores; select those configurations as well when
+rotating client credentials:
 
 ```sh
-nix shell --impure --expr 'let
-  flake = builtins.getFlake (toString ./.);
-  pkgs = import flake.inputs.nixpkgs {
-    system = builtins.currentSystem;
-    config.allowUnfree = true;
-  };
-in import ./flakes/builders/scripts/linux-builder-sync-from-1password.nix { inherit pkgs; }' \
-  -c linux-builder-sync-from-1password
+nix run .#sync-sops-nix-from-1password -- linux-builder Brandons-MacBook-Pro fabro-vm
 ```
 
-`config.allowUnfree = true` is required because the command's `_1password-cli`
-runtime input is unfree. The flake does not register
-`linux-builder-sync-from-1password` as an app yet, so this checkout invocation
-is the supported form; the design's `## Operator Provisioning` table names the
-builder sync as a flake app, and that app registration is tracked separately.
-The invocation above evaluates the same
-`flakes/builders/scripts/linux-builder-sync-from-1password.nix` derivation the app will expose.
-
-`nix run '.#fabro-sync-from-1password'` separately mirrors the Fabro guest's
-`linux-builder-client-key` into `secrets/fabro-vm.yaml` with the rest of
-the Fabro store; its coverage gate aborts (exit 5) if the run would drop a key
-that the guest configuration declares.
-
-Exit codes for the builder sync: 0 success; 1 not a git working tree or an
-invalid invocation; 2 `op` not authenticated; 3 an unresolvable 1Password URI
-or an invalid supplied value; 4 a sops encryption failure. Commit the
-re-encrypted stores and the `.sops.yaml` recipient/rule change before
-deploying: the Linux builder guest's activation fails at sops when its store
-or age key is missing, and each client's switch fails when a declared secret
-cannot be decrypted.
+Commit the re-encrypted stores before deploying.
 
 ### Builder Tailscale credential and tailnet grants
 
@@ -997,7 +944,7 @@ Then repeat check 1 to confirm the builder is serving builds again.
   client's private key in its 1Password SSH Key item, replace only that key's
   public half in the authorized-keys note, and re-run the builder sync from
   "Syncing the stores from 1Password" above (plus
-  `nix run '.#fabro-sync-from-1password'` when the Fabro key rotates). Then
+  `nix run .#sync-sops-nix-from-1password -- fabro-vm` when the Fabro key rotates). Then
   redeploy the guest and the affected client. Preserve every other authorized
   key and never drop the builder store's recipient.
 - **Tailscale credential.** Replace the client secret in 1Password, re-run the
@@ -1212,12 +1159,11 @@ has a working `/var/lib/sops-nix/key.txt`, and `op` access to the
    recipients for the file, and re-wraps the data key against them in
    place. It does not change the underlying secret values.
 
-5. Create the new host's encrypted file. Easiest path is via the
-   `mcp-sync-from-1password` helper (Task 7.x) once the
-   corresponding 1P items exist:
+5. Add the configuration to `flake/sops-sync-configurations.nix`, then
+   create its encrypted file once its 1Password items exist:
 
    ```sh
-   nix run '.#mcp-sync-from-1password' -- <newname>
+   nix run .#sync-sops-nix-from-1password -- <newname>
    ```
 
 6. Commit both `.sops.yaml` and `secrets/<configuration>.yaml`. Push.
@@ -1240,7 +1186,7 @@ NOT change. This is the common-case maintenance flow.
 Most MCP and sqlite-backup secrets (github token, vault token,
 restic archive passphrase, rclone config passphrase, …) are
 mirrored from 1Password into the host configuration's SOPS file by
-`mcp-sync-from-1password`.
+`sync-sops-nix-from-1password`.
 
 1. **Edit the secret in 1Password.** This is the source of truth.
    Update the field on the relevant 1P item (e.g.,
@@ -1251,7 +1197,7 @@ mirrored from 1Password into the host configuration's SOPS file by
    checkout with `op` signed in:
 
    ```sh
-   nix run '.#mcp-sync-from-1password' -- <host>
+   nix run .#sync-sops-nix-from-1password -- <configuration>
    ```
 
    This re-reads every secret value declared in the per-host
@@ -1579,8 +1525,8 @@ should get its own spec rather than expanding this pipeline.
 
 - `scripts/bootstrap-nix-github-token.sh` — no-Nix 1Password seeder
   for the Nix GitHub access-token file.
-- `flakes/builders/scripts/linux-builder-sync-from-1password.nix` — builder and personal
-  Linux-builder client store sync from the 1Password sources above.
+- `flake/sops-sync-configurations.nix` — configuration names, SOPS stores,
+  and 1Password sources for the shared command.
 - Repo-root `.sops.yaml` — the recipient policy file.
 - `.kiro/specs/create-a-linux-nix-remote-builder-instance/design.md` —
   Linux builder architecture, data contracts, and its
