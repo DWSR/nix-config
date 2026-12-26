@@ -14,7 +14,7 @@ use iii_supervisor::{
 };
 
 #[cfg(target_os = "linux")]
-use iii_supervisor::listener_owned_by;
+use iii_supervisor::listeners_owned_by;
 
 static SERIAL: Mutex<()> = Mutex::new(());
 
@@ -33,7 +33,7 @@ fn free_addr() -> SocketAddr {
 
 fn test_config(program: &str, args: &[&str], listen: SocketAddr) -> Config {
     Config {
-        listen,
+        listen: vec![listen],
         ready_timeout: Duration::from_secs(5),
         stop_timeout: Duration::from_secs(1),
         engine: program.into(),
@@ -105,6 +105,8 @@ fn parses_the_documented_command_line() {
     let config = parse_args([
         "--listen",
         "127.0.0.1:49134",
+        "--listen",
+        "127.0.0.1:49135",
         "--ready-timeout",
         "15",
         "--stop-timeout",
@@ -117,7 +119,10 @@ fn parses_the_documented_command_line() {
     ])
     .expect("parse documented command line");
 
-    assert_eq!(config.listen, "127.0.0.1:49134".parse().unwrap());
+    assert_eq!(
+        config.listen,
+        ["127.0.0.1:49134", "127.0.0.1:49135"].map(|addr| addr.parse::<SocketAddr>().unwrap())
+    );
     assert_eq!(config.ready_timeout, Duration::from_secs(15));
     assert_eq!(config.stop_timeout, Duration::from_secs(10));
     assert_eq!(config.engine, OsString::from("/nix/store/iii/bin/iii"));
@@ -187,14 +192,17 @@ fn preflight_reports_an_occupied_port() {
 
 #[cfg(target_os = "linux")]
 #[test]
-fn binary_exits_one_before_spawning_on_a_bind_conflict() {
+fn binary_exits_one_before_spawning_on_a_second_listener_bind_conflict() {
     let _guard = serial();
     let listener = TcpListener::bind("127.0.0.1:0").expect("hold the port");
     let addr = listener.local_addr().expect("local addr");
     let addr_text = addr.to_string();
+    let first = free_addr().to_string();
 
     let output = Command::new(env!("CARGO_BIN_EXE_iii-supervisor"))
         .args([
+            "--listen",
+            first.as_str(),
             "--listen",
             addr_text.as_str(),
             "--ready-timeout",
@@ -221,10 +229,11 @@ fn ownership_matches_only_the_child_listener() {
     let _guard = serial();
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind listener");
     let addr = listener.local_addr().expect("local addr");
-    assert!(
-        listener_owned_by(std::process::id(), addr),
-        "the test process owns its own listener"
-    );
+    let second = TcpListener::bind("127.0.0.1:0").expect("bind second listener");
+    let addresses = [addr, second.local_addr().unwrap()];
+    assert!(listeners_owned_by(std::process::id(), &addresses));
+    drop(second);
+    assert!(!listeners_owned_by(std::process::id(), &addresses));
 
     let mut foreign = Command::new("/bin/sh")
         .args(["-c", "exec sleep 3"])
@@ -235,7 +244,7 @@ fn ownership_matches_only_the_child_listener() {
         "the foreign listener still accepts TCP"
     );
     assert!(
-        !listener_owned_by(foreign.id(), addr),
+        !listeners_owned_by(foreign.id(), &[addr]),
         "a connectable listener is not owned by a child that never bound it"
     );
     let _ = foreign.kill();
@@ -250,7 +259,7 @@ fn wildcard_listener_never_satisfies_a_loopback_gate() {
     let port = wildcard.local_addr().expect("local addr").port();
     let loopback: SocketAddr = format!("127.0.0.1:{port}").parse().unwrap();
     assert!(
-        !listener_owned_by(std::process::id(), loopback),
+        !listeners_owned_by(std::process::id(), &[loopback]),
         "a 0.0.0.0 bind must not satisfy 127.0.0.1 readiness"
     );
 }

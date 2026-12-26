@@ -8,6 +8,7 @@ updates:
       - /flake/test-cli
       - /flakes/fabro-vm/api-bridge
       - /flakes/fabro-vm/iii-supervisor
+      - /flakes/fabro-vm/iii-remote-auth
       - /flakes/fabro-vm/tests/postgres-contract
       - /flakes/fabro-vm/scripts/fabro-vm-tools
       - /flakes/builders/scripts/linux-builder-live-validate

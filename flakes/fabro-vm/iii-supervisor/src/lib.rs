@@ -4,7 +4,7 @@
 //! systemd cannot treat "process spawned" as "engine is serving". This crate
 //! is the unit's main process: it binds the listen address once to prove it is
 //! free, spawns the engine as its direct child, and only reports `READY=1`
-//! after the child owns a listening socket on that exact address and port.
+//! after the child owns listening sockets on all configured addresses.
 //! While the child runs it sends watchdog keep-alives at half the systemd
 //! interval; on SIGTERM/SIGINT it forwards the signal, escalates after the stop
 //! timeout, reaps the child, and exits with the child's status.
@@ -36,9 +36,9 @@ const POLL_INTERVAL: Duration = Duration::from_millis(50);
 /// Parsed supervisor command line.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
-    /// Address the engine must own before the unit becomes ready.
-    pub listen: SocketAddr,
-    /// How long to wait for the engine to own `listen` before failing.
+    /// Addresses the engine must own before the unit becomes ready.
+    pub listen: Vec<SocketAddr>,
+    /// How long to wait for the engine to own these listeners before failing.
     pub ready_timeout: Duration,
     /// How long the engine gets to exit after SIGTERM before SIGKILL.
     pub stop_timeout: Duration,
@@ -48,14 +48,14 @@ pub struct Config {
     pub engine_args: Vec<OsString>,
 }
 
-/// Parses `--listen <ip:port> --ready-timeout <secs> --stop-timeout <secs> -- <engine> <args...>`.
+/// Parses one or more `--listen <ip:port>` flags, timeouts, and the engine command.
 pub fn parse_args<I, S>(args: I) -> Result<Config, String>
 where
     I: IntoIterator<Item = S>,
     S: Into<OsString>,
 {
     let mut args = args.into_iter().map(Into::into);
-    let mut listen = None;
+    let mut listen = Vec::new();
     let mut ready_timeout = None;
     let mut stop_timeout = None;
     let mut engine = None;
@@ -64,7 +64,7 @@ where
     while let Some(arg) = args.next() {
         let flag = arg.to_string_lossy().into_owned();
         match flag.as_str() {
-            "--listen" => listen = Some(parse_listen(next_value(&mut args, "--listen")?)?),
+            "--listen" => listen.push(parse_listen(next_value(&mut args, "--listen")?)?),
             "--ready-timeout" => {
                 ready_timeout = Some(parse_seconds(
                     next_value(&mut args, "--ready-timeout")?,
@@ -89,8 +89,11 @@ where
         }
     }
 
+    if listen.is_empty() {
+        return Err("missing --listen".to_string());
+    }
     Ok(Config {
-        listen: listen.ok_or_else(|| "missing --listen".to_string())?,
+        listen,
         ready_timeout: ready_timeout.ok_or_else(|| "missing --ready-timeout".to_string())?,
         stop_timeout: stop_timeout.ok_or_else(|| "missing --stop-timeout".to_string())?,
         engine: engine.ok_or_else(|| "missing -- separator and engine command".to_string())?,
@@ -266,10 +269,13 @@ pub fn supervise<F>(config: &Config, owns: F) -> i32
 where
     F: Fn(u32) -> bool,
 {
-    if let Err(error) = preflight(config.listen) {
-        eprintln!("iii-supervisor: {error}");
-        return 1;
+    for &addr in &config.listen {
+        if let Err(error) = preflight(addr) {
+            eprintln!("iii-supervisor: {error}");
+            return 1;
+        }
     }
+    let endpoints = config.listen.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
 
     let mut child = match Command::new(&config.engine)
         .args(&config.engine_args)
@@ -298,8 +304,7 @@ where
         }
         Err(ReadinessError::Timeout(timeout)) => {
             eprintln!(
-                "iii-supervisor: readiness timeout: engine did not own {} within {}s",
-                config.listen,
+                "iii-supervisor: readiness timeout: engine did not own all of {endpoints} within {}s",
                 timeout.as_secs_f64()
             );
             let _ = child.kill();
@@ -315,9 +320,9 @@ where
     }
 
     notify(&[NotifyState::Ready]);
-    let status = format!("listening on {}", config.listen);
+    let status = format!("listening on {endpoints}");
     notify(&[NotifyState::Status(&status)]);
-    eprintln!("iii-supervisor: ready: engine owns {}", config.listen);
+    eprintln!("iii-supervisor: ready: engine owns {endpoints}");
 
     run_loop(&mut child, config.stop_timeout, watchdog_interval())
 }
@@ -403,7 +408,7 @@ fn shutdown(child: &mut Child, stop_timeout: Duration) -> i32 {
 pub fn run(config: &Config) -> i32 {
     #[cfg(target_os = "linux")]
     {
-        return supervise(config, |pid| listener_owned_by(pid, config.listen));
+        return supervise(config, |pid| listeners_owned_by(pid, &config.listen));
     }
     #[cfg(not(target_os = "linux"))]
     {
@@ -519,17 +524,18 @@ fn listen_entries() -> Vec<TcpEntry> {
     entries
 }
 
-/// True only when `pid` owns a `LISTEN` socket on exactly `listen`.
-///
-/// A wildcard bind (`0.0.0.0` or `[::]`) and a listener owned by any other
-/// process never match.
+/// True only when `pid` owns a `LISTEN` socket at every exact address.
+/// Wildcard binds and listeners owned by other processes do not match.
 #[cfg(target_os = "linux")]
-pub fn listener_owned_by(pid: u32, listen: SocketAddr) -> bool {
+pub fn listeners_owned_by(pid: u32, addresses: &[SocketAddr]) -> bool {
     let inodes = socket_inodes(pid);
     if inodes.is_empty() {
         return false;
     }
-    listen_entries().into_iter().any(|entry| {
-        entry.listen && inodes.contains(&entry.inode) && same_endpoint(entry.local, listen)
+    let entries = listen_entries();
+    addresses.iter().all(|&addr| {
+        entries.iter().any(|entry| {
+            entry.listen && inodes.contains(&entry.inode) && same_endpoint(entry.local, addr)
+        })
     })
 }

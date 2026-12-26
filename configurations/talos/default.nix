@@ -168,6 +168,16 @@ in
   # require the pinned iii package overlay.
   nixpkgs.overlays = [ inputs.area-fabro-vm.overlays.iii ];
 
+  iii.engine.remote = {
+    tokenFile = "/var/lib/iii-remote-auth/token";
+    exposeFunctions = [
+      {
+        match = "webhook::ingest";
+        namespace = "software-factory";
+      }
+    ];
+  };
+
   iii.softwareFactory = {
     inherit judgeOpenaiPackage;
     litellmApiUrl = "${litellmApiUrl}/v1/chat/completions";
@@ -195,7 +205,7 @@ in
       Restart = "on-failure";
       RestartSec = 5;
       ExecStart = [
-        "${lib.getExe config.services.tailscale.package} serve --service=svc:iii --https=443 http://127.0.0.1:49134"
+        "${lib.getExe config.services.tailscale.package} serve --service=svc:iii --https=443 http://127.0.0.1:${toString config.iii.engine.remote.port}"
         "${lib.getExe config.services.tailscale.package} serve --service=svc:iii-console --https=443 http://127.0.0.1:3113"
       ];
     };
