@@ -12,7 +12,7 @@ pkgs.buildNpmPackage {
     cp ${./pi-lens/package-lock.json} package-lock.json
   '';
 
-  npmDepsHash = "sha256-WaYmkm85lDH5kVxVp9l47rXoEV5mT7BjfZ6jn32ZG24=";
+  npmDepsHash = "sha256-Wr6chxbXGeflw5bMp+/J3niBhkxSH5q9aHv/qwZMbek=";
   dontNpmBuild = true;
 
   installPhase = ''
