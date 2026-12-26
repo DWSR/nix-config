@@ -28,7 +28,7 @@
   - _Requirements: 2.1, 2.2, 3.1, 3.2, 3.3, 5.3_
 
 - [ ] 3. Publish complete verified releases
-- [ ] 3.1 Integrate admission with separate verification of the complete inbox
+- [x] 3.1 Integrate admission with separate verification of the complete inbox
   - Receive only server-successful sessions over the restricted local handoff. Independently validate the envelope and copy exactly the expected regular files into publisher-owned storage before checking their bytes.
   - Reject incomplete, unexpected, non-regular, or changed files without writing any candidate name. Clear failed, abandoned, or consumed unverified inboxes without touching accepted releases.
   - _Boundary: Publisher and Receipts, Admission and Storage_
@@ -84,3 +84,7 @@
 - 2.1 Linux `SO_BINDTODEVICE` branch was statically verified against the pinned socket2 API, but the aarch64-linux package/test build timed out waiting on the shared remote builder from this macOS host; task 5.3 must record the actual Linux runtime/binding evidence before host opt-in.
 - 2.2 Linux `statfs`/ext filesystem mapping and mount-point device walking were not compiled or runtime-tested on this macOS host; mount-point discovery fails closed on same-device bind mounts, and ext2/ext3/ext4 report as `ext4`. Tasks 5.1/5.3 must verify this on Linux.
 - 2.2 `AdmissionGuard` holds the exclusive flock and cleans the inbox on `Drop`; a one-shot rsync `pre-xfer exec` process would drop it before payload writes. Task 3.1/4.2 must keep the admission session/lock alive in a process that outlives the transfer (or explicitly hand off the held lock) rather than returning a guard from a short-lived hook.
+- 3.1 Publisher shared-group contract for task 4.2: staging root exact mode 0750 owned by the publisher with group=inbox_gid; expected_owner group must equal inbox_gid; inbox 0770 with publisher owner and shared group via fchown/fchmod; pending 0700 with publisher euid/egid; handoff socket 0660 with group=socket_gid and a traversable parent; allowed_client_uids must include the rsync daemon/hook uid with getpeereid (macOS) / SO_PEERCRED (Linux) peer validation; publisher must be able to chown to the shared group; `.publisher.lock` is the singleton lock (flock). Linux SO_PEERCRED and renameat2 branches are statically checked but untested on macOS.
+- 3.1 `PublisherClient::finish` waits using the bounded finish response timeout (default `DEFAULT_FINISH_RESPONSE_TIMEOUT`, 30 minutes; max 1 hour) separate from the 5-second request/write timeout; task 4.1 may configure with `with_finish_response_timeout` if needed.
+- 3.1 startup cleanup removes abandoned uncommitted `.incoming-*` pending staging directories while never touching `pending/<digest>` or ready/accepted data; task 3.2 recovery must preserve this distinction.
+- 3.1/4.2 session timeout must be configured comfortably above the maximum transfer duration: `serve_one` reaps expired active sessions after reading a request and before dispatching finish. When the handoff socket lives outside the staging root, only its direct parent is checked for symlinks; 4.2 must provision a non-symlinked socket parent directory.

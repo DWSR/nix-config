@@ -145,7 +145,7 @@ impl Fixture {
         let test_dir = TestDir::new(label);
         let staging_root = test_dir.join("volume");
         fs::create_dir_all(&staging_root).unwrap();
-        fs::set_permissions(&staging_root, fs::Permissions::from_mode(0o755)).unwrap();
+        fs::set_permissions(&staging_root, fs::Permissions::from_mode(0o750)).unwrap();
         let inbox_dir = staging_root.join("incoming");
         let (cert, key) = generate_signer(&test_dir, "release-signer");
         let source = test_dir.join("source");
@@ -175,6 +175,7 @@ impl Fixture {
         AdmissionConfig {
             staging_root: self.staging_root.clone(),
             inbox_dir: self.inbox_dir.clone(),
+            inbox_gid: current_owner().1,
             expected_mount_point: self.staging_root.clone(),
             expected_device_id: 42,
             expected_filesystem: "ext4".to_owned(),
@@ -252,8 +253,18 @@ fn admits_signed_release_allocates_private_inbox_and_holds_exclusive_session() {
     let meta = fs::symlink_metadata(&fx.inbox_dir).unwrap();
     assert!(meta.is_dir());
     assert!(!meta.file_type().is_symlink());
-    assert_eq!(meta.mode() & 0o777, 0o700, "inbox must be private");
-    assert_eq!((meta.uid(), meta.gid()), current_owner());
+    assert_eq!(
+        meta.mode() & 0o777,
+        0o770,
+        "inbox must be shared-group writable"
+    );
+    assert_eq!(meta.uid(), current_owner().0);
+    assert_eq!(meta.gid(), current_owner().1);
+    assert_eq!(
+        meta.mode() & 0o007,
+        0,
+        "unrelated users must have no inbox access"
+    );
     assert!(
         fs::read_dir(&fx.inbox_dir).unwrap().next().is_none(),
         "fresh inbox must be flat and empty"
@@ -454,14 +465,20 @@ fn rejects_wrong_mount_device_filesystem_capacity_and_permissions_before_writes(
     assert!(err.to_string().contains("owner") || err.to_string().contains("permission"));
     assert_staging_untouched(&fx);
 
-    // Group- or world-writable staging root is rejected.
-    fs::set_permissions(&fx.staging_root, fs::Permissions::from_mode(0o775)).unwrap();
-    let controller = fx.controller();
-    let err = controller.admit(&fx.envelope).unwrap_err();
-    assert_eq!(err.stage(), AdmissionStage::Volume, "{err}");
-    assert!(err.to_string().contains("permission") || err.to_string().contains("writable"));
-    assert_staging_untouched(&fx);
-    fs::set_permissions(&fx.staging_root, fs::Permissions::from_mode(0o755)).unwrap();
+    // Group- or world-writable, other-accessible, or non-traversable
+    // staging roots are rejected.
+    for bad_mode in [0o775, 0o755, 0o770, 0o700, 0o777] {
+        fs::set_permissions(&fx.staging_root, fs::Permissions::from_mode(bad_mode)).unwrap();
+        let controller = fx.controller();
+        let err = controller.admit(&fx.envelope).unwrap_err();
+        assert_eq!(err.stage(), AdmissionStage::Volume, "{err}");
+        assert!(
+            err.to_string().contains("permission") || err.to_string().contains("writable"),
+            "{err}"
+        );
+        assert_staging_untouched(&fx);
+    }
+    fs::set_permissions(&fx.staging_root, fs::Permissions::from_mode(0o750)).unwrap();
 }
 
 #[test]
@@ -539,7 +556,7 @@ fn rejects_unsafe_or_non_fresh_inbox_state_without_mutating_it() {
 
     let prepare_private_inbox = || {
         fs::create_dir(&fx.inbox_dir).unwrap();
-        fs::set_permissions(&fx.inbox_dir, fs::Permissions::from_mode(0o700)).unwrap();
+        fs::set_permissions(&fx.inbox_dir, fs::Permissions::from_mode(0o770)).unwrap();
     };
 
     // Non-empty leftover regular file is not a fresh inbox.
@@ -595,7 +612,7 @@ fn rejects_unsafe_or_non_fresh_inbox_state_without_mutating_it() {
     // Inbox path itself is a symlink.
     let real_inbox = fx.staging_root.join("real-inbox");
     fs::create_dir(&real_inbox).unwrap();
-    fs::set_permissions(&real_inbox, fs::Permissions::from_mode(0o700)).unwrap();
+    fs::set_permissions(&real_inbox, fs::Permissions::from_mode(0o770)).unwrap();
     symlink(&real_inbox, &fx.inbox_dir).unwrap();
     let err = controller.admit(&fx.envelope).unwrap_err();
     assert_eq!(err.stage(), AdmissionStage::Inbox, "{err}");
@@ -611,16 +628,18 @@ fn rejects_unsafe_or_non_fresh_inbox_state_without_mutating_it() {
     assert!(err.to_string().contains("directory"), "{err}");
     fs::remove_file(&fx.inbox_dir).unwrap();
 
-    // Existing inbox that is not private is refused.
-    prepare_private_inbox();
-    fs::set_permissions(&fx.inbox_dir, fs::Permissions::from_mode(0o755)).unwrap();
-    let err = controller.admit(&fx.envelope).unwrap_err();
-    assert_eq!(err.stage(), AdmissionStage::Inbox, "{err}");
-    assert!(
-        err.to_string().contains("permission") || err.to_string().contains("private"),
-        "{err}"
-    );
-    fs::remove_dir_all(&fx.inbox_dir).unwrap();
+    // Existing inbox with incorrect permissions is refused.
+    for bad_mode in [0o755, 0o700, 0o771, 0o777] {
+        prepare_private_inbox();
+        fs::set_permissions(&fx.inbox_dir, fs::Permissions::from_mode(bad_mode)).unwrap();
+        let err = controller.admit(&fx.envelope).unwrap_err();
+        assert_eq!(err.stage(), AdmissionStage::Inbox, "{err}");
+        assert!(
+            err.to_string().contains("permission") || err.to_string().contains("mode"),
+            "{err}"
+        );
+        fs::remove_dir_all(&fx.inbox_dir).unwrap();
+    }
 }
 
 #[test]
@@ -778,6 +797,13 @@ fn validates_configuration_before_use() {
             ..base.clone()
         },
         "certificate",
+    );
+    check(
+        AdmissionConfig {
+            expected_owner: Some((current_owner().0, current_owner().1.wrapping_add(1))),
+            ..base.clone()
+        },
+        "group",
     );
 }
 
