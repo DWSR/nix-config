@@ -31,21 +31,8 @@ fn eval(expr: &str, err_path: &Path, context: &str) -> Result<Value, String> {
         .output()
         .map_err(|_| format!("mcp-sync-from-1password: error: failed to evaluate {context}"))?;
     if !output.status.success() {
-        let detail = fs::read_to_string(err_path).unwrap_or_default();
         return Err(format!(
-            "mcp-sync-from-1password: error: failed to evaluate {context}{}",
-            if detail.is_empty() {
-                String::new()
-            } else {
-                format!(
-                    "\n{}",
-                    detail
-                        .lines()
-                        .map(|line| format!("  {line}"))
-                        .collect::<Vec<_>>()
-                        .join("\n")
-                )
-            }
+            "mcp-sync-from-1password: error: failed to evaluate {context}"
         ));
     }
     serde_json::from_slice(&output.stdout)
@@ -147,7 +134,7 @@ fn run(args: &[String]) -> i32 {
     let keys_json = match eval(
         &format!("{hm}.keychainSecrets"),
         &eval_err,
-        &format!("{hm}.keychainSecrets"),
+        "keychainSecrets",
     ) {
         Ok(v) => v,
         Err(e) => {
@@ -159,11 +146,7 @@ fn run(args: &[String]) -> i32 {
         eprintln!("mcp-sync-from-1password: error: invalid keychainSecrets mapping");
         return 1;
     };
-    let gh_json = match eval(
-        &format!("{hm}.ghAuthToken"),
-        &eval_err,
-        &format!("{hm}.ghAuthToken"),
-    ) {
+    let gh_json = match eval(&format!("{hm}.ghAuthToken"), &eval_err, "ghAuthToken") {
         Ok(v) => v,
         Err(e) => {
             eprintln!("{e}");
