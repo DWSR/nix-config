@@ -117,6 +117,11 @@ let
           subagentConfigFile = config.xdg.configFile."pi/agent/extensions/subagent/config.json" or null;
         in
         if subagentConfigFile == null then null else builtins.fromJSON subagentConfigFile.text;
+      piLensConfig =
+        let
+          piLensConfigFile = config.xdg.configFile."pi-lens/config.json" or null;
+        in
+        if piLensConfigFile == null then null else builtins.fromJSON piLensConfigFile.text;
       activation =
         if activation == null then
           null
@@ -285,6 +290,9 @@ in
             PI_CODING_AGENT_DIR = {
               literal = "/Users/pi-fixture/.config/pi/agent";
             };
+            PI_LENS_CONFIG_PATH = {
+              literal = "/Users/pi-fixture/.config/pi-lens/config.json";
+            };
             PI_CODING_AGENT_SESSION_DIR = {
               literal = "/Users/pi-fixture/.local/state/pi/sessions";
             };
@@ -347,6 +355,8 @@ in
           enabledSummary.settings.subagents.defaultExtensions == enabledSummary.extensions;
         "the pi-subagents timeout config is 60 minutes" =
           enabledSummary.subagentConfig == { timeoutMs = 3600000; };
+        "the pi-lens widget is hidden by default but stays toggleable" =
+          enabledSummary.piLensConfig == { widget.visible = false; };
 
         "the agent source points at the rendered orchestrator agent" =
           enabledSummary.agentSource == discard (toString kiroAgentSource);
@@ -392,6 +402,7 @@ in
         agentSource = null;
         modesSource = null;
         subagentConfig = null;
+        piLensConfig = null;
         activation = null;
         packages = [ ];
       };
@@ -401,6 +412,7 @@ in
           agentSource
           modesSource
           subagentConfig
+          piLensConfig
           activation
           ;
         packages = builtins.filter (

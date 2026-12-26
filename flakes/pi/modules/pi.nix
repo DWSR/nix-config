@@ -111,6 +111,7 @@ in
     "pi/agent/agents/kiro-spec-orchestrator.md".source = "${piKiroAgent}/kiro-spec-orchestrator.md";
     "pi/agent/modes.yaml".source = ./modes.yaml;
     "pi/agent/extensions/subagent/config.json".text = builtins.toJSON { timeoutMs = 3600000; };
+    "pi-lens/config.json".text = builtins.toJSON { widget.visible = false; };
   };
 
   home.packages = lib.mkIf config.programs.pi.coding-agent.enable piLensLspPackages;
@@ -127,6 +128,7 @@ in
       PI_OFFLINE.value = "true";
       PI_SKIP_VERSION_CHECK.value = "true";
       PI_CODING_AGENT_DIR.value = "${config.xdg.configHome}/pi/agent";
+      PI_LENS_CONFIG_PATH.value = "${config.xdg.configHome}/pi-lens/config.json";
       PI_CODING_AGENT_SESSION_DIR.value = "${config.xdg.stateHome}/pi/sessions";
       PI_CACHE_RETENTION.value = "long";
       AGENTMEMORY_URL.value = "http://127.0.0.1:${toString config.programs.agentmemory.restPort}";
