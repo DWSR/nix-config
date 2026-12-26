@@ -7,7 +7,7 @@ pkgs.buildNpmPackage {
   version = "0.1.0";
   inherit src;
 
-  npmDepsHash = "sha256-6sb8RorvjGK06YGYImBabPVtVMe1ioYKdhrX65Scif4=";
+  npmDepsHash = "sha256-7MjBpIOht96OhI5Zjs2KgQ7wjHF7ztp7rF7CcCTX/r8=";
   dontNpmBuild = true;
 
   installPhase = ''
