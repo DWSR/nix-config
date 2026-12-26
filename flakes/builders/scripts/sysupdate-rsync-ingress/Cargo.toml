@@ -1,0 +1,12 @@
+[package]
+name = "sysupdate-rsync-ingress"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+serde = { version = "1.0.228", features = ["derive"] }
+sha2 = "0.10.9"
+
+[[bin]]
+name = "sysupdate-rsync-ingress"
+path = "src/main.rs"
