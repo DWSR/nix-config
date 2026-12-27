@@ -284,7 +284,7 @@ in
           directory = "/var/lib/opentelemetry-collector/storage";
           create_directory = true;
         };
-        "basicauth/grafana".client_auth = {
+        "basic_auth/grafana".client_auth = {
           username_file = "\${env:CREDENTIALS_DIRECTORY}/grafana-username";
           password_file = "\${env:CREDENTIALS_DIRECTORY}/grafana-password";
         };
@@ -320,9 +320,9 @@ in
         send_batch_size = 1024;
         timeout = "10s";
       };
-      exporters.otlphttp = {
+      exporters.otlp_http = {
         endpoint = "https://otlp-gateway-prod-ca-east-0.grafana.net/otlp";
-        auth.authenticator = "basicauth/grafana";
+        auth.authenticator = "basic_auth/grafana";
         retry_on_failure = {
           enabled = true;
           max_elapsed_time = "0s";
@@ -336,17 +336,17 @@ in
       service = {
         extensions = [
           "file_storage"
-          "basicauth/grafana"
+          "basic_auth/grafana"
         ];
         pipelines.metrics = {
           receivers = [ "prometheus" ];
           processors = [ "batch" ];
-          exporters = [ "otlphttp" ];
+          exporters = [ "otlp_http" ];
         };
         pipelines.logs = {
           receivers = [ "journald" ];
           processors = [ "batch" ];
-          exporters = [ "otlphttp" ];
+          exporters = [ "otlp_http" ];
         };
       };
     };
