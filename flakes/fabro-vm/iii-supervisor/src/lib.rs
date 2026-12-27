@@ -1,6 +1,6 @@
 //! Readiness-gated supervisor for the pinned iii engine.
 //!
-//! iii 0.26.0 logs a bind conflict and stays alive instead of exiting, so
+//! The pinned iii engine logs a bind conflict and stays alive instead of exiting, so
 //! systemd cannot treat "process spawned" as "engine is serving". This crate
 //! is the unit's main process: it binds the listen address once to prove it is
 //! free, spawns the engine as its direct child, and only reports `READY=1`

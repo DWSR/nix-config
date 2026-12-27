@@ -31,8 +31,8 @@ let
   # overlays/iii.nix (task 1.1). Keep this table next to the assertions: the
   # check is the record that a bump must touch.
   expected = {
-    version = "0.26.0";
-    sourceRevision = "iii/v0.26.0";
+    version = "0.28.1";
+    sourceRevision = "iii/v0.28.1";
     platforms = [
       "aarch64-darwin"
       "aarch64-linux"
@@ -41,16 +41,16 @@ let
     workerCount = 73;
     sources = {
       "aarch64-linux" = {
-        url = "https://github.com/iii-hq/iii/releases/download/iii/v0.26.0/iii-aarch64-unknown-linux-gnu.tar.gz";
-        hash = "sha256-4u5E0es48OM30+d7O4YB2ib/G9k0zIpMhJubz0FKtAs=";
+        url = "https://github.com/iii-hq/iii/releases/download/iii/v0.28.1/iii-aarch64-unknown-linux-gnu.tar.gz";
+        hash = "sha256-+ozaIxgvb8b/ROdpKUbUCREIrcsfb6Jxdf3seoFvFGE=";
       };
       "aarch64-darwin" = {
-        url = "https://github.com/iii-hq/iii/releases/download/iii/v0.26.0/iii-aarch64-apple-darwin.tar.gz";
-        hash = "sha256-JzApagiuWEN1ey55E61ltigpAcmLlR28IwGODrQl4oU=";
+        url = "https://github.com/iii-hq/iii/releases/download/iii/v0.28.1/iii-aarch64-apple-darwin.tar.gz";
+        hash = "sha256-CuNUXpumLye6FxQOgKD8vJtIclCrSt64EiAYOJguDts=";
       };
       "x86_64-linux" = {
-        url = "https://github.com/iii-hq/iii/releases/download/iii/v0.26.0/iii-x86_64-unknown-linux-gnu.tar.gz";
-        hash = "sha256-8kHNi84BOFGygl3UnXtsMXR2+gaMA5aI8wDv+lDQTAs=";
+        url = "https://github.com/iii-hq/iii/releases/download/iii/v0.28.1/iii-x86_64-unknown-linux-gnu.tar.gz";
+        hash = "sha256-1CoQPBEeh1RTu2xQi9OA8L3fXKaw375+9cFDstKxtOg=";
       };
     };
   };

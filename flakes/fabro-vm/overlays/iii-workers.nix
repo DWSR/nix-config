@@ -1,4 +1,4 @@
-# Pinned iii 0.26.0 worker catalog: registry snapshot 2026-11-16.
+# Pinned worker catalog for iii 0.28.1: registry snapshot 2026-11-16.
 #
 # Pure data transcribed from `.kiro/specs/iii-engine-on-the-fabro-host/
 # research.md` § Worker catalog snapshot (2026-11-16). Nothing here is resolved
@@ -23,7 +23,7 @@
 # `judge-openai` 0.4.1 provider; everything else stays at the 2026-11-16
 # snapshot.
 {
-  engineVersion = "0.26.0";
+  engineVersion = "0.28.1";
 
   # Nix system -> upstream artifact target triple.
   targetTriples = {

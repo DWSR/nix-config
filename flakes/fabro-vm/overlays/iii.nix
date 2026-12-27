@@ -15,23 +15,23 @@ let
   # binary names, URLs, and digests.
   manifest = import ./iii-workers.nix;
 
-  # iii 0.26.0 release assets (research.md § Engine release facts). The
-  # tag-pinned URL and the recorded SHA-256 make each fetch immutable; the
-  # engine is the upstream archive, never an installer or a local binary.
-  iiiVersion = "0.26.0";
+  # iii 0.28.1 release assets. The tag-pinned URL and the recorded SHA-256
+  # make each fetch immutable; the engine is the upstream archive, never an
+  # installer or a local binary.
+  iiiVersion = "0.28.1";
   iiiRevision = "iii/v${iiiVersion}";
   engineSources = {
     "aarch64-linux" = {
       url = "https://github.com/iii-hq/iii/releases/download/${iiiRevision}/iii-aarch64-unknown-linux-gnu.tar.gz";
-      hash = "sha256-4u5E0es48OM30+d7O4YB2ib/G9k0zIpMhJubz0FKtAs=";
+      hash = "sha256-+ozaIxgvb8b/ROdpKUbUCREIrcsfb6Jxdf3seoFvFGE=";
     };
     "aarch64-darwin" = {
       url = "https://github.com/iii-hq/iii/releases/download/${iiiRevision}/iii-aarch64-apple-darwin.tar.gz";
-      hash = "sha256-JzApagiuWEN1ey55E61ltigpAcmLlR28IwGODrQl4oU=";
+      hash = "sha256-CuNUXpumLye6FxQOgKD8vJtIclCrSt64EiAYOJguDts=";
     };
     "x86_64-linux" = {
       url = "https://github.com/iii-hq/iii/releases/download/${iiiRevision}/iii-x86_64-unknown-linux-gnu.tar.gz";
-      hash = "sha256-8kHNi84BOFGygl3UnXtsMXR2+gaMA5aI8wDv+lDQTAs=";
+      hash = "sha256-1CoQPBEeh1RTu2xQi9OA8L3fXKaw375+9cFDstKxtOg=";
     };
   };
 
