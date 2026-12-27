@@ -99,6 +99,9 @@ pub struct VolumeSnapshot {
     pub block_size: u64,
     pub total_bytes: u64,
     pub available_bytes: u64,
+    pub filesystem_total_bytes: u64,
+    pub filesystem_available_bytes: u64,
+    pub project_quota: Option<crate::quota::ProjectQuota>,
 }
 
 /// Injectable filesystem/mount probe seam for deterministic admission tests.
@@ -135,6 +138,11 @@ impl VolumeProbe for SystemVolumeProbe {
         })?;
         let mount_point = find_mount_point(&canonical)?;
         let stats = statfs_volume(&canonical)?;
+        let mount_stats = if mount_point == canonical {
+            stats.clone()
+        } else {
+            statfs_volume(&mount_point)?
+        };
         let device_id = fs::metadata(&canonical)
             .map_err(|error| {
                 AdmissionError::new(
@@ -143,6 +151,18 @@ impl VolumeProbe for SystemVolumeProbe {
                 )
             })?
             .dev();
+        let project_marker = crate::quota::project_id(&canonical).map_err(volume_error)?;
+        let quota_is_effective = stats.total_bytes < mount_stats.total_bytes;
+        let project_quota =
+            if quota_is_effective || (mount_point == canonical && project_marker.is_some()) {
+                Some(crate::quota::ProjectQuota {
+                    project_id: project_marker,
+                    limit_bytes: stats.total_bytes,
+                    available_bytes: stats.available_bytes,
+                })
+            } else {
+                None
+            };
         Ok(VolumeSnapshot {
             mount_point,
             device_id,
@@ -150,10 +170,14 @@ impl VolumeProbe for SystemVolumeProbe {
             block_size: stats.block_size,
             total_bytes: stats.total_bytes,
             available_bytes: stats.available_bytes,
+            filesystem_total_bytes: mount_stats.total_bytes,
+            filesystem_available_bytes: mount_stats.available_bytes,
+            project_quota,
         })
     }
 }
 
+#[derive(Debug, Clone)]
 struct VolumeStats {
     filesystem: String,
     block_size: u64,
@@ -307,7 +331,9 @@ impl AdmissionConfig {
         if self.expected_device_id == 0 {
             return Err(config_error("expected device id must be nonzero"));
         }
-        validate_config_token(&self.expected_filesystem, "expected filesystem")?;
+        if !matches!(self.expected_filesystem.as_str(), "ext4" | "xfs") {
+            return Err(config_error("expected filesystem must be ext4 or xfs"));
+        }
         if self.minimum_capacity_bytes == 0 {
             return Err(config_error("minimum capacity must be nonzero"));
         }
@@ -705,15 +731,26 @@ fn validate_volume_snapshot(
     config: &AdmissionConfig,
     snapshot: &VolumeSnapshot,
 ) -> Result<(), AdmissionError> {
+    let staging_root = canonical_or_raw(&config.staging_root);
     let expected_mount = canonical_or_raw(&config.expected_mount_point);
     let actual_mount = canonical_or_raw(&snapshot.mount_point);
-    if actual_mount != expected_mount {
+    let quota_directory_on_mount =
+        snapshot.project_quota.is_some() && staging_root.starts_with(&actual_mount);
+    if actual_mount != expected_mount
+        && !(quota_directory_on_mount && expected_mount.starts_with(&actual_mount))
+    {
         return Err(AdmissionError::new(
             AdmissionStage::Volume,
             format!(
-                "volume is not mounted at expected mount point {}",
+                "staging root {} is neither the expected mount point nor a project-quota directory on its filesystem",
                 config.expected_mount_point.display()
             ),
+        ));
+    }
+    if actual_mount != staging_root && !quota_directory_on_mount {
+        return Err(AdmissionError::new(
+            AdmissionStage::Volume,
+            "staging root is not a dedicated mount and has no usable project quota; shared filesystem free space cannot bound staging",
         ));
     }
     if snapshot.device_id != config.expected_device_id {

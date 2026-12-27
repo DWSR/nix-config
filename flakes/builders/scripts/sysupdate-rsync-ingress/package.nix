@@ -3,6 +3,7 @@
   makeWrapper,
   openssl,
   rustPlatform,
+  zstd,
 }:
 rustPlatform.buildRustPackage {
   pname = "sysupdate-rsync-ingress";
@@ -11,12 +12,20 @@ rustPlatform.buildRustPackage {
   cargoLock.lockFile = ./Cargo.lock;
 
   nativeBuildInputs = [ makeWrapper ];
-  nativeCheckInputs = [ openssl ];
+  nativeCheckInputs = [
+    openssl
+    zstd
+  ];
   doCheck = true;
 
   postFixup = ''
     wrapProgram $out/bin/sysupdate-rsync-ingress \
-      --prefix PATH : ${lib.makeBinPath [ openssl ]}
+      --prefix PATH : ${
+        lib.makeBinPath [
+          openssl
+          zstd
+        ]
+      }
   '';
 
   meta.description = "CLI entry point for sysupdate rsync ingress";

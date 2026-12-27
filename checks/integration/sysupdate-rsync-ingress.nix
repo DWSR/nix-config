@@ -3,8 +3,9 @@
 # 6.5).
 #
 # The subject is the real `nixosConfigurations.hephaestus` configuration in
-# three states: stock (feature imported, not selected), selected with the
-# opt-in fixture under `tests/sysupdate-rsync/`, and disabled after selection.
+# four states: stock (feature imported, not selected), selected with the
+# opt-in fixture under `tests/sysupdate-rsync/`, quota-selected with the
+# default `/var` project-quota layout, and disabled after selection.
 # Every assertion runs at evaluation time against the evaluated host config.
 # The derivation only writes a context-free summary report, so no Linux
 # package, mount, secret, timer, VM, or boot slot is built or touched.
@@ -58,9 +59,17 @@ let
   disabledHost = selectedHost.extendModules {
     modules = [ ../../tests/sysupdate-rsync/disabled.nix ];
   };
+  quotaHost = stockHost.extendModules {
+    modules = [
+      {
+        sysupdateRsyncIngress.enable = true;
+      }
+    ];
+  };
   stock = stockHost.config;
   selected = selectedHost.config;
   disabled = disabledHost.config;
+  quota = quotaHost.config;
 
   # Projection helper used for report values and for baseline comparisons
   # that must not pull Linux store paths into the Darwin check closure.
@@ -247,6 +256,7 @@ let
 
   dirsUnit = selected.systemd.services.sysupdate-rsync-ingress-dirs;
   publisherUnit = selected.systemd.services.sysupdate-rsync-ingress-publisher;
+  quotaPublisherUnit = quota.systemd.services.sysupdate-rsync-ingress-publisher;
   rsyncUnit = selected.systemd.services.rsync;
   serveUnit = selected.systemd.services.sysupdate-rsync-ingress-serve;
 
@@ -300,7 +310,8 @@ let
         && stock.networking.firewall.allowedTCPPorts == [ ]
         && stock.networking.firewall.interfaces.tailscale0.allowedTCPPorts == [ 22 ]
         && !(lib.elem 873 stock.networking.firewall.allowedTCPPorts)
-        && !(lib.elem 18730 stock.networking.firewall.allowedTCPPorts);
+        && !(lib.elem 18730 stock.networking.firewall.allowedTCPPorts)
+        && !(lib.elem "prjquota" (stock.fileSystems."/var".options or [ ]));
       message = "stock host must stay unselected with the stock /var/lib/sysupdate source, baseline transfers/timer/SSH/firewall, and no ingress listener, units, users, secrets, or mount";
     }
     {
@@ -345,9 +356,21 @@ let
             "noatime"
             "nodev"
             "nosuid"
+            "prjquota"
           ]
         && !(selectedMount.autoFormat or false);
-      message = "selected host must carry the dedicated ext4 staging mount declared from volumeDevice without auto-format";
+      message = "selected host must carry the dedicated ext4 staging mount declared from volumeDevice with project quotas and without auto-format";
+    }
+    {
+      name = "quota-staging-wiring";
+      ok =
+        quota.sysupdateRsyncIngress.enable == true
+        && quota.sysupdateRsyncIngress.volumeDevice == null
+        && lib.elem "prjquota" (quota.fileSystems."/var".options or [ ])
+        && quotaPublisherUnit.serviceConfig.StateDirectory == "sysupdate-rsync-ingress"
+        && quotaPublisherUnit.serviceConfig.StateDirectoryMode == "0750"
+        && quotaPublisherUnit.serviceConfig.StateDirectoryQuota == "${toString (8 * 1024 * 1024 * 1024)}B";
+      message = "quota-selected host must enable project quotas on /var and manage the staging StateDirectory quota through systemd";
     }
     {
       name = "selected-identities-and-secrets";
@@ -418,6 +441,9 @@ let
         && lib.hasInfix stagingRoot dirsUnit.script
         && publisherUnit.serviceConfig.User == "sysupdate-publisher"
         && publisherUnit.serviceConfig.Group == "sysupdate-rsync"
+        && publisherUnit.serviceConfig.StateDirectory == "sysupdate-rsync-ingress"
+        && publisherUnit.serviceConfig.StateDirectoryMode == "0750"
+        && publisherUnit.serviceConfig.StateDirectoryQuota == "${toString (8 * 1024 * 1024 * 1024)}B"
         && lib.elem stagingRoot (publisherUnit.unitConfig.RequiresMountsFor or [ ])
         && lib.elem stagingRoot (publisherUnit.serviceConfig.ReadWritePaths or [ ])
         && lib.hasInfix " publisher --config " publisherUnit.serviceConfig.ExecStart;
@@ -464,6 +490,7 @@ let
         && !(updateUnitRequiresMount disabled)
         && !(sysupdatedUnitRequiresMount disabled)
         && lib.attrNames disabled.fileSystems == lib.attrNames stock.fileSystems
+        && !(lib.elem "prjquota" (disabled.fileSystems."/var".options or [ ]))
         && noStagingDeletionRule disabled
         && noStagingDeletionRule selected
         && lib.elem stockSourceRule disabled.systemd.tmpfiles.rules;

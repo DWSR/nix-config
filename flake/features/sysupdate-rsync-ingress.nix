@@ -8,17 +8,17 @@
 #
 # The feature binds an unprivileged rsyncd to loopback, isolates the write-only
 # `images` upload module and read-only `accepted` receipts module behind a SOPS
-# rsync credential, places all state on the required staging mount, and exposes
+# rsync credential, places all state on quota-limited staging, and exposes
 # only its dedicated Tailscale Serve TCP port after the prerequisites are up.
 #
 # Host opt-in notes for task 4.3:
 # - Set `servePrerequisiteServices = [ "builder-tailscale-auth.service" ]` on
 #   Hephaestus: its node enrollment is owned by that unit rather than the generic
 #   `tailscaled-autoconnect.service`, so the Serve listener must wait for it.
-# - Wire the dedicated staging mount at `stagingRoot` (either through
-#   `volumeDevice` or the host mount declaration). The publisher probes the
-#   mounted ext4 filesystem, capacity, and ownership at startup before binding
-#   the handoff socket; a plain directory on shared `/var` fails closed.
+# - Keep `stagingRoot` under /var/lib. systemd assigns it a project quota;
+#   ext4/XFS project-quota mount support is enabled for the backing filesystem.
+#   The publisher checks quota remainder (bounded by filesystem free space),
+#   falling back to filesystem capacity only on a dedicated mount.
 # - Keep the SOPS rsync credential owned by the upload user at mode 0400 (the
 #   rsyncd `strict modes` requirement), and keep the pinned release certificate
 #   readable only by the publisher.
@@ -174,25 +174,40 @@ in
     stagingRoot = lib.mkOption {
       type = lib.types.str;
       default = "/var/lib/sysupdate-rsync-ingress";
-      description = "Mount point and root of the capped staging storage.";
+      description = "Direct child directory of /var/lib used as the quota-limited staging root.";
     };
 
     volumeDevice = lib.mkOption {
       type = lib.types.nullOr lib.types.nonEmptyStr;
       default = null;
-      description = "Optional dedicated ext4 volume device mounted at stagingRoot (never auto-formatted). When null, stagingRoot must still already be a separately mounted ext4 filesystem declared by the host mount wiring; the publisher startup probe rejects a plain directory on shared /var before binding its handoff socket.";
+      description = "Optional dedicated ext4/XFS device mounted at stagingRoot (never auto-formatted). When null, stagingRoot uses a systemd-managed project quota on quotaMountPoint.";
     };
 
     expectedFilesystem = lib.mkOption {
-      type = lib.types.strMatching "[A-Za-z0-9._-]+";
+      type = lib.types.enum [
+        "ext4"
+        "xfs"
+      ];
       default = "ext4";
-      description = "Filesystem type the publisher requires at the staging mount.";
+      description = "Filesystem type backing the project-quota staging directory.";
     };
 
     minimumCapacityBytes = lib.mkOption {
       type = lib.types.ints.positive;
       default = 8 * 1024 * 1024 * 1024;
-      description = "Minimum total bytes required on the staging filesystem.";
+      description = "Minimum effective staging capacity required, using project quota when available and filesystem capacity for dedicated-mount fallback.";
+    };
+
+    projectQuotaBytes = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 8 * 1024 * 1024 * 1024;
+      description = "Hard project-quota limit systemd applies to stagingRoot.";
+    };
+
+    quotaMountPoint = lib.mkOption {
+      type = lib.types.str;
+      default = "/var";
+      description = "Existing mount point backing stagingRoot when volumeDevice is null; the module adds prjquota to this mount's options. Use / when /var shares the root filesystem, or the separately declared staging mount.";
     };
 
     metadataReserveBytes = lib.mkOption {
@@ -301,8 +316,10 @@ in
       }
       {
         assertion =
-          lib.hasPrefix "/" cfg.stagingRoot && cfg.stagingRoot != "/" && !lib.hasInfix ".." cfg.stagingRoot;
-        message = "sysupdateRsyncIngress.stagingRoot must be an absolute normalized path below the filesystem root.";
+          lib.hasPrefix "/var/lib/" cfg.stagingRoot
+          && !(lib.hasInfix "/" (lib.removePrefix "/var/lib/" cfg.stagingRoot))
+          && !lib.hasInfix ".." cfg.stagingRoot;
+        message = "sysupdateRsyncIngress.stagingRoot must be a direct child of /var/lib for systemd project-quota management.";
       }
       {
         assertion = cfg.publisherUid != cfg.uploadUid && cfg.publisherUser != cfg.uploadUser;
@@ -327,6 +344,24 @@ in
       {
         assertion = cfg.minimumCapacityBytes > cfg.metadataReserveBytes + cfg.headroomBytes;
         message = "sysupdateRsyncIngress.minimumCapacityBytes must exceed metadataReserveBytes plus headroomBytes.";
+      }
+      {
+        assertion = cfg.projectQuotaBytes >= cfg.minimumCapacityBytes;
+        message = "sysupdateRsyncIngress.projectQuotaBytes must be at least minimumCapacityBytes.";
+      }
+      {
+        assertion =
+          cfg.volumeDevice != null
+          || (
+            lib.hasAttr cfg.quotaMountPoint config.fileSystems
+            && (
+              cfg.stagingRoot == cfg.quotaMountPoint
+              || lib.hasPrefix (
+                if cfg.quotaMountPoint == "/" then "/" else "${cfg.quotaMountPoint}/"
+              ) cfg.stagingRoot
+            )
+          );
+        message = "sysupdateRsyncIngress.quotaMountPoint must name the existing mount point backing stagingRoot when volumeDevice is null.";
       }
       {
         assertion = !(lib.elem "sysupdate-rsync-ingress-serve.service" cfg.servePrerequisiteServices);
@@ -354,17 +389,23 @@ in
       createHome = false;
     };
 
-    fileSystems = lib.mkIf (cfg.volumeDevice != null) {
-      ${cfg.stagingRoot} = {
-        device = cfg.volumeDevice;
-        fsType = cfg.expectedFilesystem;
-        options = [
-          "noatime"
-          "nodev"
-          "nosuid"
-        ];
-      };
-    };
+    fileSystems = lib.mkMerge [
+      (lib.mkIf (cfg.volumeDevice != null) {
+        ${cfg.stagingRoot} = {
+          device = cfg.volumeDevice;
+          fsType = cfg.expectedFilesystem;
+          options = [
+            "noatime"
+            "nodev"
+            "nosuid"
+            "prjquota"
+          ];
+        };
+      })
+      (lib.mkIf (cfg.volumeDevice == null) {
+        ${cfg.quotaMountPoint}.options = lib.mkAfter [ "prjquota" ];
+      })
+    ];
 
     sops.secrets.${cfg.releasePinnedCert} = {
       path = cfg.pinnedReleaseCertFile;
@@ -399,8 +440,8 @@ in
       script = ''
         set -eu
         staging_root=${lib.escapeShellArg cfg.stagingRoot}
-        if [ -L "$staging_root" ] || [ ! -d "$staging_root" ]; then
-          echo "sysupdate-rsync-ingress: staging root $staging_root must be a mounted directory" >&2
+        if [ -L "$staging_root" ] || { [ -e "$staging_root" ] && [ ! -d "$staging_root" ]; }; then
+          echo "sysupdate-rsync-ingress: staging root $staging_root must be a directory" >&2
           exit 1
         fi
         ${pkgs.coreutils}/bin/install -d -m 0750 -o ${lib.escapeShellArg cfg.publisherUser} -g ${lib.escapeShellArg cfg.sharedGroup} "$staging_root"
@@ -427,6 +468,9 @@ in
         Type = "simple";
         User = cfg.publisherUser;
         Group = cfg.sharedGroup;
+        StateDirectory = lib.removePrefix "/var/lib/" cfg.stagingRoot;
+        StateDirectoryMode = "0750";
+        StateDirectoryQuota = "${toString cfg.projectQuotaBytes}B";
         ExecStart = "${cfg.package}/bin/sysupdate-rsync-ingress publisher --config ${configFile}";
         RuntimeDirectory = "sysupdate-rsync-ingress";
         RuntimeDirectoryMode = "0770";

@@ -156,18 +156,25 @@ installation, rollback, and boot.
   `servePrerequisiteServices = [ "builder-tailscale-auth.service" ]` because
   this host enrolls through the linux-builder OAuth unit rather than
   `tailscaled-autoconnect.service`.
-- **Dedicated staging volume and mount**: All ingress state (`incoming`,
-  private `pending`, `ready`, `accepted`, and hook metadata) must live on a
-  preallocated ext4 filesystem mounted at `/var/lib/sysupdate-rsync-ingress`
-  (`stagingRoot`). Prefer a dedicated ext4 volume on the persistent encrypted
-  state or a dedicated block device; label or address it in
-  `sysupdateRsyncIngress.volumeDevice` so the module declares the mount, or
-  declare the mount separately with the same `stagingRoot`. The module never
-  auto-formats or provisions storage and does not fall back to a plain
-  directory on shared `/var`: with `volumeDevice = null`, the publisher fails
-  closed at startup unless `stagingRoot` is already a real ext4 mount point
-  with expected capacity, device, and ownership. The module's declared mount
-  uses `noatime,nodev,nosuid` and `expectedFilesystem = "ext4"`.
+- **Quota-limited staging**: All ingress state (`incoming`, private `pending`,
+  `ready`, `accepted`, and hook metadata) lives under the direct child
+  `/var/lib/sysupdate-rsync-ingress` (`stagingRoot`). The publisher unit uses
+  systemd `StateDirectoryQuota` (default 8 GiB, `projectQuotaBytes`) and
+  `StateDirectoryMode=0750`; systemd assigns the project ID and hard byte
+  limit. With `volumeDevice = null`, the module adds `prjquota` to
+  `quotaMountPoint` (default `/var`; use `/` when `/var` is on the root
+  filesystem, or set it to a separately declared staging mount). With
+  `volumeDevice` set, the module mounts the dedicated ext4 or XFS device with
+  `prjquota` and never auto-formats it. The backing ext4 filesystem must have
+  `project`/`quota` features enabled (for example `tune2fs -O project,quota`
+  and `tune2fs -Q prjquota`) and be mounted with `prjquota`; XFS must be mounted
+  with `prjquota`. The publisher admits against the lesser of filesystem free
+  space and project-quota remainder. On shared storage the configured
+  `projectQuotaBytes` must be below the filesystem total so statfs reports a
+  quota-bounded capacity; otherwise the publisher fails closed. If quota
+  inspection is unavailable, only a staging root that is itself a dedicated
+  mount may fall back to filesystem capacity; shared filesystem free space is
+  never treated as unquota'd staging capacity.
 - **SOPS keys**: add `sysupdate-rsync-release-pinned-cert` (operator-pinned
   release-signer certificate(s) in PEM; readable only by the publisher at
   mode `0400`) and `sysupdate-rsync-credential` (rsync daemon secrets file
@@ -196,19 +203,34 @@ installation, rollback, and boot.
    16 MiB), and `headroomBytes` (default 512 MiB); admission requires
    `available_bytes >= peak_bytes` before any payload write. Already retained
    `ready` versions, `accepted` receipts, and pending copies consume additional
-   blocks; there is no automatic source GC. The filesystem total must also be
-   at least `minimumCapacityBytes` (default 8 GiB). Adjust
+   blocks; there is no automatic source GC. Effective staging capacity (the
+   project-quota limit, bounded by filesystem total) must also be at least
+   `minimumCapacityBytes` (default 8 GiB). Adjust `projectQuotaBytes`,
    `minimumCapacityBytes`, `metadataReserveBytes`, or `headroomBytes` in the
    host configuration to the measured sizes plus retained history sharing the
-   volume.
-3. Separately verify slot and ESP capacity for the expanded artifacts: the
-   current layout provides 8 GiB per root data slot, 128 MiB per verity slot,
-   and a 512 MiB ESP (`../hardware/sysupdate-layout.nix`). The ingress budget
-   covers only staging/trusted copies and does not include A/B slot or ESP
-   writes, which `systemd-sysupdate` performs later. Do not opt in until those
-   measurements fit alongside existing entries.
-4. Format and mount the volume once as an operator step (never in the module),
-   confirm it is mounted at `stagingRoot`, then deploy the enabled generation.
+   staging root.
+3. Ensure the backing ext4/XFS filesystem supports project quotas and is
+   mounted with `prjquota`. For ext4, enable the `project` and `quota` features
+   and project quota inode while unmounted (for example with `tune2fs -O
+   project,quota` and `tune2fs -Q prjquota`), then mount with `prjquota`; for a
+   dedicated volume, format and mount it as an operator step (never in the
+   module) and set `quotaMountPoint` to that mount. Do not write the release
+   artifacts into `ready`.
+4. Run the packaged `sysupdate-rsync-ingress measure` command with the three
+   `.zst` artifacts, `--staging-root /var/lib/sysupdate-rsync-ingress`, and
+   `--esp /boot`. It prints compressed/expanded sizes, compares root and verity
+   against the configured 8 GiB/128 MiB slot limits, checks expanded UKI size
+   against current ESP free space, and checks the rounded two-copy peak plus
+   metadata/headroom against effective staging capacity (the lesser of
+   filesystem free space and project-quota remainder). The report identifies
+   quota data or filesystem-only fallback. A nonzero exit means at least one
+   check failed. Current free space already accounts for retained ready and
+   pending artifacts.
+5. The current layout provides 8 GiB per root data slot, 128 MiB per verity
+   slot, and a 512 MiB ESP (`../hardware/sysupdate-layout.nix`). The ingress
+   budget covers only staging/trusted copies and does not include A/B slot or
+   ESP writes, which `systemd-sysupdate` performs later. Do not opt in until
+   those measurements fit alongside existing entries.
 
 ### Operator workflow
 
@@ -240,8 +262,11 @@ installation, rollback, and boot.
 
 ### Enable procedure
 
-1. Provision the ext4 staging volume/mount at `stagingRoot` and set
-   `sysupdateRsyncIngress.volumeDevice` (or the separate host mount).
+1. Enable project quotas on the backing ext4/XFS filesystem and mount it with
+   `prjquota`; set `quotaMountPoint` for the default `/var` (or root) layout, or
+   set `sysupdateRsyncIngress.volumeDevice` for a dedicated ext4/XFS mount.
+   Ensure `projectQuotaBytes` (and `minimumCapacityBytes` if adjusted) fits
+   the measured release and retained history.
 2. Add the two SOPS keys to `secrets/hephaestus.yaml` (encrypted to the host
    age recipient) and refresh the store through the normal secrets workflow.
 3. Grant the publisher principal the dedicated tailnet Serve port; leave the

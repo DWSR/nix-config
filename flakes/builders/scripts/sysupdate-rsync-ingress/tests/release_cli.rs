@@ -266,7 +266,50 @@ fn help_documents_signing_and_verification() {
     let output = run(&["--help"]);
     assert!(output.status.success());
     let stdout = String::from_utf8_lossy(&output.stdout);
-    for needle in ["sign", "verify", "--pinned-cert", "format 1"] {
+    for needle in ["sign", "verify", "measure", "--staging-root", "format 1"] {
         assert!(stdout.contains(needle), "help missing {needle}: {stdout}");
     }
+}
+
+#[test]
+fn measure_reports_artifact_sizes_and_fails_for_non_ext4_staging() {
+    let dir = TestDir::new("measure");
+    let mut artifacts = Vec::new();
+    for name in ["root", "verity", "uki"] {
+        let source = dir.join(&format!("{name}.source"));
+        let compressed = dir.join(&format!("{name}.zst"));
+        fs::write(&source, vec![name.as_bytes()[0]; 4096]).unwrap();
+        let status = Command::new("zstd")
+            .args(["--quiet", "--force", "-o"])
+            .arg(&compressed)
+            .arg(&source)
+            .status()
+            .expect("run zstd");
+        assert!(status.success());
+        artifacts.push(compressed);
+    }
+    let output = run(&[
+        "measure",
+        "--root",
+        artifacts[0].to_str().unwrap(),
+        "--verity",
+        artifacts[1].to_str().unwrap(),
+        "--uki",
+        artifacts[2].to_str().unwrap(),
+        "--staging-root",
+        dir.0.to_str().unwrap(),
+        "--esp",
+        dir.0.to_str().unwrap(),
+    ]);
+    assert_eq!(output.status.code(), Some(1));
+    let report = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        report.contains("artifact root: compressed_bytes="),
+        "{report}"
+    );
+    assert!(report.contains("expanded_bytes=4096"), "{report}");
+    assert!(
+        report.contains("filesystem=") && report.contains("FAIL"),
+        "{report}"
+    );
 }

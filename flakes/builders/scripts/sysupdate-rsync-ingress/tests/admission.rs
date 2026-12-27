@@ -196,6 +196,9 @@ impl Fixture {
             block_size: 4096,
             total_bytes: 10_000_000,
             available_bytes: 10_000_000,
+            filesystem_total_bytes: 10_000_000,
+            filesystem_available_bytes: 10_000_000,
+            project_quota: None,
         }
     }
 
@@ -479,6 +482,88 @@ fn rejects_wrong_mount_device_filesystem_capacity_and_permissions_before_writes(
         assert_staging_untouched(&fx);
     }
     fs::set_permissions(&fx.staging_root, fs::Permissions::from_mode(0o750)).unwrap();
+}
+
+#[test]
+fn project_quota_admission_uses_remaining_limit_on_ext4_and_xfs() {
+    for filesystem in ["ext4", "xfs"] {
+        let fx = Fixture::new(&format!("project-quota-{filesystem}"), [11, 13, 17]);
+        let mut snapshot = fx.snapshot();
+        snapshot.mount_point = PathBuf::from("/");
+        snapshot.filesystem = filesystem.to_owned();
+        snapshot.project_quota = Some(sysupdate_rsync_ingress::quota::ProjectQuota {
+            project_id: Some(73),
+            limit_bytes: 10_000_000,
+            available_bytes: 10_000_000,
+        });
+        let mut config = fx.config();
+        config.expected_filesystem = filesystem.to_owned();
+        let controller = AdmissionController::new(
+            config.clone(),
+            FakeProbe {
+                result: Ok(snapshot.clone()),
+            },
+        )
+        .unwrap();
+        let guard = controller
+            .admit(&fx.envelope)
+            .expect("project quota directory on a shared filesystem must be admitted");
+        guard.cleanup().unwrap();
+
+        snapshot.total_bytes = 2_000_000;
+        snapshot.available_bytes = 1_000;
+        snapshot.project_quota = Some(sysupdate_rsync_ingress::quota::ProjectQuota {
+            project_id: Some(73),
+            limit_bytes: 2_000_000,
+            available_bytes: 1_000,
+        });
+        let controller = AdmissionController::new(
+            config,
+            FakeProbe {
+                result: Ok(snapshot),
+            },
+        )
+        .unwrap();
+        let error = controller.admit(&fx.envelope).unwrap_err();
+        assert_eq!(error.stage(), AdmissionStage::Capacity, "{error}");
+        assert!(error.to_string().contains("available"), "{error}");
+        assert!(!fx.inbox_dir.exists());
+        let entries: Vec<_> = fs::read_dir(&fx.staging_root)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .filter(|name| name != ".admission.lock")
+            .collect();
+        assert!(
+            entries.is_empty(),
+            "unexpected staging entries: {entries:?}"
+        );
+    }
+}
+
+#[test]
+fn rejects_shared_filesystem_capacity_without_a_project_quota() {
+    let fx = Fixture::new("shared-no-quota", [11, 13, 17]);
+    let snapshot = VolumeSnapshot {
+        mount_point: PathBuf::from("/var"),
+        ..fx.snapshot()
+    };
+    let mut config = fx.config();
+    config.expected_mount_point = PathBuf::from("/var");
+    let controller = AdmissionController::new(
+        config,
+        FakeProbe {
+            result: Ok(snapshot),
+        },
+    )
+    .unwrap();
+    let error = controller.admit(&fx.envelope).unwrap_err();
+    assert_eq!(error.stage(), AdmissionStage::Volume, "{error}");
+    assert!(
+        error.to_string().contains("project quota")
+            || error.to_string().contains("dedicated mount"),
+        "{error}"
+    );
+    assert_staging_untouched(&fx);
 }
 
 #[test]
