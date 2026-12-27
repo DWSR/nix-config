@@ -368,6 +368,9 @@ in
       RestrictRealtime = true;
       RestrictSUIDSGID = true;
       SystemCallArchitectures = "native";
+      # OBI/cilium-ebpf's package init probes bpf() even when OBI is not
+      # configured; return EPERM instead of letting seccomp kill with SIGSYS.
+      SystemCallErrorNumber = "EPERM";
       SystemCallFilter = [
         "@system-service"
         "~@privileged"
