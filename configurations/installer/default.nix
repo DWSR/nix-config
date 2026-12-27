@@ -74,6 +74,11 @@ in
     "/boot" = {
       device = "/dev/disk/by-partlabel/ESP";
       fsType = "vfat";
+      # Keep the ESP and bootctl's random-seed file root-only.
+      options = [
+        "fmask=0077"
+        "dmask=0077"
+      ];
     };
   };
 
