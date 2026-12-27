@@ -1,0 +1,71 @@
+name: nightly NixOS build
+
+on:
+  schedule:
+    - cron: "37 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-nixos-build
+  cancel-in-progress: false
+
+jobs:
+  configurations:
+    name: Discover NixOS configurations
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      matrix: ${{ steps.configurations.outputs.matrix }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32.1.1
+
+      - name: Build configuration matrix
+        id: configurations
+        run: |
+          set -euo pipefail
+          systems=$(nix eval --json '.#nixosConfigurations' \
+            --apply '
+              builtins.mapAttrs
+                (_: config: config.pkgs.stdenv.hostPlatform.system)
+            ')
+          matrix=$(jq -c 'to_entries | map({
+            configuration: .key,
+            runner: (
+              if .value == "aarch64-linux" then "ubuntu-24.04-arm"
+              else "ubuntu-latest"
+              end
+            )
+          })' <<< "$systems")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.configuration }}
+    needs: configurations
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.configurations.outputs.matrix) }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32.1.1
+
+      - name: Build NixOS system
+        run: |
+          target=".#nixosConfigurations.${{ matrix.configuration }}"
+          nix build --no-link "$target.config.system.build.toplevel"
