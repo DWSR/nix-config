@@ -1,8 +1,8 @@
-# Adapted from nixpkgs' nixos/modules/profiles/perlless.nix for hephaestus.
+# Adapted from nixpkgs' nixos/modules/profiles/perlless.nix.
 #
 # Unlike the upstream profile, this does not enable the /etc overlay or
-# userborn: hephaestus keeps /etc as a symlink into the persistent /var
-# state partition and manages accounts with systemd-sysusers.
+# userborn. Hosts keep their existing /etc persistence and account management
+# model; the Rust setup-etc helper replaces the Perl activation script.
 {
   config,
   lib,

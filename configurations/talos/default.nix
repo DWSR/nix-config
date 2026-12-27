@@ -4,7 +4,6 @@
   config,
   inputs,
   lib,
-  modulesPath,
   pkgs,
   ...
 }:
@@ -26,7 +25,7 @@ let
 in
 {
   imports = [
-    (modulesPath + "/profiles/minimal.nix")
+    ../perlless
     ../hardware/beelink-u59
     ../hardware/sysupdate-layout.nix
     ../hardware/luks-tpm2-enroll.nix
@@ -37,6 +36,7 @@ in
   ];
 
   networking.hostName = "talos";
+  networking.useNetworkd = true;
   system.stateVersion = "26.11";
   systemd.sysusers.enable = true;
 

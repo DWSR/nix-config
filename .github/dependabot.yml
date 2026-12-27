@@ -3,7 +3,7 @@ updates:
   - package-ecosystem: cargo
     directories:
       - /configurations/hephaestus/secure-boot-textfile
-      - /configurations/hephaestus/setup-etc
+      - /configurations/perlless/setup-etc
       - /flakes/builders/build-image
       - /flakes/builders/flash-image
       - /flakes/builders/host-image-common
