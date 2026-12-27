@@ -475,7 +475,7 @@ in
       # generated Prisma client, not nixpkgs' stable litellm.
       fabro
       pkgs.litellm-db-unstable
-      # The pinned iii 0.26.0 engine (flakes/fabro-vm/overlays/iii.nix) that
+      # The pinned iii 0.28.1 engine (flakes/fabro-vm/overlays/iii.nix) that
       # iii.service (flakes/fabro-vm/iii.nix) executes with `lib.getExe`.
       iii
 
