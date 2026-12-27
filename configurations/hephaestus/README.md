@@ -85,3 +85,13 @@ systemd-boot UKIs on the ESP and `systemd-sysupdate` swaps the A/B dm-verity
 root slots. The persistent state partition is LUKS2; first boot installs the
 TPM2 keyslot and the sops-nix age key, then removes both ESP bootstrap
 credentials.
+
+The image version label is `26.11.<16-digit microsecond build timestamp>`: it
+sorts after legacy `26.11.<commit-ms>.<build-ms>` labels while keeping
+`nixos_<version>_verity` within the 36-character GPT partition-label limit.
+The source commit is recorded as `system.configurationRevision` (query with
+`nixos-version --configuration-revision`), as `IMAGE_SOURCE_COMMIT` in the
+signed UKI and `/etc/os-release`, and as `source_commit` in `IMAGE-INFO.txt`.
+Each build also writes a signed PKCS#7 `Uapi16Manifest` beside the compressed
+artifacts: its root `xNixConfigSourceCommit` extension binds the commit, and
+its file objects bind the three artifact sizes and SHA-256 digests.

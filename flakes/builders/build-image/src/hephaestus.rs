@@ -1,10 +1,10 @@
 use host_image_common::{
     build_image_paths, build_spec, build_uki, cleanup_paths, command_output, compress_image,
-    copy_closure, copy_private, create_esp_image, create_root_image, mcopy_esp, normalize_age_key,
-    parse_flags, parse_partition_starts, prepare_guest_root, publish_output, read_op_value,
-    read_pki_from_1password, register_guest_closure, run_image_builder, run_tool, sha256_output,
-    sign_artifact, tool_env, validate_pem, write_image_info, write_partition, write_private,
-    FlagParse, PathSet, Result, TempDir,
+    copy_closure, copy_private, create_esp_image, create_root_image, json_escape, mcopy_esp,
+    normalize_age_key, parse_flags, parse_partition_starts, prepare_guest_root, publish_output,
+    read_op_value, read_pki_from_1password, register_guest_closure, run_image_builder, run_tool,
+    sha256_output, sign_artifact, tool_env, validate_pem, write_image_info, write_partition,
+    write_private, FlagParse, PathSet, Result, TempDir,
 };
 use std::ffi::OsStr;
 use std::fs::{self, File};
@@ -16,6 +16,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use crate::VERSION;
 
 const SYSUPDATE_VERITY_BYTES: u64 = 128 * 1024 * 1024;
+const UAPI16_MANIFEST_NAME: &str = "Uapi16Manifest";
 
 fn host_usage(host: &str) -> String {
     format!(
@@ -30,7 +31,7 @@ Options:\n\
   --op-ref <ref>        1Password reference to the LUKS recovery passphrase\n\
   --sops-age-ref <ref>  1Password reference to the sops-nix age private key\n\
   --pki-ref <ref>       1Password item reference with db.key and db.pem fields/attachments\n\
-  --output <path>       destination for the zstd-compressed disk image (must not exist); compressed systemd-sysupdate artifacts are written beside it\n\
+  --output <path>       destination for the zstd-compressed disk image (must not exist); compressed systemd-sysupdate artifacts and the signed UAPI.16 manifest are written beside it\n\
   --repo <dir>          repository worktree to evaluate (default: current directory)\n\
   -h, --help            show this help\n\
   -V, --version         show version\n\
@@ -125,6 +126,8 @@ pub fn host_main(host: &str, args: &[String]) -> Result<()> {
         ));
     }
 
+    let source_commit = source_commit(&repo)?;
+
     let passphrase = read_op_value(&args.op_ref)?;
     if passphrase.is_empty() {
         return Err("1Password passphrase reference resolved to an empty value".into());
@@ -170,6 +173,7 @@ pub fn host_main(host: &str, args: &[String]) -> Result<()> {
         &[
             ("repo", repo.as_os_str()),
             ("buildTimestamp", OsStr::new(&build_timestamp)),
+            ("sourceCommit", OsStr::new(&source_commit)),
         ],
     )?;
     let paths_text = fs::read_to_string(&paths_store)
@@ -213,7 +217,8 @@ pub fn host_main(host: &str, args: &[String]) -> Result<()> {
     if meta.len() == 0 {
         return Err("image builder produced an empty image".into());
     }
-    let manifest = fs::read_to_string(stage.join("out/IMAGE-INFO.txt"))
+    let info_src = stage.join("out/IMAGE-INFO.txt");
+    let manifest = fs::read_to_string(&info_src)
         .map_err(|e| format!("image builder did not produce IMAGE-INFO.txt: {e}"))?;
 
     let out_dir = output_path
@@ -252,10 +257,35 @@ pub fn host_main(host: &str, args: &[String]) -> Result<()> {
         artifacts.push((src, dest));
     }
 
+    let uapi_src = stage.join("out").join(UAPI16_MANIFEST_NAME);
+    let uapi_meta = fs::metadata(&uapi_src)
+        .map_err(|e| format!("image builder did not produce {UAPI16_MANIFEST_NAME}: {e}"))?;
+    if uapi_meta.len() == 0 {
+        return Err(format!(
+            "image builder produced empty {UAPI16_MANIFEST_NAME}"
+        ));
+    }
+    let uapi_dest = out_dir.join(UAPI16_MANIFEST_NAME);
+    if fs::symlink_metadata(&uapi_dest).is_ok() {
+        return Err(format!(
+            "refusing to overwrite existing UAPI.16 manifest: {}",
+            uapi_dest.display()
+        ));
+    }
+    let info_dest = out_dir.join("IMAGE-INFO.txt");
+    if fs::symlink_metadata(&info_dest).is_ok() {
+        return Err(format!(
+            "refusing to overwrite existing image metadata: {}",
+            info_dest.display()
+        ));
+    }
+
     publish_output(&built, &output_path)?;
     for (src, dest) in &artifacts {
         publish_output(src, dest)?;
     }
+    publish_output(&uapi_src, &uapi_dest)?;
+    publish_output(&info_src, &info_dest)?;
 
     println!("{}", output_path.display());
     if !manifest.trim().is_empty() {
@@ -271,6 +301,10 @@ pub fn host_main(host: &str, args: &[String]) -> Result<()> {
             dest.display()
         );
     }
+    eprintln!(
+        "build-image[hephaestus]: wrote UAPI.16 manifest {}",
+        uapi_dest.display()
+    );
     Ok(())
 }
 
@@ -355,6 +389,192 @@ fn format_timestamp(timestamp: u128) -> Result<String> {
         return Err("timestamp exceeds the 16-digit sysupdate version field".into());
     }
     Ok(formatted)
+}
+
+fn parse_source_commit(text: &str) -> Result<String> {
+    let commit = text.trim().to_ascii_lowercase();
+    let valid_length = commit.len() == 40 || commit.len() == 64;
+    if !valid_length || !commit.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(format!("invalid source commit `{commit}`"));
+    }
+    Ok(commit)
+}
+
+fn source_commit(repo: &Path) -> Result<String> {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["rev-parse", "--verify", "HEAD"])
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("failed to run git for source commit: {e}"))?;
+    if !output.status.success() {
+        let err = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("cannot resolve source commit: {}", err.trim()));
+    }
+    let text = String::from_utf8(output.stdout)
+        .map_err(|_| "git source commit was not valid UTF-8".to_string())?;
+    parse_source_commit(&text)
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct Uapi16File {
+    name: String,
+    size: u64,
+    sha256: String,
+}
+
+fn json_seq_record(json: &str) -> String {
+    format!("\x1e{json}\n")
+}
+
+fn uapi16_root_json(source_commit: &str) -> String {
+    format!(
+        r#"{{"complete":"no","features":["sha256","size"],"mediaType":"application/vnd.uapi.16.manifest","order":"codepoint","xNixConfigSourceCommit":"{}"}}"#,
+        json_escape(source_commit)
+    )
+}
+
+fn uapi16_file_json(file: &Uapi16File) -> String {
+    format!(
+        r#"{{"name":"{}","sha256":"{}","size":{}}}"#,
+        json_escape(&file.name),
+        json_escape(&file.sha256),
+        file.size
+    )
+}
+
+fn uapi16_signature_json(key_hash: &str, data_base64: &str) -> String {
+    format!(
+        r#"{{"data":"{}","key":"{}","mechanism":"pkcs7","mediaType":"application/vnd.uapi.16.signature"}}"#,
+        json_escape(data_base64),
+        json_escape(key_hash)
+    )
+}
+
+fn uapi16_trailer_json() -> &'static str {
+    r#"{"mediaType":"application/vnd.uapi.16.trailer"}"#
+}
+
+fn uapi16_signed_prefix(source_commit: &str, files: &mut [Uapi16File]) -> String {
+    files.sort_by(|a, b| a.name.as_bytes().cmp(b.name.as_bytes()));
+    let mut prefix = json_seq_record(&uapi16_root_json(source_commit));
+    for file in files {
+        prefix.push_str(&json_seq_record(&uapi16_file_json(file)));
+    }
+    prefix
+}
+
+fn uapi16_manifest(prefix: &str, key_hash: &str, data_base64: &str) -> String {
+    format!(
+        "{prefix}{}{}",
+        json_seq_record(&uapi16_signature_json(key_hash, data_base64)),
+        json_seq_record(uapi16_trailer_json())
+    )
+}
+
+fn write_uapi16_manifest(
+    ps: &PathSet,
+    out_dir: &Path,
+    work: &Path,
+    source_commit: &str,
+    artifact_names: &[&str],
+    key: &Path,
+    cert: &Path,
+    env: &[(String, String)],
+) -> Result<()> {
+    let mut files = Vec::with_capacity(artifact_names.len());
+    for name in artifact_names {
+        let path = out_dir.join(name);
+        let meta = fs::metadata(&path)
+            .map_err(|e| format!("cannot stat UAPI.16 artifact {}: {e}", path.display()))?;
+        if meta.len() == 0 {
+            return Err(format!("UAPI.16 artifact is empty: {}", path.display()));
+        }
+        files.push(Uapi16File {
+            name: (*name).to_string(),
+            size: meta.len(),
+            sha256: sha256_output(ps, &path, env)?,
+        });
+    }
+    let prefix = uapi16_signed_prefix(source_commit, &mut files);
+    let openssl = ps.tool("openssl", "bin/openssl")?;
+    let payload = work.join("uapi16-payload");
+    let cert_der = work.join("uapi16-cert.der");
+    let sig_der = work.join("uapi16-signature.der");
+    let sig_b64 = work.join("uapi16-signature.b64");
+    let result = (|| {
+        fs::write(&payload, prefix.as_bytes())
+            .map_err(|e| format!("write UAPI.16 signing payload: {e}"))?;
+        let cert_s = cert.to_string_lossy().into_owned();
+        let key_s = key.to_string_lossy().into_owned();
+        let payload_s = payload.to_string_lossy().into_owned();
+        let cert_der_s = cert_der.to_string_lossy().into_owned();
+        let sig_der_s = sig_der.to_string_lossy().into_owned();
+        let sig_b64_s = sig_b64.to_string_lossy().into_owned();
+        run_tool(
+            &openssl,
+            &[
+                "x509",
+                "-in",
+                &cert_s,
+                "-outform",
+                "DER",
+                "-out",
+                &cert_der_s,
+            ],
+            env,
+        )?;
+        let key_hash = sha256_output(ps, &cert_der, env)?;
+        run_tool(
+            &openssl,
+            &[
+                "cms", "-sign", "-binary", "-md", "sha256", "-in", &payload_s, "-signer", &cert_s,
+                "-inkey", &key_s, "-outform", "DER", "-out", &sig_der_s,
+            ],
+            env,
+        )?;
+        command_output(
+            &openssl,
+            &[
+                "cms".into(),
+                "-verify".into(),
+                "-binary".into(),
+                "-inform".into(),
+                "DER".into(),
+                "-in".into(),
+                sig_der_s.clone(),
+                "-content".into(),
+                payload_s.clone(),
+                "-CAfile".into(),
+                cert_s.clone(),
+                "-out".into(),
+                "/dev/null".into(),
+            ],
+            env,
+            None,
+        )?;
+        run_tool(
+            &openssl,
+            &["base64", "-A", "-in", &sig_der_s, "-out", &sig_b64_s],
+            env,
+        )?;
+        let data = fs::read_to_string(&sig_b64)
+            .map_err(|e| format!("read UAPI.16 signature base64: {e}"))?;
+        let data = data.trim();
+        if data.is_empty() {
+            return Err("UAPI.16 signature base64 is empty".into());
+        }
+        let manifest = uapi16_manifest(&prefix, &key_hash, data);
+        let manifest_path = out_dir.join(UAPI16_MANIFEST_NAME);
+        fs::write(&manifest_path, manifest.as_bytes())
+            .map_err(|e| format!("write {}: {e}", manifest_path.display()))?;
+        Ok(())
+    })();
+    for path in [&payload, &cert_der, &sig_der, &sig_b64] {
+        let _ = fs::remove_file(path);
+    }
+    result
 }
 
 fn guest_usage() -> &'static str {
@@ -504,6 +724,10 @@ fn guest_build(
 ) -> Result<()> {
     let env = tool_env(ps);
     let work = Path::new("/build");
+    let source_commit = parse_source_commit(
+        ps.get_opt("sourceCommit")
+            .ok_or("missing sourceCommit in path manifest")?,
+    )?;
     let root = work.join("root");
     prepare_guest_root(
         ps,
@@ -577,7 +801,7 @@ fn guest_build(
     fs::write(
         &os_release,
         format!(
-            "NAME=NixOS\nID=nixos\nIMAGE_ID=nixos\nIMAGE_VERSION=\"{version}\"\nVERSION_ID=\"26.11\"\nPRETTY_NAME=\"NixOS 26.11 (signed)\"\n"
+            "NAME=NixOS\nID=nixos\nIMAGE_ID=nixos\nIMAGE_VERSION=\"{version}\"\nIMAGE_SOURCE_COMMIT=\"{source_commit}\"\nVERSION_ID=\"26.11\"\nPRETTY_NAME=\"NixOS 26.11 (signed)\"\n"
         ),
     )
     .map_err(|e| format!("write os-release: {e}"))?;
@@ -726,9 +950,23 @@ fn guest_build(
     )?;
 
     let info = format!(
-        "version={version}\nroothash={root_hash}\ndata_uuid={data_tag}\nhash_uuid={hash_tag}\nsysupdate_root={root_artifact}\nsysupdate_verity={verity_artifact}\nsysupdate_efi={efi_artifact}\ncmdline={cmdline}\nimage_sha256={image_sha256}\nsigned=yes\n"
+        "version={version}\nsource_commit={source_commit}\nroothash={root_hash}\ndata_uuid={data_tag}\nhash_uuid={hash_tag}\nsysupdate_root={root_artifact}\nsysupdate_verity={verity_artifact}\nsysupdate_efi={efi_artifact}\ncmdline={cmdline}\nimage_sha256={image_sha256}\nsigned=yes\n"
     );
-    write_image_info(&out_dir, &info)
+    write_image_info(&out_dir, &info)?;
+    write_uapi16_manifest(
+        ps,
+        &out_dir,
+        work,
+        &source_commit,
+        &[
+            root_artifact.as_str(),
+            verity_artifact.as_str(),
+            efi_artifact.as_str(),
+        ],
+        key,
+        aux_path,
+        &env,
+    )
 }
 
 fn format_tag_prefix(hex32: &str) -> String {
@@ -758,6 +996,64 @@ mod tests {
             "1768000000000000"
         );
         assert!(format_timestamp(10u128.pow(16)).is_err());
+    }
+
+    #[test]
+    fn parses_source_commits() {
+        let sha1 = "0123456789abcdef0123456789abcdef01234567";
+        assert_eq!(
+            parse_source_commit(&format!("  {}\n", sha1.to_ascii_uppercase())).unwrap(),
+            sha1
+        );
+        let sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        assert_eq!(parse_source_commit(sha256).unwrap(), sha256);
+        assert!(parse_source_commit("").is_err());
+        assert!(parse_source_commit("abc").is_err());
+        assert!(parse_source_commit(&"g".repeat(40)).is_err());
+        assert!(parse_source_commit(&"a".repeat(41)).is_err());
+    }
+
+    #[test]
+    fn renders_uapi16_manifest_in_json_seq_with_pkcs7_signature() {
+        let mut files = vec![
+            Uapi16File {
+                name: "nixos_b.verity.zst".into(),
+                size: 22,
+                sha256: "bb".repeat(32),
+            },
+            Uapi16File {
+                name: "nixos_a.root.zst".into(),
+                size: 11,
+                sha256: "aa".repeat(32),
+            },
+        ];
+        let source = "0123456789abcdef0123456789abcdef01234567";
+        let prefix = uapi16_signed_prefix(source, &mut files);
+        assert_eq!(files[0].name, "nixos_a.root.zst");
+        let expected_prefix = format!(
+            "{}{}{}",
+            json_seq_record(&uapi16_root_json(source)),
+            json_seq_record(&uapi16_file_json(&files[0])),
+            json_seq_record(&uapi16_file_json(&files[1])),
+        );
+        assert_eq!(prefix, expected_prefix);
+        assert!(prefix.starts_with('\x1e'));
+        assert!(prefix.contains("\"complete\":\"no\""));
+        assert!(prefix.contains("\"features\":[\"sha256\",\"size\"]"));
+        assert!(prefix.contains("\"order\":\"codepoint\""));
+        assert!(prefix
+            .contains("\"xNixConfigSourceCommit\":\"0123456789abcdef0123456789abcdef01234567\""));
+        let manifest = uapi16_manifest(&prefix, "keyhash", "c2ln");
+        let expected_manifest = format!(
+            "{prefix}{}{}",
+            json_seq_record(&uapi16_signature_json("keyhash", "c2ln")),
+            json_seq_record(uapi16_trailer_json()),
+        );
+        assert_eq!(manifest, expected_manifest);
+        assert!(manifest.contains("\"mechanism\":\"pkcs7\""));
+        assert!(manifest.contains("\"mediaType\":\"application/vnd.uapi.16.signature\""));
+        assert!(manifest.ends_with("\x1e{\"mediaType\":\"application/vnd.uapi.16.trailer\"}\n"));
+        assert!(!prefix.contains("application/vnd.uapi.16.signature"));
     }
 
     #[test]
@@ -911,7 +1207,11 @@ unit: sectors
 
     #[test]
     fn reads_sysupdate_names_from_image_info() {
-        let manifest = "version=26.11\nsysupdate_root=nixos_x_a.root.zst\nsysupdate_verity=nixos_x_b.verity.zst\nsysupdate_efi=nixos_x.efi.zst\n";
+        let manifest = "version=26.11\nsource_commit=0123456789abcdef0123456789abcdef01234567\nsysupdate_root=nixos_x_a.root.zst\nsysupdate_verity=nixos_x_b.verity.zst\nsysupdate_efi=nixos_x.efi.zst\n";
+        assert_eq!(
+            manifest_value(manifest, "source_commit").unwrap(),
+            "0123456789abcdef0123456789abcdef01234567"
+        );
         assert_eq!(
             manifest_value(manifest, "sysupdate_root").unwrap(),
             "nixos_x_a.root.zst"

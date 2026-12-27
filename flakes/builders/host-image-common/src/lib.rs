@@ -373,6 +373,7 @@ pub fn tool_env(ps: &PathSet) -> Vec<(String, String)> {
         "systemd",
         "ukify",
         "sbsigntool",
+        "openssl",
         "nix",
     ] {
         if let Some(base) = ps.get_opt(key) {
@@ -397,6 +398,7 @@ pub fn builder_input_paths(ps: &PathSet) -> Vec<String> {
         "cryptsetup",
         "systemd",
         "ukify",
+        "openssl",
         "nix",
         "zstd",
         "coreutils",

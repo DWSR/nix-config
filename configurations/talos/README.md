@@ -20,7 +20,13 @@ NIX_CONFIG="external-builders = $external_builders" \
 ```
 
 The output path must not already exist. The PKI item must match the Secure Boot
-keys enrolled in Talos firmware.
+keys enrolled in Talos firmware. The build writes the three compressed
+sysupdate artifacts, `Uapi16Manifest`, and `IMAGE-INFO.txt` beside the output.
+`Uapi16Manifest` is a signed PKCS#7 UAPI.16 manifest recording the three
+artifact sizes and SHA-256 digests plus the source commit in its root
+`xNixConfigSourceCommit` extension. The same commit is set as
+`system.configurationRevision` and as `IMAGE_SOURCE_COMMIT` in the signed UKI
+and `/etc/os-release`.
 
 The iii engine and software-factory workers run locally. They use the existing
 LiteLLM service at `litellm.tuxedo-musical.ts.net`; the factory and ADE console
