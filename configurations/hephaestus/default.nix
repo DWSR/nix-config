@@ -34,7 +34,7 @@ let
 in
 {
   imports = [
-    ./perlless.nix
+    ../perlless
     ../hardware/beelink-mini-s
     ../hardware/binfmt.nix
     ../hardware/kvm.nix

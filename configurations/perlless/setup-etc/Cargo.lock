@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "hephaestus-setup-etc"
+name = "setup-etc"
 version = "0.1.0"

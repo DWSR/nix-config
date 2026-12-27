@@ -21,22 +21,39 @@ let
 in
 {
   imports = [
-    (modulesPath + "/profiles/minimal.nix")
+    ../perlless
     (modulesPath + "/profiles/base.nix")
     (modulesPath + "/profiles/installation-device.nix")
   ];
 
   system.stateVersion = "26.11";
   networking.hostName = "nixos-installer";
+  networking.useNetworkd = true;
 
   system.switch.enable = false;
   users.mutableUsers = false;
+  # Perlless profile: avoid update-users-groups.pl in activation.
+  services.userborn.enable = true;
   hardware.enableAllHardware = true;
 
   # Preset the live login so SSH works on first boot. The upstream
   # installation-device profile leaves the nixos account password empty.
   users.users.nixos.initialPassword = lib.mkForce "nixos";
   users.users.nixos.initialHashedPassword = lib.mkForce null;
+
+  # The perlless profile forbids Perl in the installer closure. w3m ships
+  # Perl CGI helpers and w3mman, which are not needed on the live image.
+  nixpkgs.overlays = [
+    (_: prev: {
+      w3m-nographics = prev.w3m-nographics.overrideAttrs (old: {
+        postInstall = (old.postInstall or "") + ''
+          rm -f "$out/bin/w3mman" \
+            "$out/libexec/w3m/xface2xpm" \
+            "$out/libexec/w3m/cgi-bin/"*.cgi
+        '';
+      });
+    })
+  ];
 
   # Raspberry Pi EEPROM tooling ships redistributable firmware blobs.
   nixpkgs.config.allowUnfreePredicate =
@@ -52,7 +69,7 @@ in
       dosfstools
       dtc
       e2fsprogs
-      git
+      gitMinimal # perlless profile: avoid git's Perl support
       libraspberrypi
       openssl
       picotool
