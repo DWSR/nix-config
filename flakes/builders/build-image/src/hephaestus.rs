@@ -379,14 +379,14 @@ fn image_timestamp() -> Result<String> {
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_err(|e| format!("system clock is before Unix epoch: {e}"))?
-            .as_micros(),
+            .as_nanos(),
     )
 }
 
 fn format_timestamp(timestamp: u128) -> Result<String> {
-    let formatted = format!("{timestamp:016}");
-    if formatted.len() != 16 {
-        return Err("timestamp exceeds the 16-digit sysupdate version field".into());
+    let formatted = format!("{timestamp:019}");
+    if formatted.len() != 19 {
+        return Err("timestamp exceeds the 19-digit sysupdate version field".into());
     }
     Ok(formatted)
 }
@@ -992,10 +992,10 @@ mod tests {
     #[test]
     fn formats_timestamps_as_fixed_width_numeric_versions() {
         assert_eq!(
-            format_timestamp(1_768_000_000_000_000).unwrap(),
-            "1768000000000000"
+            format_timestamp(1_768_000_000_000_000_000).unwrap(),
+            "1768000000000000000"
         );
-        assert!(format_timestamp(10u128.pow(16)).is_err());
+        assert!(format_timestamp(10u128.pow(19)).is_err());
     }
 
     #[test]

@@ -86,9 +86,10 @@ root slots. The persistent state partition is LUKS2; first boot installs the
 TPM2 keyslot and the sops-nix age key, then removes both ESP bootstrap
 credentials.
 
-The image version label is `26.11.<16-digit microsecond build timestamp>`: it
-sorts after legacy `26.11.<commit-ms>.<build-ms>` labels while keeping
-`nixos_<version>_verity` within the 36-character GPT partition-label limit.
+The image version label is `26.11.<19-digit nanosecond build timestamp>`: it
+sorts after legacy millisecond, nanosecond-padded, and `z`-prefixed labels.
+Root and verity slots use short `n_<version>` / `v_<version>` partition labels
+so they stay within the 36-character GPT partition-label limit.
 The source commit is recorded as `system.configurationRevision` (query with
 `nixos-version --configuration-revision`), as `IMAGE_SOURCE_COMMIT` in the
 signed UKI and `/etc/os-release`, and as `source_commit` in `IMAGE-INFO.txt`.
