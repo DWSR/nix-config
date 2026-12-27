@@ -1258,11 +1258,11 @@
         "poetry2nix": "poetry2nix"
       },
       "locked": {
-        "lastModified": 1797533930,
-        "narHash": "sha256-8BhBUcUqwqtosMf9H3p3NyXMLF4DFt2mJmYjH1Pzy+A=",
+        "lastModified": 1797790733,
+        "narHash": "sha256-Bfok7AahRhpclLizzLVOPRBbxqTYr1wbnwX6dPvY1Js=",
         "owner": "NixNeovim",
         "repo": "NixNeovimPlugins",
-        "rev": "7e5e759bce284649db87ddfe23717904b4e39160",
+        "rev": "3131727cc657a44d5e37272989f2c2c24f908647",
         "type": "github"
       },
       "original": {
@@ -1527,11 +1527,11 @@
         "systems": "systems_4"
       },
       "locked": {
-        "lastModified": 1797713064,
-        "narHash": "sha256-sTxoQSUeDwJ5HTHf7810czj05Pv1wfmUOM8sYwactD0=",
+        "lastModified": 1797785452,
+        "narHash": "sha256-+lXYnAb+VG4PpXtJ+RzahNbR/FuMWsBtrJjBUHsz+f8=",
         "owner": "1Password",
         "repo": "shell-plugins",
-        "rev": "9ec924e026b28957df95c220ce3ae2f27441f368",
+        "rev": "6792da6518c48c7d97bc5652a9a0c8f43ceddd64",
         "type": "github"
       },
       "original": {
