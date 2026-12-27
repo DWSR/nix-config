@@ -14,6 +14,9 @@ workflows:
         - 'github/codeql-action@v4.39.7'
         - 'gitleaks/gitleaks-action@v3.0.0'
         - 'mic92/hestia@v3.1.0'
+    '.github/workflows/nightly-nixos-build.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'cachix/install-nix-action@v32.1.1'
     '.github/workflows/nightly-personal-host-build.yml':
         - 'actions/checkout@v7.0.1'
         - 'cachix/install-nix-action@v32.1.1'
