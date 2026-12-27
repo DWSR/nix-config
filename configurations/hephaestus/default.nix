@@ -108,6 +108,9 @@ in
 
   system.stateVersion = "26.11";
   networking.hostName = "hephaestus";
+  # The LAN NICs are DHCP clients managed by systemd-networkd instead of the
+  # legacy scripted backend and dhcpcd.
+  networking.useNetworkd = true;
 
   # Image appliance: updates are handled outside the running system, and
   # account state is declared here rather than edited imperatively.
