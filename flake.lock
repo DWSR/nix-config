@@ -1076,11 +1076,11 @@
     "homebrew-unf": {
       "flake": false,
       "locked": {
-        "lastModified": 1793467235,
-        "narHash": "sha256-lzIFV8Z1rYA0ysjMWtX0Qfbz493ITQin+1i/BB95hsA=",
+        "lastModified": 1795425457,
+        "narHash": "sha256-AANfnkvTV3IiaepWjkDEG6dbWY3kgfnbEJG0JZkzJUQ=",
         "owner": "cyrusradfar",
         "repo": "homebrew-unf",
-        "rev": "b422ace94bc5542225c0a7d67ba09e6abdb359c0",
+        "rev": "27e51b133362ab0371bf8ca36987fbec4742e3aa",
         "type": "github"
       },
       "original": {
@@ -1163,11 +1163,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797180189,
-        "narHash": "sha256-hhm/mu8BU4J3NYffSz8I7B/NChaKE8M5kbU0f/xFMGY=",
+        "lastModified": 1797756384,
+        "narHash": "sha256-Bv8nKtl0ILD7Eat593E3jH4DOqHkiimDMb+G9YbQN5A=",
         "owner": "nix-community",
         "repo": "nix-index-database",
-        "rev": "994c41041a6b4f1e58d01fe07f69a881553678e7",
+        "rev": "4894db370ace3c3b695b176365a012301beff053",
         "type": "github"
       },
       "original": {
@@ -1682,11 +1682,11 @@
     "rsync34": {
       "flake": false,
       "locked": {
-        "lastModified": 1797630458,
-        "narHash": "sha256-YUuczPj9zHlTbte2pekR56cN5hZ5B9ykGG3jCao9bEo=",
+        "lastModified": 1797719385,
+        "narHash": "sha256-UgwRsfGoNoMjKFOyAY/xWPsF2XcxUUAt54h///W4ceU=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "458eea23fac6699754aa45b16e705cbb3ce75ef3",
+        "rev": "278fc0985ac9e8660f513971a9192699f0b63dd1",
         "type": "github"
       },
       "original": {
