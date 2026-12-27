@@ -2,6 +2,7 @@ version: 2
 updates:
   - package-ecosystem: cargo
     directories:
+      - /configurations/hephaestus/setup-etc
       - /flakes/builders/build-image
       - /flakes/builders/flash-image
       - /flakes/builders/host-image-common
