@@ -4,12 +4,14 @@
 # Mac-hosted nix-linux-builder (case-hacked terminfo path and a no-op
 # aggregateModules postBuild), then emits a flat key=value manifest consumed by
 # `build-image <host>`. Every listed path is a build input so `nix build ... paths`
-# realizes the full closure before the guest VM starts. Image labels use a
-# z-prefixed microsecond timestamp to sort after legacy labels within GPT limits.
+# realizes the full closure before the guest VM starts. Image labels use the
+# NixOS release and a numeric microsecond timestamp so systemd-sysupdate sorts
+# them after legacy labels within the GPT 36-character partition-label limit.
 {
   repo ? builtins.toString ./../..,
   host ? "hephaestus",
   buildTimestamp,
+  sourceCommit,
 }:
 
 let
@@ -20,9 +22,7 @@ let
 
   guestPkgs = flake.inputs.nixpkgs.legacyPackages.aarch64-linux;
   guestTool = guestPkgs.callPackage ../../flakes/builders/scripts/build-image.nix { };
-  imageVersion = "${
-    flake.nixosConfigurations.${host}.config.system.nixos.release
-  }.z${buildTimestamp}";
+  imageVersion = "${flake.nixosConfigurations.${host}.config.system.nixos.release}.${buildTimestamp}";
 
   c = flake.nixosConfigurations.${host}.extendModules {
     modules = [
@@ -30,6 +30,8 @@ let
         boot.initrd.systemd.contents."/etc/terminfo/l/linux".source =
           lib.mkForce "${pkgs.ncurses}/share/terminfo/l~nix~case~hack~1/linux";
         system.nixos.label = lib.mkForce imageVersion;
+        system.configurationRevision = lib.mkForce sourceCommit;
+        system.nixos.extraOSReleaseArgs.IMAGE_SOURCE_COMMIT = sourceCommit;
         nixpkgs.overlays = [
           (_final: prev: {
             aggregateModules =
@@ -48,6 +50,7 @@ let
 
   tools = {
     guest = "${guestTool}";
+    openssl = "${guestPkgs.openssl.bin}";
     e2fsprogs = "${guestPkgs.e2fsprogs.bin}";
     utilLinux = "${guestPkgs.util-linux.bin}";
     dosfstools = "${guestPkgs.dosfstools}";
@@ -68,6 +71,7 @@ let
         "initrd=${c.config.system.build.initialRamdisk.outPath}/initrd"
         "kernel=${c.config.boot.kernelPackages.kernel.outPath}/bzImage"
         "version=${c.config.system.nixos.label}"
+        "sourceCommit=${sourceCommit}"
         "usrbinenv=${c.config.environment.usrbinenv}"
         "kernelParams=${lib.concatStringsSep " " c.config.boot.kernelParams}"
         "closureInfo=${closureInfo}"
@@ -87,6 +91,7 @@ let
     closureInfo
     c.config.environment.etc."repart.d".source
     guestTool
+    guestPkgs.openssl.bin
     guestPkgs.e2fsprogs.bin
     guestPkgs.util-linux.bin
     guestPkgs.dosfstools
@@ -101,6 +106,10 @@ let
   ];
 in
 assert builtins.stringLength "nixos_${imageVersion}_verity" <= 36;
+assert builtins.match "[0-9]+\\.[0-9]+\\.[0-9]+" imageVersion != null;
+assert builtins.match "[0-9a-f]+" sourceCommit != null;
+assert c.config.system.configurationRevision == sourceCommit;
+assert c.config.system.nixos.extraOSReleaseArgs.IMAGE_SOURCE_COMMIT == sourceCommit;
 {
   paths = guestPkgs.runCommand "build-image-hephaestus-paths.txt" { buildInputs = builtPaths; } ''
     cat > "$out" <<'MANIFEST'

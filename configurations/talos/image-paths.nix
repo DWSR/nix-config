@@ -2,9 +2,10 @@
 {
   repo ? toString ./../..,
   buildTimestamp,
+  sourceCommit,
 }:
 
 import ../hephaestus/image-paths.nix {
-  inherit repo buildTimestamp;
+  inherit repo buildTimestamp sourceCommit;
   host = "Talos";
 }
