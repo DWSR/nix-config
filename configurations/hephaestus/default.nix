@@ -118,6 +118,21 @@ in
   # controlling workstation.
   environment.systemPackages = [ pkgs.rsync ];
 
+  # The image closure is copied from the Mac-hosted Nix store, where
+  # use-case-hack renamed colliding terminfo directories (for example
+  # x -> x~nix~case~hack~1). Expose those directories under their canonical
+  # names so ncurses and pagers such as less can resolve the terminal entry.
+  environment.etc."terminfo-case-hack".source = pkgs.runCommand "hephaestus-terminfo-case-hack" { } ''
+    mkdir -p "$out"
+    shopt -s nullglob
+    for dir in ${pkgs.ncurses}/share/terminfo/*~nix~case~hack~*; do
+      name="$(basename "$dir")"
+      name="''${name%%~nix~case~hack~*}"
+      ln -s "$dir" "$out/$name"
+    done
+  '';
+  environment.sessionVariables.TERMINFO_DIRS = [ "/etc/terminfo-case-hack" ];
+
   # Users are created by systemd-sysusers from declarative config; /etc is a
   # symlink into the persistent /var/etc directory, so the account database
   # and machine-id persist on the encrypted state partition.
