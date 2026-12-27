@@ -243,6 +243,12 @@ in
     "/boot" = {
       device = "/dev/disk/by-partlabel/ESP";
       fsType = "vfat";
+      # vfat defaults to 0755, making /boot and loader/random-seed
+      # world-accessible to bootctl's random-seed check.
+      options = [
+        "fmask=0077"
+        "dmask=0077"
+      ];
     };
     "/var" = {
       device = "/dev/mapper/crypt-state";
