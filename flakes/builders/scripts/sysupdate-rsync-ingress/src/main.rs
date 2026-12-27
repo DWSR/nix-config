@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
 
+use sysupdate_rsync_ingress::admission::{SystemVolumeProbe, VolumeProbe};
+use sysupdate_rsync_ingress::capacity;
 use sysupdate_rsync_ingress::release::{
     ReleaseError, ReleaseManifest, envelope_sha256, read_envelope_file, sign_envelope,
     verify_envelope,
@@ -42,6 +44,11 @@ Usage:
       --rsync-user <user> --password-file <file>
       [--rsync <program>] [--tailscale <program>] [--connect-program <program>]
       [--wait-seconds <1-3600>]
+  sysupdate-rsync-ingress measure --root <root.zst> --verity <verity.zst>
+      --uki <uki.zst> --staging-root <mounted-ext4> --esp <mounted-esp>
+      [--root-slot-bytes <bytes>] [--verity-slot-bytes <bytes>]
+      [--minimum-capacity-bytes <bytes>] [--metadata-reserve-bytes <bytes>]
+      [--headroom-bytes <bytes>]
   sysupdate-rsync-ingress publisher --config <service.json>
   sysupdate-rsync-ingress hook-early --config <service.json>
   sysupdate-rsync-ingress hook-pre-xfer --config <service.json>
@@ -80,6 +87,12 @@ fetches accepted/<version>.der over the guarded receipt stream, and confirms onl
 an exact byte match within the bounded wait. Save publish's --envelope-out file
 and pass it to status; missing or different receipts remain unconfirmed.
 
+measure streams each zstd artifact to determine its expanded size, compares
+root and verity against the configured slot limits, checks the UKI against
+currently available ESP space, and checks peak staging demand against the real
+ext4 mount. Run it where both the artifacts and mounted staging/ESP paths are
+available; exit status is nonzero if any capacity check fails.
+
 publisher runs the long-lived publisher service from the shared JSON
 configuration: it resolves a null/zero expected device id from the expected
 mount point, clears stale numeric hook metadata, runs publisher startup
@@ -108,6 +121,7 @@ Artifact basenames:
 enum CliError {
     Usage(String),
     Operation(String),
+    CheckFailed(String),
 }
 
 fn main() -> ExitCode {
@@ -123,6 +137,10 @@ fn main() -> ExitCode {
         }
         Err(CliError::Operation(message)) => {
             eprintln!("sysupdate-rsync-ingress: {message}");
+            ExitCode::from(1)
+        }
+        Err(CliError::CheckFailed(report)) => {
+            print!("{report}");
             ExitCode::from(1)
         }
     }
@@ -141,6 +159,7 @@ fn run(args: &[String]) -> Result<String, CliError> {
         [command, rest @ ..] if command == "connect" => connect_command(rest),
         [command, rest @ ..] if command == "publish" => publish_command(rest),
         [command, rest @ ..] if command == "status" => status_command(rest),
+        [command, rest @ ..] if command == "measure" => measure_command(rest),
         [command, rest @ ..] if command == "publisher" => {
             service_command(rest, |config| service::run_publisher(config.clone()))
         }
@@ -350,6 +369,170 @@ fn status_command(args: &[String]) -> Result<String, CliError> {
     };
     let acceptance = sysupdate_rsync_ingress::sender::status(request).map_err(sender_error)?;
     Ok(acceptance_line(&acceptance))
+}
+
+fn measure_command(args: &[String]) -> Result<String, CliError> {
+    const GIB: u64 = 1024 * 1024 * 1024;
+    const MIB: u64 = 1024 * 1024;
+    let mut flags = parse_flags_with_optional(
+        args,
+        &["--root", "--verity", "--uki", "--staging-root", "--esp"],
+        &[
+            "--root-slot-bytes",
+            "--verity-slot-bytes",
+            "--minimum-capacity-bytes",
+            "--metadata-reserve-bytes",
+            "--headroom-bytes",
+        ],
+    )?;
+    let root = PathBuf::from(take_flag(&mut flags, "--root")?);
+    let verity = PathBuf::from(take_flag(&mut flags, "--verity")?);
+    let uki = PathBuf::from(take_flag(&mut flags, "--uki")?);
+    let staging_root = PathBuf::from(take_flag(&mut flags, "--staging-root")?);
+    let esp_path = PathBuf::from(take_flag(&mut flags, "--esp")?);
+    let root_slot = take_bytes(&mut flags, "--root-slot-bytes", 8 * GIB)?;
+    let verity_slot = take_bytes(&mut flags, "--verity-slot-bytes", 128 * MIB)?;
+    let minimum_capacity = take_bytes(&mut flags, "--minimum-capacity-bytes", 8 * GIB)?;
+    let metadata_reserve = take_bytes(&mut flags, "--metadata-reserve-bytes", 16 * MIB)?;
+    let headroom = take_bytes(&mut flags, "--headroom-bytes", 512 * MIB)?;
+
+    let compressed = [&root, &verity, &uki]
+        .map(|path| {
+            fs::metadata(path)
+                .map(|metadata| metadata.len())
+                .map_err(|error| {
+                    CliError::Operation(format!("cannot inspect {}: {error}", path.display()))
+                })
+        })
+        .into_iter()
+        .collect::<Result<Vec<_>, _>>()?;
+    let expanded = [&root, &verity, &uki]
+        .map(|path| capacity::expanded_bytes(path).map_err(CliError::Operation))
+        .into_iter()
+        .collect::<Result<Vec<_>, _>>()?;
+
+    let probe = SystemVolumeProbe;
+    let staging = probe
+        .inspect(&staging_root)
+        .map_err(|error| CliError::Operation(error.to_string()))?;
+    let esp = probe
+        .inspect(&esp_path)
+        .map_err(|error| CliError::Operation(error.to_string()))?;
+    let canonical_staging = fs::canonicalize(&staging_root).map_err(|error| {
+        CliError::Operation(format!(
+            "cannot resolve {}: {error}",
+            staging_root.display()
+        ))
+    })?;
+    let ready_bytes = optional_tree_bytes(&staging_root.join("ready"))?;
+    let pending_bytes = optional_tree_bytes(&staging_root.join("pending"))?;
+    let retained_bytes = ready_bytes
+        .checked_add(pending_bytes)
+        .ok_or_else(|| CliError::Operation("retained staging size overflows".to_owned()))?;
+    let peak =
+        capacity::peak_admission_bytes(&compressed, staging.block_size, metadata_reserve, headroom)
+            .map_err(CliError::Operation)?;
+    let used = staging
+        .filesystem_total_bytes
+        .checked_sub(staging.filesystem_available_bytes)
+        .ok_or_else(|| {
+            CliError::Operation("staging available bytes exceed total capacity".to_owned())
+        })?;
+    let required_total = used
+        .checked_add(peak)
+        .ok_or_else(|| CliError::Operation("staging total requirement overflows".to_owned()))?;
+
+    let root_ok = expanded[0] <= root_slot;
+    let verity_ok = expanded[1] <= verity_slot;
+    let uki_ok = expanded[2] <= esp.available_bytes;
+    let staging_mount_ok = canonical_staging == staging.mount_point
+        || (staging.project_quota.is_some() && canonical_staging.starts_with(&staging.mount_point));
+    let staging_fs_ok = matches!(staging.filesystem.as_str(), "ext4" | "xfs");
+    let staging_min_ok = staging.total_bytes >= minimum_capacity;
+    let staging_free_ok = staging.available_bytes >= peak;
+    let all_ok = root_ok
+        && verity_ok
+        && uki_ok
+        && staging_mount_ok
+        && staging_fs_ok
+        && staging_min_ok
+        && staging_free_ok;
+    let mut report = String::new();
+    for (name, compressed_bytes, expanded_bytes, limit, ok) in [
+        ("root", compressed[0], expanded[0], root_slot, root_ok),
+        ("verity", compressed[1], expanded[1], verity_slot, verity_ok),
+        (
+            "uki",
+            compressed[2],
+            expanded[2],
+            esp.available_bytes,
+            uki_ok,
+        ),
+    ] {
+        report.push_str(&format!(
+            "artifact {name}: compressed_bytes={compressed_bytes} expanded_bytes={expanded_bytes} limit_bytes={limit} {}\n",
+            if ok { "PASS" } else { "FAIL" }
+        ));
+    }
+    report.push_str(&format!(
+        "esp: mount={} filesystem={} available_bytes={} uki_expanded_bytes={} {}\n",
+        esp.mount_point.display(),
+        esp.filesystem,
+        esp.available_bytes,
+        expanded[2],
+        if uki_ok { "PASS" } else { "FAIL" }
+    ));
+    let quota_report = staging.project_quota.map_or_else(
+        || "project_quota=unavailable".to_owned(),
+        |quota| {
+            let project_id = quota
+                .project_id
+                .map_or_else(|| "unknown".to_owned(), |id| id.to_string());
+            format!(
+                "project_quota=active project_quota_id={} project_quota_limit_bytes={} project_quota_available_bytes={}",
+                project_id, quota.limit_bytes, quota.available_bytes
+            )
+        },
+    );
+    report.push_str(&format!(
+        "staging: mount={} expected_mount={} filesystem={} effective_total_bytes={} effective_available_bytes={} filesystem_total_bytes={} filesystem_available_bytes={} {} ready_bytes={} pending_bytes={} retained_ready_pending_bytes={} peak_required_bytes={} total_required_bytes={} minimum_capacity_bytes={} {}\n",
+        staging.mount_point.display(), canonical_staging.display(), staging.filesystem,
+        staging.total_bytes, staging.available_bytes, staging.filesystem_total_bytes,
+        staging.filesystem_available_bytes, quota_report, ready_bytes, pending_bytes, retained_bytes, peak,
+        required_total, minimum_capacity,
+        if staging_mount_ok && staging_fs_ok && staging_min_ok && staging_free_ok { "PASS" } else { "FAIL" }
+    ));
+    if all_ok {
+        Ok(report)
+    } else {
+        Err(CliError::CheckFailed(report))
+    }
+}
+
+fn take_bytes(
+    flags: &mut BTreeMap<String, String>,
+    name: &str,
+    default: u64,
+) -> Result<u64, CliError> {
+    flags
+        .remove(name)
+        .map(|value| {
+            value
+                .parse::<u64>()
+                .map_err(|_| CliError::Usage(format!("invalid byte count for {name}: {value}")))
+        })
+        .unwrap_or(Ok(default))
+}
+
+fn optional_tree_bytes(path: &Path) -> Result<u64, CliError> {
+    match fs::symlink_metadata(path) {
+        Ok(_) => capacity::regular_file_bytes(path).map_err(CliError::Operation),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(0),
+        Err(error) => Err(CliError::Operation(format!(
+            "cannot inspect {}: {error}",
+            path.display()
+        ))),
+    }
 }
 
 fn sender_config_from_flags(

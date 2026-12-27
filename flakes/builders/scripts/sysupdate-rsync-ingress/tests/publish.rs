@@ -299,6 +299,9 @@ impl Fixture {
             block_size: 4096,
             total_bytes: 10_000_000,
             available_bytes: 10_000_000,
+            filesystem_total_bytes: 10_000_000,
+            filesystem_available_bytes: 10_000_000,
+            project_quota: None,
         }
     }
 
