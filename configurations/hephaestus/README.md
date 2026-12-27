@@ -77,6 +77,12 @@ Batches are queued in the file-backed `file_storage` extension under
 `/var/lib/opentelemetry-collector` so telemetry survives reboots and
 connectivity outages.
 
+The node exporter's textfile collector reads
+`/var/lib/node-exporter/textfile/secure-boot.prom`, refreshed every five
+minutes by the `secure-boot-textfile` Rust helper. It exposes
+`node_secure_boot_enabled` and `node_secure_boot_setup_mode` from the firmware's
+EFI variables.
+
 ## Image and registers
 
 The signed image and its sysupdate artifacts are built by `build-image hephaestus`
