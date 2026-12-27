@@ -3,11 +3,16 @@
 # `overlays/misc.nix`, so the public overlay and package provenance stay the
 # same.
 final: prev: {
-  # rustaceanvim 9.2.2's upstream tests fail against Neovim 0.12.6
-  # (buffer handle handling); the plugin itself loads, so skip them.
+  # rustaceanvim 9.2.2's upstream tests fail against Neovim 0.12.x;
+  # the plugin itself loads, so skip them. The vim plugin build keeps its
+  # source Lua derivation in `luaAttr` and depends on it, so the check must be
+  # disabled there too, not only on the plugin wrapper.
   vimPlugins = prev.vimPlugins // {
-    rustaceanvim = prev.vimPlugins.rustaceanvim.overrideAttrs (_: {
+    rustaceanvim = prev.vimPlugins.rustaceanvim.overrideAttrs (old: {
       doCheck = false;
+      luaAttr = old.luaAttr.overrideAttrs (_: {
+        doCheck = false;
+      });
     });
   };
 
