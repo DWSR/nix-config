@@ -527,7 +527,7 @@ class FlyReconcileTests(unittest.TestCase):
     def _build_package(cls):
         expression = f"""
           let
-            flake = builtins.getFlake "path:{FIXTURE}";
+            flake = builtins.getFlake "path:{ROOT}";
             pkgs = import flake.inputs.nixpkgs {{ system = builtins.currentSystem; }};
             stubPy = pkgs.writeText "stub-flyctl.py" {json.dumps(STUB_FLYCTL)};
             stub = pkgs.writeShellScriptBin "flyctl" ''

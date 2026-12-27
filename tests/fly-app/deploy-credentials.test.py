@@ -112,7 +112,7 @@ class FlyDeployCredentialTests(unittest.TestCase):
         script = DEPLOY_SCRIPT
         expression = f'''
           let
-            flake = builtins.getFlake "path:{FIXTURE}";
+            flake = builtins.getFlake "path:{ROOT}";
             pkgs = import flake.inputs.nixpkgs {{ system = builtins.currentSystem; }};
             publisher = pkgs.writeShellScriptBin "fly-app-publish" ''
               exec ${{pkgs.python3}}/bin/python3 -c '
@@ -316,7 +316,7 @@ class FlyDeployOrchestrationTests(unittest.TestCase):
         reconciler_program = json.dumps(STUB_ORCHESTRATION_RECONCILER)
         expression = f'''
           let
-            flake = builtins.getFlake "path:{FIXTURE}";
+            flake = builtins.getFlake "path:{ROOT}";
             pkgs = import flake.inputs.nixpkgs {{ system = builtins.currentSystem; }};
             publisherProgram = pkgs.writeText "stub-orchestration-publisher.py" {publisher_program};
             reconcilerProgram = pkgs.writeText "stub-orchestration-reconciler.py" {reconciler_program};

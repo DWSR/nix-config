@@ -1573,22 +1573,12 @@ in
       # set rather than host-only evidence.
       fly-app-deploy =
         let
-          # The fixture's nixpkgs leaf is intentionally the same pin as the
-          # root input; the harness imports the explicit root source path
-          # rather than fetching the fixture directory. Keep the assertion
-          # so a future fixture pin divergence fails by name instead of
-          # silently substituting the root input.
-          fixtureLock = builtins.fromJSON (
-            builtins.readFile ../tests/fly-app/fixture/flake.lock
-          );
-          fixturePin = fixtureLock.nodes.nixpkgs.locked;
-          fixturePinMatches =
-            fixturePin.rev == inputs.nixpkgs.rev
-            && fixturePin.narHash == inputs.nixpkgs.narHash;
+          # The harness imports the root nixpkgs source directly; the fixture
+          # resolves its nixpkgs from this same root lock instead of carrying
+          # a duplicate pin.
+          rootLock = builtins.fromJSON (builtins.readFile ../flake.lock);
+          rootPin = rootLock.nodes.${rootLock.nodes.root.inputs.nixpkgs}.locked;
         in
-        assert
-          pkgs.lib.assertMsg fixturePinMatches
-            "fly-app-deploy: tests/fly-app/fixture/flake.lock pins nixpkgs ${fixturePin.rev} (${fixturePin.narHash}) but inputs.nixpkgs is ${inputs.nixpkgs.rev} (${inputs.nixpkgs.narHash})";
         pkgs.runCommand "fly-app-deploy"
           {
             nativeBuildInputs = [
@@ -1596,8 +1586,8 @@ in
               pkgs.nodejs
             ];
             FLY_APP_FIXTURE_NIXPKGS = "${inputs.nixpkgs}";
-            FLY_APP_FIXTURE_NIXPKGS_REV = fixturePin.rev;
-            FLY_APP_FIXTURE_NIXPKGS_NARHASH = fixturePin.narHash;
+            FLY_APP_FIXTURE_NIXPKGS_REV = rootPin.rev;
+            FLY_APP_FIXTURE_NIXPKGS_NARHASH = rootPin.narHash;
           }
           ''
             export HOME=$(mktemp -d)

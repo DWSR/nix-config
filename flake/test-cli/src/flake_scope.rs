@@ -1174,7 +1174,14 @@ fn fly_fixture_pin(root: &Path, root_lock: &Value) -> (Option<Value>, Vec<String
         .get("root")
         .and_then(Value::as_str)
         .unwrap_or("root");
-    let capture = resolve_input(&fixture_lock, fixture_root, "repo");
+    let capture = {
+        let source = resolve_input(&fixture_lock, fixture_root, "repoSource");
+        if source.get("error").is_none() {
+            source
+        } else {
+            resolve_input(&fixture_lock, fixture_root, "repo")
+        }
+    };
     if let Some(error) = capture.get("error").and_then(Value::as_str) {
         errors.push(format!("Fly consumer fixture {fixture_display}: {error}"));
     } else {
@@ -1187,11 +1194,12 @@ fn fly_fixture_pin(root: &Path, root_lock: &Value) -> (Option<Value>, Vec<String
             ));
         }
     }
-    let identity = nodes
-        .get(NIXTEST_PIN)
-        .map(pin_identity)
-        .unwrap_or(None)
-        .unwrap_or(Value::Null);
+    // The fixture may either carry its own captured pin (legacy/test fixtures)
+    // or delegate input resolution to the root lock by omitting it.
+    let identity = match nodes.get(NIXTEST_PIN).map(pin_identity).unwrap_or(None) {
+        Some(identity) => identity,
+        None => root_pin.clone(),
+    };
     record["identity"] = identity.clone();
     if identity != root_pin {
         errors.push(format!(

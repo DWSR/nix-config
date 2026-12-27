@@ -504,12 +504,13 @@ operator-provided PASS evidence; no raw logs are committed to the repository.
 list is unchanged. The Mac is the only host that pins an engine, so it is the
 only one the stock source reaches.
 
-`tests/fly-app/fixture/flake.lock` carries the new edge under its `repo` input.
-The targeted `nix flake lock --update-input repo` also aligned its stale `repo`
-subtree pins with the root lock: every root input identity now matches the root
-`flake.lock`, while the fixture's own `nixpkgs` edge is unchanged. A stock 2.36
-evaluation of `.#checks.aarch64-linux.fly-app-generator` from the fixture
-directory succeeds without rewriting the lock.
+`tests/fly-app/fixture/flake.lock` captures only the full-tree `repoSource`
+path input. The fixture resolves its flake inputs (including `nixpkgs`) from
+the root `flake.lock`, and the area-local consumer resolves them from
+`flakes/fly/flake.lock`; neither fixture carries a duplicated `nixpkgs` pin. A
+weekly Dependabot pin bump therefore needs no separate fixture lock refresh. A
+stock 2.36 evaluation of `.#checks.aarch64-linux.fly-app-generator` from the
+fixture directory succeeds without rewriting the lock.
 
 ### Candidate build
 
