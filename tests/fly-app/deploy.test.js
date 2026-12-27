@@ -26,18 +26,18 @@ const os = require('node:os');
 const path = require('node:path');
 
 const repoRoot = path.resolve(__dirname, '../..');
-const fixture = path.join(repoRoot, 'tests/fly-app/fixture');
-const fixtureLock = JSON.parse(
-  fs.readFileSync(path.join(fixture, 'flake.lock'), 'utf8'),
+const rootLock = JSON.parse(
+  fs.readFileSync(path.join(repoRoot, 'flake.lock'), 'utf8'),
 );
-const fixtureNixpkgsPin = fixtureLock.nodes.nixpkgs.locked;
+const rootInputs = rootLock.nodes[rootLock.root || 'root'].inputs;
+const rootNixpkgsPin = rootLock.nodes[rootInputs.nixpkgs].locked;
 
 /*
- * The stub deployment packages import the nixpkgs source pinned by the
- * consumer fixture. It is supplied explicitly rather than fetched through the
- * fixture's `path:` reference, so the stub builds never evaluate the isolated
- * fixture directory. The `fly-app-deploy` check exports the root nixpkgs
- * input (after asserting it matches this pin) and the three script paths.
+ * The stub deployment packages import the root nixpkgs source. It is supplied
+ * explicitly rather than fetched through the fixture's `path:` reference, so
+ * the stub builds never evaluate the isolated fixture directory. The
+ * `fly-app-deploy` check exports the root nixpkgs input and the three script
+ * paths.
  */
 function inputFromEnvironment(name, fallback) {
   const supplied = process.env[name];
@@ -47,8 +47,8 @@ function inputFromEnvironment(name, fallback) {
     throw new Error(
       name +
         ' is required: set it to the nixpkgs source pinned in ' +
-        'tests/fly-app/fixture/flake.lock (rev ' +
-        fixtureNixpkgsPin.rev +
+        'flake.lock (rev ' +
+        rootNixpkgsPin.rev +
         ')',
     );
   }
@@ -64,7 +64,7 @@ function checkPinIdentity(name, expected) {
   if (supplied !== undefined && supplied !== '' && supplied !== expected) {
     throw new Error(
       name +
-        ' does not match tests/fly-app/fixture/flake.lock: expected ' +
+        ' does not match flake.lock: expected ' +
         expected +
         ', got ' +
         supplied,
@@ -72,8 +72,8 @@ function checkPinIdentity(name, expected) {
   }
 }
 
-checkPinIdentity('FLY_APP_FIXTURE_NIXPKGS_REV', fixtureNixpkgsPin.rev);
-checkPinIdentity('FLY_APP_FIXTURE_NIXPKGS_NARHASH', fixtureNixpkgsPin.narHash);
+checkPinIdentity('FLY_APP_FIXTURE_NIXPKGS_REV', rootNixpkgsPin.rev);
+checkPinIdentity('FLY_APP_FIXTURE_NIXPKGS_NARHASH', rootNixpkgsPin.narHash);
 
 const nixpkgsSource = inputFromEnvironment('FLY_APP_FIXTURE_NIXPKGS');
 const deployScript = inputFromEnvironment(

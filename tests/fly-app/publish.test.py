@@ -300,7 +300,7 @@ class FlyPublishTests(unittest.TestCase):
     def _build_package(cls, host):
         expression = f"""
           let
-            flake = builtins.getFlake "path:{FIXTURE}";
+            flake = builtins.getFlake "path:{ROOT}";
             pkgs = import flake.inputs.nixpkgs {{ system = builtins.currentSystem; }};
             stubPy = pkgs.writeText "stub-nix2container.py" {json.dumps(STUB_PUBLISHER)};
             stub = pkgs.writeShellScriptBin "nix2container" ''
@@ -325,7 +325,7 @@ class FlyPublishTests(unittest.TestCase):
     def _build_skopeo_package(cls, host):
         expression = f"""
           let
-            flake = builtins.getFlake "path:{FIXTURE}";
+            flake = builtins.getFlake "path:{ROOT}";
             pkgs = import flake.inputs.nixpkgs {{ system = builtins.currentSystem; }};
             stubPy = pkgs.writeText "stub-skopeo.py" {json.dumps(STUB_SKOPEO)};
             stub = pkgs.writeShellScriptBin "skopeo" ''

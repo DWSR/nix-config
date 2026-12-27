@@ -1,20 +1,41 @@
 {
-  inputs = {
-    repo = {
-      url = "path:../../..";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-26.11";
+  inputs.repoSource = {
+    url = "path:../../..";
+    flake = false;
   };
 
   outputs =
-    {
-      nixpkgs,
-      repo,
-      ...
-    }:
+    args:
     let
-      inherit (nixpkgs) lib;
+      nixpkgs = args.nixpkgs or null;
+      repo = args.repo or null;
+      repoSource = args.repoSource or null;
+      rootSource = if repoSource != null then repoSource else ../../..;
+      lockInputs = import (rootSource + "/flakes/fly/tests/consumer/lock-inputs.nix");
+      rootLock = lockInputs { lockPath = rootSource + "/flake.lock"; };
+      areaSource = rootSource + "/flakes/fly";
+      areaLock = lockInputs { lockPath = areaSource + "/flake.lock"; };
+      resolvedNixpkgs = if nixpkgs != null then nixpkgs else rootLock.flake "nixpkgs";
+      resolvedRepo =
+        if repo != null then
+          repo
+        else
+          let
+            flyOutputs = (import (areaSource + "/flake.nix")).outputs {
+              self = flyOutputs;
+              nixpkgs = areaLock.flake "nixpkgs";
+              nix-snapshotter = areaLock.flake "nix-snapshotter";
+              sops-nix = areaLock.flake "sops-nix";
+            };
+          in
+          {
+            outPath = rootSource;
+            inherit (flyOutputs) lib packages;
+            inputs = {
+              nix-snapshotter = rootLock.flake "nix-snapshotter";
+            };
+          };
+      inherit (resolvedNixpkgs) lib;
       systems = [
         "aarch64-darwin"
         "aarch64-linux"
@@ -24,11 +45,11 @@
       # deploy host is Darwin. The Linux package set carries the pinned
       # snapshotter overlay; the Darwin package set supplies the native
       # launcher and specification writer.
-      imagePkgs = import nixpkgs {
+      imagePkgs = import resolvedNixpkgs {
         system = imageSystem;
-        overlays = [ repo.inputs.nix-snapshotter.overlays.default ];
+        overlays = [ resolvedRepo.inputs.nix-snapshotter.overlays.default ];
       };
-      imageFixture = repo.lib.mkFlyAppImage {
+      imageFixture = resolvedRepo.lib.mkFlyAppImage {
         pkgs = imagePkgs;
         nixSnapshotter = imagePkgs.nix-snapshotter;
         name = "fly-app-fixture-image";
@@ -79,8 +100,8 @@
       perSystem =
         system:
         let
-          pkgs = import nixpkgs { inherit system; };
-          declarationPkgs = import nixpkgs { system = imageSystem; };
+          pkgs = import resolvedNixpkgs { inherit system; };
+          declarationPkgs = import resolvedNixpkgs { system = imageSystem; };
           inherit (pkgs) writeShellScript;
           # The stub keeps the generator's selected-spec success path callable
           # without Fly credentials or network access.
@@ -101,10 +122,10 @@
             mkdir -p "$out/bin"
             ln -s "${deployScript}" "$out/bin/fly-app-deploy"
           '';
-          deployPackage = repo.packages.${system}.fly-app-deploy;
+          deployPackage = resolvedRepo.packages.${system}.fly-app-deploy;
           mkGenerator =
             modules: program:
-            repo.lib.mkFlyApps {
+            resolvedRepo.lib.mkFlyApps {
               inherit lib;
               pkgs = declarationPkgs;
               deployPkgs = pkgs;
@@ -176,7 +197,7 @@
           inherit apps;
 
           checks = {
-            fly-app-generator = (import "${repo.outPath}/flakes/fly/tests/consumer/assertions.nix") {
+            fly-app-generator = (import "${resolvedRepo.outPath}/flakes/fly/tests/consumer/assertions.nix") {
               inherit
                 lib
                 pkgs
@@ -185,9 +206,9 @@
                 deployPackage
                 ;
               deployPkgs = pkgs;
-              mkFlyApps = repo.lib.mkFlyApps;
-              flyAppModule = repo.lib.flyAppModule;
-              mkFlyAppImage = repo.lib.mkFlyAppImage;
+              mkFlyApps = resolvedRepo.lib.mkFlyApps;
+              flyAppModule = resolvedRepo.lib.flyAppModule;
+              mkFlyAppImage = resolvedRepo.lib.mkFlyAppImage;
               stubDeployProgram = deployProgram;
             };
 

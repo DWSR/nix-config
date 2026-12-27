@@ -1,13 +1,41 @@
 {
   description = "Small area-local consumer of the Fly app generator";
 
-  inputs.fly.url = "path:../..";
+  inputs.flySource = {
+    url = "path:../..";
+    flake = false;
+  };
 
   outputs =
-    { fly, ... }:
+    args:
     let
+      fly = args.fly or null;
+      flySource = args.flySource or null;
       system = "aarch64-linux";
-      nixpkgs = fly.inputs.nixpkgs;
+      areaSource =
+        if fly != null then
+          fly.outPath
+        else if flySource != null then
+          flySource
+        else
+          ../..;
+      areaLock = import ./lock-inputs.nix {
+        lockPath = areaSource + "/flake.lock";
+      };
+      nixpkgs = areaLock.flake "nixpkgs";
+      resolvedFly =
+        if fly != null then
+          fly
+        else
+          let
+            outputs = (import (areaSource + "/flake.nix")).outputs {
+              self = outputs;
+              nixpkgs = areaLock.flake "nixpkgs";
+              nix-snapshotter = areaLock.flake "nix-snapshotter";
+              sops-nix = areaLock.flake "sops-nix";
+            };
+          in
+          outputs;
       inherit (nixpkgs) lib;
       pkgs = import nixpkgs { inherit system; };
       inherit (pkgs) writeShellScript;
@@ -30,7 +58,7 @@
         mkdir -p "$out/bin"
         ln -s "${deployScript}" "$out/bin/fly-app-deploy"
       '';
-      deployPackage = fly.packages.${system}.fly-app-deploy;
+      deployPackage = resolvedFly.packages.${system}.fly-app-deploy;
       appModules = {
         alpha = {
           flyApp.name = "fly-alpha";
@@ -65,48 +93,26 @@
           settings.primary_region = "sjc";
         }
       ];
-      # Shared inputs resolve to the area's exact pins, not independent drift.
-      # The captured stock-CLI `nix flake metadata --no-update-lock-file` probe
-      # is the committed-graph evidence; this check verifies pin parity only.
-      lock = builtins.fromJSON (builtins.readFile ./flake.lock);
-      areaLock = builtins.fromJSON (builtins.readFile (fly.outPath + "/flake.lock"));
-      pinsMatchArea =
-        lib.all
-          (
-            name:
-            let
-              fixturePin = lock.nodes.${name}.locked;
-              areaPin = areaLock.nodes.${name}.locked;
-            in
-            fixturePin.rev == areaPin.rev && fixturePin.narHash == areaPin.narHash
-          )
-          [
-            "nix-snapshotter"
-            "nixpkgs"
-          ];
     in
     {
-      apps.${system} = fly.lib.mkFlyApps {
+      apps.${system} = resolvedFly.lib.mkFlyApps {
         inherit lib pkgs appModules;
         deployProgram = deployPackage;
       };
 
-      checks.${system}.fly-app-consumer =
-        assert lib.assertMsg pinsMatchArea
-          "flakes/fly/tests/consumer/flake.lock must pin nixpkgs and nix-snapshotter to flakes/fly/flake.lock";
-        (import ./assertions.nix) {
-          inherit
-            lib
-            pkgs
-            appModules
-            expected
-            deployPackage
-            ;
-          mkFlyApps = fly.lib.mkFlyApps;
-          flyAppModule = fly.lib.flyAppModule;
-          mkFlyAppImage = fly.lib.mkFlyAppImage;
-          stubDeployProgram = deployProgram;
-          name = "fly-app-consumer";
-        };
+      checks.${system}.fly-app-consumer = (import ./assertions.nix) {
+        inherit
+          lib
+          pkgs
+          appModules
+          expected
+          deployPackage
+          ;
+        mkFlyApps = resolvedFly.lib.mkFlyApps;
+        flyAppModule = resolvedFly.lib.flyAppModule;
+        mkFlyAppImage = resolvedFly.lib.mkFlyAppImage;
+        stubDeployProgram = deployProgram;
+        name = "fly-app-consumer";
+      };
     };
 }
