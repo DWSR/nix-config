@@ -15,7 +15,6 @@
 {
   config,
   lib,
-  modulesPath,
   inputs,
   pkgs,
   ...
@@ -33,7 +32,7 @@ let
 in
 {
   imports = [
-    (modulesPath + "/profiles/minimal.nix")
+    ./perlless.nix
     ../hardware/beelink-mini-s
     ../hardware/binfmt.nix
     ../hardware/kvm.nix
