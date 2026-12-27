@@ -5,8 +5,8 @@
 # aggregateModules postBuild), then emits a flat key=value manifest consumed by
 # `build-image <host>`. Every listed path is a build input so `nix build ... paths`
 # realizes the full closure before the guest VM starts. Image labels use the
-# NixOS release and a numeric microsecond timestamp so systemd-sysupdate sorts
-# them after legacy labels within the GPT 36-character partition-label limit.
+# NixOS release and a numeric nanosecond timestamp so systemd-sysupdate sorts
+# them after legacy labels; short n_/v_ partition labels keep the GPT limit.
 {
   repo ? builtins.toString ./../..,
   host ? "hephaestus",
@@ -105,7 +105,8 @@ let
     guestPkgs.nix
   ];
 in
-assert builtins.stringLength "nixos_${imageVersion}_verity" <= 36;
+assert builtins.stringLength "v_${imageVersion}" <= 36;
+assert builtins.stringLength buildTimestamp == 19;
 assert builtins.match "[0-9]+\\.[0-9]+\\.[0-9]+" imageVersion != null;
 assert builtins.match "[0-9a-f]+" sourceCommit != null;
 assert c.config.system.configurationRevision == sourceCommit;

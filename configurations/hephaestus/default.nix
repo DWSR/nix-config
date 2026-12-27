@@ -384,7 +384,7 @@ in
   nix.settings.cores = 2;
 
   # IMAGE_VERSION feeds `%A` in sysupdate's ProtectVersion, so the running
-  # system's slot (`nixos_<label>`) is never overwritten or removed.
+  # system's slot labels are never overwritten or removed.
   system.image.version = config.system.nixos.label;
 
   # /usr/bin/env is baked into the immutable root image by build-image hephaestus;

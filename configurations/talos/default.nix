@@ -121,7 +121,7 @@ in
         Target = {
           Type = "partition";
           Path = "auto";
-          MatchPattern = "nixos_@v_verity @v";
+          MatchPattern = "v_@v nixos_@v_verity @v";
           MatchPartitionType = "2C7357ED-EBD2-46D9-AEC1-23D437EC2BF5";
           InstancesMax = 2;
         };
@@ -136,7 +136,7 @@ in
         Target = {
           Type = "partition";
           Path = "auto";
-          MatchPattern = "nixos_@v @v";
+          MatchPattern = "n_@v nixos_@v @v";
           MatchPartitionType = "root-x86-64";
           InstancesMax = 2;
         };
