@@ -29,6 +29,8 @@ let
   # the next boot.
   selectedSopsFile =
     if builtins.pathExists secretStore then "${secretStore}" else evaluationOnlyStore;
+  nodeExporterTextfileDir = "/var/lib/node-exporter/textfile";
+  secureBootTextfile = pkgs.callPackage ./secure-boot-textfile/package.nix { };
 in
 {
   imports = [
@@ -239,6 +241,7 @@ in
   services.prometheus.exporters.node = {
     enable = true;
     listenAddress = "127.0.0.1";
+    extraFlags = [ "--collector.textfile.directory=${nodeExporterTextfileDir}" ];
   };
   services.prometheus.exporters.systemd = {
     enable = true;
@@ -395,6 +398,28 @@ in
     };
   };
 
+  systemd.services.secure-boot-textfile = {
+    description = "Write UEFI Secure Boot metrics for node_exporter";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${lib.getExe secureBootTextfile} --output ${nodeExporterTextfileDir}/secure-boot.prom";
+      ProtectSystem = "strict";
+      ReadWritePaths = [ nodeExporterTextfileDir ];
+      ProtectHome = true;
+      PrivateTmp = true;
+      NoNewPrivileges = true;
+    };
+  };
+  systemd.timers.secure-boot-textfile = {
+    description = "Refresh UEFI Secure Boot metrics for node_exporter";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnBootSec = "1min";
+      OnUnitActiveSec = "5min";
+      Unit = "secure-boot-textfile.service";
+    };
+  };
+
   # The immutable image has no Nix channels; disable channel support so the
   # default NIX_PATH does not reference the missing root channels profile.
   # `nixpkgs=flake:nixpkgs` still resolves through the pinned system registry.
@@ -489,6 +514,8 @@ in
     };
   };
   systemd.tmpfiles.rules = [
+    "d /var/lib/node-exporter 0755 root root -"
+    "d ${nodeExporterTextfileDir} 0755 root root -"
     "d /var/lib/sysupdate 0755 root root -"
     "d /var/home 0755 root root -"
     "d /var/roothome 0700 root root -"
