@@ -1319,6 +1319,26 @@
         "type": "github"
       }
     },
+    "nixos-hardware": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798301337,
+        "narHash": "sha256-mMkFI51qykggKq8Ad/dP+o3ezpJrFj6h3aGl+RGw6tU=",
+        "owner": "NixOS",
+        "repo": "nixos-hardware",
+        "rev": "c9ac4ad6463f8ad06d145ba850c41260a1048df6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixos-hardware",
+        "type": "github"
+      }
+    },
     "nixos-lima": {
       "inputs": {
         "nixos-generators": "nixos-generators",
@@ -1663,6 +1683,7 @@
         "nix-stock": "nix-stock",
         "nixneovimplugins": "nixneovimplugins",
         "nixos-facter": "nixos-facter",
+        "nixos-hardware": "nixos-hardware",
         "nixos-lima": "nixos-lima",
         "nixpkgs": "nixpkgs_2",
         "nixpkgs-image": "nixpkgs-image",
