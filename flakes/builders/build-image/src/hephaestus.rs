@@ -175,7 +175,7 @@ pub fn host_main(host: &str, args: &[String]) -> Result<()> {
     write_private(&aux_dst, &aux_data)?;
 
     let build_timestamp = image_timestamp()?;
-    eprintln!("build-image[hephaestus]: evaluating Nix image inputs");
+    eprintln!("build-image[{host}]: evaluating Nix image inputs");
     let paths_store = build_image_paths(
         &repo,
         &nix_paths_file,
@@ -197,30 +197,15 @@ pub fn host_main(host: &str, args: &[String]) -> Result<()> {
     write_private(&staged_root, paths_text.as_bytes())?;
 
     let input_paths = host_image_common::builder_input_paths(&paths);
-    let guest_args = [
-        "guest".to_string(),
-        "hephaestus".into(),
-        "--paths".into(),
-        "/build-info/paths.txt".into(),
-        "--passphrase-file".into(),
-        "/build-info/secrets/passphrase".into(),
-        "--sops-age-key-file".into(),
-        "/build-info/secrets/sops-age-key".into(),
-        "--key".into(),
-        "/build-info/keys/db.key".into(),
-        "--cert".into(),
-        "/build-info/keys/db.pem".into(),
-        "--output".into(),
-        "/build-info/out/hephaestus.img.zst".into(),
-    ];
+    let guest_args = build_guest_args(host);
     let spec = build_spec(&stage, &guest_path, &input_paths, &guest_args);
     let spec_path = stage.join("build.json");
     write_private(&spec_path, spec.as_bytes())?;
 
-    eprintln!("build-image[hephaestus]: building signed image in nix-linux-builder");
+    eprintln!("build-image[{host}]: building signed image in nix-linux-builder");
     run_image_builder(&spec_path)?;
 
-    let built = stage.join("out/hephaestus.img.zst");
+    let built = stage.join("out").join(format!("{host}.img.zst"));
     let meta = fs::metadata(&built)
         .map_err(|e| format!("image builder did not produce {}: {e}", built.display()))?;
     if meta.len() == 0 {
@@ -303,18 +288,37 @@ pub fn host_main(host: &str, args: &[String]) -> Result<()> {
             println!();
         }
     }
-    eprintln!("build-image[hephaestus]: wrote {}", output_path.display());
+    eprintln!("build-image[{host}]: wrote {}", output_path.display());
     for (_, dest) in &artifacts {
         eprintln!(
-            "build-image[hephaestus]: wrote sysupdate artifact {}",
+            "build-image[{host}]: wrote sysupdate artifact {}",
             dest.display()
         );
     }
     eprintln!(
-        "build-image[hephaestus]: wrote UAPI.16 manifest {}",
+        "build-image[{host}]: wrote UAPI.16 manifest {}",
         uapi_dest.display()
     );
     Ok(())
+}
+
+fn build_guest_args(host: &str) -> Vec<String> {
+    vec![
+        "guest".into(),
+        host.into(),
+        "--paths".into(),
+        "/build-info/paths.txt".into(),
+        "--passphrase-file".into(),
+        "/build-info/secrets/passphrase".into(),
+        "--sops-age-key-file".into(),
+        "/build-info/secrets/sops-age-key".into(),
+        "--key".into(),
+        "/build-info/keys/db.key".into(),
+        "--cert".into(),
+        "/build-info/keys/db.pem".into(),
+        "--output".into(),
+        format!("/build-info/out/{host}.img.zst"),
+    ]
 }
 
 fn manifest_value<'a>(text: &'a str, key: &str) -> Result<&'a str> {
@@ -629,7 +633,7 @@ fn parse_guest_args(args: &[String]) -> Result<GuestArgs> {
     })
 }
 
-pub fn guest_main(args: &[String]) -> Result<()> {
+pub fn guest_main(host: &str, args: &[String]) -> Result<()> {
     let ga = parse_guest_args(args)?;
     let raw_paths = fs::read_to_string(&ga.paths)
         .map_err(|e| format!("cannot read paths manifest {}: {e}", ga.paths))?;
@@ -643,14 +647,14 @@ pub fn guest_main(args: &[String]) -> Result<()> {
         return Err("recovery passphrase contains a NUL byte".into());
     }
     fs::create_dir_all("/run").map_err(|e| format!("cannot create /run: {e}"))?;
-    let keys_dir = Path::new("/run/hephaestus-keys");
-    if fs::symlink_metadata(keys_dir).is_ok() {
-        fs::remove_dir_all(keys_dir)
+    let keys_dir = PathBuf::from(format!("/run/{host}-keys"));
+    if fs::symlink_metadata(&keys_dir).is_ok() {
+        fs::remove_dir_all(&keys_dir)
             .map_err(|e| format!("cannot clean {}: {e}", keys_dir.display()))?;
     }
     fs::DirBuilder::new()
         .mode(0o700)
-        .create(keys_dir)
+        .create(&keys_dir)
         .map_err(|e| format!("cannot create {}: {e}", keys_dir.display()))?;
     let fde_key = keys_dir.join("fde.key");
     write_private(&fde_key, &pass)?;
@@ -677,8 +681,16 @@ pub fn guest_main(args: &[String]) -> Result<()> {
     let _ = fs::remove_file(&ga.key);
     let _ = fs::remove_file(&ga.aux);
 
-    let result = guest_build(&ga, &ps, &fde_key, &sops_age_key_path, &key, &aux_path);
-    let _ = fs::remove_dir_all(keys_dir);
+    let result = guest_build(
+        host,
+        &ga,
+        &ps,
+        &fde_key,
+        &sops_age_key_path,
+        &key,
+        &aux_path,
+    );
+    let _ = fs::remove_dir_all(&keys_dir);
     if result.is_ok() {
         cleanup_guest_work();
     }
@@ -724,6 +736,7 @@ fn seal_credential(
 }
 
 fn guest_build(
+    host: &str,
     ga: &GuestArgs,
     ps: &PathSet,
     fde_key: &Path,
@@ -755,15 +768,15 @@ fn guest_build(
     symlink(usrbinenv, root.join("usr/bin/env"))
         .map_err(|e| format!("symlink /usr/bin/env: {e}"))?;
 
-    eprintln!("build-image[hephaestus]: copying closure into root image");
+    eprintln!("build-image[{host}]: copying closure into root image");
     copy_closure(ps, &root, &env)?;
     register_guest_closure(ps, &root, &env)?;
 
-    eprintln!("build-image[hephaestus]: building ext4 root image");
+    eprintln!("build-image[{host}]: building ext4 root image");
     let root_img = work.join("root.img");
     create_root_image(ps, &root, &root_img, "nixos-root", &env)?;
 
-    eprintln!("build-image[hephaestus]: computing dm-verity tree");
+    eprintln!("build-image[{host}]: computing dm-verity tree");
     let root_verity = work.join("root.verity");
     let veritysetup = ps.tool("cryptsetup", "bin/veritysetup")?;
     let verity_out = command_output(
@@ -828,7 +841,7 @@ fn guest_build(
         &env,
     )?;
 
-    eprintln!("build-image[hephaestus]: signing UKI and systemd-boot");
+    eprintln!("build-image[{host}]: signing UKI and systemd-boot");
     sign_artifact(ps, key, aux_path, &unsigned_uki, &signed_uki, &env)?;
 
     let systemd_boot_src = ps.get_opt("systemdBoot").ok_or("missing systemdBoot")?;
@@ -842,7 +855,7 @@ fn guest_build(
         &env,
     )?;
 
-    eprintln!("build-image[hephaestus]: building ESP");
+    eprintln!("build-image[{host}]: building ESP");
     let esp_img = work.join("esp.img");
     create_esp_image(ps, &esp_img, 512 * 1024 * 1024, &env)?;
     mcopy_esp(ps, &esp_img, &signed_boot, "::/EFI/BOOT/BOOTX64.EFI", &env)?;
@@ -865,7 +878,7 @@ fn guest_build(
         .map_err(|e| format!("write loader.conf: {e}"))?;
     mcopy_esp(ps, &esp_img, &loader_conf, "::/loader/loader.conf", &env)?;
 
-    eprintln!("build-image[hephaestus]: sealing recovery and sops credentials");
+    eprintln!("build-image[{host}]: sealing recovery and sops credentials");
     let systemd_creds = ps.tool("systemd", "bin/systemd-creds")?;
     let cred = work.join("luks-recovery.cred");
     seal_credential(&systemd_creds, fde_key, &cred, "luks-recovery", &env)?;
@@ -874,7 +887,7 @@ fn guest_build(
     seal_credential(&systemd_creds, sops_age_key, &sops_cred, "sops-nix", &env)?;
     mcopy_esp(ps, &esp_img, &sops_cred, "::/sops-nix.cred", &env)?;
 
-    eprintln!("build-image[hephaestus]: creating GPT disk layout");
+    eprintln!("build-image[{host}]: creating GPT disk layout");
     let var_tmp = Path::new("/var/tmp");
     fs::create_dir_all(var_tmp).map_err(|e| format!("create /var/tmp: {e}"))?;
     let build_var_tmp = work.join("var-tmp");
@@ -939,12 +952,12 @@ fn guest_build(
     }
     run_tool(&ps.tool("coreutils", "bin/sync")?, &[], &env)?;
 
-    eprintln!("build-image[hephaestus]: compressing image");
+    eprintln!("build-image[{host}]: compressing image");
     let out_path = PathBuf::from(&ga.output);
     let out_dir = compress_image(ps, &disk, &out_path, &env)?;
     let image_sha256 = sha256_output(ps, &out_path, &env)?;
 
-    eprintln!("build-image[hephaestus]: publishing sysupdate artifacts");
+    eprintln!("build-image[{host}]: publishing sysupdate artifacts");
     let zstd = ps.tool("zstd", "bin/zstd")?;
     publish_sysupdate_artifacts(
         &out_dir,
@@ -1232,6 +1245,19 @@ unit: sectors
         assert!(manifest_value(manifest, "sysupdate_verity").is_ok());
         assert!(manifest_value(manifest, "missing").is_err());
         assert!(manifest_value("sysupdate_root=\n", "sysupdate_root").is_err());
+    }
+
+    #[test]
+    fn host_usage_and_guest_args_follow_the_target() {
+        let usage = host_usage("talos");
+        assert!(usage.starts_with("build-image talos"));
+        assert!(usage.contains("Build a signed talos disk image"));
+        let guest_args = build_guest_args("talos");
+        assert_eq!(guest_args[1], "talos");
+        assert_eq!(
+            guest_args.last().map(String::as_str),
+            Some("/build-info/out/talos.img.zst")
+        );
     }
 
     #[test]
