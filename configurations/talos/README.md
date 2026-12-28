@@ -33,6 +33,18 @@ artifact sizes and SHA-256 digests plus the source commit in its root
 `system.configurationRevision` and as `IMAGE_SOURCE_COMMIT` in the signed UKI
 and `/etc/os-release`.
 
+To build an image from the current checkout, copy its sysupdate artifacts to
+Talos, and install them without restarting the running system, run from the
+repository root:
+
+```sh
+./scripts/talos-update.sh
+```
+
+The new root slot and UKI are staged for the next boot; this script does not
+reboot or kexec the host. Override the defaults with `TALOS_HOST`,
+`TALOS_OP_REF`, `TALOS_SOPS_AGE_REF`, or `TALOS_PKI_REF`.
+
 The iii engine and software-factory workers run locally. They use the existing
 LiteLLM service at `litellm.tuxedo-musical.ts.net`; the factory and ADE console
 are exposed privately as `svc:iii` and `svc:iii-console` over Tailscale. Their
