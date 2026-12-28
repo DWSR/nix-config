@@ -316,9 +316,22 @@ in
           start_at = "end";
         };
       };
-      processors.batch = {
-        send_batch_size = 1024;
-        timeout = "10s";
+      processors = {
+        resource_detection = {
+          detectors = [ "system" ];
+          system = {
+            hostname_sources = [ "os" ];
+            resource_attributes = {
+              "os.type" = {
+                enabled = false;
+              };
+            };
+          };
+        };
+        batch = {
+          send_batch_size = 1024;
+          timeout = "10s";
+        };
       };
       exporters.otlp_http = {
         endpoint = "https://otlp-gateway-prod-ca-east-0.grafana.net/otlp";
@@ -340,19 +353,31 @@ in
         ];
         pipelines.metrics = {
           receivers = [ "prometheus" ];
-          processors = [ "batch" ];
+          processors = [
+            "resource_detection"
+            "batch"
+          ];
           exporters = [ "otlp_http" ];
         };
         pipelines.logs = {
           receivers = [ "journald" ];
-          processors = [ "batch" ];
+          processors = [
+            "resource_detection"
+            "batch"
+          ];
           exporters = [ "otlp_http" ];
         };
       };
     };
   };
   systemd.services.opentelemetry-collector = {
-    after = [ "sops-install-secrets.service" ];
+    # Wait for DHCP/DNS on enp1s0 so the first OTLP export does not hit
+    # systemd-resolved before it has an upstream (SERVFAIL -> "server misbehaving").
+    after = [
+      "sops-install-secrets.service"
+      "network-online.target"
+    ];
+    wants = [ "network-online.target" ];
     requires = [ "sops-install-secrets.service" ];
     serviceConfig = {
       LoadCredential = [
