@@ -483,9 +483,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Hardware-specific NixOS modules for physical hosts. The Beelink U59
-    # profile imports the Jasper Lake CPU/GPU and PC/SSD modules from this
-    # pin; follow the root nixpkgs so module and package definitions match.
+    # Hardware-specific NixOS modules for physical hosts. The Beelink Mini S
+    # and U59 profiles import the Jasper Lake CPU/GPU and PC/SSD modules from
+    # this pin; follow the root nixpkgs so module and package definitions match.
     nixos-hardware = {
       url = "github:NixOS/nixos-hardware";
       inputs.nixpkgs.follows = "nixpkgs";
