@@ -59,8 +59,6 @@ let
           extensions/pi-mcpproxy-go/package.json \
           extensions/pi-mcpproxy-go/package-lock.json \
           pkgs/pi-lens/package-lock.json \
-          pkgs/pi-mode-switch/package.json \
-          pkgs/pi-mode-switch/package-lock.json \
           pkgs/pi-powerbar/package.json \
           pkgs/pi-powerbar/package-lock.json \
           pkgs/rpiv-todo/package-lock.json \
@@ -72,12 +70,10 @@ let
         grep -q 'const MCPPROXY_URL = "http://127.0.0.1:8080/mcp"' extensions/pi-mcpproxy-go/index.ts
         grep -q '"lockfileVersion": 3' extensions/pi-mcpproxy-go/package-lock.json
         grep -qx 'min-release-age=7' extensions/pi-mcpproxy-go/.npmrc
-        grep -qx 'min-release-age=7' pkgs/pi-mode-switch/.npmrc
         grep -qx 'min-release-age=7' pkgs/pi-powerbar/.npmrc
         grep -qx 'min-release-age=7' pkgs/rpiv-todo/.npmrc
 
         grep -q '"name": "pi-lens"' pkgs/pi-lens/package-lock.json
-        grep -q '"name": "pi-mode-switch"' pkgs/pi-mode-switch/package-lock.json
         grep -q '"name": "@juanibiapina/pi-powerbar"' pkgs/pi-powerbar/package-lock.json
         grep -q '"name": "@juicesharp/rpiv-todo"' pkgs/rpiv-todo/package-lock.json
         grep -q '"name": "@juicesharp/rpiv-ask-user-question"' pkgs/rpiv-ask-user-question/package-lock.json
