@@ -250,6 +250,7 @@ in
   services.prometheus.exporters.smartctl = {
     enable = true;
     listenAddress = "127.0.0.1";
+    extraFlags = [ "--smartctl.device-exclude=^sdb$" ];
   };
   services.prometheus.exporters.process = {
     enable = true;
