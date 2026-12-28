@@ -6,8 +6,16 @@
 # A hardware profile states only what the machine *is*: the facter report
 # covers platform, initrd/kernel modules, firmware, and microcode. It carries
 # no hostname, mounts, firewall, packages, or host role, so one profile serves
-# every host on this model. Options the report does not capture belong in this
-# module, below.
-_: {
+# every host on this model. The nixos-hardware imports add the Jasper Lake
+# CPU/GPU tuning, PC quirks, and SSD discard support that facter does not
+# capture. Options not covered by either belong in this module, below.
+{ inputs, ... }: {
+  imports = [
+    "${inputs.nixos-hardware}/common/cpu/intel/jasper-lake"
+    "${inputs.nixos-hardware}/common/pc"
+    "${inputs.nixos-hardware}/common/pc/ssd"
+  ];
+
+  hardware.enableRedistributableFirmware = true;
   hardware.facter.reportPath = ./facter.json;
 }
