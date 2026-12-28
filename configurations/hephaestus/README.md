@@ -94,6 +94,12 @@ root slots. The persistent state partition is LUKS2; first boot installs the
 TPM2 keyslot and the sops-nix age key, then removes both ESP bootstrap
 credentials.
 
+The shared Hephaestus/Talos state layout mounts encrypted `/var` with ext4
+project quotas. Its initrd enables the `project` and `quota` features plus the
+project quota inode on an unmounted state filesystem before `/var` is mounted;
+already-migrated filesystems are left unchanged. This also provisions a fresh
+state filesystem created by reflashing.
+
 The image version label is `26.11.<19-digit nanosecond build timestamp>`: it
 sorts after legacy millisecond, nanosecond-padded, and `z`-prefixed labels.
 Root and verity slots use short `n_<version>` / `v_<version>` partition labels
