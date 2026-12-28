@@ -9,6 +9,11 @@ let
     builder-authorized-keys = "op://Infrastructure/mac-builder authorized keys/notesPlain";
     builder-tailscale-oauth-secret = "op://Infrastructure/mac-builder Tailscale OAuth/Client Secret";
   };
+  grafanaItem = "op://Infrastructure/grafana cloud metrics write token";
+  grafanaSources = {
+    grafana-cloud-otel-username = "${grafanaItem}/username";
+    grafana-cloud-otel-password = "${grafanaItem}/password";
+  };
   builderHost = name: item: {
     file = "${name}.yaml";
     ageKey = "sops-age-key-${name}";
@@ -50,11 +55,7 @@ in
   hephaestus =
     let
       host = builderHost "hephaestus" "Hephaestus Host Key";
-      grafanaItem = "op://Infrastructure/grafana cloud metrics write token";
-      sources = host.sources // {
-        grafana-cloud-otel-username = "${grafanaItem}/username";
-        grafana-cloud-otel-password = "${grafanaItem}/password";
-      };
+      sources = host.sources // grafanaSources;
     in
     host
     // {
@@ -68,7 +69,8 @@ in
       litellm-master-key = "op://Private/LiteLLM/Master Key";
       github-token = "op://Private/GitHub/Tokens/Fabro";
       tailscale-oauth-secret = "op://Infrastructure/iii tailscale oauth credentials/client secret";
-    };
+    }
+    // grafanaSources;
   };
   linux-builder = builderHost "linux-builder" "Linux-Builder Host Key" // {
     # No static recipient is recorded for this retired guest.
