@@ -340,7 +340,10 @@ fn op_item_matches(item: &serde_json::Value, reference: &OpSecretRef) -> bool {
     vault_matches && item_matches
 }
 
-fn extract_op_field(items: &[serde_json::Value], reference: &OpSecretRef) -> Result<Vec<u8>> {
+fn extract_op_field(
+    items: &[serde_json::Value],
+    reference: &OpSecretRef,
+) -> Result<Option<Vec<u8>>> {
     let item = items
         .iter()
         .find(|item| op_item_matches(item, reference))
@@ -358,19 +361,37 @@ fn extract_op_field(items: &[serde_json::Value], reference: &OpSecretRef) -> Res
         let label = field.get("label").and_then(|v| v.as_str());
         let id = field.get("id").and_then(|v| v.as_str());
         if label == Some(reference.field.as_str()) || id == Some(reference.field.as_str()) {
-            let value = field.get("value").and_then(|v| v.as_str()).ok_or_else(|| {
-                format!(
-                    "1Password field `{}` in item `{}` has no string value",
-                    reference.field, reference.item
-                )
-            })?;
-            return Ok(value.as_bytes().to_vec());
+            return Ok(field
+                .get("value")
+                .and_then(|v| v.as_str())
+                .map(|value| value.as_bytes().to_vec()));
         }
     }
-    Err(format!(
-        "1Password item `{}` in vault `{}` has no field `{}`",
-        reference.item, reference.vault, reference.field
-    ))
+    Ok(None)
+}
+
+fn read_1password_attachment_with(
+    program: &Path,
+    reference: &str,
+    output_path: &Path,
+) -> Result<Vec<u8>> {
+    let out = Command::new(program)
+        .args(["read", "--out-file"])
+        .arg(output_path)
+        .arg(reference)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("failed to run 1Password CLI `op read`: {e}"))?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        return Err(format!("op read failed: {}", err.trim()));
+    }
+    fs::read(output_path).map_err(|e| {
+        format!(
+            "cannot read 1Password attachment output {}: {e}",
+            output_path.display()
+        )
+    })
 }
 
 fn read_1password_values_with(program: &Path, references: &[String]) -> Result<Vec<Vec<u8>>> {
@@ -408,12 +429,33 @@ fn read_1password_values_with(program: &Path, references: &[String]) -> Result<V
     let text = std::str::from_utf8(&out.stdout)
         .map_err(|_| "op item get output was not valid UTF-8".to_string())?;
     let items = parse_op_item_get_items(text)?;
-    refs.iter()
-        .map(|reference| {
-            extract_op_field(&items, reference)
-                .map_err(|e| format!("failed to read {}: {e}", reference.reference))
-        })
-        .collect()
+    let mut attachment_temp: Option<TempDir> = None;
+    let mut values = Vec::with_capacity(refs.len());
+    for (index, reference) in refs.iter().enumerate() {
+        let field = extract_op_field(&items, reference)
+            .map_err(|e| format!("failed to read {}: {e}", reference.reference))?;
+        if let Some(value) = field {
+            values.push(value);
+            continue;
+        }
+        if attachment_temp.is_none() {
+            attachment_temp = Some(TempDir::new("host-image-common-op")?);
+        }
+        let temp_dir = attachment_temp.as_ref().expect("temp dir initialized");
+        let output_path = temp_dir.path.join(format!("attachment-{index}"));
+        let value = read_1password_attachment_with(program, &reference.reference, &output_path)
+            .map_err(|e| {
+                format!(
+                    "failed to read {}: 1Password item `{}` in vault `{}` has no field or attachment `{}` ({e})",
+                    reference.reference,
+                    reference.item,
+                    reference.vault,
+                    reference.field
+                )
+            })?;
+        values.push(value);
+    }
+    Ok(values)
 }
 
 pub fn read_1password_values(references: &[String]) -> Result<Vec<Vec<u8>>> {
@@ -1195,6 +1237,66 @@ mod tests {
         assert_eq!(
             fs::read_to_string(&stdin_log).unwrap(),
             "[{\"id\":\"Recovery\",\"vault\":{\"name\":\"Infrastructure\"}},{\"id\":\"Hephaestus Secure Boot PKI\",\"vault\":{\"name\":\"Infrastructure\"}}]\n"
+        );
+    }
+
+    #[test]
+    fn fetches_1password_attachments_when_fields_are_missing() {
+        let temp = TempDir::new("host-image-common-attachment-test").unwrap();
+        let script = temp.path.join("op");
+        let response = temp.path.join("response.json");
+        let item_args = temp.path.join("item-args.log");
+        let item_stdin = temp.path.join("item-stdin.log");
+        let read_refs = temp.path.join("read-refs.log");
+        fs::write(
+            &response,
+            r#"[
+            {"id":"id2","title":"Hephaestus Secure Boot PKI","vault":{"name":"Infrastructure"},"fields":[]}
+            ]"#,
+        )
+        .unwrap();
+        fs::write(
+            &script,
+            format!(
+                r#"#!/bin/sh
+case "$1" in
+item)
+  printf '%s\n' "$@" > '{}'
+  cat > '{}'
+  cat '{}'
+  ;;
+read)
+  printf '%s\n' "$4" >> '{}'
+  case "$4" in
+  */db.key) printf 'KEY' > "$3" ;;
+  */db.pem) printf 'CERT' > "$3" ;;
+  *) exit 1 ;;
+  esac
+  ;;
+esac
+"#,
+                item_args.display(),
+                item_stdin.display(),
+                response.display(),
+                read_refs.display()
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+
+        let refs = vec![
+            "op://Infrastructure/Hephaestus Secure Boot PKI/db.key".to_string(),
+            "op://Infrastructure/Hephaestus Secure Boot PKI/db.pem".to_string(),
+        ];
+        let values = read_1password_values_with(&script, &refs).unwrap();
+        assert_eq!(values, vec![b"KEY".to_vec(), b"CERT".to_vec()]);
+        assert_eq!(
+            fs::read_to_string(&item_args).unwrap(),
+            "item\nget\n-\n--format\njson\n--reveal\n"
+        );
+        assert_eq!(
+            fs::read_to_string(&read_refs).unwrap(),
+            "op://Infrastructure/Hephaestus Secure Boot PKI/db.key\nop://Infrastructure/Hephaestus Secure Boot PKI/db.pem\n"
         );
     }
 
