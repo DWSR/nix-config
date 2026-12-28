@@ -137,6 +137,34 @@ in
   '';
   environment.sessionVariables.TERMINFO_DIRS = [ "/etc/terminfo-case-hack" ];
 
+  # The same Mac-hosted store renames colliding iptables extension modules
+  # (for example libxt_mark.so -> libxt_mark.so~nix~case~hack~1). Rebuild the
+  # canonical names in tmpfs at boot so iptables can load Tailscale's mark match.
+  systemd.services.xtables-case-hack = {
+    description = "Restore canonical iptables extension names";
+    wantedBy = [ "sysinit.target" ];
+    before = [
+      "firewall.service"
+      "nftables.service"
+      "tailscaled.service"
+    ];
+    after = [ "systemd-modules-load.service" ];
+    unitConfig.DefaultDependencies = false;
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    script = ''
+      mkdir -p /run/xtables-case-hack
+      for lib in ${pkgs.iptables.lib}/lib/xtables/*; do
+        name="$(basename "$lib")"
+        ln -sfn "$lib" "/run/xtables-case-hack/''${name%%~nix~case~hack~*}"
+      done
+    '';
+  };
+  environment.sessionVariables.XTABLES_LIBDIR = "/run/xtables-case-hack";
+  systemd.globalEnvironment.XTABLES_LIBDIR = "/run/xtables-case-hack";
+
   # Users are created by systemd-sysusers from declarative config; /etc is a
   # symlink into the persistent /var/etc directory, so the account database
   # and machine-id persist on the encrypted state partition.
