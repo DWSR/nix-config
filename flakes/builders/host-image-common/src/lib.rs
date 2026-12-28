@@ -195,8 +195,14 @@ pub fn pki_field_refs(item_ref: &str) -> Result<(String, String)> {
 
 pub fn read_pki_from_1password(item_ref: &str) -> Result<(Vec<u8>, Vec<u8>)> {
     let (key_ref, aux_ref) = pki_field_refs(item_ref)?;
-    let key = read_op_value(&key_ref).map_err(|e| format!("failed to read {key_ref}: {e}"))?;
-    let aux = read_op_value(&aux_ref).map_err(|e| format!("failed to read {aux_ref}: {e}"))?;
+    let [key, aux]: [Vec<u8>; 2] = read_1password_values(&[key_ref.clone(), aux_ref.clone()])?
+        .try_into()
+        .map_err(|_| "unexpected 1Password response count".to_string())?;
+    validate_pki_material(&key_ref, &aux_ref, &key, &aux)?;
+    Ok((key, aux))
+}
+
+pub fn validate_pki_material(key_ref: &str, aux_ref: &str, key: &[u8], aux: &[u8]) -> Result<()> {
     if key.is_empty() {
         return Err(format!("{key_ref} resolved to an empty value"));
     }
@@ -206,7 +212,7 @@ pub fn read_pki_from_1password(item_ref: &str) -> Result<(Vec<u8>, Vec<u8>)> {
     if key.contains(&0) || aux.contains(&0) {
         return Err("PKI material contains a NUL byte".into());
     }
-    Ok((key, aux))
+    Ok(())
 }
 
 fn validate_age_key_line(line: &str) -> bool {
@@ -259,17 +265,159 @@ pub fn validate_pem(data: &[u8], marker: &str, label: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn read_op_value(reference: &str) -> Result<Vec<u8>> {
-    let out = Command::new("op")
-        .args(["read", "--no-newline", reference])
-        .stdin(Stdio::null())
-        .output()
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct OpSecretRef {
+    reference: String,
+    vault: String,
+    item: String,
+    field: String,
+}
+
+fn parse_op_secret_ref(reference: &str) -> Result<OpSecretRef> {
+    let path = reference.split('?').next().unwrap_or(reference);
+    let rest = path
+        .strip_prefix("op://")
+        .ok_or_else(|| format!("invalid 1Password reference `{reference}`"))?;
+    let parts: Vec<&str> = rest.trim_end_matches('/').split('/').collect();
+    if parts.len() < 3 || parts.iter().any(|part| part.is_empty()) {
+        return Err(format!(
+            "invalid 1Password reference `{reference}`: expected op://vault/item/field"
+        ));
+    }
+    Ok(OpSecretRef {
+        reference: reference.to_string(),
+        vault: parts[0].to_string(),
+        item: parts[1].to_string(),
+        field: parts[parts.len() - 1].to_string(),
+    })
+}
+
+fn op_item_queries(refs: &[OpSecretRef]) -> String {
+    let mut items: Vec<(&str, &str)> = Vec::new();
+    for r in refs {
+        if !items.iter().any(|(v, i)| *v == r.vault && *i == r.item) {
+            items.push((&r.vault, &r.item));
+        }
+    }
+    let specs = items
+        .into_iter()
+        .map(|(vault, item)| {
+            format!(
+                "{{\"id\":\"{}\",\"vault\":{{\"name\":\"{}\"}}}}",
+                json_escape(item),
+                json_escape(vault)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    format!("[{specs}]\n")
+}
+
+fn parse_op_item_get_items(output: &str) -> Result<Vec<serde_json::Value>> {
+    let mut items = Vec::new();
+    for value in serde_json::Deserializer::from_str(output).into_iter::<serde_json::Value>() {
+        let value = value.map_err(|e| format!("invalid JSON from op item get: {e}"))?;
+        match value {
+            serde_json::Value::Array(values) => items.extend(values),
+            serde_json::Value::Object(_) => items.push(value),
+            _ => return Err("op item get returned a non-object JSON value".into()),
+        }
+    }
+    if items.is_empty() {
+        return Err("op item get returned no items".into());
+    }
+    Ok(items)
+}
+
+fn op_item_matches(item: &serde_json::Value, reference: &OpSecretRef) -> bool {
+    let vault = item.get("vault");
+    let vault_matches = vault.and_then(|v| v.get("name")).and_then(|v| v.as_str())
+        == Some(reference.vault.as_str())
+        || vault.and_then(|v| v.get("id")).and_then(|v| v.as_str())
+            == Some(reference.vault.as_str());
+    let item_matches = item.get("title").and_then(|v| v.as_str()) == Some(reference.item.as_str())
+        || item.get("id").and_then(|v| v.as_str()) == Some(reference.item.as_str());
+    vault_matches && item_matches
+}
+
+fn extract_op_field(items: &[serde_json::Value], reference: &OpSecretRef) -> Result<Vec<u8>> {
+    let item = items
+        .iter()
+        .find(|item| op_item_matches(item, reference))
+        .ok_or_else(|| {
+            format!(
+                "op item get did not return item `{}` in vault `{}`",
+                reference.item, reference.vault
+            )
+        })?;
+    let fields = item
+        .get("fields")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| "op item get item has no fields array".to_string())?;
+    for field in fields {
+        let label = field.get("label").and_then(|v| v.as_str());
+        let id = field.get("id").and_then(|v| v.as_str());
+        if label == Some(reference.field.as_str()) || id == Some(reference.field.as_str()) {
+            let value = field.get("value").and_then(|v| v.as_str()).ok_or_else(|| {
+                format!(
+                    "1Password field `{}` in item `{}` has no string value",
+                    reference.field, reference.item
+                )
+            })?;
+            return Ok(value.as_bytes().to_vec());
+        }
+    }
+    Err(format!(
+        "1Password item `{}` in vault `{}` has no field `{}`",
+        reference.item, reference.vault, reference.field
+    ))
+}
+
+fn read_1password_values_with(program: &Path, references: &[String]) -> Result<Vec<Vec<u8>>> {
+    if references.is_empty() {
+        return Err("no 1Password references requested".into());
+    }
+    let refs: Vec<OpSecretRef> = references
+        .iter()
+        .map(|reference| parse_op_secret_ref(reference))
+        .collect::<Result<_>>()?;
+    let input = op_item_queries(&refs);
+    let mut child = Command::new(program)
+        .args(["item", "get", "-", "--format", "json", "--reveal"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
         .map_err(|e| format!("failed to run 1Password CLI `op`: {e}"))?;
+    {
+        let mut stdin = child
+            .stdin
+            .take()
+            .ok_or_else(|| "failed to open stdin for 1Password CLI `op`".to_string())?;
+        stdin
+            .write_all(input.as_bytes())
+            .map_err(|e| format!("failed to send item requests to `op`: {e}"))?;
+    }
+    let out = child
+        .wait_with_output()
+        .map_err(|e| format!("failed to wait for 1Password CLI `op`: {e}"))?;
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
-        return Err(format!("op read failed: {}", err.trim()));
+        return Err(format!("op item get failed: {}", err.trim()));
     }
-    Ok(out.stdout)
+    let text = std::str::from_utf8(&out.stdout)
+        .map_err(|_| "op item get output was not valid UTF-8".to_string())?;
+    let items = parse_op_item_get_items(text)?;
+    refs.iter()
+        .map(|reference| {
+            extract_op_field(&items, reference)
+                .map_err(|e| format!("failed to read {}: {e}", reference.reference))
+        })
+        .collect()
+}
+
+pub fn read_1password_values(references: &[String]) -> Result<Vec<Vec<u8>>> {
+    read_1password_values_with(Path::new("op"), references)
 }
 
 pub fn write_private(path: &Path, data: &[u8]) -> Result<()> {
@@ -982,6 +1130,72 @@ mod tests {
             "op://Infrastructure/Hephaestus Secure Boot PKI/db.pem"
         );
         assert!(pki_field_refs("not-a-ref").is_err());
+    }
+
+    #[test]
+    fn parses_and_deduplicates_op_item_queries() {
+        let refs = [
+            parse_op_secret_ref("op://Infrastructure/Recovery/password").unwrap(),
+            parse_op_secret_ref("op://Infrastructure/Recovery/notesPlain").unwrap(),
+            parse_op_secret_ref("op://Private/age/notesPlain?attribute=value").unwrap(),
+        ];
+        assert_eq!(refs[0].vault, "Infrastructure");
+        assert_eq!(refs[0].item, "Recovery");
+        assert_eq!(refs[0].field, "password");
+        assert_eq!(refs[2].field, "notesPlain");
+        assert_eq!(
+            op_item_queries(&refs),
+            "[{\"id\":\"Recovery\",\"vault\":{\"name\":\"Infrastructure\"}},{\"id\":\"age\",\"vault\":{\"name\":\"Private\"}}]\n"
+        );
+        assert!(parse_op_secret_ref("op://vault/item").is_err());
+        assert!(parse_op_secret_ref("not-a-ref").is_err());
+    }
+
+    #[test]
+    fn fetches_all_secret_fields_in_one_op_item_get() {
+        let temp = TempDir::new("host-image-common-test").unwrap();
+        let script = temp.path.join("op");
+        let response = temp.path.join("response.json");
+        let args_log = temp.path.join("args.log");
+        let stdin_log = temp.path.join("stdin.log");
+        fs::write(
+            &response,
+            r#"[
+            {"id":"id1","title":"Recovery","vault":{"name":"Infrastructure"},"fields":[{"id":"password","label":"password","value":"pass\nline"}]},
+            {"id":"id2","title":"Hephaestus Secure Boot PKI","vault":{"name":"Infrastructure"},"fields":[{"id":"db.key","label":"db.key","value":"KEY"},{"id":"db.pem","label":"db.pem","value":"CERT"}]}
+            ]"#,
+        )
+        .unwrap();
+        fs::write(
+            &script,
+            format!(
+                "#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\ncat > '{}'\ncat '{}'\n",
+                args_log.display(),
+                stdin_log.display(),
+                response.display()
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+
+        let refs = vec![
+            "op://Infrastructure/Recovery/password".to_string(),
+            "op://Infrastructure/Hephaestus Secure Boot PKI/db.key".to_string(),
+            "op://Infrastructure/Hephaestus Secure Boot PKI/db.pem".to_string(),
+        ];
+        let values = read_1password_values_with(&script, &refs).unwrap();
+        assert_eq!(
+            values,
+            vec![b"pass\nline".to_vec(), b"KEY".to_vec(), b"CERT".to_vec()]
+        );
+        assert_eq!(
+            fs::read_to_string(&args_log).unwrap(),
+            "item\nget\n-\n--format\njson\n--reveal\n"
+        );
+        assert_eq!(
+            fs::read_to_string(&stdin_log).unwrap(),
+            "[{\"id\":\"Recovery\",\"vault\":{\"name\":\"Infrastructure\"}},{\"id\":\"Hephaestus Secure Boot PKI\",\"vault\":{\"name\":\"Infrastructure\"}}]\n"
+        );
     }
 
     #[test]

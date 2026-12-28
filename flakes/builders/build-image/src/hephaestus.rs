@@ -1,10 +1,10 @@
 use host_image_common::{
     build_image_paths, build_spec, build_uki, cleanup_paths, command_output, compress_image,
     copy_closure, copy_private, create_esp_image, create_root_image, json_escape, mcopy_esp,
-    normalize_age_key, parse_flags, parse_partition_starts, prepare_guest_root, publish_output,
-    read_op_value, read_pki_from_1password, register_guest_closure, run_image_builder, run_tool,
-    sha256_output, sign_artifact, tool_env, validate_pem, write_image_info, write_partition,
-    write_private, FlagParse, PathSet, Result, TempDir,
+    normalize_age_key, parse_flags, parse_partition_starts, pki_field_refs, prepare_guest_root,
+    publish_output, read_1password_values, register_guest_closure, run_image_builder, run_tool,
+    sha256_output, sign_artifact, tool_env, validate_pem, validate_pki_material, write_image_info,
+    write_partition, write_private, FlagParse, PathSet, Result, TempDir,
 };
 use std::ffi::OsStr;
 use std::fs::{self, File};
@@ -128,14 +128,23 @@ pub fn host_main(host: &str, args: &[String]) -> Result<()> {
 
     let source_commit = source_commit(&repo)?;
 
-    let passphrase = read_op_value(&args.op_ref)?;
+    let (key_ref, aux_ref) = pki_field_refs(&args.pki_ref)?;
+    let [passphrase, sops_age_key_raw, key_data, aux_data]: [Vec<u8>; 4] =
+        read_1password_values(&[
+            args.op_ref.clone(),
+            args.sops_age_ref.clone(),
+            key_ref.clone(),
+            aux_ref.clone(),
+        ])?
+        .try_into()
+        .map_err(|_| "unexpected 1Password response count".to_string())?;
     if passphrase.is_empty() {
         return Err("1Password passphrase reference resolved to an empty value".into());
     }
     if passphrase.contains(&0) {
         return Err("recovery passphrase contains a NUL byte".into());
     }
-    let sops_age_key = normalize_age_key(read_op_value(&args.sops_age_ref)?)?;
+    let sops_age_key = normalize_age_key(sops_age_key_raw)?;
 
     let temp = TempDir::new(&format!("build-image-{host}"))?;
     let stage = temp.path.clone();
@@ -154,7 +163,7 @@ pub fn host_main(host: &str, args: &[String]) -> Result<()> {
     sops_age_key.fill(0);
     sops_write?;
 
-    let (key_data, aux_data) = read_pki_from_1password(&args.pki_ref)?;
+    validate_pki_material(&key_ref, &aux_ref, &key_data, &aux_data)?;
     validate_pem(&key_data, "PRIVATE KEY-----", "db.key")?;
     validate_pem(&aux_data, "CERTIFICATE-----", "db.pem")?;
     let key_dst = stage.join("keys/db.key");
