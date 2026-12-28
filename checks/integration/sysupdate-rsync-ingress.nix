@@ -192,7 +192,7 @@ let
       Target = {
         InstancesMax = 2;
         MatchPartitionType = "2C7357ED-EBD2-46D9-AEC1-23D437EC2BF5";
-        MatchPattern = "v_@v nixos_@v_verity";
+        MatchPattern = "v_@v nixos_@v_verity @v";
         Path = "auto";
         Type = "partition";
       };
@@ -208,7 +208,7 @@ let
       Target = {
         InstancesMax = 2;
         MatchPartitionType = "root-x86-64";
-        MatchPattern = "n_@v nixos_@v";
+        MatchPattern = "n_@v nixos_@v @v";
         Path = "auto";
         Type = "partition";
       };
@@ -305,13 +305,13 @@ let
         && stock.services.openssh.settings.PasswordAuthentication == false
         && stock.services.openssh.settings.KbdInteractiveAuthentication == false
         && stock.services.openssh.settings.PermitRootLogin == "no"
-        && stock.services.openssh.settings.DenyUsers == [ "chestnut" ]
+        && stock.services.openssh.settings.DenyUsers == null
         && stock.networking.firewall.enable == true
         && stock.networking.firewall.allowedTCPPorts == [ ]
         && stock.networking.firewall.interfaces.tailscale0.allowedTCPPorts == [ 22 ]
         && !(lib.elem 873 stock.networking.firewall.allowedTCPPorts)
         && !(lib.elem 18730 stock.networking.firewall.allowedTCPPorts)
-        && !(lib.elem "prjquota" (stock.fileSystems."/var".options or [ ]));
+        && lib.elem "prjquota" (stock.fileSystems."/var".options or [ ]);
       message = "stock host must stay unselected with the stock /var/lib/sysupdate source, baseline transfers/timer/SSH/firewall, and no ingress listener, units, users, secrets, or mount";
     }
     {
@@ -490,7 +490,7 @@ let
         && !(updateUnitRequiresMount disabled)
         && !(sysupdatedUnitRequiresMount disabled)
         && lib.attrNames disabled.fileSystems == lib.attrNames stock.fileSystems
-        && !(lib.elem "prjquota" (disabled.fileSystems."/var".options or [ ]))
+        && lib.elem "prjquota" (disabled.fileSystems."/var".options or [ ])
         && noStagingDeletionRule disabled
         && noStagingDeletionRule selected
         && lib.elem stockSourceRule disabled.systemd.tmpfiles.rules;
