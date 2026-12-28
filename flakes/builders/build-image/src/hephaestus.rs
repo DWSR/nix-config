@@ -2,7 +2,8 @@ use host_image_common::{
     build_image_paths, build_spec, build_uki, cleanup_paths, command_output, compress_image,
     copy_closure, copy_private, create_esp_image, create_root_image, json_escape, mcopy_esp,
     normalize_age_key, parse_flags, parse_partition_starts, pki_field_refs, prepare_guest_root,
-    publish_output, read_1password_values, register_guest_closure, run_image_builder, run_tool,
+    print_output_summary, publish_output, read_1password_values, register_guest_closure,
+    run_image_builder, run_tool,
     sha256_output, sign_artifact, tool_env, validate_pem, validate_pki_material, write_image_info,
     write_partition, write_private, FlagParse, PathSet, Result, TempDir,
 };
@@ -281,13 +282,7 @@ pub fn host_main(host: &str, args: &[String]) -> Result<()> {
     publish_output(&uapi_src, &uapi_dest)?;
     publish_output(&info_src, &info_dest)?;
 
-    println!("{}", output_path.display());
-    if !manifest.trim().is_empty() {
-        print!("{manifest}");
-        if !manifest.ends_with('\n') {
-            println!();
-        }
-    }
+    print_output_summary(&output_path, &manifest);
     eprintln!("build-image[{host}]: wrote {}", output_path.display());
     for (_, dest) in &artifacts {
         eprintln!(

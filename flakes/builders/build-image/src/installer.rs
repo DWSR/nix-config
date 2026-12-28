@@ -1,7 +1,7 @@
 use host_image_common::{
     build_image_paths, build_spec, build_uki, builder_input_paths, cleanup_paths, command_output,
     compress_image, copy_closure, copy_private, create_esp_image, create_root_image, mcopy_esp,
-    parse_flags, parse_partition_starts, prepare_guest_root, publish_output,
+    parse_flags, parse_partition_starts, prepare_guest_root, print_output_summary, publish_output,
     read_pki_from_1password, register_guest_closure, run_image_builder, run_tool, sha256_output,
     sign_artifact, tool_env, validate_pem, write_image_info, write_partition, write_private,
     FlagParse, PathSet, Result, TempDir,
@@ -178,11 +178,7 @@ pub fn host_main(args: &[String]) -> Result<()> {
     fs::create_dir_all(out_dir)
         .map_err(|e| format!("cannot create output directory {}: {e}", out_dir.display()))?;
     publish_output(&built, &output_path)?;
-    println!("{}", output_path.display());
-    print!("{manifest}");
-    if !manifest.ends_with('\n') {
-        println!();
-    }
+    print_output_summary(&output_path, &manifest);
     eprintln!("build-image[installer]: wrote {}", output_path.display());
     Ok(())
 }
