@@ -30,6 +30,7 @@ in
     ../hardware/sysupdate-layout.nix
     ../hardware/luks-tpm2-enroll.nix
     ../hardware/sops-nix-credential.nix
+    ../observability.nix
     inputs.sops-nix.nixosModules.default
     inputs.area-fabro-vm.nixosModules.iii
     inputs.area-fabro-vm.nixosModules.iii-software-factory

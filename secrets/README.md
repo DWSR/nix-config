@@ -77,8 +77,9 @@ Its age private key is stored in the Private vault as
 `op://Private/sops-age-key-talos/notesPlain` and installed at
 `/var/lib/sops-nix/key.txt` from the signed ESP bootstrap credential during
 initial image preparation.
-The store contains the LiteLLM master key, the factory's GitHub token, and
-Tailscale OAuth credential. Talos uses the `client secret` field from
+The store contains the LiteLLM master key, the factory's GitHub token,
+Tailscale OAuth credential, and the Grafana Cloud OTLP credentials. Talos
+uses the `client secret` field from
 `op://Infrastructure/iii tailscale oauth credentials/client secret` because
 `services.tailscale.authKeyFile` requires the auth-key-compatible
 `tskey-client-…` value, not the standalone client ID. It advertises
@@ -90,6 +91,8 @@ Tailscale OAuth credential. Talos uses the `client secret` field from
 | `litellm-master-key` | `op://Private/LiteLLM/Master Key` | `OPENAI_API_KEY` in `iii-software-factory-env` |
 | `github-token` | `op://Private/GitHub/Tokens/Fabro` | `GH_TOKEN` in `iii-software-factory-env` |
 | `tailscale-oauth-secret` | `op://Infrastructure/iii tailscale oauth credentials/client secret` | `services.tailscale.authKeyFile` |
+| `grafana-cloud-otel-username` | `op://Infrastructure/grafana cloud metrics write token/username` | `opentelemetry-collector` basic-auth username |
+| `grafana-cloud-otel-password` | `op://Infrastructure/grafana cloud metrics write token/password` | `opentelemetry-collector` basic-auth write token |
 
 Refresh the store from 1Password:
 

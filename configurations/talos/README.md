@@ -59,3 +59,19 @@ remote workers; local workers are unaffected.
 The remote worker can call `webhook::ingest` in `software-factory` once an
 on-prem worker registers it. This change does not implement the ingest
 function. Remote workers cannot register functions or observers.
+
+## Observability
+
+`services.opentelemetry-collector` runs the contrib collector to scrape the
+host's local Prometheus exporters (`node` on `:9100`, `systemd` on `:9558`,
+`smartctl` on `:9633`, and `process` on `:9256`) plus the local systemd journal,
+then exports both metrics and logs over OTLP HTTP to the Grafana Cloud gateway
+(`https://otlp-gateway-prod-ca-east-0.grafana.net/otlp`). Basic-auth
+credentials are decrypted by sops-nix from `secrets/Talos.yaml` to root-only
+files. systemd passes private copies via `LoadCredential=`; the collector
+reads them as files, not as environment variables. Changes to either secret
+restart the collector so it picks up the new credentials. Batches are queued in
+the file-backed `file_storage` extension under `/var/lib/opentelemetry-collector`
+so telemetry survives reboots and connectivity outages. Both pipelines run the
+resource-detection processor's `system` detector with `hostname_sources = [ "os" ]`
+so only the short OS hostname is emitted as the `host.name` resource attribute.
