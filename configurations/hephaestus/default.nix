@@ -268,8 +268,10 @@ in
   services.prometheus.exporters.node.extraFlags = [
     "--collector.textfile.directory=${nodeExporterTextfileDir}"
   ];
+  # Scan stable /dev/disk/by-id names and skip the WD Blue that sleeps when idle.
   services.prometheus.exporters.smartctl.extraFlags = [
-    "--smartctl.device-exclude=^sdb$"
+    "--smartctl.scan-device-type=by-id"
+    "--smartctl.device-exclude=^ata-WD_Blue_SA510_2\\.5_1000GB_22424X803310$"
   ];
 
   systemd.services.secure-boot-textfile = {
