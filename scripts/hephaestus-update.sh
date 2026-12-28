@@ -39,7 +39,7 @@ op_ref=${HEPHAESTUS_OP_REF:-'op://Infrastructure/Linux Disk Encryption Recovery 
 sops_age_ref=${HEPHAESTUS_SOPS_AGE_REF:-op://Private/sops-age-key-hephaestus/notesPlain}
 pki_ref=${HEPHAESTUS_PKI_REF:-'op://Infrastructure/Hephaestus Secure Boot PKI'}
 
-for command in git nix op rsync ssh; do
+for command in git jq nix op rsync ssh; do
   if ! command -v "$command" >/dev/null; then
     echo "hephaestus-update: missing command: $command" >&2
     exit 1
@@ -52,7 +52,11 @@ trap 'rm -rf -- "$work_dir"' EXIT
 # Fail before the expensive build if the host cannot be reached.
 ssh "$host" true
 
-nix run "$repo_root/flakes/builders#build-image" -- hephaestus \
+# Keep Linux closure builds off the local builder VM; it is reserved for the
+# disposable image-signing VM that build-image launches itself.
+external_builders=$(nix config show external-builders | jq -c 'map(.systems = [])')
+NIX_CONFIG="external-builders = $external_builders" \
+  nix run "$repo_root/flakes/builders#build-image" -- hephaestus \
   --op-ref "$op_ref" \
   --sops-age-ref "$sops_age_ref" \
   --pki-ref "$pki_ref" \
