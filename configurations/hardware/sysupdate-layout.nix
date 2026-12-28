@@ -249,7 +249,7 @@ in
         fi
 
         mkdir -p "$state_root"
-        mount -t ext4 -o rw,noatime "$state_device" "$state_root"
+        mount -t ext4 -o rw,noatime,prjquota "$state_device" "$state_root"
 
         # Boot repart grew the partition; grow the LUKS mapping and ext4 to
         # the full partition before mounting /var in stage 2.
