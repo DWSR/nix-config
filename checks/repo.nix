@@ -53,12 +53,12 @@
 
       shellcheck = {
         enable = true;
-        files = "^scripts/pin-workflow-versions\\.sh$";
+        files = "^scripts/(hephaestus-update|pin-workflow-versions)\\.sh$";
       };
 
       shfmt = {
         enable = true;
-        files = "^scripts/pin-workflow-versions\\.sh$";
+        files = "^scripts/(hephaestus-update|pin-workflow-versions)\\.sh$";
         settings = {
           language-dialect = "bash";
           indent = 2;

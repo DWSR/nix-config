@@ -85,6 +85,21 @@ minutes by the `secure-boot-textfile` Rust helper. It exposes
 `node_secure_boot_enabled` and `node_secure_boot_setup_mode` from the firmware's
 EFI variables.
 
+## Image updates
+
+To build the image from the current checkout and apply its sysupdate artifacts
+to the running host without a firmware reboot, run from the repository root:
+
+```sh
+./scripts/hephaestus-update.sh
+```
+
+The script runs `build-image hephaestus`, copies the three sysupdate artifacts
+to `/var/lib/sysupdate`, runs `systemd-sysupdate`, verifies the new UKI, and
+switches to it with `systemctl kexec`. Override the defaults with
+`HEPHAESTUS_HOST`, `HEPHAESTUS_OP_REF`, `HEPHAESTUS_SOPS_AGE_REF`, or
+`HEPHAESTUS_PKI_REF`.
+
 ## Image and registers
 
 The signed image and its sysupdate artifacts are built by `build-image hephaestus`
