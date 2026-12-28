@@ -75,7 +75,9 @@ collector reads them as files, not as environment variables. Changes to either
 secret restart the collector so it picks up the new credentials.
 Batches are queued in the file-backed `file_storage` extension under
 `/var/lib/opentelemetry-collector` so telemetry survives reboots and
-connectivity outages.
+connectivity outages. Both pipelines run the resource-detection processor's
+`system` detector with `hostname_sources = [ "os" ]` so only the short OS
+hostname is emitted as the `host.name` resource attribute.
 
 The node exporter's textfile collector reads
 `/var/lib/node-exporter/textfile/secure-boot.prom`, refreshed every five
