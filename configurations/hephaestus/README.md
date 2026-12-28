@@ -277,9 +277,9 @@ installation, rollback, and boot.
 5. Verify the ingress units, mount, and absence of any LAN/public listener,
    then push a test release from the Tailscale-connected workstation and
    confirm the receipt. See [sysupdate-rsync validation](sysupdate-rsync-validation.md):
-   local VM upload/rejection/recovery checks passed, while the separately
-   authorized test-tailnet and real-volume/slot/ESP capacity evidence in task
-   5.3 is still required; real-host opt-in remains blocked until then.
+   the operator accepted the risk of relying on Tailscale's control-plane and
+   grant behavior without a separate disposable test-tailnet run; real-volume,
+   slot, and ESP capacity evidence is still required before opt-in.
 
 ### Disablement and offline retention
 
