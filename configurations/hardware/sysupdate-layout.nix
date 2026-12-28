@@ -129,6 +129,10 @@ in
     "nls_cp437"
     "nls_iso8859-1"
   ];
+  # Keep the idempotent migration armed on both hosts. It mutates only state
+  # filesystems missing project-quota features; migrated filesystems are left
+  # unchanged, including after a normal reboot.
+  boot.kernelParams = [ "sysupdate-state-project-quota-migrate=1" ];
 
   boot.initrd = {
     supportedFilesystems = [ "ext4" ];
@@ -191,11 +195,61 @@ in
         set -euo pipefail
 
         state_root=/run/state
+        state_device=/dev/mapper/crypt-state
         scratch_img="$state_root/lib/nix-scratch.img"
         scratch_root=/run/nix-scratch
 
+        # This parameter is present on both hosts so an existing installation
+        # or a newly formatted state partition gets project-quota support
+        # before /var is mounted. Once the features exist this is a no-op.
+        if grep -qw 'sysupdate-state-project-quota-migrate=1' /proc/cmdline; then
+          if [ ! -b "$state_device" ]; then
+            echo "state device is not a block device: $state_device" >&2
+            exit 1
+          fi
+          while IFS=' ' read -r mounted_source _; do
+            if [ "$mounted_source" = "$state_device" ]; then
+              echo "refusing project-quota migration on mounted device: $state_device" >&2
+              exit 1
+            fi
+          done < /proc/mounts
+
+          features="$(${pkgs.e2fsprogs}/bin/tune2fs -l "$state_device" | sed -n 's/^Filesystem features:[[:space:]]*//p')"
+          has_project=0
+          has_quota=0
+          case " $features " in *' project '*) has_project=1 ;; esac
+          case " $features " in *' quota '*) has_quota=1 ;; esac
+          if [ "$has_project" -eq 1 ] && [ "$has_quota" -eq 1 ]; then
+            echo 'state project-quota features already enabled'
+          else
+            echo 'enabling ext4 project-quota features on state filesystem'
+            if ${pkgs.e2fsprogs}/bin/e2fsck -fp "$state_device"; then
+              :
+            else
+              fsck_status=$?
+              if [ "$fsck_status" -gt 1 ]; then
+                echo "pre-migration e2fsck failed with status $fsck_status" >&2
+                exit "$fsck_status"
+              fi
+            fi
+            ${pkgs.e2fsprogs}/bin/tune2fs -O project,quota -Q prjquota "$state_device"
+            features="$(${pkgs.e2fsprogs}/bin/tune2fs -l "$state_device" | sed -n 's/^Filesystem features:[[:space:]]*//p')"
+            case " $features " in *' project '*) ;; *) echo 'project feature missing after migration' >&2; exit 1 ;; esac
+            case " $features " in *' quota '*) ;; *) echo 'quota feature missing after migration' >&2; exit 1 ;; esac
+            if ${pkgs.e2fsprogs}/bin/e2fsck -fp "$state_device"; then
+              :
+            else
+              fsck_status=$?
+              if [ "$fsck_status" -gt 1 ]; then
+                echo "post-migration e2fsck failed with status $fsck_status" >&2
+                exit "$fsck_status"
+              fi
+            fi
+          fi
+        fi
+
         mkdir -p "$state_root"
-        mount -t ext4 -o rw,noatime /dev/mapper/crypt-state "$state_root"
+        mount -t ext4 -o rw,noatime "$state_device" "$state_root"
 
         # Boot repart grew the partition; grow the LUKS mapping and ext4 to
         # the full partition before mounting /var in stage 2.
@@ -253,7 +307,10 @@ in
     "/var" = {
       device = "/dev/mapper/crypt-state";
       fsType = "ext4";
-      options = [ "noatime" ];
+      options = [
+        "noatime"
+        "prjquota"
+      ];
     };
   };
 

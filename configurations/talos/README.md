@@ -5,6 +5,11 @@ A/B dm-verity, LUKS2 state, TPM2 enrollment, and systemd-sysupdate modules used
 by hephaestus. As with hephaestus, the signed systemd-boot binaries and UKIs
 are produced outside NixOS and use the enrolled Secure Boot keys.
 
+Talos and Hephaestus share an ext4 `/var` project-quota migration in the
+initrd. Before mounting `/var`, it enables the ext4 project/quota features and
+quota inode when absent; it is a no-op once enabled and also handles a freshly
+formatted state partition after reflashing.
+
 Build the signed, compressed system disk image (and its sysupdate artifacts)
 with the builder-area command. This routes Linux closure builds to the
 configured remote builders and leaves the local builder VM for image signing:
