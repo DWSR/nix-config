@@ -462,6 +462,35 @@ pub fn read_1password_values(references: &[String]) -> Result<Vec<Vec<u8>>> {
     read_1password_values_with(Path::new("op"), references)
 }
 
+pub fn write_output_summary(
+    output_path: &Path,
+    manifest: &str,
+    out: &mut impl Write,
+) -> std::io::Result<()> {
+    let mut summary = format!("{}\n", output_path.display());
+    if !manifest.trim().is_empty() {
+        summary.push_str(manifest);
+        if !manifest.ends_with('\n') {
+            summary.push('\n');
+        }
+    }
+    out.write_all(summary.as_bytes())?;
+    out.flush()
+}
+
+pub fn print_output_summary(output_path: &Path, manifest: &str) {
+    let stdout = std::io::stdout();
+    let mut out = stdout.lock();
+    if let Err(e) = write_output_summary(output_path, manifest, &mut out) {
+        let stderr = std::io::stderr();
+        let mut err = stderr.lock();
+        let _ = writeln!(
+            err,
+            "warning: could not write output summary to stdout: {e}"
+        );
+    }
+}
+
 pub fn write_private(path: &Path, data: &[u8]) -> Result<()> {
     let mut f = OpenOptions::new()
         .create(true)
@@ -1297,6 +1326,17 @@ esac
         assert_eq!(
             fs::read_to_string(&read_refs).unwrap(),
             "op://Infrastructure/Hephaestus Secure Boot PKI/db.key\nop://Infrastructure/Hephaestus Secure Boot PKI/db.pem\n"
+        );
+    }
+
+    #[test]
+    fn formats_output_summary_without_requiring_trailing_newline() {
+        let path = Path::new("/tmp/image.img.zst");
+        let mut out = Vec::new();
+        write_output_summary(path, "version=1\nsigned=yes", &mut out).unwrap();
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            "/tmp/image.img.zst\nversion=1\nsigned=yes\n"
         );
     }
 
