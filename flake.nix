@@ -483,6 +483,14 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Hardware-specific NixOS modules for physical hosts. The Beelink U59
+    # profile imports the Jasper Lake CPU/GPU and PC/SSD modules from this
+    # pin; follow the root nixpkgs so module and package definitions match.
+    nixos-hardware = {
+      url = "github:NixOS/nixos-hardware";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Declarative GPT partition definitions for physical hosts: the layout
     # module exports `systemd.repart.partitions`, consumed by systemd-repart
     # for base-disk images, boot-time creation, and sysupdate partition slots.
