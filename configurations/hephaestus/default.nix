@@ -56,9 +56,7 @@ in
     hostKeyPath = "/run/secrets/builder-ssh-host-key";
     tailscaleTag = "tag:nix-remote-builder";
     tailscaleOAuthPath = "/run/secrets/builder-tailscale-oauth-secret";
-    # A physical host keeps its tailnet node and address across restarts and
-    # reimages; only disposable Lima guests enroll ephemerally.
-    tailscaleEphemeral = false;
+    tailscaleEphemeral = true;
   };
 
   sops = {
