@@ -39,6 +39,7 @@ in
     ../hardware/binfmt.nix
     ../hardware/kvm.nix
     ../hardware/sysupdate-layout.nix
+    ../hardware/emergency-access.nix
     ../hardware/luks-tpm2-enroll.nix
     ../hardware/sops-nix-credential.nix
     ../observability.nix
@@ -167,20 +168,6 @@ in
   # and machine-id persist on the encrypted state partition.
   systemd.sysusers.enable = true;
 
-  # Console-only recovery account from 1Password `op://Infrastructure/Linux Recovery User`.
-  # The fixed SHA-512 crypt hash is declared for systemd-sysusers; the resulting
-  # account database lives in the persistent /var/etc directory.
-  users.groups.chestnut = { };
-  users.users.chestnut = {
-    description = "Linux recovery user";
-    isSystemUser = true;
-    group = "chestnut";
-    home = "/var/home/chestnut";
-    createHome = true;
-    useDefaultShell = true;
-    initialHashedPassword = "$6$M1nklJ8EV7Ce83zq$wsv54VN.buwdwKYuXMWQM.2cbhdXdGCkEXZ/1skxxsafMdVynGGVtr9iNf2HCW4Twzq8CEn9k60WomE1lXlE4/";
-  };
-
   # Primary administration account. systemd-sysusers only manages system
   # accounts, so this uses a system UID/allocation marker while still owning a
   # normal home directory and logging in over SSH with the user's Ed25519 key.
@@ -198,32 +185,13 @@ in
     ];
   };
 
-  # Existing `wheel` members keep passwordless sudo. `chestnut` is not in
-  # wheel; its dedicated rule grants sudo but explicitly requires a password.
+  # Existing `wheel` members keep passwordless sudo.
   security.sudo.wheelNeedsPassword = false;
-  security.sudo.extraRules = [
-    {
-      users = [ "chestnut" ];
-      commands = [
-        {
-          command = "ALL";
-          options = [
-            "PASSWD"
-            "SETENV"
-          ];
-        }
-      ];
-    }
-  ];
 
-  # SSH is enabled key-only for the builder and wheel groups; the recovery
-  # account is explicitly denied. The OpenSSH host key and authorized client
-  # keys come from the sops-protected builder identity materialized at
-  # `/run/secrets` before sshd starts; sshd admits only builder and wheel.
-  services.openssh = {
-    enable = true;
-    settings.DenyUsers = [ "chestnut" ];
-  };
+  # SSH is enabled key-only for the builder and wheel groups. The OpenSSH host
+  # key and authorized client keys come from the sops-protected builder
+  # identity materialized at `/run/secrets` before sshd starts.
+  services.openssh.enable = true;
   systemd.services.sshd-keygen.requires = [ "var.mount" ];
   systemd.services.sshd-keygen.after = [ "var.mount" ];
 

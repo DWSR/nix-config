@@ -28,6 +28,7 @@ in
     ../perlless
     ../hardware/beelink-u59
     ../hardware/sysupdate-layout.nix
+    ../hardware/emergency-access.nix
     ../hardware/luks-tpm2-enroll.nix
     ../hardware/sops-nix-credential.nix
     ../observability.nix
@@ -40,19 +41,7 @@ in
   networking.useNetworkd = true;
   system.stateVersion = "26.11";
   systemd.sysusers.enable = true;
-
-  # Match Hephaestus: chestnut is a console-only recovery account, while the
-  # operator can SSH with an Ed25519 key over Tailscale.
-  users.groups.chestnut = { };
-  users.users.chestnut = {
-    description = "Linux recovery user";
-    isSystemUser = true;
-    group = "chestnut";
-    home = "/var/home/chestnut";
-    createHome = true;
-    useDefaultShell = true;
-    initialHashedPassword = "$6$M1nklJ8EV7Ce83zq$wsv54VN.buwdwKYuXMWQM.2cbhdXdGCkEXZ/1skxxsafMdVynGGVtr9iNf2HCW4Twzq8CEn9k60WomE1lXlE4/";
-  };
+  users.mutableUsers = false;
 
   users.groups.brandonmcnama = { };
   users.users.brandonmcnama = {
@@ -69,27 +58,12 @@ in
   };
 
   security.sudo.wheelNeedsPassword = false;
-  security.sudo.extraRules = [
-    {
-      users = [ "chestnut" ];
-      commands = [
-        {
-          command = "ALL";
-          options = [
-            "PASSWD"
-            "SETENV"
-          ];
-        }
-      ];
-    }
-  ];
 
   services.openssh = {
     enable = true;
     openFirewall = false;
     settings = {
       AllowGroups = [ "wheel" ];
-      DenyUsers = [ "chestnut" ];
       KbdInteractiveAuthentication = false;
       PasswordAuthentication = false;
       PermitRootLogin = "no";
