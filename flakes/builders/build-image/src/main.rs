@@ -16,7 +16,7 @@ fn main() {
 fn usage() -> String {
     format!(
         "build-image {VERSION}\n\
-Build and sign a host or installer image in a disposable nix-linux-builder VM.\n\
+Build and sign a host or installer image in the configured nix-darwin VZ Linux builder.\n\
 \n\
 Usage:\n\
   build-image <target> [options]\n\

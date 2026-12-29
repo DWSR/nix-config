@@ -106,85 +106,6 @@ pub fn json_escape(s: &str) -> String {
     out
 }
 
-pub fn json_string_tokens(text: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let chars: Vec<char> = text.chars().collect();
-    let mut i = 0;
-    while i < chars.len() {
-        if chars[i] != '"' {
-            i += 1;
-            continue;
-        }
-        i += 1;
-        let mut s = String::new();
-        while i < chars.len() {
-            let c = chars[i];
-            i += 1;
-            if c == '"' {
-                break;
-            }
-            if c == '\\' && i < chars.len() {
-                let esc = chars[i];
-                i += 1;
-                match esc {
-                    'n' => s.push('\n'),
-                    'r' => s.push('\r'),
-                    't' => s.push('\t'),
-                    '"' => s.push('"'),
-                    '\\' => s.push('\\'),
-                    '/' => s.push('/'),
-                    other => s.push(other),
-                }
-            } else {
-                s.push(c);
-            }
-        }
-        out.push(s);
-    }
-    out
-}
-
-pub fn build_spec(
-    stage: &Path,
-    guest_path: &Path,
-    input_paths: &[String],
-    args: &[String],
-) -> String {
-    let input_json = input_paths
-        .iter()
-        .map(|p| format!("\"{}\"", json_escape(p)))
-        .collect::<Vec<_>>()
-        .join(", ");
-    let args_json = args
-        .iter()
-        .map(|a| format!("\"{}\"", json_escape(a)))
-        .collect::<Vec<_>>()
-        .join(", ");
-    format!(
-        concat!(
-            "{{\n",
-            "  \"version\": 1,\n",
-            "  \"system\": \"aarch64-linux\",\n",
-            "  \"builder\": \"{}\",\n",
-            "  \"args\": [{}],\n",
-            "  \"env\": {{}},\n",
-            "  \"inputPaths\": [{}],\n",
-            "  \"outputs\": {{}},\n",
-            "  \"topTmpDir\": \"{}\",\n",
-            "  \"tmpDir\": \"{}\",\n",
-            "  \"tmpDirInSandbox\": \"/build\",\n",
-            "  \"storeDir\": \"/nix/store\",\n",
-            "  \"realStoreDir\": \"/nix/store\"\n",
-            "}}\n"
-        ),
-        json_escape(&guest_path.to_string_lossy()),
-        args_json,
-        input_json,
-        json_escape(&stage.to_string_lossy()),
-        json_escape(&stage.join("build").to_string_lossy()),
-    )
-}
-
 pub fn pki_field_refs(item_ref: &str) -> Result<(String, String)> {
     let base = item_ref.trim_end_matches('/');
     if !base.starts_with("op://") || base.len() <= "op://".len() {
@@ -605,30 +526,6 @@ pub fn tool_env(ps: &PathSet) -> Vec<(String, String)> {
     ]
 }
 
-pub fn builder_input_paths(ps: &PathSet) -> Vec<String> {
-    let mut paths = Vec::new();
-    for key in [
-        "guest",
-        "sbsigntool",
-        "e2fsprogs",
-        "utilLinux",
-        "dosfstools",
-        "mtools",
-        "cryptsetup",
-        "systemd",
-        "ukify",
-        "openssl",
-        "nix",
-        "zstd",
-        "coreutils",
-    ] {
-        if let Some(v) = ps.get_opt(key) {
-            paths.push(v.to_string());
-        }
-    }
-    paths
-}
-
 pub fn command_output(
     program: &Path,
     args: &[String],
@@ -677,66 +574,180 @@ fn truncate_text(s: &str) -> String {
     format!("...{}", &s[start..])
 }
 
-pub fn external_builder_kernel_initrd() -> Result<(String, String)> {
-    let out = Command::new("nix")
-        .args(["config", "show", "external-builders"])
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|e| format!("failed to read nix external-builders config: {e}"))?;
-    if !out.status.success() {
-        return Err("nix config show external-builders failed".into());
-    }
-    let text = String::from_utf8_lossy(&out.stdout);
-    let tokens = json_string_tokens(&text);
-    let kernel = tokens
-        .windows(2)
-        .find(|w| w[0] == "--kernel")
-        .map(|w| w[1].clone());
-    let initrd = tokens
-        .windows(2)
-        .find(|w| w[0] == "--initrd")
-        .map(|w| w[1].clone());
-    let (kernel, initrd) = match (kernel, initrd) {
-        (Some(k), Some(i)) => (k, i),
-        _ => return Err("no external-builder entry with --kernel and --initrd".into()),
-    };
-    for (label, path) in [("kernel", &kernel), ("initrd", &initrd)] {
-        if !Path::new(path).is_file() {
-            return Err(format!("builder {label} not readable: {path}"));
-        }
-    }
-    Ok((kernel, initrd))
+fn shell_quote(value: &str) -> String {
+    format!("'{}'", value.replace('\'', "'\\''"))
 }
 
-pub fn run_image_builder(spec_path: &Path) -> Result<()> {
-    let (kernel, initrd) = external_builder_kernel_initrd()?;
-    let nlb = env::var("NIX_LINUX_BUILDER")
-        .unwrap_or_else(|_| "/usr/local/lib/nix-linux-builder/nix-linux-builder".into());
-    if !Path::new(&nlb).is_file() {
-        return Err(format!("nix-linux-builder not found: {nlb}"));
-    }
-    let mut cmd = Command::new(&nlb);
-    cmd.args([
-        "--kernel",
-        &kernel,
-        "--initrd",
-        &initrd,
-        "--memory-size",
-        "8589934592",
-        "--timeout",
-        "1800",
-    ])
-    .arg(spec_path)
-    .stdin(Stdio::null())
-    .stdout(Stdio::inherit())
-    .stderr(Stdio::inherit());
-    let status = cmd
+fn run_vz_ssh(remote_command: &str) -> Result<()> {
+    let status = Command::new("ssh")
+        .args(["-o", "BatchMode=yes", "linux-builder", remote_command])
+        .stdin(Stdio::null())
+        .stdout(Stdio::inherit())
+        .stderr(Stdio::inherit())
         .status()
-        .map_err(|e| format!("failed to start nix-linux-builder: {e}"))?;
+        .map_err(|e| format!("failed to start SSH to nix-darwin Linux builder: {e}"))?;
     if !status.success() {
-        return Err(format!("nix-linux-builder failed with status {status}"));
+        return Err(format!("nix-darwin Linux builder command failed: {status}"));
     }
     Ok(())
+}
+
+pub fn check_vz_builder_access() -> Result<()> {
+    run_vz_ssh("sudo -n true")
+}
+
+fn stream_stage_to_vz(stage: &Path, remote_info: &str) -> Result<()> {
+    let mut tar_command = Command::new("tar");
+    tar_command
+        .args(["-C"])
+        .arg(stage)
+        .args(["-cf", "-", "paths.txt", "keys"]);
+    if stage.join("secrets").is_dir() {
+        tar_command.arg("secrets");
+    }
+    let mut tar = tar_command
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .map_err(|e| format!("failed to start stage archive: {e}"))?;
+    let mut ssh = Command::new("ssh")
+        .args([
+            "-o",
+            "BatchMode=yes",
+            "linux-builder",
+            &format!(
+                "sudo -n tar --no-same-owner -C {} -xf -",
+                shell_quote(remote_info)
+            ),
+        ])
+        .stdin(Stdio::from(tar.stdout.take().expect("tar stdout is piped")))
+        .stdout(Stdio::inherit())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .map_err(|e| format!("failed to start stage transfer to VZ builder: {e}"))?;
+    let ssh_status = ssh
+        .wait()
+        .map_err(|e| format!("failed waiting for stage transfer: {e}"))?;
+    let tar_status = tar
+        .wait()
+        .map_err(|e| format!("failed waiting for stage archive: {e}"))?;
+    if !tar_status.success() || !ssh_status.success() {
+        return Err(format!(
+            "stage transfer failed (tar {tar_status}, ssh {ssh_status})"
+        ));
+    }
+    Ok(())
+}
+
+fn stream_vz_output_to_stage(remote_out: &str, local_out: &Path) -> Result<()> {
+    fs::create_dir_all(local_out)
+        .map_err(|e| format!("cannot create {}: {e}", local_out.display()))?;
+    let mut ssh = Command::new("ssh")
+        .args([
+            "-o",
+            "BatchMode=yes",
+            "linux-builder",
+            &format!(
+                "sudo -n tar -C {} -cf - .",
+                shell_quote(remote_out)
+            ),
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .map_err(|e| format!("failed to start output transfer from VZ builder: {e}"))?;
+    let mut tar = Command::new("tar")
+        .args(["-C"])
+        .arg(local_out)
+        .args(["-xf", "-"])
+        .stdin(Stdio::from(ssh.stdout.take().expect("ssh stdout is piped")))
+        .stdout(Stdio::inherit())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .map_err(|e| format!("failed to start output extraction: {e}"))?;
+    let tar_status = tar
+        .wait()
+        .map_err(|e| format!("failed waiting for output extraction: {e}"))?;
+    let ssh_status = ssh
+        .wait()
+        .map_err(|e| format!("failed waiting for output transfer: {e}"))?;
+    if !tar_status.success() || !ssh_status.success() {
+        return Err(format!(
+            "output transfer failed (tar {tar_status}, ssh {ssh_status})"
+        ));
+    }
+    Ok(())
+}
+
+struct VzBuildStage {
+    info: String,
+    work: String,
+}
+
+impl Drop for VzBuildStage {
+    fn drop(&mut self) {
+        let command = format!(
+            "sudo -n rm -rf -- {} {}",
+            shell_quote(&self.info),
+            shell_quote(&self.work)
+        );
+        let _ = Command::new("ssh")
+            .args(["-o", "BatchMode=yes", "linux-builder", &command])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+}
+
+pub fn run_image_builder(stage: &Path, guest: &Path, args: &[String]) -> Result<()> {
+    let id = format!(
+        "{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos()
+    );
+    let remote = VzBuildStage {
+        info: format!("/run/image-build-{id}"),
+        work: format!("/nix/var/tmp/image-build-{id}"),
+    };
+    let setup = format!(
+        "sudo -n install -d -m 0700 -- {} {} {}/build {}/out",
+        shell_quote(&remote.info),
+        shell_quote(&remote.work),
+        shell_quote(&remote.work),
+        shell_quote(&remote.work)
+    );
+    run_vz_ssh(&setup)?;
+    stream_stage_to_vz(stage, &remote.info)?;
+    run_vz_ssh(&format!(
+        "sudo -n ln -s -- {} {}/out",
+        shell_quote(&format!("{}/out", remote.work)),
+        shell_quote(&remote.info)
+    ))?;
+
+    let mount_script = concat!(
+        "set -eu; info=\"$1\"; build=\"$2\"; shift 2; ",
+        "mkdir -p /build-info /build; ",
+        "mount --bind \"$info\" /build-info; ",
+        "mount --bind \"$build\" /build; ",
+        "cd /build; exec \"$@\""
+    );
+    let mut command = format!(
+        "sudo -n unshare --mount --propagation private /bin/sh -c {} sh {} {} {}",
+        shell_quote(mount_script),
+        shell_quote(&remote.info),
+        shell_quote(&format!("{}/build", remote.work)),
+        shell_quote(&guest.to_string_lossy())
+    );
+    for arg in args {
+        command.push(' ');
+        command.push_str(&shell_quote(arg));
+    }
+    run_vz_ssh(&command)?;
+    stream_vz_output_to_stage(&format!("{}/out", remote.work), &stage.join("out"))
 }
 
 pub fn build_image_paths<S: AsRef<OsStr>>(
@@ -1170,25 +1181,8 @@ mod tests {
     }
 
     #[test]
-    fn extracts_external_builder_kernel_and_initrd_tokens() {
-        let json = r#"[
-          {"args": ["--kernel", "/nix/store/k/Image", "--initrd", "/nix/store/i/initrd", "--network"]}
-        ]"#;
-        let tokens = json_string_tokens(json);
-        assert_eq!(
-            tokens
-                .windows(2)
-                .find(|w| w[0] == "--kernel")
-                .map(|w| w[1].as_str()),
-            Some("/nix/store/k/Image")
-        );
-        assert_eq!(
-            tokens
-                .windows(2)
-                .find(|w| w[0] == "--initrd")
-                .map(|w| w[1].as_str()),
-            Some("/nix/store/i/initrd")
-        );
+    fn shell_quote_escapes_single_quotes() {
+        assert_eq!(shell_quote("a'b"), "'a'\\''b'");
     }
 
     #[test]

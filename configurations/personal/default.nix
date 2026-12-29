@@ -88,7 +88,32 @@
       "aarch64-linux"
       "x86_64-linux"
     ];
+    # The image packager needs root for loop devices and filesystem mounts.
+    # Keep that capability inside this host-local VZ guest, not on the Mac.
+    config = {
+      security.sudo.wheelNeedsPassword = false;
+      users.users.builder.extraGroups = [ "wheel" ];
+      virtualisation.cores = 4;
+      virtualisation.darwin-builder = {
+        diskSize = 256 * 1024;
+        memorySize = 8 * 1024;
+      };
+    };
   };
+
+  programs.ssh.knownHosts.linux-builder = {
+    hostNames = [ "linux-builder" ];
+    publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJBWcxb/Blaqt1auOtE+F8QUWrUotiC5qBJ+UuEWdVCb root@nixos";
+  };
+
+  # Let the invoking user SSH to the localhost-only builder; the Nix daemon
+  # still accesses this key as root for ordinary distributed builds.
+  system.activationScripts.postActivation.text = lib.mkAfter ''
+    if [ -f /etc/nix/builder_ed25519 ]; then
+      /usr/sbin/chown ${username}:staff /etc/nix/builder_ed25519
+      /bin/chmod 0600 /etc/nix/builder_ed25519
+    fi
+  '';
 
   nix.gc.interval = lib.mkForce {
     Hour = 3;
