@@ -128,6 +128,10 @@ jobs:
     name: Analyze (${{ matrix.language }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      # Analyze Darwin-only Go modules too; autobuild otherwise runs on Linux
+      # and reports their source files as unprocessed.
+      GOOS: ${{ matrix.language == 'go' && 'darwin' || 'linux' }}
 
     permissions:
       actions: read
