@@ -79,6 +79,21 @@ let
     ADDRESS = ":9242";
   };
 
+  tsidpEnv = baseEnv // {
+    TS_ADVERTISE_TAGS = "tag:tsidp";
+    TS_HOSTNAME = "mc-tailscale-tsidp";
+    TSIDP_ENABLE_STS = "true";
+    TSIDP_PORT = "443";
+    TS_STATE_DIR = "/var/lib/tsidp";
+    TAILSCALE_USE_WIP_CODE = "1";
+  };
+
+  tsidpCommand = [
+    "/bin/fly-oidc-wrapper"
+    "TS_ID_TOKEN"
+    "/bin/tsidp"
+  ];
+
   routerImage = (import ../flakes/fly/lib/fly-app-image.nix) {
     inherit pkgs;
     nixSnapshotter = pkgs.nix-snapshotter;
@@ -91,6 +106,8 @@ let
       mkdir -p tmp run var
       ln -sfn ../run var/run
       mkdir -p etc
+      chmod u+w etc
+      rm -f etc/resolv.conf
       printf 'nameserver fdaa::3\n' > etc/resolv.conf
       printf 'root:x:0:0:root:/root:/bin/sh\n' > etc/passwd
       printf 'root:x:0:\n' > etc/group
@@ -106,6 +123,39 @@ let
     ];
     config = {
       Cmd = routerCommand;
+      Env = [
+        "PATH=/bin:/usr/bin:/sbin:/usr/sbin"
+        "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-certificates.crt"
+      ];
+      WorkingDir = "/";
+    };
+  };
+
+  tsidpImage = (import ../flakes/fly/lib/fly-app-image.nix) {
+    inherit pkgs;
+    nixSnapshotter = pkgs.nix-snapshotter;
+    name = "mc-tailscale-tsidp";
+    pathsToLink = [
+      "/bin"
+      "/etc"
+    ];
+    extraCommands = ''
+      mkdir -p tmp run var/lib/tsidp
+      ln -sfn ../run var/run
+      mkdir -p etc
+      chmod u+w etc
+      rm -f etc/resolv.conf
+      printf 'nameserver fdaa::3\n' > etc/resolv.conf
+      printf 'root:x:0:0:root:/root:/bin/sh\n' > etc/passwd
+      printf 'root:x:0:\n' > etc/group
+    '';
+    contents = [
+      pkgs.tsidp
+      flyOidcWrapper
+      pkgs.cacert
+    ];
+    config = {
+      Cmd = tsidpCommand;
       Env = [
         "PATH=/bin:/usr/bin:/sbin:/usr/sbin"
         "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-certificates.crt"
@@ -235,6 +285,14 @@ in
           env = sdEnv;
         };
         image.derivation = routerImage.image;
+      };
+
+      containers.tsidp = {
+        config = {
+          cmd = tsidpCommand;
+          env = tsidpEnv;
+        };
+        image.derivation = tsidpImage.image;
       };
     };
   };
