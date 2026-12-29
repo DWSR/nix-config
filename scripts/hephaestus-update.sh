@@ -99,7 +99,7 @@ rsync -a --no-owner --no-group --chmod=F0644 --delete \
 # Install into the inactive slot and ESP, then make sure the new UKI landed
 # before switching to it with kexec.
 ssh "$host" \
-  'sudo /run/current-system/sw/bin/systemd-sysupdate update --component-all --cleanup=yes'
+  'sudo /run/current-system/sw/lib/systemd/systemd-sysupdate update --component-all --cleanup=yes'
 # shellcheck disable=SC2029  # version is validated digits-and-dots above.
 ssh "$host" "sudo sh -s -- '$version'" <<'EOF'
 set -- "/boot/EFI/Linux/nixos_$1"*.efi
