@@ -1,7 +1,7 @@
 # Image-build inputs for the hephaestus artifact builder.
 #
 # Evaluates the host configuration with the two workarounds needed for the
-# Mac-hosted nix-linux-builder (case-hacked terminfo path and a no-op
+# Mac-hosted nix-darwin Linux builder (case-hacked terminfo path and a no-op
 # aggregateModules postBuild), then emits a flat key=value manifest consumed by
 # `build-image <host>`. Every listed path is a build input so `nix build ... paths`
 # realizes the full closure before the guest VM starts. Image labels use the

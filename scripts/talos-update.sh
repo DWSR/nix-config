@@ -39,7 +39,7 @@ op_ref=${TALOS_OP_REF:-'op://Infrastructure/Linux Disk Encryption Recovery Passp
 sops_age_ref=${TALOS_SOPS_AGE_REF:-op://Private/sops-age-key-talos/notesPlain}
 pki_ref=${TALOS_PKI_REF:-'op://Infrastructure/Hephaestus Secure Boot PKI'}
 
-for command in git jq nix op rsync ssh; do
+for command in git nix op rsync ssh; do
   if ! command -v "$command" >/dev/null; then
     echo "talos-update: missing command: $command" >&2
     exit 1
@@ -52,9 +52,9 @@ trap 'rm -rf -- "$work_dir"' EXIT
 # Fail before the expensive build if the host cannot be reached.
 ssh "$host" true
 
-external_builders=$(nix config show external-builders | jq -c 'map(.systems = [])')
-NIX_CONFIG="external-builders = $external_builders" \
-  nix run "$repo_root/flakes/builders#build-image" -- talos \
+# Use the configured Linux builder for closures; build-image launches a
+# separate disposable VM for image signing.
+nix run "$repo_root/flakes/builders#build-image" -- talos \
   --op-ref "$op_ref" \
   --sops-age-ref "$sops_age_ref" \
   --pki-ref "$pki_ref" \
