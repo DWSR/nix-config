@@ -189,7 +189,7 @@ in
     enable = true;
     authKeyFile = config.sops.secrets.tailscale-oauth-secret.path;
     authKeyParameters = {
-      ephemeral = false;
+      ephemeral = true;
       preauthorized = true;
     };
     extraUpFlags = [ "--advertise-tags=tag:iii" ];
