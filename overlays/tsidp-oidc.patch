@@ -1,0 +1,119 @@
+diff --git a/go.mod b/go.mod
+index 56f5d02..75fc02f 100644
+--- a/go.mod
++++ b/go.mod
+@@ -1,11 +1,12 @@
+ module github.com/tailscale/tsidp
+ 
+-go 1.27.5
++go 1.27.4
+ 
+ require (
+ 	filippo.io/csrf v0.2.1
+ 	github.com/go-jose/go-jose/v4 v4.1.6
+ 	tailscale.com v1.106.4
++	tailscale.com/client/tailscale/v2 v2.10.1
+ )
+ 
+ require (
+diff --git a/go.sum b/go.sum
+index 48093d4..aeab9a8 100644
+--- a/go.sum
++++ b/go.sum
+@@ -156,6 +156,8 @@ github.com/rogpeppe/go-internal v1.16.0 h1:O9DK+vNMDVGLr2BeZqmpLeMjiMNkuXfcqntWb
+ github.com/rogpeppe/go-internal v1.16.0/go.mod h1:DrUVZyrJU+txYW5/1kwtXQSMFio52ZOxX7yM1VHvnxs=
+ github.com/safchain/ethtool v0.7.0 h1:rlJzfDetsVvT61uz8x1YIcFn12akMfuPulHtZjtb7Is=
+ github.com/safchain/ethtool v0.7.0/go.mod h1:MenQKEjXdfkjD3mp2QdCk8B/hwvkrlOTm/FD4gTpFxQ=
++github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
++github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
+ github.com/studio-b12/gowebdav v0.13.0 h1:OcwSg6IQHOFNdYHn3bPOHwSE8looG8N56Y5xTT1asqQ=
+ github.com/studio-b12/gowebdav v0.13.0/go.mod h1:bHA7t77X/QFExdeAnDzK6vKM34kEZAcE1OX4MfiwjkE=
+ github.com/tailscale/certstore v0.1.1-0.20260409135935-3638fb84b77d h1:JcGKBZAL7ePLwOhUdN8qGQZlP5GueEiIZwY7R62pejE=
+@@ -190,6 +192,8 @@ github.com/vishvananda/netns v0.0.5 h1:DfiHV+j8bA32MFM7bfEunvT8IAqQ/NzSJHtcmW5zd
+ github.com/vishvananda/netns v0.0.5/go.mod h1:SpkAiCQRtJ6TvvxPnOSyH3BMl6unz3xZlaprSwhNNJM=
+ github.com/x448/float16 v0.8.4 h1:qLwI1I70+NjRFUR3zs1JPUCgaCXSh3SW62uAKT1mSBM=
+ github.com/x448/float16 v0.8.4/go.mod h1:14CWIYCyZA/cWjXOioeEpHeN/83MdbZDRQHoFcYsOfg=
++go.yaml.in/yaml/v3 v3.0.5 h1:N6y/pJk8buWs9NY5ERU2HSMfm+IuD/OtfdAnq6kESPw=
++go.yaml.in/yaml/v3 v3.0.5/go.mod h1:HVTZu1O7/Vkt2N+BFy8Zza+lnLsABggaTM2ZpNIGuKg=
+ go4.org/mem v0.0.0-20240501181205-ae6ca9944745 h1:Tl++JLUCe4sxGu8cTpDzRLd3tN7US4hOxG5YpKCzkek=
+ go4.org/mem v0.0.0-20240501181205-ae6ca9944745/go.mod h1:reUoABIJ9ikfM5sgtSF3Wushcza7+WeD01VB9Lirh3g=
+ go4.org/netipx v0.0.0-20260823151212-3075585bcbeb h1:XBM4hvfwGAttkkiTIFfeigdfcL1xIfdKXqFdgiHGtDs=
+@@ -239,3 +243,5 @@ software.sslmate.com/src/go-pkcs12 v0.7.3 h1:JBQD3FDqYjTeyDAeZQklj2ar88ykBLtALlo
+ software.sslmate.com/src/go-pkcs12 v0.7.3/go.mod h1:Qiz0EyvDRJjjxGyUQa2cCNZn/wMyzrRJ/qcDXOQazLI=
+ tailscale.com v1.106.4 h1:ovVFRX+0ftg1mEtfiA6ZO+M3U5UGbQmZE7M9mgA4L7M=
+ tailscale.com v1.106.4/go.mod h1:6EuGRqNJEPb8kqgFOFPWRc+/kOBZBMjOl/ita8NATWo=
++tailscale.com/client/tailscale/v2 v2.10.1 h1:um0YN7YM7czycqElTIgVuTA7SOfdZPSUkdRhy1oR+iY=
++tailscale.com/client/tailscale/v2 v2.10.1/go.mod h1:FGjvGT3ThHelqo0gfdK3IN3k1dwNbRzYbQh2XO3C47U=
+diff --git a/tsidp-server.go b/tsidp-server.go
+index acb436d..682ca1a 100644
+--- a/tsidp-server.go
++++ b/tsidp-server.go
+@@ -27,6 +27,7 @@ import (
+ 	"github.com/tailscale/tsidp/server"
+ 
+ 	"tailscale.com/client/local"
++	"tailscale.com/client/tailscale/v2"
+ 	"tailscale.com/envknob"
+ 	"tailscale.com/hostinfo"
+ 	"tailscale.com/ipn"
+@@ -59,6 +60,39 @@ var (
+ 	flagVersion = flag.Bool("version", false, "print version and exit")
+ )
+ 
++// createFederatedAuthKey exchanges a workload OIDC token for a short-lived,
++// single-use Tailscale auth key.
++func createFederatedAuthKey(ctx context.Context, clientID, idToken, tags string) (string, error) {
++	tagList := strings.Split(tags, ",")
++	for i := range tagList {
++		tagList[i] = strings.TrimSpace(tagList[i])
++	}
++	if len(tagList) == 0 || tagList[0] == "" {
++		return "", errors.New("TS_ADVERTISE_TAGS is required when TS_ID_TOKEN is set")
++	}
++	client := &tailscale.Client{
++		Tailnet: "-",
++		Auth: &tailscale.IdentityFederation{
++			ClientID:    clientID,
++			IDTokenFunc: func() (string, error) { return idToken, nil },
++		},
++	}
++	capabilities := tailscale.KeyCapabilities{}
++	capabilities.Devices.Create.Reusable = false
++	capabilities.Devices.Create.Ephemeral = true
++	capabilities.Devices.Create.Preauthorized = true
++	capabilities.Devices.Create.Tags = tagList
++	key, err := client.Keys().CreateAuthKey(ctx, tailscale.CreateKeyRequest{
++		Capabilities:  capabilities,
++		ExpirySeconds: 3600,
++		Description:   "tsidp on Fly",
++	})
++	if err != nil {
++		return "", err
++	}
++	return key.Key, nil
++}
++
+ // main initializes and starts the tsidp server
+ func main() {
+ 	ctx := context.Background()
+@@ -157,6 +191,20 @@ func main() {
+ 			Dir:      *flagDir,
+ 		}
+ 
++		if idToken := os.Getenv("TS_ID_TOKEN"); idToken != "" {
++			clientID := strings.SplitN(os.Getenv("TS_CLIENT_ID"), "?", 2)[0]
++			if clientID == "" {
++				slog.Error("TS_CLIENT_ID is required when TS_ID_TOKEN is set")
++				os.Exit(1)
++			}
++			key, err := createFederatedAuthKey(ctx, clientID, idToken, *flagAdvertiseTags)
++			if err != nil {
++				slog.Error("failed to create Tailscale auth key using Fly OIDC", slog.Any("error", err))
++				os.Exit(1)
++			}
++			ts.AuthKey = key
++		}
++
+ 		if loginServer != "" {
+ 			ts.ControlURL = loginServer
+ 			slog.Info("using custom control server", slog.String("url", loginServer))

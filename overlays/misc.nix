@@ -149,6 +149,35 @@ final: _prev: {
       pythonImportsCheck = [ "kagimcp" ];
     };
 
+  tsidp = final.buildGoModule rec {
+    pname = "tsidp";
+    version = "unstable-2026-12-22";
+
+    src = final.fetchFromGitHub {
+      owner = "tailscale";
+      repo = "tsidp";
+      rev = "a2a5cff0b782dc90dca3de801212dc0816854b70";
+      hash = "sha256-L+Z9FvmGuGDVXjweFIFJYl+DliMtTgcJHlaXKH1iGEE=";
+    };
+
+    vendorHash = "sha256-zVbKqK9XnUi1pNitw9QkKEmxtr0wgPKCtrVgjoKvNlU=";
+    patches = [ ./tsidp-oidc.patch ];
+    subPackages = [ "." ];
+    env.CGO_ENABLED = 0;
+    ldflags = [
+      "-s"
+      "-w"
+    ];
+
+    meta = {
+      description = "Tailscale OpenID Connect Identity Provider";
+      homepage = "https://github.com/tailscale/tsidp";
+      license = final.lib.licenses.bsd3;
+      mainProgram = "tsidp";
+      platforms = final.lib.platforms.linux;
+    };
+  };
+
   tailscale_exporter = final.buildGoModule rec {
     pname = "tailscale_exporter";
     version = "1.4.2";
