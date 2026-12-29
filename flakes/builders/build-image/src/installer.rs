@@ -1,8 +1,9 @@
 use host_image_common::{
-    build_image_paths, build_spec, build_uki, builder_input_paths, cleanup_paths, command_output,
+    build_image_paths, build_uki, cleanup_paths, command_output,
     compress_image, copy_closure, copy_private, create_esp_image, create_root_image, mcopy_esp,
     parse_flags, parse_partition_starts, prepare_guest_root, print_output_summary, publish_output,
-    read_pki_from_1password, register_guest_closure, run_image_builder, run_tool, sha256_output,
+    check_vz_builder_access, read_pki_from_1password, register_guest_closure, run_image_builder,
+    run_tool, sha256_output,
     sign_artifact, tool_env, validate_pem, write_image_info, write_partition, write_private,
     FlagParse, PathSet, Result, TempDir,
 };
@@ -30,9 +31,9 @@ Options:\n\
   -h, --help       show this help\n\
   -V, --version    show version\n\
 \n\
-The live image is built from configurations/installer in a disposable\n\
-aarch64-linux nix-linux-builder VM. Signing keys are staged outside the Nix\n\
-store and discarded after signing.\n"
+The live image is built from configurations/installer in the host's\n\
+nix-darwin VZ Linux builder. Signing keys are streamed to a root-only guest\n\
+tmpfs and never written into the Nix store.\n"
     )
 }
 
@@ -107,6 +108,7 @@ pub fn host_main(args: &[String]) -> Result<()> {
             output_path.display()
         ));
     }
+    check_vz_builder_access()?;
 
     let (key_data, aux_data) = read_pki_from_1password(&args.pki_ref)?;
     validate_pem(&key_data, "PRIVATE KEY-----", "db.key")?;
@@ -143,7 +145,6 @@ pub fn host_main(args: &[String]) -> Result<()> {
     }
     write_private(&stage.join("paths.txt"), paths_text.as_bytes())?;
 
-    let input_paths = builder_input_paths(&paths);
     let guest_args = [
         "guest".to_string(),
         "installer".into(),
@@ -156,12 +157,8 @@ pub fn host_main(args: &[String]) -> Result<()> {
         "--output".into(),
         "/build-info/out/installer.img.zst".into(),
     ];
-    let spec = build_spec(&stage, &guest_path, &input_paths, &guest_args);
-    let spec_path = stage.join("build.json");
-    write_private(&spec_path, spec.as_bytes())?;
-
-    eprintln!("build-image[installer]: building signed live installer in nix-linux-builder");
-    run_image_builder(&spec_path)?;
+    eprintln!("build-image[installer]: building signed live installer in nix-darwin VZ Linux builder");
+    run_image_builder(&stage, &guest_path, &guest_args)?;
 
     let built = stage.join("out/installer.img.zst");
     let meta = fs::metadata(&built)
@@ -269,6 +266,7 @@ fn guest_build(ga: &GuestArgs, ps: &PathSet, key: &Path, aux_path: &Path) -> Res
     eprintln!("build-image[installer]: building ext4 live root image");
     let root_img = work.join("root.img");
     create_root_image(ps, &root, &root_img, "nixos-installer", &env)?;
+    fs::remove_dir_all(&root).map_err(|e| format!("remove root staging tree: {e}"))?;
 
     let toplevel = ps.get_opt("toplevel").ok_or("missing toplevel")?;
     let version = ps.get_opt("version").ok_or("missing version")?;
@@ -402,6 +400,10 @@ fn guest_build(ga: &GuestArgs, ps: &PathSet, key: &Path, aux_path: &Path) -> Res
         write_partition(&dd, &disk, file, *start, &env)?;
     }
     run_tool(&ps.tool("coreutils", "bin/sync")?, &[], &env)?;
+    for path in [&root_img, &esp_img] {
+        fs::remove_file(path)
+            .map_err(|e| format!("remove image staging file {}: {e}", path.display()))?;
+    }
 
     eprintln!("build-image[installer]: compressing image");
     let out_path = PathBuf::from(&ga.output);
@@ -503,29 +505,4 @@ mod tests {
         assert!(parse_guest_args(&args(&["--key", "k"])).is_err());
     }
 
-    #[test]
-    fn build_spec_carries_guest_command_and_share_dirs() {
-        let spec = build_spec(
-            Path::new("/tmp/stage"),
-            Path::new("/nix/store/guest/bin/build-image"),
-            &["/nix/store/tool".to_string()],
-            &[
-                "guest".to_string(),
-                "installer".into(),
-                "--paths".into(),
-                "/build-info/paths.txt".into(),
-                "--key".into(),
-                "/build-info/keys/db.key".into(),
-                "--cert".into(),
-                "/build-info/keys/db.pem".into(),
-                "--output".into(),
-                "/build-info/out/installer.img.zst".into(),
-            ],
-        );
-        assert!(spec.contains("\"system\": \"aarch64-linux\""));
-        assert!(spec.contains("\"builder\": \"/nix/store/guest/bin/build-image\""));
-        assert!(spec.contains("\"args\": [\"guest\", \"installer\""));
-        assert!(spec.contains("\"topTmpDir\": \"/tmp/stage\""));
-        assert!(spec.contains("\"tmpDir\": \"/tmp/stage/build\""));
-    }
 }

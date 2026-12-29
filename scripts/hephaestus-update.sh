@@ -52,8 +52,7 @@ trap 'rm -rf -- "$work_dir"' EXIT
 # Fail before the expensive build if the host cannot be reached.
 ssh "$host" true
 
-# Use the configured Linux builder for closures; build-image launches a
-# separate disposable VM for image signing.
+# Use the configured VZ Linux builder for closures and privileged image signing.
 nix run "$repo_root/flakes/builders#build-image" -- hephaestus \
   --op-ref "$op_ref" \
   --sops-age-ref "$sops_age_ref" \

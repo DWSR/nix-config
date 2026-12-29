@@ -1,12 +1,12 @@
 # Image-build inputs for the hephaestus artifact builder.
 #
-# Evaluates the host configuration with the two workarounds needed for the
-# Mac-hosted nix-darwin Linux builder (case-hacked terminfo path and a no-op
-# aggregateModules postBuild), then emits a flat key=value manifest consumed by
-# `build-image <host>`. Every listed path is a build input so `nix build ... paths`
-# realizes the full closure before the guest VM starts. Image labels use the
-# NixOS release and a numeric nanosecond timestamp so systemd-sysupdate sorts
-# them after legacy labels; short n_/v_ partition labels keep the GPT limit.
+# Evaluates the host configuration with a no-op aggregateModules postBuild
+# needed by the VZ-backed Linux builder, then emits a flat key=value manifest
+# consumed by `build-image <host>`. Every listed path is a build input so
+# `nix build ... paths` realizes the full closure before the guest VM starts.
+# Image labels use the NixOS release and a numeric nanosecond timestamp so
+# systemd-sysupdate sorts them after legacy labels; short n_/v_ partition labels
+# keep the GPT limit.
 {
   repo ? builtins.toString ./../..,
   host ? "hephaestus",
@@ -26,9 +26,7 @@ let
 
   c = flake.nixosConfigurations.${host}.extendModules {
     modules = [
-      ({ pkgs, lib, ... }: {
-        boot.initrd.systemd.contents."/etc/terminfo/l/linux".source =
-          lib.mkForce "${pkgs.ncurses}/share/terminfo/l~nix~case~hack~1/linux";
+      ({ lib, ... }: {
         system.nixos.label = lib.mkForce imageVersion;
         system.configurationRevision = lib.mkForce sourceCommit;
         system.nixos.extraOSReleaseArgs.IMAGE_SOURCE_COMMIT = sourceCommit;

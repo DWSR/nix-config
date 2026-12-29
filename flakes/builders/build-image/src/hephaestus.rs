@@ -1,9 +1,9 @@
 use host_image_common::{
-    build_image_paths, build_spec, build_uki, cleanup_paths, command_output, compress_image,
+    build_image_paths, build_uki, cleanup_paths, command_output, compress_image,
     copy_closure, copy_private, create_esp_image, create_root_image, json_escape, mcopy_esp,
     normalize_age_key, parse_flags, parse_partition_starts, pki_field_refs, prepare_guest_root,
     print_output_summary, publish_output, read_1password_values, register_guest_closure,
-    run_image_builder, run_tool,
+    check_vz_builder_access, run_image_builder, run_tool,
     sha256_output, sign_artifact, tool_env, validate_pem, validate_pki_material, write_image_info,
     write_partition, write_private, FlagParse, PathSet, Result, TempDir,
 };
@@ -37,10 +37,10 @@ Options:\n\
   -h, --help            show this help\n\
   -V, --version         show version\n\
 \n\
-The image is built and signed in a disposable aarch64-linux nix-linux-builder VM.\n\
-Passphrase, sops-nix age key, and signing keys are staged in a private temporary\n\
-directory and are never written into the Nix store. Both secrets are sealed as\n\
-null-key systemd credentials on the ESP and removed by first-boot provisioning.\n"
+The image is built and signed in the host's nix-darwin VZ Linux builder.\n\
+Secrets are streamed into a root-only guest tmpfs and never written into the\n\
+Nix store. Both secrets are sealed as null-key systemd credentials on the ESP\n\
+and removed by first-boot provisioning.\n"
     )
 }
 
@@ -127,6 +127,7 @@ pub fn host_main(host: &str, args: &[String]) -> Result<()> {
         ));
     }
 
+    check_vz_builder_access()?;
     let source_commit = source_commit(&repo)?;
 
     let (key_ref, aux_ref) = pki_field_refs(&args.pki_ref)?;
@@ -197,14 +198,9 @@ pub fn host_main(host: &str, args: &[String]) -> Result<()> {
     let staged_root = stage.join("paths.txt");
     write_private(&staged_root, paths_text.as_bytes())?;
 
-    let input_paths = host_image_common::builder_input_paths(&paths);
     let guest_args = build_guest_args(host);
-    let spec = build_spec(&stage, &guest_path, &input_paths, &guest_args);
-    let spec_path = stage.join("build.json");
-    write_private(&spec_path, spec.as_bytes())?;
-
-    eprintln!("build-image[{host}]: building signed image in nix-linux-builder");
-    run_image_builder(&spec_path)?;
+    eprintln!("build-image[{host}]: building signed image in nix-darwin VZ Linux builder");
+    run_image_builder(&stage, &guest_path, &guest_args)?;
 
     let built = stage.join("out").join(format!("{host}.img.zst"));
     let meta = fs::metadata(&built)
@@ -770,6 +766,7 @@ fn guest_build(
     eprintln!("build-image[{host}]: building ext4 root image");
     let root_img = work.join("root.img");
     create_root_image(ps, &root, &root_img, "nixos-root", &env)?;
+    fs::remove_dir_all(&root).map_err(|e| format!("remove root staging tree: {e}"))?;
 
     eprintln!("build-image[{host}]: computing dm-verity tree");
     let root_verity = work.join("root.verity");
@@ -947,10 +944,13 @@ fn guest_build(
     }
     run_tool(&ps.tool("coreutils", "bin/sync")?, &[], &env)?;
 
-    eprintln!("build-image[{host}]: compressing image");
     let out_path = PathBuf::from(&ga.output);
-    let out_dir = compress_image(ps, &disk, &out_path, &env)?;
-    let image_sha256 = sha256_output(ps, &out_path, &env)?;
+    let out_dir = out_path
+        .parent()
+        .filter(|path| !path.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."))
+        .to_path_buf();
+    fs::create_dir_all(&out_dir).map_err(|e| format!("create output directory: {e}"))?;
 
     eprintln!("build-image[{host}]: publishing sysupdate artifacts");
     let zstd = ps.tool("zstd", "bin/zstd")?;
@@ -965,6 +965,14 @@ fn guest_build(
         &zstd,
         &env,
     )?;
+    for path in [&root_img, &root_verity, &signed_uki, &esp_img] {
+        fs::remove_file(path)
+            .map_err(|e| format!("remove image staging file {}: {e}", path.display()))?;
+    }
+
+    eprintln!("build-image[{host}]: compressing image");
+    compress_image(ps, &disk, &out_path, &env)?;
+    let image_sha256 = sha256_output(ps, &out_path, &env)?;
 
     let info = format!(
         "version={version}\nsource_commit={source_commit}\nroothash={root_hash}\ndata_uuid={data_tag}\nhash_uuid={hash_tag}\nsysupdate_root={root_artifact}\nsysupdate_verity={verity_artifact}\nsysupdate_efi={efi_artifact}\ncmdline={cmdline}\nimage_sha256={image_sha256}\nsigned=yes\n"
@@ -1255,36 +1263,4 @@ unit: sectors
         );
     }
 
-    #[test]
-    fn build_spec_carries_guest_command_and_share_dirs() {
-        let guest_args = [
-            "guest".to_string(),
-            "hephaestus".into(),
-            "--paths".into(),
-            "/build-info/paths.txt".into(),
-            "--passphrase-file".into(),
-            "/build-info/secrets/passphrase".into(),
-            "--sops-age-key-file".into(),
-            "/build-info/secrets/sops-age-key".into(),
-            "--key".into(),
-            "/build-info/keys/db.key".into(),
-            "--cert".into(),
-            "/build-info/keys/db.pem".into(),
-            "--output".into(),
-            "/build-info/out/hephaestus.img.zst".into(),
-        ];
-        let spec = build_spec(
-            Path::new("/tmp/stage"),
-            Path::new("/nix/store/guest/bin/build-image"),
-            &["/nix/store/tool".to_string()],
-            &guest_args,
-        );
-        assert!(spec.contains("\"system\": \"aarch64-linux\""));
-        assert!(spec.contains("\"builder\": \"/nix/store/guest/bin/build-image\""));
-        assert!(spec.contains("\"args\": [\"guest\", \"hephaestus\""));
-        assert!(spec.contains("--sops-age-key-file"));
-        assert!(spec.contains("/build-info/secrets/sops-age-key"));
-        assert!(spec.contains("\"topTmpDir\": \"/tmp/stage\""));
-        assert!(spec.contains("\"tmpDir\": \"/tmp/stage/build\""));
-    }
 }

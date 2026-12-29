@@ -1,7 +1,7 @@
 # build-image: Rust CLI that builds, signs and emits host and installer disk
-# images. Host mode orchestrates a disposable nix-linux-builder guest; the same
-# source builds the aarch64-linux guest binary used inside the VM. Secrets are
-# staged outside the Nix store.
+# images. Host mode runs the aarch64-linux guest binary inside the configured
+# nix-darwin VZ Linux builder. Secrets are streamed into a root-only guest
+# tmpfs, outside the Nix store.
 { lib, rustPlatform }:
 
 rustPlatform.buildRustPackage {
