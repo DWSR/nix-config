@@ -99,6 +99,29 @@
         ''}";
       };
 
+      # GitHub CI enforces this from the PR event payload; locally, use gh
+      # only when the current branch has an open PR.
+      pr-commit-count = {
+        enable = true;
+        name = "PR must contain at most one commit";
+        entry = "${pkgs.writeShellScript "pr-commit-count" ''
+          if [ "''${GITHUB_ACTIONS:-}" = true ]; then
+            exit 0
+          fi
+          branch=$(git branch --show-current)
+          pr=$(${pkgs.gh}/bin/gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')
+          [ -z "$pr" ] && exit 0
+          commits=$(${pkgs.gh}/bin/gh pr view "$pr" --json commits --jq '.commits | length')
+          if [ "$commits" -gt 1 ]; then
+            echo "PR #$pr contains $commits commits; squash or rebase it to one commit." >&2
+            exit 1
+          fi
+        ''}";
+        language = "system";
+        pass_filenames = false;
+        always_run = true;
+      };
+
       # Custom guards
       no-tmp-paths = {
         enable = true;
