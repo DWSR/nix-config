@@ -104,6 +104,6 @@ rsync -a --no-owner --no-group --chmod=F0644 --rsync-path='sudo rsync' -e ssh \
   "$stage_dir/" "$host:/var/lib/sysupdate/"
 
 ssh "$host" \
-  'sudo /run/current-system/sw/bin/systemd-sysupdate update --component-all --cleanup=yes'
+  'sudo /run/current-system/sw/lib/systemd/systemd-sysupdate update --component-all --cleanup=yes'
 
 echo "talos-update: installed $version ($source_commit); running system was not restarted"
