@@ -26,7 +26,9 @@
 
   nix = {
     distributedBuilds = true;
-    buildMachines = [
+    # Prefer the remote builder over the host-local VZ linux-builder, which
+    # nix-darwin appends to `nix.buildMachines` at the default priority.
+    buildMachines = lib.mkBefore [
       {
         # Hold a logind inhibitor on the remote builder for the lifetime of
         # this Nix session, including connection setup and teardown.
