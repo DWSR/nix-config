@@ -40,12 +40,21 @@ let
   credentialName = "luks-recovery";
   espLabel = "${config.networking.hostName}-ESP";
   espDevice = "/dev/disk/by-partlabel/${espLabel}";
-  espDeviceUnit = "dev-disk-by\\x2dpartlabel-${config.networking.hostName}\\x2dESP.device";
+  stateDevice = "/dev/disk/by-partlabel/state";
+  stateDeviceUnit = "dev-disk-by\\x2dpartlabel-state.device";
+  renameEspPartlabel = pkgs.writeShellApplication {
+    name = "rename-esp-partlabel";
+    runtimeInputs = [
+      pkgs.util-linux
+      config.boot.initrd.systemd.package
+    ];
+    text = builtins.readFile ./rename-esp-partlabel.sh;
+  };
   efiCredentialPath = "/boot/${credentialName}.cred";
   initrdCredentialPath = "/run/esp/${credentialName}.cred";
   initrdKeyPath = "/run/${credentialName}.key";
   # The only LUKS2 partition in the layout is the state partition.
-  luksDevices = [ "/dev/disk/by-partlabel/state" ];
+  luksDevices = [ stateDevice ];
   # The generated cryptsetup unit always passes `tpm2-device=auto` when
   # opening the state LUKS2 device. That makes systemd-cryptsetup interpret a
   # plaintext key file as a TPM2 blob instead of a passphrase, so use the
@@ -74,13 +83,18 @@ in
       dlopen.usePriority = "suggested";
     }
     "${stateCryptsetupScript}"
+    "${renameEspPartlabel}/bin/rename-esp-partlabel"
   ];
   boot.initrd.systemd.services.initrd-luks-recovery-key = {
     description = "Provision the state LUKS key from the ESP credential";
     unitConfig.DefaultDependencies = false;
-    requires = [ espDeviceUnit ];
+    requires = [
+      "systemd-repart.service"
+      stateDeviceUnit
+    ];
     after = [
-      espDeviceUnit
+      "systemd-repart.service"
+      stateDeviceUnit
       "systemd-modules-load.service"
     ];
     before = [ "systemd-cryptsetup@crypt\\x2dstate.service" ];
@@ -91,6 +105,7 @@ in
     };
     script = ''
       set -euo pipefail
+      ${renameEspPartlabel}/bin/rename-esp-partlabel "${stateDevice}" "${espLabel}"
       mkdir -p /run/esp
       ${config.boot.initrd.systemd.package.util-linux}/bin/mount \
         -t vfat -o ro ${espDevice} /run/esp
