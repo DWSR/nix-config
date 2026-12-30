@@ -58,10 +58,11 @@
   ...
 }:
 let
+  espLabel = "${config.networking.hostName}-ESP";
   layout = {
     esp = {
       order = "00";
-      label = "ESP";
+      label = espLabel;
       format = "vfat";
       sizeMin = "512M";
       sizeMax = "512M";
@@ -145,13 +146,18 @@ in
     kernelModules = [
       "loop"
       "overlay"
+      "quota_v2"
     ];
   };
 
   boot.initrd.systemd = {
     root = null;
     dmVerity.enable = true;
-    initrdBin = [ pkgs.e2fsprogs ];
+    initrdBin = [
+      pkgs.e2fsprogs
+      pkgs.gnugrep
+      pkgs.gnused
+    ];
     storePaths = [ "${config.boot.initrd.systemd.package}/lib/systemd/systemd-growfs" ];
     extraBin = {
       losetup = "${config.boot.initrd.systemd.package.util-linux}/bin/losetup";
@@ -202,7 +208,7 @@ in
         # This parameter is present on both hosts so an existing installation
         # or a newly formatted state partition gets project-quota support
         # before /var is mounted. Once the features exist this is a no-op.
-        if grep -qw 'sysupdate-state-project-quota-migrate=1' /proc/cmdline; then
+        if /bin/grep -qw 'sysupdate-state-project-quota-migrate=1' /proc/cmdline; then
           if [ ! -b "$state_device" ]; then
             echo "state device is not a block device: $state_device" >&2
             exit 1
@@ -214,7 +220,7 @@ in
             fi
           done < /proc/mounts
 
-          features="$(${pkgs.e2fsprogs}/bin/tune2fs -l "$state_device" | sed -n 's/^Filesystem features:[[:space:]]*//p')"
+          features="$(${pkgs.e2fsprogs}/bin/tune2fs -l "$state_device" | /bin/sed -n 's/^Filesystem features:[[:space:]]*//p')"
           has_project=0
           has_quota=0
           case " $features " in *' project '*) has_project=1 ;; esac
@@ -233,7 +239,7 @@ in
               fi
             fi
             ${pkgs.e2fsprogs}/bin/tune2fs -O project,quota -Q prjquota "$state_device"
-            features="$(${pkgs.e2fsprogs}/bin/tune2fs -l "$state_device" | sed -n 's/^Filesystem features:[[:space:]]*//p')"
+            features="$(${pkgs.e2fsprogs}/bin/tune2fs -l "$state_device" | /bin/sed -n 's/^Filesystem features:[[:space:]]*//p')"
             case " $features " in *' project '*) ;; *) echo 'project feature missing after migration' >&2; exit 1 ;; esac
             case " $features " in *' quota '*) ;; *) echo 'quota feature missing after migration' >&2; exit 1 ;; esac
             if ${pkgs.e2fsprogs}/bin/e2fsck -fp "$state_device"; then
@@ -295,7 +301,7 @@ in
 
   fileSystems = {
     "/boot" = {
-      device = "/dev/disk/by-partlabel/ESP";
+      device = "/dev/disk/by-partlabel/${espLabel}";
       fsType = "vfat";
       # vfat defaults to 0755, making /boot and loader/random-seed
       # world-accessible to bootctl's random-seed check.

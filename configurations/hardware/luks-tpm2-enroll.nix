@@ -38,6 +38,9 @@
 }:
 let
   credentialName = "luks-recovery";
+  espLabel = "${config.networking.hostName}-ESP";
+  espDevice = "/dev/disk/by-partlabel/${espLabel}";
+  espDeviceUnit = "dev-disk-by\\x2dpartlabel-${config.networking.hostName}\\x2dESP.device";
   efiCredentialPath = "/boot/${credentialName}.cred";
   initrdCredentialPath = "/run/esp/${credentialName}.cred";
   initrdKeyPath = "/run/${credentialName}.key";
@@ -75,9 +78,9 @@ in
   boot.initrd.systemd.services.initrd-luks-recovery-key = {
     description = "Provision the state LUKS key from the ESP credential";
     unitConfig.DefaultDependencies = false;
-    requires = [ "dev-disk-by\\x2dpartlabel-ESP.device" ];
+    requires = [ espDeviceUnit ];
     after = [
-      "dev-disk-by\\x2dpartlabel-ESP.device"
+      espDeviceUnit
       "systemd-modules-load.service"
     ];
     before = [ "systemd-cryptsetup@crypt\\x2dstate.service" ];
@@ -90,7 +93,7 @@ in
       set -euo pipefail
       mkdir -p /run/esp
       ${config.boot.initrd.systemd.package.util-linux}/bin/mount \
-        -t vfat -o ro /dev/disk/by-partlabel/ESP /run/esp
+        -t vfat -o ro ${espDevice} /run/esp
       trap '${config.boot.initrd.systemd.package.util-linux}/bin/umount /run/esp || true' EXIT
       if [ ! -f ${initrdCredentialPath} ]; then
         exit 0
