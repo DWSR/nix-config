@@ -261,6 +261,11 @@ To refresh a hash after an intentional lockfile change:
 3. Repeat the verifier until it succeeds. A `go.sum` edit that leaves the
    vendor closure unchanged keeps the same hash and passes without an update.
 
+Dependabot pull requests whose watched lockfiles change get the same update
+from the `dependabot-hashes` job at the top of `ci.yml`: it refreshes the hashes,
+amends them into the pull request's single commit, and dispatches `ci.yml` on the
+amended branch through `workflow_dispatch` while the original run cancels itself.
+
 Not every lockfile has a separate aggregate hash. Root and area `flake.lock`
 files already carry input `narHash` values and remain covered by the existing
 flake pin checks. Packages built with `importNpmLock` and the registry-only
