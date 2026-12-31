@@ -261,6 +261,10 @@ To refresh a hash after an intentional lockfile change:
 3. Repeat the verifier until it succeeds. A `go.sum` edit that leaves the
    vendor closure unchanged keeps the same hash and passes without an update.
 
+The Fabro `dependabot` workflow refreshes the mapped hashes before its test
+stage when a Dependabot pull request changes a watched lockfile, and the amend
+stage folds the updated Nix files into the pull request's single commit.
+
 Not every lockfile has a separate aggregate hash. Root and area `flake.lock`
 files already carry input `narHash` values and remain covered by the existing
 flake pin checks. Packages built with `importNpmLock` and the registry-only

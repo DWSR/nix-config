@@ -1,7 +1,7 @@
 use crate::common::{
-    collapse_ws, commit_ident_args, context_updates, detect_trunk, gh, now_iso, optional_pr_ref,
-    origin_repo, parse_pr_ref, print_context, remote_head, run as run_cmd, run_allow, run_output,
-    stdout_trim, urlencode_component,
+    collapse_ws, commit_ident_args, context_updates, detect_trunk, gh, now_epoch_secs, now_iso,
+    optional_pr_ref, origin_repo, parse_pr_ref, print_context, remote_head, run as run_cmd,
+    run_allow, run_output, stdout_trim, urlencode_component,
 };
 use serde_json::{json, Value};
 
@@ -452,6 +452,54 @@ fn amend() -> Result<(), String> {
     Ok(())
 }
 
+fn refresh_hashes() -> Result<(), String> {
+    let state = load_state()?;
+    let trunk = state
+        .get("trunk")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if trunk.is_empty() {
+        return Err(format!(
+            "state file {STATE_PATH} is missing trunk; start a fresh run"
+        ));
+    }
+    let base = format!("origin/{trunk}");
+    let run_id = format!("dependabot-{}-{}", now_epoch_secs(), std::process::id());
+    let output = run_output(&[
+        ".git/dependabot-scripts/nix-config",
+        "ci-plan",
+        "update-lockfile-hashes",
+        "--root",
+        ".",
+        "--base",
+        base.as_str(),
+        "--head",
+        "HEAD",
+        "--run-id",
+        run_id.as_str(),
+        "--system",
+        "aarch64-linux",
+    ])?;
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    if !stdout.is_empty() {
+        print!("{stdout}");
+    }
+    if !stderr.is_empty() {
+        eprint!("{stderr}");
+    }
+    if !output.status.success() {
+        return Err(format!(
+            "lockfile hash refresh failed for {base}..HEAD; inspect the update output above"
+        ));
+    }
+    eprintln!("dependabot refresh-hashes: refreshed lockfile hashes for {base}..HEAD");
+    print_context(context_updates(json!({"hashes_refreshed": "true"})));
+    Ok(())
+}
+
 fn resolve_label_target(
     state: &Value,
     args: &[String],
@@ -629,11 +677,12 @@ fn fail(args: &[String]) -> Result<(), String> {
 
 pub fn run(args: &[String]) -> Result<(), String> {
     let Some(command) = args.first().map(String::as_str) else {
-        return Err("usage: tools.py <prepare|amend|success|release|fail> [args]".to_string());
+        return Err("usage: fabro-workflows dependabot <prepare|refresh-hashes|amend|success|release|fail> [args]".to_string());
     };
     let rest = &args[1..];
     match command {
         "prepare" => prepare(rest),
+        "refresh-hashes" => refresh_hashes(),
         "amend" => amend(),
         "success" => success(rest),
         "release" => release(rest),

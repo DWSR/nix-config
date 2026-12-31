@@ -1,6 +1,6 @@
 digraph Dependabot {
     graph [
-        goal="Keep dependabot pull request {{ inputs.pr }} mergeable: rebase it onto the latest base branch, verify the repository's tests pass (fixing regressions and re-running until they pass when they do not), amend every change into the pull request's single commit, push, and leave merging to the repository's GitHub auto-merge workflow. The PR was selected because {{ inputs.reason }}; if that includes ci_failure, use the CI failure details in the test prompt to reproduce and fix the failing checks.",
+        goal="Keep dependabot pull request {{ inputs.pr }} mergeable: rebase it onto the latest base branch, refresh mapped lockfile hashes, verify the repository's tests pass (fixing regressions and re-running until they pass when they do not), amend every change into the pull request's single commit, push, and leave merging to the repository's GitHub auto-merge workflow. The PR was selected because {{ inputs.reason }}; if that includes ci_failure, use the CI failure details in the test prompt to reproduce and fix the failing checks.",
     ]
     rankdir=LR
 
@@ -13,7 +13,7 @@ digraph Dependabot {
         timeout="5m",
         on_failure="exit",
         max_retries=0,
-        script="set -eu\nmkdir -p .git/dependabot-scripts\nout=\"$(nix build --no-link --print-out-paths 'path:.?dir=flakes/fabro#packages.aarch64-linux.fabro-workflows')\"\ncp \"$out/bin/fabro-workflows\" .git/dependabot-scripts/fabro-workflows\nchmod +x .git/dependabot-scripts/fabro-workflows"
+        script="set -eu\nmkdir -p .git/dependabot-scripts\nout=\"$(nix build --no-link --print-out-paths 'path:.?dir=flakes/fabro#packages.aarch64-linux.fabro-workflows')\"\ncp \"$out/bin/fabro-workflows\" .git/dependabot-scripts/fabro-workflows\nchmod +x .git/dependabot-scripts/fabro-workflows\nout=\"$(nix build --no-link --print-out-paths 'path:.#packages.aarch64-linux.nix-config')\"\ncp \"$out/bin/nix-config\" .git/dependabot-scripts/nix-config\nchmod +x .git/dependabot-scripts/nix-config"
     ]
 
     prepare [
@@ -22,6 +22,13 @@ digraph Dependabot {
         output_schema="routing",
         goal_gate=true,
         script="test -x .git/dependabot-scripts/fabro-workflows || { echo 'dependabot: helper scripts are missing (fresh sandbox on resume?); start a new run instead of resuming this one' >&2; exit 1; }\n.git/dependabot-scripts/fabro-workflows dependabot prepare {{ inputs.pr }}"
+    ]
+
+    refresh_hashes [
+        label="Refresh lockfile hashes",
+        shape=parallelogram,
+        output_schema="routing",
+        script="test -x .git/dependabot-scripts/nix-config || { echo 'dependabot: nix-config helper is missing (fresh sandbox on resume?); start a new run instead of resuming this one' >&2; exit 1; }\n.git/dependabot-scripts/fabro-workflows dependabot refresh-hashes"
     ]
 
     test [
@@ -89,6 +96,12 @@ digraph Dependabot {
         script="printf '%s' 'prepare (validate PR and rebase)' > .git/dependabot-failed-stage"
     ]
 
+    mark_refresh_hashes [
+        label="Record refresh hashes failure",
+        shape=parallelogram,
+        script="printf '%s' 'refresh-hashes (refresh lockfile hashes)' > .git/dependabot-failed-stage"
+    ]
+
     mark_test [
         label="Record test failure",
         shape=parallelogram,
@@ -128,10 +141,14 @@ digraph Dependabot {
 
     start -> setup_helpers -> prepare
 
-    prepare -> test [condition="outcome=succeeded && context.rebase_conflict!=true"]
+    prepare -> refresh_hashes [condition="outcome=succeeded && context.rebase_conflict!=true"]
     prepare -> fix [condition="outcome=succeeded && context.rebase_conflict=true"]
     prepare -> mark_prepare
     mark_prepare -> fail
+
+    refresh_hashes -> test [condition="outcome=succeeded"]
+    refresh_hashes -> mark_refresh_hashes
+    mark_refresh_hashes -> fail
 
     test -> wait_test_rate_limit [condition="outcome=failed && context.failure_class contains rate_limit"]
     wait_test_rate_limit -> test [condition="outcome=succeeded"]
@@ -148,7 +165,7 @@ digraph Dependabot {
     wait_fix_rate_limit -> fix [condition="outcome=succeeded"]
     wait_fix_rate_limit -> mark_fix
 
-    fix -> test [condition="outcome=succeeded"]
+    fix -> refresh_hashes [condition="outcome=succeeded"]
     fix -> mark_fix
 
     amend -> finish [condition="outcome=succeeded"]

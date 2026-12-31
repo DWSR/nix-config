@@ -46,6 +46,14 @@ class DependabotTestGateTests(unittest.TestCase):
         self.assertIn("excluded: <command> (<environment cause>)", text)
         self.assertIn("report `tests_passed=true`", text)
 
+    def test_dependabot_workflow_refreshes_lockfile_hashes_before_testing(self):
+        graph = (ROOT / ".fabro/workflows/dependabot/workflow.fabro").read_text()
+        self.assertIn("refresh-hashes", graph)
+        self.assertIn("refresh_hashes -> test", graph)
+        self.assertIn("fix -> refresh_hashes", graph)
+        self.assertIn("mark_refresh_hashes -> fail", graph)
+        self.assertIn("packages.aarch64-linux.nix-config", graph)
+
     def test_fix_prompt_does_not_treat_environmental_failures_as_regressions(self):
         text = FIX_PROMPT.read_text()
         self.assertIn("platform mismatch", text)

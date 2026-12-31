@@ -360,6 +360,57 @@ struct VerifyArgs {
     run_id: String,
     system: String,
     nix: String,
+    update: bool,
+}
+
+fn got_hash_from_output(text: &str) -> Option<String> {
+    let regex = Regex::new(r"got:\s+(sha256-[A-Za-z0-9+/=]+)").ok()?;
+    regex
+        .captures_iter(text)
+        .last()?
+        .get(1)
+        .map(|matched| matched.as_str().to_string())
+}
+
+fn update_nix_hash_field(
+    path: &Path,
+    package: &str,
+    field: &str,
+    new_hash: &str,
+) -> Result<(), String> {
+    let content = std::fs::read_to_string(path)
+        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    let pname = format!("pname = \"{package}\";");
+    let start = content
+        .find(&pname)
+        .ok_or_else(|| format!("cannot find {pname} in {}", path.display()))?;
+    let tail = &content[start..];
+    let next_pname = tail[pname.len()..]
+        .find("pname =")
+        .map(|offset| pname.len() + offset)
+        .unwrap_or(tail.len());
+    let block = &tail[..next_pname];
+    let pattern = format!(
+        r#"(?m)^([ \t]*{}[ \t]*=[ \t]*")([^"]*)(";)"#,
+        regex::escape(field)
+    );
+    let regex =
+        Regex::new(&pattern).map_err(|error| format!("invalid hash field regex: {error}"))?;
+    let captures = regex
+        .captures(block)
+        .ok_or_else(|| format!("cannot find {field} in {pname} in {}", path.display()))?;
+    let value = captures.get(2).unwrap();
+    if value.as_str() == new_hash {
+        return Ok(());
+    }
+    let absolute_start = start + value.start();
+    let absolute_end = start + value.end();
+    let mut updated = String::with_capacity(content.len());
+    updated.push_str(&content[..absolute_start]);
+    updated.push_str(new_hash);
+    updated.push_str(&content[absolute_end..]);
+    std::fs::write(path, updated)
+        .map_err(|error| format!("cannot write {}: {error}", path.display()))
 }
 
 fn resolve_path(path: &str) -> PathBuf {
@@ -522,26 +573,98 @@ fn verify_lockfile_hashes(args: &VerifyArgs) -> i32 {
             entry["flake"].as_str().unwrap_or(""),
             output
         );
+        let hash_file = entry["hashFile"].as_str().unwrap_or("");
+        let hash_field = entry["hashField"].as_str().unwrap_or("");
+        let package = entry["package"].as_str().unwrap_or("");
+        let build = |expression: &str| {
+            Command::new(&args.nix)
+                .args([
+                    "build",
+                    "--no-link",
+                    "-L",
+                    "--no-update-lock-file",
+                    "--impure",
+                    "--expr",
+                    expression,
+                ])
+                .current_dir(&root)
+                .output()
+        };
+        let print_output = |result: &std::process::Output| {
+            print!("{}", String::from_utf8_lossy(&result.stdout));
+            eprint!("{}", String::from_utf8_lossy(&result.stderr));
+        };
         let expression = nix_dependency_expression(entry, &root, &args.run_id, &args.system);
-        let status = Command::new(&args.nix)
-            .args([
-                "build",
-                "--no-link",
-                "-L",
-                "--no-update-lock-file",
-                "--impure",
-                "--expr",
-                &expression,
-            ])
-            .current_dir(&root)
-            .status();
-        let success = status.map(|code| code.success()).unwrap_or(false);
-        if !success {
-            failures.push(format!(
-                "{package_id}: {} in {} did not match the rebuilt {output} for {trigger}",
-                entry["hashField"].as_str().unwrap_or(""),
-                entry["hashFile"].as_str().unwrap_or("")
-            ));
+        let mut failure: Option<String> = None;
+        match build(&expression) {
+            Err(error) => {
+                failure = Some(format!("{package_id}: cannot run {}: {error}", args.nix));
+            }
+            Ok(result) => {
+                print_output(&result);
+                if !result.status.success() {
+                    if args.update {
+                        let combined = format!(
+                            "{}{}",
+                            String::from_utf8_lossy(&result.stdout),
+                            String::from_utf8_lossy(&result.stderr)
+                        );
+                        match got_hash_from_output(&combined) {
+                            None => {
+                                failure = Some(format!(
+                                    "{package_id}: {hash_field} in {hash_file} did not match the rebuilt {output} for {trigger}, and Nix reported no expected hash"
+                                ));
+                            }
+                            Some(got) => {
+                                match update_nix_hash_field(
+                                    &root.join(hash_file),
+                                    package,
+                                    hash_field,
+                                    &got,
+                                ) {
+                                    Err(error) => {
+                                        failure = Some(format!("{package_id}: {error}"));
+                                    }
+                                    Ok(()) => {
+                                        println!(
+                                            "ci-plan verify-lockfile-hashes: updated {hash_field} in {hash_file} to {got}"
+                                        );
+                                        let expression = nix_dependency_expression(
+                                            entry,
+                                            &root,
+                                            &args.run_id,
+                                            &args.system,
+                                        );
+                                        match build(&expression) {
+                                            Err(error) => {
+                                                failure = Some(format!(
+                                                    "{package_id}: cannot run {} after updating {hash_field}: {error}",
+                                                    args.nix
+                                                ));
+                                            }
+                                            Ok(result) => {
+                                                print_output(&result);
+                                                if !result.status.success() {
+                                                    failure = Some(format!(
+                                                        "{package_id}: {hash_field} in {hash_file} still does not match the rebuilt {output} after updating it to {got}"
+                                                    ));
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        failure = Some(format!(
+                            "{package_id}: {hash_field} in {hash_file} did not match the rebuilt {output} for {trigger}"
+                        ));
+                    }
+                }
+            }
+        }
+        if let Some(failure) = failure {
+            failures.push(failure);
         }
         println!("::endgroup::");
     }
@@ -556,6 +679,85 @@ fn verify_lockfile_hashes(args: &VerifyArgs) -> i32 {
         packages.len()
     );
     0
+}
+
+struct UpdateArgs {
+    root: String,
+    inventory: String,
+    base: String,
+    head: String,
+    run_id: String,
+    system: String,
+    nix: String,
+}
+
+fn update_lockfile_hashes(args: &UpdateArgs) -> i32 {
+    let root = resolve_path(&args.root);
+    let inventory_path = {
+        let path = PathBuf::from(&args.inventory);
+        if path.is_absolute() {
+            path
+        } else {
+            root.join(path)
+        }
+    };
+    let inventory = match read_json(&inventory_path) {
+        Ok(value) => value,
+        Err(error) => {
+            eprintln!("ci-plan update-lockfile-hashes: inventory is unreadable: {error}");
+            return 1;
+        }
+    };
+    let failures = validate_lockfile_inventory(&inventory);
+    if !failures.is_empty() {
+        for failure in &failures {
+            eprintln!("ci-plan update-lockfile-hashes: {failure}");
+        }
+        return 1;
+    }
+    let entries = inventory["entries"].as_array().cloned().unwrap_or_default();
+    let (paths, paths_error): (Vec<String>, Option<String>) = if args.base.is_empty() {
+        (
+            Vec::new(),
+            Some("base revision was not provided".to_string()),
+        )
+    } else if !commit_exists(&root, &args.base) || !commit_exists(&root, &args.head) {
+        (
+            Vec::new(),
+            Some("base or head commit is missing from the checkout".to_string()),
+        )
+    } else {
+        let (base_point, error) = merge_base(&root, &args.base, &args.head);
+        match (base_point, error) {
+            (_, Some(error)) => (
+                Vec::new(),
+                Some(format!("merge base is unavailable: {error}")),
+            ),
+            (base_point, None) => {
+                let (diff, error) = diff_paths(&root, &base_point.unwrap_or_default(), &args.head);
+                match error {
+                    Some(error) => (Vec::new(), Some(format!("diff failed: {error}"))),
+                    None => (diff.unwrap_or_default(), None),
+                }
+            }
+        }
+    };
+    let (selection, _) = lockfile_plan("pull_request", &paths, paths_error.as_deref(), &entries);
+    let packages: Vec<String> = selection.keys().cloned().collect();
+    let packages_json = serde_json::to_string(&packages).unwrap_or_else(|_| "[]".to_string());
+    let triggers_json =
+        serde_json::to_string(&Value::Object(selection)).unwrap_or_else(|_| "{}".to_string());
+    let verify_args = VerifyArgs {
+        root: args.root.clone(),
+        inventory: args.inventory.clone(),
+        packages: packages_json,
+        triggers: triggers_json,
+        run_id: args.run_id.clone(),
+        system: args.system.clone(),
+        nix: args.nix.clone(),
+        update: true,
+    };
+    verify_lockfile_hashes(&verify_args)
 }
 
 fn area_ids(repo: &Path) -> HashSet<String> {
@@ -2377,7 +2579,7 @@ pub fn main(argv: &[String]) -> i32 {
         Some(Arg::Positional(value)) => value,
         _ => {
             eprintln!(
-                "usage: ci-plan <dispatch|plan|check-inventory|verify-lockfile-hashes> [options]"
+                "usage: ci-plan <dispatch|plan|check-inventory|verify-lockfile-hashes|update-lockfile-hashes> [options]"
             );
             return 2;
         }
@@ -2515,6 +2717,41 @@ pub fn main(argv: &[String]) -> i32 {
             }
             check_inventory(&args)
         }
+        "update-lockfile-hashes" => {
+            let mut args = UpdateArgs {
+                root: ".".to_string(),
+                inventory: ".github/ci-lockfile-hashes.json".to_string(),
+                base: String::new(),
+                head: "HEAD".to_string(),
+                run_id: "local".to_string(),
+                system: DEFAULT_ROOT_SYSTEM.to_string(),
+                nix: "nix".to_string(),
+            };
+            while let Some(arg) = reader.next() {
+                match arg {
+                    Arg::Flag(flag) => match flag.as_str() {
+                        "--root" => args.root = reader.value("--root").unwrap_or_default(),
+                        "--inventory" => {
+                            args.inventory = reader.value("--inventory").unwrap_or_default()
+                        }
+                        "--base" => args.base = reader.value("--base").unwrap_or_default(),
+                        "--head" => args.head = reader.value("--head").unwrap_or_default(),
+                        "--run-id" => args.run_id = reader.value("--run-id").unwrap_or_default(),
+                        "--system" => args.system = reader.value("--system").unwrap_or_default(),
+                        "--nix" => args.nix = reader.value("--nix").unwrap_or_default(),
+                        other => {
+                            eprintln!("ci-plan update-lockfile-hashes: unknown option {other}");
+                            return 2;
+                        }
+                    },
+                    Arg::Positional(value) => {
+                        eprintln!("ci-plan update-lockfile-hashes: unexpected argument '{value}'");
+                        return 2;
+                    }
+                }
+            }
+            update_lockfile_hashes(&args)
+        }
         "verify-lockfile-hashes" => {
             let mut args = VerifyArgs {
                 root: ".".to_string(),
@@ -2524,6 +2761,7 @@ pub fn main(argv: &[String]) -> i32 {
                 run_id: "local".to_string(),
                 system: DEFAULT_ROOT_SYSTEM.to_string(),
                 nix: "nix".to_string(),
+                update: false,
             };
             while let Some(arg) = reader.next() {
                 match arg {
@@ -2541,6 +2779,7 @@ pub fn main(argv: &[String]) -> i32 {
                         "--run-id" => args.run_id = reader.value("--run-id").unwrap_or_default(),
                         "--system" => args.system = reader.value("--system").unwrap_or_default(),
                         "--nix" => args.nix = reader.value("--nix").unwrap_or_default(),
+                        "--update" => args.update = true,
                         other => {
                             eprintln!("ci-plan verify-lockfile-hashes: unknown option {other}");
                             return 2;
