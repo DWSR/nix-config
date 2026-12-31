@@ -722,6 +722,18 @@ fn compare(expected: &Value, actual: &Value, path: &str, problems: &mut Vec<Stri
             if g != w {
                 problems.push(format!("{p} does not match the declared containers"))
             }
+        } else if let (Some(wa), Some(ga)) = (w.as_array(), g.as_array()) {
+            if wa.len() != ga.len() {
+                problems.push(format!("{p} differs from the declaration"))
+            } else {
+                for (i, (x, y)) in wa.iter().zip(ga).enumerate() {
+                    if x.is_object() {
+                        compare(x, y, &format!("{p}[{i}]"), problems)
+                    } else if x != y {
+                        problems.push(format!("{p}[{i}] differs from the declaration"))
+                    }
+                }
+            }
         } else if w.is_object() {
             compare(w, g, &p, problems)
         } else if w != g {
@@ -744,8 +756,8 @@ fn resolve_volumes(
     }
     let payload = api(app, "", "volumes", reqwest::Method::GET, None, token)?;
     let vols = payload
-        .get("volumes")
-        .and_then(Value::as_array)
+        .as_array()
+        .or_else(|| payload.get("volumes").and_then(Value::as_array))
         .ok_or_else(|| {
             format!("Fly Machines API returned an invalid volume list for app '{app}'")
         })?;
