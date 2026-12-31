@@ -560,9 +560,9 @@ dependencies = [
 
 [[package]]
 name = "iii-sdk"
-version = "0.28.0"
+version = "0.28.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f8fc1812c876efaf102c4a007a5742040ff6910cab88cb3ca6d7703f64fe2f11"
+checksum = "a34613c78432bfde381b826ec1f863f94f596aecabd5aadc5469ac01851b7e26"
 dependencies = [
  "arc-swap",
  "async-trait",
