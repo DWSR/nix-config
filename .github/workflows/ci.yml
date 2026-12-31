@@ -10,6 +10,16 @@ on:
     # Python, and workflow sources are. Scan the default branch weekly so
     # findings in unchanged code still surface.
     - cron: "23 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      base_sha:
+        description: Pull request base SHA
+        required: true
+        type: string
+      head_sha:
+        description: Pull request head SHA
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -19,8 +29,110 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  dependabot-hashes:
+    name: Refresh dependabot lockfile hashes
+    runs-on: >-
+      ${{ github.event_name == 'pull_request' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      'macos-latest' || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+    outputs:
+      amended: ${{ steps.amend.outputs.amended }}
+
+    steps:
+      - name: Check dependabot pull request
+        id: gate
+        env:
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ] &&
+            [ "${PR_AUTHOR}" = "dependabot[bot]" ] &&
+            [ "${HEAD_REPO}" = "${GITHUB_REPOSITORY}" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out the pull request branch
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+
+      - name: Install Nix
+        if: steps.gate.outputs.run == 'true'
+        uses: cachix/install-nix-action@v32.1.1
+
+      - name: Build nix-config CLI
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          out="$(nix build --no-link --print-out-paths \
+            .#packages.aarch64-darwin.nix-config)"
+          echo "${out}/bin" >> "$GITHUB_PATH"
+
+      - name: Refresh lockfile hashes
+        if: steps.gate.outputs.run == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          nix-config ci-plan update-lockfile-hashes \
+            --root . \
+            --base "${BASE_SHA}" \
+            --head "${HEAD_SHA}" \
+            --run-id "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+      - name: Amend and dispatch
+        if: steps.gate.outputs.run == 'true'
+        id: amend
+        env:
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          amended=false
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            email="41898282+github-actions[bot]"
+            git config user.email "${email}@users.noreply.github.com"
+            git add -A
+            git commit --amend --no-edit --no-verify
+            git push "--force-with-lease=refs/heads/${BRANCH}:${EXPECTED_SHA}" \
+              origin "HEAD:refs/heads/${BRANCH}"
+            amended=true
+            new_head="$(git rev-parse HEAD)"
+            gh workflow run ci.yml --repo "${GITHUB_REPOSITORY}" \
+              --ref "${BRANCH}" \
+              -f base_sha="${BASE_SHA}" \
+              -f head_sha="${new_head}"
+            gh pr merge --auto --rebase "${PR_NUMBER}" \
+              --repo "${GITHUB_REPOSITORY}"
+            gh run cancel "${GITHUB_RUN_ID}" \
+              --repo "${GITHUB_REPOSITORY}" || true
+          else
+            echo "Lockfile hashes are already current."
+          fi
+          echo "amended=${amended}" >> "$GITHUB_OUTPUT"
+
   dispatch:
     name: dispatch
+    needs: dependabot-hashes
+    if: >-
+      needs.dependabot-hashes.result == 'success' &&
+      needs.dependabot-hashes.outputs.amended != 'true'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     outputs:
@@ -57,15 +169,23 @@ jobs:
         id: plan
         shell: bash
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          ACTION: ${{ github.event.action }}
+          EVENT_NAME: >-
+            ${{ github.event_name == 'workflow_dispatch' &&
+            'pull_request' || github.event_name }}
+          ACTION: >-
+            ${{ github.event_name == 'workflow_dispatch' &&
+            'synchronize' || github.event.action }}
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           STACK_POSITION: ${{ github.event.pull_request.stack.position }}
           STACK_SIZE: ${{ github.event.pull_request.stack.size }}
           STACK_PRESENT: ${{ github.event.pull_request.stack != null }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE_SHA: >-
+            ${{ github.event.inputs.base_sha ||
+            github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: >-
+            ${{ github.event.inputs.head_sha ||
+            github.event.pull_request.head.sha || github.sha }}
           MERGE_SHA: ${{ github.event_name == 'pull_request' && github.sha || '' }}
         run: |
           set -euo pipefail
@@ -85,10 +205,16 @@ jobs:
 
       - name: Fail if the PR contains more than one commit
         env:
-          PR_COMMITS: ${{ github.event.pull_request.commits }}
+          PR_COMMITS: ${{ github.event.pull_request.commits || 0 }}
+          BASE_SHA: >-
+            ${{ github.event.inputs.base_sha ||
+            github.event.pull_request.base.sha }}
+          HEAD_SHA: >-
+            ${{ github.event.inputs.head_sha ||
+            github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          commits=$(git rev-list --count ${{ github.event.pull_request.head.sha }} ^${{ github.event.pull_request.base.sha }})
+          commits=$(git rev-list --count "${HEAD_SHA}" ^"${BASE_SHA}")
           echo "PR contains ${commits} commit(s) (github.event.pull_request.commits=${PR_COMMITS})."
           if [ "${commits}" -gt 1 ] || [ "${PR_COMMITS:-0}" -gt 1 ]; then
             echo "::error::A pull request must contain at most one commit (found ${commits})."
@@ -109,8 +235,12 @@ jobs:
 
       - name: Fail if the PR changes more than 1000 lines
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: >-
+            ${{ github.event.inputs.base_sha ||
+            github.event.pull_request.base.sha }}
+          HEAD_SHA: >-
+            ${{ github.event.inputs.head_sha ||
+            github.event.pull_request.head.sha }}
           MAX_LINES: "1000"
         run: |
           set -euo pipefail

@@ -1357,6 +1357,207 @@ fn workflow_lockfile_hash_verifier_forces_the_fetcher_to_run() {
 }
 
 #[test]
+fn workflow_lockfile_hash_updater_rewrites_only_the_package_hash_and_rechecks() {
+    let temp = TempDir::new("update-hash");
+    let flake_dir = temp.path.join("flakes/pi");
+    std::fs::create_dir_all(&flake_dir).unwrap();
+    let hash_file = flake_dir.join("fake.nix");
+    std::fs::write(
+        &hash_file,
+        "{ pkgs }:\n{\n  fake-a = pkgs.buildNpmPackage {\n    pname = \"fake-a\";\n    npmDepsHash = \"sha256-OldA\";\n  };\n  fake-b = pkgs.buildNpmPackage {\n    pname = \"fake-b\";\n    npmDepsHash = \"sha256-OldB\";\n  };\n}\n",
+    )
+    .unwrap();
+    let inventory_path = temp.path.join("inventory.json");
+    save_json(
+        &inventory_path,
+        &json!({
+            "schemaVersion": 1,
+            "entries": [{
+                "id": "fake-b",
+                "kind": "npm",
+                "package": "fake-b",
+                "output": "npmDeps",
+                "flake": "flakes/pi",
+                "hashFile": "flakes/pi/fake.nix",
+                "hashField": "npmDepsHash",
+                "paths": ["flakes/pi/package-lock.json"]
+            }]
+        }),
+    );
+    let stub = temp.path.join("nix-stub");
+    write_executable(
+        &stub,
+        "#!/usr/bin/env bash\nset -euo pipefail\nif grep -q 'sha256-NewB' \"$HASH_FILE\"; then\n  exit 0\nfi\necho 'specified: sha256-OldB' >&2\necho 'got:    sha256-NewB' >&2\nexit 1\n",
+    );
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_nix-config"))
+        .args([
+            "ci-plan",
+            "verify-lockfile-hashes",
+            "--root",
+            temp.path.to_str().unwrap(),
+            "--inventory",
+            inventory_path.to_str().unwrap(),
+            "--packages",
+            "[\"fake-b\"]",
+            "--triggers",
+            "{\"fake-b\":[\"flakes/pi/package-lock.json\"]}",
+            "--run-id",
+            "test",
+            "--nix",
+            stub.to_str().unwrap(),
+            "--update",
+        ])
+        .env("HASH_FILE", hash_file.to_str().unwrap())
+        .output()
+        .expect("ci-plan verify-lockfile-hashes runs");
+    assert!(output.status.success(), "{}", stderr_text(&output));
+    let updated = std::fs::read_to_string(&hash_file).unwrap();
+    assert!(updated.contains("sha256-OldA"));
+    assert!(updated.contains("sha256-NewB"));
+    assert!(!updated.contains("sha256-OldB"));
+}
+
+#[test]
+fn workflow_lockfile_hash_updater_selects_changed_lockfiles_and_skips_others() {
+    let temp = TempDir::new("update-selection");
+    let root = temp.path.clone();
+    std::fs::create_dir_all(root.join("flakes/pi")).unwrap();
+    let hash_file = root.join("flakes/pi/fake.nix");
+    std::fs::write(
+        &hash_file,
+        "{ pkgs }:\n{\n  fake-a = pkgs.buildNpmPackage {\n    pname = \"fake-a\";\n    npmDepsHash = \"sha256-OldA\";\n  };\n  fake-b = pkgs.buildNpmPackage {\n    pname = \"fake-b\";\n    npmDepsHash = \"sha256-OldB\";\n  };\n}\n",
+    )
+    .unwrap();
+    let lock = root.join("flakes/pi/package-lock.json");
+    let other_lock = root.join("flakes/pi/other-lock.json");
+    std::fs::write(&lock, "{}\n").unwrap();
+    std::fs::write(&other_lock, "{}\n").unwrap();
+    let git = |args: &[&str]| {
+        let output = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&root)
+            .arg("-c")
+            .arg("commit.gpgsign=false")
+            .args(args)
+            .output()
+            .expect("git runs");
+        assert!(
+            output.status.success(),
+            "git {args:?}: {}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8_lossy(&output.stdout).trim().to_string()
+    };
+    git(&["init", "-q"]);
+    git(&["config", "user.email", "test@example.com"]);
+    git(&["config", "user.name", "Test"]);
+    git(&["add", "."]);
+    git(&["commit", "-q", "--no-verify", "-m", "base"]);
+    let base = git(&["rev-parse", "HEAD"]);
+    std::fs::write(&lock, "{ \"changed\": true }\n").unwrap();
+    git(&["add", "."]);
+    git(&["commit", "-q", "--no-verify", "-m", "head"]);
+    let head = git(&["rev-parse", "HEAD"]);
+    let inventory_path = root.join("inventory.json");
+    save_json(
+        &inventory_path,
+        &json!({
+            "schemaVersion": 1,
+            "entries": [
+                {
+                    "id": "fake-a",
+                    "kind": "npm",
+                    "package": "fake-a",
+                    "output": "npmDeps",
+                    "flake": "flakes/pi",
+                    "hashFile": "flakes/pi/fake.nix",
+                    "hashField": "npmDepsHash",
+                    "paths": ["flakes/pi/package-lock.json"]
+                },
+                {
+                    "id": "fake-b",
+                    "kind": "npm",
+                    "package": "fake-b",
+                    "output": "npmDeps",
+                    "flake": "flakes/pi",
+                    "hashFile": "flakes/pi/fake.nix",
+                    "hashField": "npmDepsHash",
+                    "paths": ["flakes/pi/other-lock.json"]
+                }
+            ]
+        }),
+    );
+    let stub = root.join("nix-stub");
+    write_executable(
+        &stub,
+        "#!/usr/bin/env bash\nset -euo pipefail\nif [[ \"$*\" == *'\"fake-a\"'* ]]; then\n  if grep -q 'sha256-NewA' \"$HASH_FILE\"; then exit 0; fi\n  echo 'got: sha256-NewA' >&2\n  exit 1\nfi\nif [[ \"$*\" == *'\"fake-b\"'* ]]; then\n  echo 'got: sha256-NewB' >&2\n  exit 1\nfi\nexit 0\n",
+    );
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_nix-config"))
+        .args([
+            "ci-plan",
+            "update-lockfile-hashes",
+            "--root",
+            root.to_str().unwrap(),
+            "--inventory",
+            inventory_path.to_str().unwrap(),
+            "--base",
+            base.as_str(),
+            "--head",
+            head.as_str(),
+            "--run-id",
+            "test",
+            "--nix",
+            stub.to_str().unwrap(),
+        ])
+        .env("HASH_FILE", hash_file.to_str().unwrap())
+        .output()
+        .expect("ci-plan update-lockfile-hashes runs");
+    assert!(output.status.success(), "{}", stderr_text(&output));
+    let updated = std::fs::read_to_string(&hash_file).unwrap();
+    assert!(updated.contains("sha256-NewA"));
+    assert!(updated.contains("sha256-OldB"));
+    assert!(!updated.contains("sha256-NewB"));
+}
+
+#[test]
+fn workflow_dependabot_lockfile_hashes_amends_the_single_pull_request_commit() {
+    let Some(repo) = live_repo() else { return };
+    let text = ci_text(&repo);
+    let job = job_block(&text, "dependabot-hashes", "dispatch");
+    assert!(job.contains("github.event.pull_request.user.login == 'dependabot[bot]'"));
+    assert!(job.contains("head.repo.full_name == github.repository"));
+    assert!(job.contains("ref: ${{ github.event.pull_request.head.ref }}"));
+    assert!(job.contains("actions: write"));
+    assert!(job.contains("contents: write"));
+    assert!(job.contains("nix-config ci-plan update-lockfile-hashes"));
+    assert!(job.contains("if ! git diff --quiet"));
+    assert!(job.contains("git commit --amend --no-edit"));
+    assert!(job.contains("--force-with-lease=refs/heads/${BRANCH}:${EXPECTED_SHA}"));
+    assert!(job.contains("gh workflow run ci.yml"));
+    assert!(job.contains("-f base_sha=\"${BASE_SHA}\""));
+    assert!(job.contains("-f head_sha=\"${new_head}\""));
+    assert!(job.contains("gh pr merge --auto --rebase"));
+    assert!(job.contains("gh run cancel \"${GITHUB_RUN_ID}\""));
+    let dispatch = job_block(&text, "dispatch", "commit-count");
+    assert!(dispatch.contains("needs: dependabot-hashes"));
+    assert!(dispatch.contains("needs.dependabot-hashes.outputs.amended != 'true'"));
+    assert!(!repo.join(".github/workflows/dependabot-lockfile-hashes.yml").exists());
+}
+
+#[test]
+fn workflow_ci_accepts_workflow_dispatch_for_amended_dependabot_commits() {
+    let Some(repo) = live_repo() else { return };
+    let text = ci_text(&repo);
+    assert!(text.contains("\n  workflow_dispatch:\n"));
+    assert!(text.contains("base_sha:"));
+    assert!(text.contains("head_sha:"));
+    assert!(text.contains("github.event.inputs.base_sha"));
+    assert!(text.contains("github.event.inputs.head_sha"));
+    assert!(text.contains("commits=$(git rev-list --count \"${HEAD_SHA}\" ^\"${BASE_SHA}\")"));
+}
+
+#[test]
 fn workflow_auto_merge_is_separate_and_never_checks_out_pull_request_code() {
     let Some(repo) = live_repo() else { return };
     let text = ci_text(&repo);
