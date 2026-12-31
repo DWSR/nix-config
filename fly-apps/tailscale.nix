@@ -177,6 +177,15 @@ in
 
       deploy.strategy = "rolling";
 
+      mounts = [
+        {
+          source = "tsidp_state";
+          destination = "/var/lib/tsidp";
+          initial_size = "1gb";
+          snapshot_retention = 14;
+        }
+      ];
+
       env = routerEnv;
 
       experimental.exec = routerCommand;
@@ -230,6 +239,13 @@ in
         };
 
         metadata.fly_process_group = "app";
+
+        mounts = [
+          {
+            volume = "tsidp_state";
+            path = "/var/lib/tsidp";
+          }
+        ];
 
         services = [
           {
