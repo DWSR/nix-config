@@ -438,6 +438,10 @@ let
         required = true;
         restart = "always";
         startup_timeout = "60s";
+        start_after = [
+          "llm-router"
+          "provider-openai"
+        ];
         scripts.run = lib.escapeShellArgs [
           (lib.getExe cfg.adePackage)
           "--config"

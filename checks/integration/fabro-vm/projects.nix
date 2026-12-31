@@ -155,6 +155,12 @@ in
     ) "fabro-vm: the software-factory project must declare ade as the path worker path://./ade.";
     assert lib.assertMsg
       (
+        builtins.elem "llm-router" (factoryAde.start_after or [ ])
+        && builtins.elem "provider-openai" (factoryAde.start_after or [ ])
+      )
+      "fabro-vm: the ade console must start after llm-router and provider-openai register, so its agent/model discovery is available at startup.";
+    assert lib.assertMsg
+      (
         lib.hasInfix "--http-host 127.0.0.1" factoryAdeRun
         && lib.hasInfix "--http-port 3113" factoryAdeRun
         && lib.hasInfix "--url ${guest.iii.softwareFactory.engineUrl}" factoryAdeRun
