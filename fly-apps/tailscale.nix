@@ -80,7 +80,9 @@ let
   };
 
   tsidpEnv = baseEnv // {
+    FLY_OIDC_AUDIENCE = "api.tailscale.com/TNHxXpGHN811CNTRL-kgmEqfT8PT11CNTRL";
     TS_ADVERTISE_TAGS = "tag:tsidp";
+    TS_CLIENT_ID = "TNHxXpGHN811CNTRL-kgmEqfT8PT11CNTRL";
     TS_HOSTNAME = "mc-tailscale-tsidp";
     TSIDP_ENABLE_STS = "true";
     TSIDP_PORT = "443";
