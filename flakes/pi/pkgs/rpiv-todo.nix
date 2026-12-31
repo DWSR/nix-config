@@ -15,7 +15,7 @@ pkgs.buildNpmPackage {
     cp ${./rpiv-todo/package-lock.json} package-lock.json
   '';
 
-  npmDepsHash = "sha256-9ktsrf0UBr2ZWfLGeu+FChoDLNxnCUkaIKRxIv9/0u8=";
+  npmDepsHash = "sha256-0iCuIMB6nGzxqRzgP1jxleiIqhQoBzqNxQcimtX0Xpc=";
   npmInstallFlags = [ "--legacy-peer-deps" ];
   npmPruneFlags = [
     "--legacy-peer-deps"
