@@ -126,12 +126,10 @@ jobs:
     needs: dispatch
     if: needs.dispatch.outputs.codeql == 'true'
     name: Analyze (${{ matrix.language }})
-    runs-on: ubuntu-latest
+    # The Go module includes Darwin-only cgo packages; analyze it on a native
+    # Darwin runner so CodeQL can resolve imports against the macOS SDK.
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
-    env:
-      # Analyze Darwin-only Go modules too; autobuild otherwise runs on Linux
-      # and reports their source files as unprocessed.
-      GOOS: ${{ matrix.language == 'go' && 'darwin' || 'linux' }}
 
     permissions:
       actions: read
@@ -145,19 +143,30 @@ jobs:
         include:
           # Nix is the bulk of this repository, and CodeQL cannot analyze it.
           - language: actions
+            runner: ubuntu-latest
             build-mode: none
           - language: go
+            runner: macos-latest
             build-mode: autobuild
           - language: javascript-typescript
+            runner: ubuntu-latest
             build-mode: none
           - language: python
+            runner: ubuntu-latest
             build-mode: none
           - language: rust
+            runner: ubuntu-latest
             build-mode: none
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
+
+      - name: Set up Go
+        if: matrix.language == 'go'
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version: '1.26.x'
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4.39.7
