@@ -1085,6 +1085,25 @@ fn workflow_area_jobs_use_the_matrix_and_native_platform_guard() {
 }
 
 #[test]
+fn workflow_nix_runners_join_tailscale_on_linux_and_darwin() {
+    let Some(repo) = live_repo() else { return };
+    let text = ci_text(&repo);
+    for (job, next) in [
+        ("flake-check", "flake-check-linux"),
+        ("flake-check-linux", "lima-config"),
+        ("area-checks", "fly-shell"),
+    ] {
+        let block = job_block(&text, job, next);
+        assert!(block.contains("uses: tailscale/github-action@v4.4.0"), "{job}");
+        assert!(block.contains("oauth-client-id: ${{ secrets.TAILSCALE_OAUTH_CLIENT_ID }}"), "{job}");
+        assert!(block.contains("audience: ${{ secrets.TAILSCALE_OIDC_AUDIENCE }}"), "{job}");
+        assert!(block.contains("version: latest"), "{job}");
+        assert!(block.contains("id-token: write"), "{job}");
+        assert!(block.contains("tags: tag:ci,tag:github-actions"), "{job}");
+    }
+}
+
+#[test]
 fn workflow_home_base_row_stages_test_inputs_before_the_build_loop() {
     let Some(repo) = live_repo() else { return };
     let text = ci_text(&repo);

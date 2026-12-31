@@ -225,6 +225,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      id-token: write
     # The filtered build below still takes most of an hour cold; keep
     # headroom so a slow runner does not cancel a green run.
     timeout-minutes: 120
@@ -232,6 +233,14 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
+
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TAILSCALE_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TAILSCALE_OIDC_AUDIENCE }}
+          version: latest
+          tags: tag:ci,tag:github-actions
 
       - name: Install Nix
         uses: cachix/install-nix-action@v32.1.1
@@ -347,10 +356,19 @@ jobs:
     permissions:
       contents: read
       actions: read
+      id-token: write
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
+
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TAILSCALE_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TAILSCALE_OIDC_AUDIENCE }}
+          version: latest
+          tags: tag:ci,tag:github-actions
 
       - name: Install Nix
         uses: cachix/install-nix-action@v32.1.1
@@ -744,12 +762,21 @@ jobs:
     permissions:
       contents: read
       actions: read
+      id-token: write
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.scope-matrix.outputs.matrix) }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
+
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TAILSCALE_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TAILSCALE_OIDC_AUDIENCE }}
+          version: latest
+          tags: tag:ci,tag:github-actions
 
       - name: Install Nix
         uses: cachix/install-nix-action@v32.1.1
