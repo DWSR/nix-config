@@ -1,16 +1,11 @@
 { pkgs }:
 let
   inherit (pkgs) lib;
-  binary = pkgs.rustPlatform.buildRustPackage {
-    pname = "linux-builder-live-validate";
-    version = "0.1.0";
-    src = lib.cleanSource ./linux-builder-live-validate;
-    cargoLock.lockFile = ./linux-builder-live-validate/Cargo.lock;
+  binary = (import ./builder-rust-package.nix pkgs) {
     nativeBuildInputs = [
       pkgs.coreutils
       pkgs.jq
     ];
-    doCheck = true;
   };
 in
 pkgs.runCommand "mac-builder-deploy"
