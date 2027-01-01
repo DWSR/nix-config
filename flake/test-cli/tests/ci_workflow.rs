@@ -1539,6 +1539,8 @@ fn workflow_dependabot_lockfile_hashes_amends_the_single_pull_request_commit() {
     assert!(job.contains("-f head_sha=\"${new_head}\""));
     assert!(job.contains("gh pr merge --auto --rebase"));
     assert!(job.contains("gh run cancel \"${GITHUB_RUN_ID}\""));
+    assert!(job.contains("--event pull_request"));
+    assert!(job.contains("force-cancel"));
     let dispatch = job_block(&text, "dispatch", "commit-count");
     assert!(dispatch.contains("needs: dependabot-hashes"));
     assert!(dispatch.contains("needs.dependabot-hashes.outputs.amended != 'true'"));

@@ -120,6 +120,24 @@ jobs:
               -f head_sha="${new_head}"
             gh pr merge --auto --rebase "${PR_NUMBER}" \
               --repo "${GITHUB_REPOSITORY}"
+            # The bot push can create an approval-gated pull_request run.
+            runs_api="repos/${GITHUB_REPOSITORY}/actions/runs"
+            for attempt in 1 2 3 4 5 6 7 8 9 10; do
+              runs="$(gh run list --repo "${GITHUB_REPOSITORY}" \
+                --workflow ci.yml --event pull_request \
+                --commit "${new_head}" \
+                --json databaseId,status \
+                --jq '.[] | select(.status != "completed") | .databaseId')"
+              for id in ${runs}; do
+                gh run cancel "${id}" \
+                  --repo "${GITHUB_REPOSITORY}" ||
+                  gh api --method POST \
+                    "${runs_api}/${id}/force-cancel" \
+                    >/dev/null || true
+              done
+              if [ -n "${runs}" ]; then break; fi
+              sleep 2
+            done
             gh run cancel "${GITHUB_RUN_ID}" \
               --repo "${GITHUB_REPOSITORY}" || true
           else
