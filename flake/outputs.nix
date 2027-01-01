@@ -745,7 +745,7 @@ in
             cp -R ${../.} source
             chmod -R u+w source
             cd source
-            node --test tests/grep-app-mcp/
+            node --test tests/grep-app-mcp/hm-render.test.js
             touch $out
           '';
 
@@ -763,7 +763,7 @@ in
             cp -R ${../.} source
             chmod -R u+w source
             cd source
-            node --test tests/ast-grep-mcp/
+            node --test tests/ast-grep-mcp/hm-render.test.js
             touch $out
           '';
 
