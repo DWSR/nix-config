@@ -3,7 +3,7 @@
     name = "mc-moodist";
 
     settings = {
-      primary_region = "yyz";
+      primary_region = "fra";
       kill_signal = "SIGQUIT";
       kill_timeout = 30;
 
@@ -68,7 +68,7 @@
       config = {
         env = {
           FLY_PROCESS_GROUP = "app";
-          PRIMARY_REGION = "yyz";
+          PRIMARY_REGION = "fra";
         };
 
         init.cmd = [

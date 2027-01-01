@@ -3,7 +3,7 @@
     name = "mc-pocket-id";
 
     settings = {
-      primary_region = "yyz";
+      primary_region = "fra";
       kill_signal = "SIGTERM";
       kill_timeout = 30;
 
@@ -68,7 +68,7 @@
       config = {
         env = {
           FLY_PROCESS_GROUP = "app";
-          PRIMARY_REGION = "yyz";
+          PRIMARY_REGION = "fra";
           APP_URL = "https://auth.mcnama.family";
           HOST = "0.0.0.0";
           PORT = "1411";
