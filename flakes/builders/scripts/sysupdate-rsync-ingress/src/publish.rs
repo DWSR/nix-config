@@ -2927,9 +2927,51 @@ fn parse_handoff_response(body: &[u8]) -> Result<ClientResponse, PublisherError>
     }
 }
 
-fn read_handoff_response(stream: &mut UnixStream) -> Result<ClientResponse, PublisherError> {
+fn read_exact_until(
+    stream: &mut UnixStream,
+    mut buffer: &mut [u8],
+    label: &str,
+    deadline: Instant,
+) -> Result<(), PublisherError> {
+    while !buffer.is_empty() {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err(handoff_error(format!("timed out reading {label}")));
+        }
+        stream.set_read_timeout(Some(remaining)).map_err(|error| {
+            handoff_error(format!("cannot set timeout reading {label}: {error}"))
+        })?;
+        match stream.read(buffer) {
+            Ok(0) => return Err(handoff_error(format!("truncated {label}"))),
+            Ok(read) => {
+                if Instant::now() >= deadline {
+                    return Err(handoff_error(format!("timed out reading {label}")));
+                }
+                buffer = &mut buffer[read..];
+            }
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+                ) =>
+            {
+                return Err(handoff_error(format!("timed out reading {label}")));
+            }
+            Err(error) => {
+                return Err(handoff_error(format!("cannot read {label}: {error}")));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn read_handoff_response(
+    stream: &mut UnixStream,
+    deadline: Instant,
+) -> Result<ClientResponse, PublisherError> {
     let mut header = [0u8; 4];
-    read_exact_stage(stream, &mut header, "handoff response frame header")?;
+    read_exact_until(stream, &mut header, "handoff response frame header", deadline)?;
     let length = u32::from_be_bytes(header) as usize;
     if length == 0 {
         return Err(handoff_error("handoff response frame is empty"));
@@ -2938,7 +2980,7 @@ fn read_handoff_response(stream: &mut UnixStream) -> Result<ClientResponse, Publ
         return Err(handoff_error("handoff response frame exceeds maximum size"));
     }
     let mut body = vec![0u8; length];
-    read_exact_stage(stream, &mut body, "handoff response frame")?;
+    read_exact_until(stream, &mut body, "handoff response frame", deadline)?;
     parse_handoff_response(&body)
 }
 
@@ -3039,16 +3081,14 @@ impl PublisherClient {
             ))
         })?;
         let _ = stream.set_write_timeout(Some(self.request_timeout));
-        let _ = stream.set_read_timeout(Some(response_timeout));
         if write_frame(&mut stream, request_body).is_err() {
             // A disallowed peer is rejected without reading the request, so
             // the server may close before the request write completes. Prefer
             // its decoded response (including a sanitized error frame) when it
             // is already readable.
-            let _ = stream.set_read_timeout(Some(self.request_timeout));
-            return read_handoff_response(&mut stream);
+            return read_handoff_response(&mut stream, Instant::now() + self.request_timeout);
         }
-        read_handoff_response(&mut stream)
+        read_handoff_response(&mut stream, Instant::now() + response_timeout)
     }
 }
 
