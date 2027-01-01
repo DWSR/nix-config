@@ -2455,3 +2455,30 @@ fn finish_response_timeout_is_configurable_and_bounded() {
     assert!(started.elapsed() < Duration::from_secs(2), "{err}");
     server.join().unwrap();
 }
+
+#[test]
+fn finish_response_timeout_is_absolute_across_fragmented_frame() {
+    let dir = TestDir::new("ft-fragmented");
+    let socket = dir.join("a.sock");
+    let listener = UnixListener::bind(&socket).unwrap();
+    let server = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let _ = read_framed_request(&mut stream);
+        stream.write_all(&24u32.to_be_bytes()).unwrap();
+        for _ in 0..24 {
+            if stream.write_all(&[0]).is_err() {
+                break;
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+    });
+    let client =
+        PublisherClient::new(socket).with_finish_response_timeout(Duration::from_millis(80));
+    let started = Instant::now();
+    let err = client
+        .finish(SessionId::from_bytes([0x44; 16]), true)
+        .expect_err("fragmented response must share one absolute deadline");
+    assert!(err.reason().contains("timed out"), "{err}");
+    assert!(started.elapsed() < Duration::from_secs(2), "{err}");
+    server.join().unwrap();
+}

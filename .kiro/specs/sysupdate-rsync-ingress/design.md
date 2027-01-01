@@ -23,7 +23,7 @@ The signed release envelope and sender result, tailnet ingress and bounded recei
 
 ### Out of Boundary
 
-The builder's artifact construction and Secure Boot key, tailnet account administration, shared `/var` storage management, and sysupdate's apply/boot/rollback behavior. No live authorization, provisioning, or host activation is part of implementing the spec.
+The builder's artifact construction and Secure Boot key, tailnet account administration, provisioning or general management of shared `/var` capacity, and sysupdate's apply/boot/rollback behavior. The feature may apply a project quota to its staging directory on an already quota-capable encrypted `/var`, or use a separately provisioned dedicated mount; it does not provision or auto-format storage. No live authorization or host activation is part of implementing the spec.
 
 ### Allowed Dependencies
 
@@ -56,7 +56,7 @@ The release package accepts typed endpoint and storage settings without importin
 | Delivery | rsync daemon and TCP Serve, without Funnel or TLS termination | One tailnet port forwarded directly to the host's loopback daemon. |
 | Sender | Rust, pinned rsync and Tailscale CLI, Unix interface binding | Sign once, push, and confirm acceptance without a normal network fallback. |
 | Verification | OpenSSL CMS and SHA-256, Rust hooks and publisher | Authenticate the release envelope and verify exact payload bytes. |
-| Isolation | systemd service identities, SOPS, dedicated ext4 filesystem | Hard capacity boundary and separate write permissions. |
+| Isolation | systemd service identities, SOPS, ext4/XFS project-quota staging or a dedicated mount | Hard capacity boundary and separate write permissions. |
 | Update discovery | systemd-sysupdate local `regular-file` sources | Existing version intersection and A/B apply semantics. |
 
 ## File Structure Plan
@@ -86,9 +86,9 @@ The v1 wire text has `format 1`, `target <id>`, `version <v>`, then exactly thre
 
 ### Admission and Storage
 
-Use one dedicated, preallocated ext4 volume on persistent encrypted state, or a dedicated ext4 device of the declared capacity; do not auto-format devices or fall back to a directory on shared `/var`. Validate the expected mount/device, capacity, and permissions before exposing the service. `incoming`, private `pending`, `ready`, and `accepted` all live on this filesystem. Keep the daemon's writable paths to the inbox and ephemeral hook metadata; only the separate publisher identity can write to pending, ready, and receipts. Do not let either service access signing keys, slots, or the ESP.
+Use either a systemd-managed hard project quota on a direct-child staging directory under the existing persistent encrypted `/var`, or a separately provisioned dedicated ext4/XFS mount. Project-quota mode requires filesystem project/quota support and the `prjquota` mount option; the feature sets `StateDirectoryQuota` and fails closed unless the effective quota is observable. Never treat unbounded shared-filesystem free space as the staging limit. A dedicated-mount fallback is permitted only when the staging root itself is that mount. Do not auto-format devices. Validate the expected mount/device, capacity, and permissions before exposing the service. `incoming`, private `pending`, `ready`, and `accepted` all live under this bounded staging root. Keep the daemon's writable paths to the inbox and ephemeral hook metadata; only the separate publisher identity can write to pending, ready, and receipts. Do not let either service access signing keys, slots, or the ESP.
 
-The rsync sender passes the envelope with `--early-input`. `early exec` stores it outside the exported tree per transfer; `pre-xfer exec` validates it and requires a fresh flat inbox at the root of `images`. Check available bytes for the rounded sum of declared files, one full trusted copy, and configured headroom and metadata. Existing ready versions already consume blocks. Serialize **admission through post-hook cleanup**, including verification/publication and startup recovery. Refuse directory/link/special-file, delete, in-place, and externally located temp/destination operations. The dedicated volume also contains damage when a sender's actual write exceeds its declaration. ENOSPC or missing mount is a hard failure, not a retry outside the volume.
+The rsync sender passes the envelope with `--early-input`. `early exec` stores it outside the exported tree per transfer; `pre-xfer exec` validates it and requires a fresh flat inbox at the root of `images`. Check available bytes for the rounded sum of declared files, one full trusted copy, and configured headroom and metadata. Existing ready versions already consume blocks. Serialize **admission through post-hook cleanup**, including verification/publication and startup recovery. Refuse directory/link/special-file, delete, in-place, and externally located temp/destination operations. The project quota or dedicated mount also contains damage when a sender's actual write exceeds its declaration. ENOSPC or missing mount/quota is a hard failure, not a retry outside the bounded staging root.
 
 ### Publisher and Receipts
 

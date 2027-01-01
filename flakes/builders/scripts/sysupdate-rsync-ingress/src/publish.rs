@@ -2927,6 +2927,40 @@ fn parse_handoff_response(body: &[u8]) -> Result<ClientResponse, PublisherError>
     }
 }
 
+fn wait_readable_until(
+    stream: &UnixStream,
+    label: &str,
+    deadline: Instant,
+) -> Result<(), PublisherError> {
+    loop {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err(handoff_error(format!("timed out reading {label}")));
+        }
+        let timeout_ms = remaining
+            .as_millis()
+            .saturating_add(1)
+            .min(i32::MAX as u128) as i32;
+        let mut descriptor = libc::pollfd {
+            fd: stream.as_raw_fd(),
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        let ready = unsafe { libc::poll(&mut descriptor, 1, timeout_ms) };
+        if ready > 0 {
+            return Ok(());
+        }
+        if ready == 0 {
+            return Err(handoff_error(format!("timed out reading {label}")));
+        }
+        let error = io::Error::last_os_error();
+        if error.kind() == io::ErrorKind::Interrupted {
+            continue;
+        }
+        return Err(handoff_error(format!("cannot wait for {label}: {error}")));
+    }
+}
+
 fn read_exact_until(
     stream: &mut UnixStream,
     mut buffer: &mut [u8],
@@ -2934,13 +2968,7 @@ fn read_exact_until(
     deadline: Instant,
 ) -> Result<(), PublisherError> {
     while !buffer.is_empty() {
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        if remaining.is_zero() {
-            return Err(handoff_error(format!("timed out reading {label}")));
-        }
-        stream.set_read_timeout(Some(remaining)).map_err(|error| {
-            handoff_error(format!("cannot set timeout reading {label}: {error}"))
-        })?;
+        wait_readable_until(stream, label, deadline)?;
         match stream.read(buffer) {
             Ok(0) => return Err(handoff_error(format!("truncated {label}"))),
             Ok(read) => {
@@ -2949,13 +2977,15 @@ fn read_exact_until(
                 }
                 buffer = &mut buffer[read..];
             }
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
             Err(error)
                 if matches!(
                     error.kind(),
-                    io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+                    io::ErrorKind::Interrupted | io::ErrorKind::WouldBlock
                 ) =>
             {
+                continue;
+            }
+            Err(error) if error.kind() == io::ErrorKind::TimedOut => {
                 return Err(handoff_error(format!("timed out reading {label}")));
             }
             Err(error) => {
