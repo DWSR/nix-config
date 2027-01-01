@@ -10,11 +10,7 @@
 }:
 let
   inherit (pkgs) lib;
-  binary = pkgs.rustPlatform.buildRustPackage {
-    pname = "linux-builder-live-validate";
-    version = "0.1.0";
-    src = lib.cleanSource ./linux-builder-live-validate;
-    cargoLock.lockFile = ./linux-builder-live-validate/Cargo.lock;
+  binary = (import ./builder-rust-package.nix pkgs) {
     FABRO_BUILD_SMOKE_DEFAULT_CLIENT_KEY = toString clientKeyPath;
     FABRO_BUILD_SMOKE_DEFAULT_HOST_KEY = toString hostKeyPath;
     FABRO_BUILD_SMOKE_DEFAULT_MACHINES = toString machinesFile;
@@ -23,7 +19,6 @@ let
     FABRO_BUILD_SMOKE_DEFAULT_PODMAN = podman;
     FABRO_BUILD_SMOKE_DEFAULT_STORE_ROOT = toString storeRoot;
     nativeBuildInputs = [ pkgs.coreutils ];
-    doCheck = true;
   };
 in
 pkgs.runCommand "fabro-darwin-build-smoke"
