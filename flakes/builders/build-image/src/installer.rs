@@ -131,18 +131,13 @@ pub fn host_main(args: &[String]) -> Result<()> {
         "build-image[installer]: evaluating image inputs for {}",
         args.system
     );
-    let paths_store = build_image_paths(
+    let paths_text = build_image_paths(
         &repo,
         &nix_paths_file,
         &[("system", OsStr::new(&args.system))],
     )?;
-    let paths_text = fs::read_to_string(&paths_store)
-        .map_err(|e| format!("cannot read path manifest {paths_store}: {e}"))?;
     let paths = PathSet::parse(&paths_text)?;
     let guest_path = paths.tool("guest", "bin/build-image")?;
-    if !guest_path.is_file() {
-        return Err(format!("guest binary missing: {}", guest_path.display()));
-    }
     write_private(&stage.join("paths.txt"), paths_text.as_bytes())?;
 
     let guest_args = [
