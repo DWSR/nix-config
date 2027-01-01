@@ -34,6 +34,13 @@ in
     stateVersion = "26.05";
 
     packages = with pkgs; [
+      # The App Store Tailscale app bundles its CLI only inside the app
+      # bundle; expose it on PATH with TAILSCALE_BE_CLI=1 so non-interactive
+      # calls never launch the GUI instead of printing CLI output.
+      (writeShellScriptBin "tailscale" ''
+        export TAILSCALE_BE_CLI=1
+        exec ${lib.escapeShellArg config.home.tailscaleServe.cliPath} "$@"
+      '')
       butane
       fastmail-mcp
       flyctl
