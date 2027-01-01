@@ -474,8 +474,7 @@ fn os_lookup_interface(local_ipv4: Ipv4Addr) -> Result<LocalInterface, Transport
         let _guard = IfAddrsGuard(head);
         let mut found: Option<LocalInterface> = None;
         let mut cursor = head;
-        while !cursor.is_null() {
-            let entry = &*cursor;
+        while let Some(entry) = cursor.as_ref() {
             cursor = entry.ifa_next;
             if entry.ifa_addr.is_null() {
                 continue;
