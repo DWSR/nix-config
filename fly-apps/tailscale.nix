@@ -83,7 +83,7 @@ let
     FLY_OIDC_AUDIENCE = "api.tailscale.com/TNHxXpGHN811CNTRL-kgmEqfT8PT11CNTRL";
     TS_ADVERTISE_TAGS = "tag:tsidp";
     TS_CLIENT_ID = "TNHxXpGHN811CNTRL-kgmEqfT8PT11CNTRL";
-    TS_HOSTNAME = "idp";
+    TS_HOSTNAME = "tsidp";
     TSIDP_ENABLE_STS = "true";
     TSIDP_PORT = "443";
     TS_STATE_DIR = "/var/lib/tsidp";
