@@ -91,19 +91,10 @@ impl Drop for TempDir {
 }
 
 pub fn json_escape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        match c {
-            '\\' => out.push_str("\\\\"),
-            '"' => out.push_str("\\\""),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
-        }
-    }
-    out
+    serde_json::to_string(s).expect("serializing a string to JSON cannot fail")[1..]
+        .strip_suffix('"')
+        .expect("JSON string serialization includes closing quote")
+        .to_string()
 }
 
 pub fn pki_field_refs(item_ref: &str) -> Result<(String, String)> {
@@ -1178,6 +1169,10 @@ mod tests {
     #[test]
     fn json_escape_handles_quotes_and_controls() {
         assert_eq!(json_escape("a\"b\\c\n"), "a\\\"b\\\\c\\n");
+        assert_eq!(
+            json_escape("\u{0000}\u{0008}\u{000b}\u{001f}/é\u{2028}"),
+            "\\u0000\\b\\u000b\\u001f/é\u{2028}"
+        );
     }
 
     #[test]
