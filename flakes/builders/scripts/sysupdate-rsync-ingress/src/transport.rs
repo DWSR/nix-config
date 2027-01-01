@@ -476,14 +476,12 @@ fn os_lookup_interface(local_ipv4: Ipv4Addr) -> Result<LocalInterface, Transport
         let mut cursor = head;
         while let Some(entry) = cursor.as_ref() {
             cursor = entry.ifa_next;
-            if entry.ifa_addr.is_null() {
+            let Some(address) = (entry.ifa_addr as *const libc::sockaddr_in).as_ref() else {
+                continue;
+            };
+            if address.sin_family as i32 != libc::AF_INET {
                 continue;
             }
-            let family = (*entry.ifa_addr).sa_family as i32;
-            if family != libc::AF_INET {
-                continue;
-            }
-            let address = &*(entry.ifa_addr as *const libc::sockaddr_in);
             let ipv4 = Ipv4Addr::from(u32::from_be(address.sin_addr.s_addr));
             if ipv4 != local_ipv4 {
                 continue;
