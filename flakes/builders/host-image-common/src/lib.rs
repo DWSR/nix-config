@@ -750,14 +750,27 @@ pub fn run_image_builder(stage: &Path, guest: &Path, args: &[String]) -> Result<
     stream_vz_output_to_stage(&format!("{}/out", remote.work), &stage.join("out"))
 }
 
+const VZ_STORE: &str = "ssh-ng://builder@linux-builder";
+
 pub fn build_image_paths<S: AsRef<OsStr>>(
     repo: &Path,
     nix_file: &Path,
     extra_args: &[(&str, S)],
 ) -> Result<String> {
     let mut cmd = Command::new("nix");
-    cmd.args(["build", "--no-link", "--print-out-paths", "--impure", "-f"])
-        .arg(nix_file);
+    // Build into VZ's store so the guest can use every manifest path directly.
+    cmd.args([
+        "build",
+        "--store",
+        VZ_STORE,
+        "--builders",
+        "",
+        "--no-link",
+        "--print-out-paths",
+        "--impure",
+        "-f",
+    ])
+    .arg(nix_file);
     for (name, value) in extra_args {
         cmd.arg("--argstr").arg(*name).arg(value.as_ref());
     }
@@ -787,7 +800,19 @@ pub fn build_image_paths<S: AsRef<OsStr>>(
         .map(str::trim)
         .find(|l| l.starts_with("/nix/store/"))
         .ok_or_else(|| "nix build did not print an image paths store path".to_string())?;
-    Ok(path.to_string())
+    let output = Command::new("nix")
+        .args(["store", "cat", "--store", VZ_STORE, path])
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("failed to read image paths from VZ store: {e}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "nix store cat image paths failed with status {}",
+            output.status
+        ));
+    }
+    String::from_utf8(output.stdout)
+        .map_err(|_| "image paths manifest was not valid UTF-8".to_string())
 }
 
 pub fn prepare_guest_root(ps: &PathSet, root: &Path, dirs: &[&str]) -> Result<()> {
