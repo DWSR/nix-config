@@ -4,7 +4,7 @@
 }:
 let
   pkgs = import nixpkgs { inherit system; };
-  gitCacheClone = pkgs.callPackage ../scripts/git-clone-isolation.nix { };
+  gitCacheClone = pkgs.callPackage ../scripts/git-clone-isolation/package.nix { };
 
   packageCheck = pkgs.runCommand "git-cache-clone-package" { } ''
     export HOME=$(mktemp -d)

@@ -88,7 +88,7 @@
         in
         {
           mcp-verify-secrets = import ./scripts/mcp-verify-secrets.nix { inherit pkgs; };
-          mcp-secrets-activate = import ./scripts/mcp-secrets-activate.nix { inherit pkgs; };
+          mcp-secrets-activate = import ./scripts/mcp-secrets-activate/package.nix { inherit pkgs; };
           git-mcp-secure-enclave-admin = gitMcpAdmin;
           git-mcp-secure-enclave-acceptance =
             pkgs.callPackage ./scripts/git-mcp-secure-enclave-acceptance.nix

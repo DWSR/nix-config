@@ -543,7 +543,7 @@
         "test": "cache lifecycle: refresh creates a bare cache with no working tree for a local main branch"
       },
       "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
-      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "subject": "flakes/home-base/scripts/git-clone-isolation/package.nix",
       "fixture": "Per-test temporary HOME and XDG_STATE_HOME roots plus a local Git upstream repository created by tests/git-clone-isolation/helpers.js; the check supplies GIT_CACHE_CLONE_BIN from the packaged git-cache-clone and provides git, git-lfs, and nodejs.",
       "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
       "expectedOutcome": "pass",
@@ -564,7 +564,7 @@
         "test": "cache lifecycle: cache contains requested branch and origin but excludes unrequested branch and tag refs"
       },
       "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
-      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "subject": "flakes/home-base/scripts/git-clone-isolation/package.nix",
       "fixture": "Per-test temporary HOME and XDG_STATE_HOME roots plus a local Git upstream repository with an unrequested feature branch and tag created by tests/git-clone-isolation/helpers.js; the check supplies GIT_CACHE_CLONE_BIN from the packaged git-cache-clone and provides git, git-lfs, and nodejs.",
       "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
       "expectedOutcome": "pass",
@@ -585,7 +585,7 @@
         "test": "cache lifecycle: refresh advances cached main after upstream advances"
       },
       "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
-      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "subject": "flakes/home-base/scripts/git-clone-isolation/package.nix",
       "fixture": "Per-test temporary HOME and XDG_STATE_HOME roots plus a local Git upstream repository that advances between refreshes, created by tests/git-clone-isolation/helpers.js; the check supplies GIT_CACHE_CLONE_BIN from the packaged git-cache-clone and provides git, git-lfs, and nodejs.",
       "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
       "expectedOutcome": "pass",
@@ -606,7 +606,7 @@
         "test": "cache lifecycle: failed refresh preserves previous usable cache and emits cache_fetch_failed"
       },
       "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
-      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "subject": "flakes/home-base/scripts/git-clone-isolation/package.nix",
       "fixture": "Per-test temporary HOME and XDG_STATE_HOME roots plus a local Git upstream repository that is renamed unreachable after one successful refresh; the check supplies GIT_CACHE_CLONE_BIN from the packaged git-cache-clone and provides git, git-lfs, and nodejs.",
       "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
       "expectedOutcome": "pass",
@@ -627,7 +627,7 @@
         "test": "cache lifecycle: lock conflict emits cache_lock_failed and blocks concurrent cache mutation"
       },
       "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
-      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "subject": "flakes/home-base/scripts/git-clone-isolation/package.nix",
       "fixture": "Per-test temporary HOME and XDG_STATE_HOME roots plus a local Git upstream repository and a pre-created <cache>.lock directory; the check supplies GIT_CACHE_CLONE_BIN from the packaged git-cache-clone and provides git, git-lfs, and nodejs.",
       "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
       "expectedOutcome": "pass",
@@ -648,7 +648,7 @@
         "test": "clone behavior: missing cache fails without refreshing before clone creation"
       },
       "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
-      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "subject": "flakes/home-base/scripts/git-clone-isolation/package.nix",
       "fixture": "Per-test temporary HOME, XDG_STATE_HOME, cache, and clone roots plus a local Git upstream repository created by tests/git-clone-isolation/helpers.js; the check supplies GIT_CACHE_CLONE_BIN from the packaged git-cache-clone and provides git, git-lfs, and nodejs.",
       "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
       "expectedOutcome": "pass",
@@ -669,7 +669,7 @@
         "test": "clone behavior: GitHub URLs map to stable ghq-style cache paths"
       },
       "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
-      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "subject": "flakes/home-base/scripts/git-clone-isolation/package.nix",
       "fixture": "Per-test temporary HOME, XDG_STATE_HOME, cache, and clone roots with the GitHub URL https://github.com/Shopify/globaldb-yugabyte; the check supplies GIT_CACHE_CLONE_BIN from the packaged git-cache-clone and provides git, git-lfs, and nodejs.",
       "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
       "expectedOutcome": "pass",
@@ -690,7 +690,7 @@
         "test": "clone behavior: stale cache is used as-is before clone creation"
       },
       "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
-      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "subject": "flakes/home-base/scripts/git-clone-isolation/package.nix",
       "fixture": "Per-test temporary HOME, XDG_STATE_HOME, cache, and clone roots plus a local Git upstream repository that advances after the cache refresh; the check supplies GIT_CACHE_CLONE_BIN from the packaged git-cache-clone and provides git, git-lfs, and nodejs.",
       "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
       "expectedOutcome": "pass",
@@ -711,7 +711,7 @@
         "test": "clone behavior: generated clone has upstream origin, requested branch, isolated metadata, and no cache dependency"
       },
       "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
-      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "subject": "flakes/home-base/scripts/git-clone-isolation/package.nix",
       "fixture": "Per-test temporary HOME, XDG_STATE_HOME, cache, and clone roots plus a local Git upstream repository with a release branch; the check supplies GIT_CACHE_CLONE_BIN from the packaged git-cache-clone and provides git, git-lfs, and nodejs.",
       "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
       "expectedOutcome": "pass",
@@ -732,7 +732,7 @@
         "test": "clone behavior: default clone hydrates Git LFS media from upstream"
       },
       "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
-      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "subject": "flakes/home-base/scripts/git-clone-isolation/package.nix",
       "fixture": "Per-test temporary HOME, XDG_STATE_HOME, cache, and clone roots plus a local Git LFS upstream repository created by tests/git-clone-isolation/helpers.js; the check supplies GIT_CACHE_CLONE_BIN from the packaged git-cache-clone and provides git, git-lfs, and nodejs.",
       "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
       "expectedOutcome": "pass",
@@ -753,7 +753,7 @@
         "test": "clone behavior: --no-lfs-hydration leaves Git LFS pointer files"
       },
       "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
-      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "subject": "flakes/home-base/scripts/git-clone-isolation/package.nix",
       "fixture": "Per-test temporary HOME, XDG_STATE_HOME, cache, and clone roots plus a local Git LFS upstream repository created by tests/git-clone-isolation/helpers.js; the check supplies GIT_CACHE_CLONE_BIN from the packaged git-cache-clone and provides git, git-lfs, and nodejs.",
       "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
       "expectedOutcome": "pass",
@@ -774,7 +774,7 @@
         "test": "clone behavior: non-empty destination is rejected before clone work begins"
       },
       "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
-      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
+      "subject": "flakes/home-base/scripts/git-clone-isolation/package.nix",
       "fixture": "Per-test temporary HOME, XDG_STATE_HOME, cache, and clone roots plus a pre-populated destination directory and a local Git upstream repository; the check supplies GIT_CACHE_CLONE_BIN from the packaged git-cache-clone and provides git, git-lfs, and nodejs.",
       "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
       "expectedOutcome": "pass",
@@ -795,8 +795,8 @@
         "test": "clone behavior: remote and checkout failure labels include failing step and destination path"
       },
       "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
-      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
-      "fixture": "The packaged script source flakes/home-base/scripts/git-clone-isolation.nix read from the area tree copied into the check sandbox.",
+      "subject": "flakes/home-base/scripts/git-clone-isolation/package.nix",
+      "fixture": "The packaged script source flakes/home-base/scripts/git-clone-isolation/package.nix read from the area tree copied into the check sandbox.",
       "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
       "expectedOutcome": "pass",
       "expectedBehavior": "The packaged script's failure labels for remote rewrite and checkout include the failing step and destination path (remote_rewrite_failed with origin, checkout_failed with branch and detail).",
@@ -816,8 +816,8 @@
         "test": "clone behavior: source stages clone installation and controls Git LFS hydration"
       },
       "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
-      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
-      "fixture": "The packaged script source flakes/home-base/scripts/git-clone-isolation.nix read from the area tree copied into the check sandbox.",
+      "subject": "flakes/home-base/scripts/git-clone-isolation/package.nix",
+      "fixture": "The packaged script source flakes/home-base/scripts/git-clone-isolation/package.nix read from the area tree copied into the check sandbox.",
       "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
       "expectedOutcome": "pass",
       "expectedBehavior": "The packaged script stages clone installation in a temporary sibling directory, clones and checks out with GIT_LFS_SKIP_SMUDGE=1, runs local lfs install/fetch/checkout unless --no-lfs-hydration, then moves the staging directory into the destination.",
@@ -837,8 +837,8 @@
         "test": "clone behavior: source remains outside Graphite, worktree, zellij, and Graphite metadata ownership"
       },
       "registration": "flakes/home-base/checks/git-clone-isolation.nix:git-clone-isolation",
-      "subject": "flakes/home-base/scripts/git-clone-isolation.nix",
-      "fixture": "The packaged script source flakes/home-base/scripts/git-clone-isolation.nix read from the area tree copied into the check sandbox, with comments removed before scanning executable lines.",
+      "subject": "flakes/home-base/scripts/git-clone-isolation/package.nix",
+      "fixture": "The packaged script source flakes/home-base/scripts/git-clone-isolation/package.nix read from the area tree copied into the check sandbox, with comments removed before scanning executable lines.",
       "gate": "git-clone-isolation runCommand builds on all declared systems and runs node --test tests/git-clone-isolation/ against the packaged git-cache-clone binary with local Git and Git LFS.",
       "expectedOutcome": "pass",
       "expectedBehavior": "The executable script source contains no gt invocation, git worktree, zellij, .git/.graphite_, or Graphite write/edit/modify/rm/mv/touch operations, keeping clones outside those metadata owners.",

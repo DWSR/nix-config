@@ -94,7 +94,7 @@ pkgs.writeShellApplication {
 
     # Apple's `security` is not a Nix package; the absolute path is the
     # supported way to invoke it from a writeShellApplication's PATH-
-    # locked environment (mirrors `scripts/mcp-secrets-activate.nix`).
+    # locked environment (mirrors `scripts/mcp-secrets-activate/package.nix`).
     readonly SECURITY_BIN=/usr/bin/security
 
     # Production uses the documented system launchctl path. The optional

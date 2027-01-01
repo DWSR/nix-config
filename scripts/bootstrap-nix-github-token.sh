@@ -5,7 +5,7 @@
 # Why this exists
 # ---------------
 # The sops bridge (flakes/mcp/modules/mcp-sops-bridge.nix +
-# flakes/mcp/scripts/mcp-secrets-activate.nix) maintains this file on every
+# flakes/mcp/scripts/mcp-secrets-activate/package.nix) maintains this file on every
 # `darwin-rebuild switch`. But that path requires Nix to already be
 # installed AND the host's sops age key to be in place at
 # /var/lib/sops-nix/key.txt. On a brand-new machine you may need a GitHub
