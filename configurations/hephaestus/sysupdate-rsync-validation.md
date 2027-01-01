@@ -2,9 +2,9 @@
 
 This record covers task 5.3 of the `sysupdate-rsync-ingress` spec. It records
 what was verified locally on macOS and Linux, the operator's accepted risk for
-the live tailnet boundary, and the remaining evidence required before enabling
-the feature on the physical Hephaestus host. The stock host remains unselected
-(`sysupdateRsyncIngress.enable = false`).
+the live tailnet boundary, and the remaining evidence required before activating
+the feature on the physical Hephaestus host. This PR selects the feature in
+NixOS configuration; the running host has not been switched to that generation.
 
 ## Completed local validation
 
@@ -43,6 +43,14 @@ the feature on the physical Hephaestus host. The stock host remains unselected
       complete authenticated sets became eligible.
   - The VM test used a disposable ext4 loop volume and regular-file targets;
     it did not touch real boot slots, the ESP, or update/reboot timers.
+- **Hephaestus host (read-only SSH inspection)**
+  - `/var` is `/dev/mapper/crypt-state`, ext4, mounted with `prjquota`.
+  - `tune2fs` reports ext4 `quota` and `project` features and project quota
+    inode 13. This confirms filesystem support; it does not prove a staging
+    directory quota is active.
+  - The ingress publisher unit is not loaded and the staging directory does
+    not exist yet, so systemd `StateDirectoryQuota` enforcement has not been
+    exercised on the host.
 
 ## Tailnet boundary risk acceptance (2026-12-27)
 
@@ -62,14 +70,16 @@ in a separately authorized test tailnet from this environment. This acceptance
 waives only the separate test-tailnet evidence, not the capacity or provisioning
 requirements below.
 
-## Required before real-host opt-in (capacity blocked)
+## Required before real-host activation (capacity and provisioning blocked)
 
-Task 5.3 remains **blocked** on real staging-volume/quota provisioning and
-retained-history capacity evidence. The local VM and evaluation checks above do
-not prove real staging quota capacity, retained history, or ESP growth.
+The host's ext4 project-quota support and `prjquota` mount option are confirmed,
+but Task 5.3 remains **blocked** on measured staging/retained-history capacity
+and the tailnet grant. Both ingress SOPS entries are now in the PR. The local
+VM and host mount inspection do not prove active `StateDirectoryQuota`
+enforcement, retained history capacity, or ESP growth.
 
-Operator must record all of the following before setting
-`sysupdateRsyncIngress.enable = true` on Hephaestus:
+Operator must record all of the following before deploying the selected
+configuration to Hephaestus:
 
 1. **Real capacity measurements** from the built release triplet:
    - latest measured complete Hephaestus triplet:
@@ -88,11 +98,9 @@ Operator must record all of the following before setting
      current capacity.
    - Confirm expanded root and verity fit their slots and the ESP alongside
      retained entries and existing UKIs before opt-in.
-2. Provision quota-limited staging: enable ext4 `project`/`quota` features and
-   `prjquota` (or XFS `prjquota`) on the backing mount, set
-   `quotaMountPoint`/`volumeDevice`/`projectQuotaBytes` as needed, and confirm
-   systemd `StateDirectoryQuota` is enforced on
-   `/var/lib/sysupdate-rsync-ingress`. Add the two SOPS keys and apply the
-   tailnet grant as described in
-   [README.md](README.md#sysupdate-rsync-ingress-opt-in). No live enablement,
-   install, or slot/ESP modification is part of task 5.3.
+2. With the feature enabled in a deployed generation, confirm systemd
+   `StateDirectoryQuota` is enforced on `/var/lib/sysupdate-rsync-ingress`,
+   confirm both SOPS entries materialize with the configured ownership/modes,
+   and apply the tailnet grant as described in
+   [README.md](README.md#sysupdate-rsync-ingress-opt-in). No live feature
+   activation, update install, or slot/ESP modification is part of this PR.

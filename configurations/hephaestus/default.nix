@@ -327,11 +327,10 @@ in
   # new root fails to verify. `build-image hephaestus` writes these three compressed
   # artifacts beside the disk image; copy them into `/var/lib/sysupdate` to stage
   # an update.
-  # Hephaestus-specific defaults for the opt-in ingress; enable stays false
-  # here until a separate enabling change selects it. The host enrolls its
-  # tailnet node through the linux-builder OAuth unit rather than
-  # tailscaled-autoconnect, so the Serve listener waits for that unit.
+  # Hephaestus enrolls its tailnet node through the linux-builder OAuth unit
+  # rather than tailscaled-autoconnect, so the Serve listener waits for it.
   sysupdateRsyncIngress = {
+    enable = true;
     target = lib.mkDefault "hephaestus";
     servePrerequisiteServices = lib.mkDefault [ "builder-tailscale-auth.service" ];
   };
