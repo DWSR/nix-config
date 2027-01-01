@@ -437,7 +437,7 @@ let
   #
   # See `mcpproxyWrapper` below, `home.mcp.fileSourcedEnv`, and the
   # SOPS bridge in `flakes/mcp/modules/mcp-sops-bridge.nix` +
-  # `flakes/mcp/scripts/mcp-secrets-activate.nix` for the secret-flow contract.
+  # `flakes/mcp/scripts/mcp-secrets-activate/package.nix` for the secret-flow contract.
   readKeychainSecret = name: "\${env:" + toEnvVarName name + "}";
 
   # Map a source extraServers attrset entry (or one of the base
@@ -585,7 +585,7 @@ let
   # simply iterates the set.
   #
   # The `sqlite-backup-*` filter matches the routing in
-  # `flakes/mcp/scripts/mcp-secrets-activate.nix`'s `route_service` helper: those
+  # `flakes/mcp/scripts/mcp-secrets-activate/package.nix`'s `route_service` helper: those
   # secrets are written under `-s nix-config-secrets` (for the
   # sqlite-backup CLI / verify pipeline), not under `-s mcpproxy`, so
   # the wrapper must not try to read them under the mcpproxy service.

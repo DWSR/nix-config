@@ -195,7 +195,7 @@ function buildCommandUnderTest() {
     let
       ${prelude}
     in
-      pkgs.callPackage ${nixPathLiteral(path.join(areaRoot, 'scripts/git-clone-isolation.nix'))} { }
+      pkgs.callPackage ${nixPathLiteral(path.join(areaRoot, 'scripts/git-clone-isolation/package.nix'))} { }
   `;
 
   const outPath = childProcess.execFileSync(

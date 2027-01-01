@@ -64,7 +64,7 @@
 let
   hmMcp = config.home-manager.users.${username}.home.mcp;
 
-  mcp-secrets-activate = import ../scripts/mcp-secrets-activate.nix { inherit pkgs; };
+  mcp-secrets-activate = import ../scripts/mcp-secrets-activate/package.nix { inherit pkgs; };
 
   # Bridge-owned MCP secrets that are NOT derived from home-manager's
   # `home.mcp.keychainSecrets` (which is keyed by upstream MCP server
