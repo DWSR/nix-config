@@ -175,15 +175,16 @@ installation, rollback, and boot.
   inspection is unavailable, only a staging root that is itself a dedicated
   mount may fall back to filesystem capacity; shared filesystem free space is
   never treated as unquota'd staging capacity.
-- **SOPS keys**: add `sysupdate-rsync-release-pinned-cert` (operator-pinned
-  release-signer certificate(s) in PEM; readable only by the publisher at
-  mode `0400`) and `sysupdate-rsync-credential` (rsync daemon secrets file
-  in `uploadUser:password` format — for the default upload user,
-  `sysupdate-rsync:<password>`; owner upload user, group shared group, mode
-  `0400` for rsyncd `strict modes`). Both are
-  materialized under `/run/secrets/` by sops-nix. Keep the release-signing
-  private key off the host; it is distinct from the UKI Secure Boot key and
-  from the upload credential. The sender's `--password-file` is the rsync
+- **SOPS keys**: `sysupdate-rsync-release-pinned-cert` contains the public
+  `db.pem` certificate from the Hephaestus Secure Boot PKI item; it is
+  readable only by the publisher at mode `0400`. The workstation signs release
+  envelopes with the matching `db.key`, which also signs the UKI. This couples
+  release authorization to boot trust: compromise of `db.key` allows both
+  envelope and UKI signing. Keep `db.key` off the host. `sysupdate-rsync-credential`
+  is the rsync daemon secrets file in `uploadUser:password` format — for the
+  default upload user, `sysupdate-rsync:<password>`; owner upload user, group
+  shared group, mode `0400` for rsyncd `strict modes`. Both are materialized
+  under `/run/secrets/` by sops-nix. The sender's `--password-file` is the rsync
   client password file containing only the password, also mode `0400`.
 - **Ownership boundaries**: the upload identity (`sysupdate-rsync`, uid 922)
   can write only the `images` module's inbox/hooks; the publisher

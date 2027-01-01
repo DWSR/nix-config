@@ -3,9 +3,9 @@
 # 6.5).
 #
 # The subject is the real `nixosConfigurations.hephaestus` configuration in
-# four states: stock (feature imported, not selected), selected with the
-# opt-in fixture under `tests/sysupdate-rsync/`, quota-selected with the
-# default `/var` project-quota layout, and disabled after selection.
+# four states: forced stock/unselected, selected with the opt-in fixture under
+# `tests/sysupdate-rsync/`, quota-selected with the default `/var`
+# project-quota layout, and disabled after selection.
 # Every assertion runs at evaluation time against the evaluated host config.
 # The derivation only writes a context-free summary report, so no Linux
 # package, mount, secret, timer, VM, or boot slot is built or touched.
@@ -52,14 +52,17 @@ let
     "sysupdate-rsync-credential"
   ];
 
-  stockHost = nixosConfigurations.hephaestus;
-  selectedHost = stockHost.extendModules {
+  host = nixosConfigurations.hephaestus;
+  stockHost = host.extendModules {
+    modules = [ ../../tests/sysupdate-rsync/disabled.nix ];
+  };
+  selectedHost = host.extendModules {
     modules = [ ../../tests/sysupdate-rsync/selected.nix ];
   };
   disabledHost = selectedHost.extendModules {
     modules = [ ../../tests/sysupdate-rsync/disabled.nix ];
   };
-  quotaHost = stockHost.extendModules {
+  quotaHost = host.extendModules {
     modules = [
       {
         sysupdateRsyncIngress.enable = true;
