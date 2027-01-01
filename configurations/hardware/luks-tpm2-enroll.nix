@@ -98,7 +98,11 @@ in
       "systemd-modules-load.service"
     ];
     before = [ "systemd-cryptsetup@crypt\\x2dstate.service" ];
-    path = [ pkgs.coreutils ];
+    path = [
+      pkgs.coreutils
+      pkgs.util-linux
+      config.boot.initrd.systemd.package
+    ];
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;

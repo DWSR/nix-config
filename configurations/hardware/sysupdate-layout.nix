@@ -173,15 +173,18 @@ in
       unitConfig = {
         DefaultDependencies = false;
       };
+      # Wait for /var's generated fsck before mounting the same state device.
       after = [
         "systemd-modules-load.service"
         "systemd-repart.service"
         "cryptsetup.target"
+        "systemd-fsck@dev-mapper-crypt\\x2dstate.service"
         "sysroot.mount"
       ];
       requires = [
         "sysroot.mount"
         "systemd-repart.service"
+        "systemd-fsck@dev-mapper-crypt\\x2dstate.service"
       ];
       before = [
         "initrd-root-fs.target"
