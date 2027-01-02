@@ -3,6 +3,13 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-26.11";
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixpkgs-unstable";
 
+    # Root-only dendritic evaluation engine (spec dendritic-repository-migration).
+    # Filtered from the host registry/search-path publication by flake/compat.nix.
+    flake-parts = {
+      url = "github:hercules-ci/flake-parts/63bf28d1422cb81de4e64a29cb4c7b92ca5d97fc";
+      inputs.nixpkgs-lib.follows = "nixpkgs";
+    };
+
     direnv-instant = {
       url = "github:Mic92/direnv-instant";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -485,12 +492,8 @@
   };
 
   outputs =
-    {
-      self,
-      nixpkgs,
-      ...
-    }@inputs:
-    import ./flake/outputs.nix {
-      inherit self nixpkgs inputs;
+    inputs:
+    inputs.flake-parts.lib.mkFlake { inherit inputs; } {
+      imports = [ ./modules ];
     };
 }

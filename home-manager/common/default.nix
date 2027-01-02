@@ -7,42 +7,6 @@
 }:
 {
   imports = [
-    inputs.nix-index-database.homeModules.nix-index
-    inputs.direnv-instant.homeModules.direnv-instant
-
-    inputs.area-agentmemory.homeManagerModules.agentmemory
-    inputs.area-home-base.homeManagerModules.atuin
-    inputs.area-sdd.homeManagerModules.cc-sdd
-    inputs.area-macos-desktop.homeManagerModules.deskflow
-    inputs.area-fabro.homeManagerModules.fabro
-    ./fly-skill.nix
-    inputs.area-home-base.homeManagerModules.gh-cli
-    ./ghostty.nix
-    inputs.area-home-base.homeManagerModules.git
-    inputs.area-home-base.homeManagerModules.git-hooks
-    inputs.area-home-base.homeManagerModules.git-clone-isolation
-    inputs.area-macos-desktop.homeManagerModules.hammerspoon
-    inputs.area-macos-desktop.homeManagerModules.hammerspoon-brightness-ac
-    inputs.area-macos-desktop.homeManagerModules.hammerspoon-caffeinate
-    inputs.area-macos-desktop.homeManagerModules.hammerspoon-deskflow-watchdog
-    inputs.area-macos-desktop.homeManagerModules.hammerspoon-mic-mute
-    inputs.area-macos-desktop.homeManagerModules.hammerspoon-timezone-menubar
-    inputs.area-sdd.homeManagerModules.kiro-spec
-    ./launchd-activation.nix
-    inputs.area-builders.homeManagerModules.lima-mac-guest
-    inputs.area-builders.homeManagerModules.lima-vm
-    inputs.area-builders.homeManagerModules.lima-linux-builder
-    inputs.area-litellm.homeManagerModules.litellm
-    inputs.area-pi.homeManagerModules.pi
-    inputs.area-sqlite-backup.homeManagerModules.sqlite-backup
-    inputs.area-home-base.homeManagerModules.ssh
-    inputs.area-home-base.homeManagerModules.starship
-    ./stylix.nix
-    inputs.area-home-base.homeManagerModules.tailscale-serve
-    inputs.area-home-base.homeManagerModules.zellij
-    inputs.area-home-base.homeManagerModules.zsh
-
-    inputs.area-nixvim.homeManagerModules.nixvim
 
     # Minimal mode only loads shell modules by default.
     # Explicitly import every program module we use, plus their transitive deps.
@@ -166,31 +130,6 @@
       _ZO_FZF_OPTS = "--popup";
     };
   };
-
-  # Hammerspoon keybindings: enabled binding-free; consumers declare bindings.
-  home.hammerspoon.enable = true;
-  # Maximize the built-in display brightness when switching to AC power.
-  home.hammerspoon.maximizeBrightnessOnAc.enable = true;
-  home.hammerspoon.timezoneMenubar = {
-    enable = true;
-    timezones = [
-      {
-        label = "Toronto";
-        timeZone = "America/Toronto";
-      }
-      {
-        label = "UTC";
-        timeZone = "Etc/UTC";
-      }
-      {
-        label = "Vancouver";
-        timeZone = "America/Vancouver";
-      }
-    ];
-  };
-
-  programs.cc-sdd.enable = true;
-  programs.git-clone-isolation.enable = true;
 
   programs.eza = {
     enable = true;

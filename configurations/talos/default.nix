@@ -51,11 +51,6 @@ in
         ];
       }
     )
-    inputs.area-fabro-vm.nixosModules.iii
-    inputs.area-fabro-vm.nixosModules.iii-software-factory
-    inputs.area-fabro-vm.nixosModules.postgres
-    inputs.area-litellm.nixosModules.litellm
-    inputs.area-litellm.nixosModules.litellm-db
   ];
 
   networking.hostName = "talos";
@@ -169,8 +164,6 @@ in
   # unstable package overlay before the area-specific overrides.
   nixpkgs.overlays = [
     outputs.overlays.unstable-packages
-    inputs.area-fabro-vm.overlays.iii
-    inputs.area-litellm.overlays.litellm-db-unstable
   ];
 
   iii.engine.remote = {

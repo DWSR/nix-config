@@ -1137,7 +1137,7 @@ class FinalRepositoryLayoutTests(unittest.TestCase):
     def test_root_entrypoint_stays_within_the_line_cap_without_inline_suites(self):
         root = (REPO / "flake.nix").read_text()
         self.assertLessEqual(len(root.splitlines()), 1000)
-        self.assertIn("import ./flake/outputs.nix", root)
+        self.assertIn("./modules", root)
         uncommented = re.sub(r"/\*.*?\*/", "", root, flags=re.DOTALL)
         uncommented = re.sub(r"(?m)#.*$", "", uncommented)
         for marker in (

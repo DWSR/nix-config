@@ -1429,7 +1429,9 @@ fn live_root_entrypoint_stays_within_the_line_cap_without_inline_suites() {
     };
     let root = std::fs::read_to_string(repo.join("flake.nix")).unwrap();
     assert!(root.lines().count() <= 1000);
-    assert!(root.contains("import ./flake/outputs.nix"));
+    assert!(root.contains("./modules"));
+    assert!(root.contains("mkFlake"));
+    assert!(!root.contains("flake/outputs.nix"));
     let uncommented = strip_nix_comments(&root);
     for marker in [
         "runCommand",

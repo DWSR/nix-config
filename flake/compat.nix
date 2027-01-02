@@ -131,10 +131,11 @@ let
   # incumbent flake input name registered and withhold the reserved namespace.
   isAreaInput = name: substring 0 5 name == "area-";
 
-  # The exact test-only Nixtest edge is withheld from host registry/search-path
-  # aliases. Only that name is skipped; a sibling input whose name merely
-  # shares the prefix (for example `nixtest-other`) stays registered.
-  isTestOnlyInput = name: name == "nixtest";
+  # Test-only and root-composition-only inputs are withheld from host
+  # registry/search-path aliases. Only those exact names are skipped; a sibling
+  # input whose name merely shares a prefix (for example `nixtest-other`) stays
+  # registered.
+  isTestOnlyInput = name: name == "nixtest" || name == "flake-parts";
 
   registryInputs =
     inputs:

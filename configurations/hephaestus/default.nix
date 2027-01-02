@@ -43,7 +43,6 @@ in
     ../hardware/luks-tpm2-enroll.nix
     ../hardware/sops-nix-credential.nix
     ../observability.nix
-    inputs.area-builders.nixosModules.linux-builder
     inputs.sops-nix.nixosModules.default
     ../../flake/features/sysupdate-rsync-ingress.nix
     # Opt-in handoff for the verified ingress source: only the three

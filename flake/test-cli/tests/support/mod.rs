@@ -411,7 +411,7 @@ pub fn area_directories(repo: &Path) -> Vec<String> {
 }
 
 pub fn flake_scope_inventory(repo: &Path, area: &str) -> Option<BTreeMap<String, Vec<String>>> {
-    let text = std::fs::read_to_string(repo.join("flake/outputs.nix")).expect("read outputs.nix");
+    let text = std::fs::read_to_string(repo.join("modules/features/tooling.nix")).expect("read root tooling module");
     let block = text
         .split_once("pkgs.writeText \"flake-layout-checks.json\"")
         .expect("checks block")
