@@ -1018,7 +1018,6 @@ fn workflow_legacy_root_jobs_and_exclusions_remain() {
         "prek:",
         "gitleaks:",
         "flake-check:",
-        "lima-config:",
         "analyze:",
     ] {
         assert!(text.lines().any(|line| line == format!("  {job}")), "{job}");
@@ -1027,13 +1026,20 @@ fn workflow_legacy_root_jobs_and_exclusions_remain() {
     assert!(text.contains("prek run --all-files"));
     assert!(text.contains("gitleaks/gitleaks-action@"));
     assert!(text.contains("github/codeql-action/analyze@"));
-    assert!(text.contains("if: github.event_name == 'push'"));
+    assert!(text.contains("github.event_name == 'push'"));
     assert!(text.contains("nix flake check --no-build --show-trace --keep-going"));
     assert!(text.contains("flake-check-linux:"));
     assert!(text.contains("root-selectors-linux"));
     assert!(text.contains("build-users-group ="));
-    let lima = job_block(&text, "lima-config", "scope-matrix");
-    assert!(!lima.contains("build-users-group"));
+    assert!(!text.lines().any(|line| line == "  lima-config:"));
+    let darwin = job_block(&text, "flake-check", "flake-check-linux");
+    assert!(darwin.contains("if: needs.scope-matrix.outputs.lima-config == 'true'"));
+    assert!(darwin.contains("Validate Lima config"));
+    assert!(darwin.find("Validate Lima config").unwrap()
+        < darwin.find("Run builds as the runner user").unwrap());
+    assert!(darwin.contains(
+        "- name: Build nix-config CLI\n        if: >-\n          needs.scope-matrix.outputs.root-darwin == 'true' &&\n          needs.dispatch.outputs.lockfile-hashes == '[]'"
+    ));
 }
 
 #[test]
@@ -1091,7 +1097,7 @@ fn workflow_nix_runners_join_tailscale_on_linux_and_darwin() {
     let text = ci_text(&repo);
     for (job, next) in [
         ("flake-check", "flake-check-linux"),
-        ("flake-check-linux", "lima-config"),
+        ("flake-check-linux", "scope-matrix"),
         ("area-checks", "fly-shell"),
     ] {
         let block = job_block(&text, job, next);
@@ -1295,18 +1301,19 @@ fn workflow_required_result_is_the_branch_protection_check() {
 }
 
 #[test]
-fn workflow_lockfile_hashes_job_checks_merge_ref_read_only_on_apple_silicon() {
+fn workflow_lockfile_hashes_run_on_the_shared_darwin_runner_read_only() {
     let Some(repo) = live_repo() else { return };
     let text = ci_text(&repo);
-    let job = job_block(&text, "lockfile-hashes", "result");
-    assert!(job.contains("needs: dispatch"));
-    assert!(job.contains("if: needs.dispatch.outputs.lockfile-hashes != '[]'"));
+    let job = job_block(&text, "flake-check", "flake-check-linux");
+    assert!(job.contains("needs: [dispatch, scope-matrix]"));
+    assert!(job.contains("needs.dispatch.outputs.lockfile-hashes != '[]'"));
     assert!(job.contains("runs-on: macos-latest"));
     assert!(job.contains("contents: read"));
     assert!(job.contains("ref: ${{ github.sha }}"));
     assert!(job.contains("persist-credentials: false"));
     assert!(job.contains("nix-config ci-plan verify-lockfile-hashes"));
     assert!(job.contains("--run-id \"${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}\""));
+    assert!(!text.lines().any(|line| line == "  lockfile-hashes:"));
 }
 
 #[test]
@@ -1760,7 +1767,6 @@ fn aggregate_unavailable_shard_cannot_be_skipped_green() {
         "area-checks",
         "fly-shell",
         "flake-check",
-        "lima-config",
     ] {
         let mut skipped = results.clone();
         skipped.insert(missing.to_string(), "skipped");
@@ -1833,12 +1839,11 @@ fn aggregate_planned_lockfile_hash_job_must_succeed() {
     );
     for bad in ["failure", "cancelled", "skipped"] {
         let mut failed = results.clone();
-        failed.insert("lockfile-hashes".to_string(), bad);
+        failed.insert("flake-check".to_string(), bad);
         let result = aggregate(&harness, &text, &needs_value(&failed, Some(&plan), None));
         assert!(!result.status.success(), "{bad}");
-        assert!(
-            format!("{}{}", stdout_text(&result), stderr_text(&result)).contains("lockfile-hashes")
-        );
+        assert!(format!("{}{}", stdout_text(&result), stderr_text(&result))
+            .contains("flake-check"));
     }
     let mut mode_off = planned("off");
     mode_off["lockfile-hashes"] = json!("[\"gh-stack-mcp\"]");
@@ -1846,28 +1851,26 @@ fn aggregate_planned_lockfile_hash_job_must_succeed() {
         json!("{\"gh-stack-mcp\":[\"flakes/mcp/pkgs/gh-stack-mcp/go.mod\"]}");
     let mut off_skipped = results.clone();
     for job in [
-        "flake-check",
         "flake-check-linux",
-        "lima-config",
         "scope-matrix",
         "area-checks",
         "fly-shell",
     ] {
         off_skipped.insert(job.to_string(), "skipped");
     }
-    let mut with_lock_skipped = off_skipped.clone();
-    with_lock_skipped.insert("lockfile-hashes".to_string(), "skipped");
-    assert!(!aggregate(
-        &harness,
-        &text,
-        &needs_value(&with_lock_skipped, Some(&mode_off), None)
-    )
-    .status
-    .success());
     assert!(aggregate(
         &harness,
         &text,
         &needs_value(&off_skipped, Some(&mode_off), None)
+    )
+    .status
+    .success());
+    let mut failed = off_skipped;
+    failed.insert("flake-check".to_string(), "failure");
+    assert!(!aggregate(
+        &harness,
+        &text,
+        &needs_value(&failed, Some(&mode_off), None)
     )
     .status
     .success());
@@ -1937,13 +1940,11 @@ fn aggregate_unplanned_lockfile_hash_job_may_skip_but_not_fail() {
             .status
             .success()
     );
-    let mut failed = results.clone();
-    failed.insert("lockfile-hashes".to_string(), "failure");
-    assert!(
-        !aggregate(&harness, &text, &needs_value(&failed, None, None))
-            .status
-            .success()
-    );
+    let mut extra = results.clone();
+    extra.insert("lockfile-hashes".to_string(), "failure");
+    assert!(aggregate(&harness, &text, &needs_value(&extra, None, None))
+        .status
+        .success());
 }
 
 #[test]
@@ -2149,7 +2150,7 @@ fn workflow_root_jobs_run_the_companions_of_their_planned_selectors() {
             "Run Linux root evaluator companions",
             "linux-companions",
             "aarch64-linux",
-            "lima-config",
+            "scope-matrix",
         ),
     ] {
         let block = job_block(&text, job, next);
@@ -2344,7 +2345,7 @@ fn workflow_fly_shell_lane_runs_the_runtime_gates() {
         .split_once("\n  fly-shell:\n")
         .unwrap()
         .1
-        .split_once("\n  lockfile-hashes:\n")
+        .split_once("\n  result:\n")
         .unwrap()
         .0;
     assert!(!shell.contains("nix build --no-link '.#checks.aarch64-linux.nixtest-root-fly-source'"));
