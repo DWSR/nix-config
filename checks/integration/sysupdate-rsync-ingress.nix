@@ -407,6 +407,7 @@ let
         rsyncd.port == 18730
         && rsyncd.socketActivated == false
         && rsyncdGlobal.address == "127.0.0.1"
+        && rsyncdGlobal."max connections" == "2"
         && rsyncdGlobal."hosts allow" == "127.0.0.1"
         && rsyncdGlobal."use chroot" == "false"
         && rsyncdGlobal."strict modes" == "true"
