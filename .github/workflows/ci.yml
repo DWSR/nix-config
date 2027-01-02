@@ -376,7 +376,11 @@ jobs:
   flake-check:
     name: nix flake check
     needs: [dispatch, scope-matrix]
-    if: needs.dispatch.outputs.nix-mode != 'off' && needs.scope-matrix.outputs.root-darwin == 'true'
+    if: >-
+      always() && needs.dispatch.result == 'success' &&
+      (needs.scope-matrix.outputs.root-darwin == 'true' ||
+      needs.scope-matrix.outputs.lima-config == 'true' ||
+      needs.dispatch.outputs.lockfile-hashes != '[]')
     runs-on: macos-latest
     # `actions: read` lets hestia skip cache entries GitHub has evicted.
     permissions:
@@ -390,6 +394,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
 
       - name: Connect to Tailscale
         uses: tailscale/github-action@v4.4.0
@@ -427,7 +434,34 @@ jobs:
             nix-eval-${{ runner.os }}-${{ hashFiles('flake.lock') }}-
             nix-eval-${{ runner.os }}-
 
+      # Run before the daemon is switched to root; Lima refuses root.
+      - name: Validate Lima config
+        if: needs.scope-matrix.outputs.lima-config == 'true'
+        run: nix build --no-link '.#checks.aarch64-darwin.nixtest-root-lima'
+
+      - name: Build nix-config CLI for lockfile verification
+        if: needs.dispatch.outputs.lockfile-hashes != '[]'
+        run: |
+          set -euo pipefail
+          out="$(nix build --no-link --print-out-paths \
+            .#packages.aarch64-darwin.nix-config)"
+          echo "${out}/bin" >> "$GITHUB_PATH"
+
+      - name: Verify dependency hashes
+        if: needs.dispatch.outputs.lockfile-hashes != '[]'
+        env:
+          PACKAGE_IDS: ${{ needs.dispatch.outputs.lockfile-hashes }}
+          TRIGGERS: ${{ needs.dispatch.outputs.lockfile-hashes-triggers }}
+        run: |
+          set -euo pipefail
+          nix-config ci-plan verify-lockfile-hashes \
+            --root . \
+            --packages "$PACKAGE_IDS" \
+            --triggers "$TRIGGERS" \
+            --run-id "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
       - name: Run builds as the runner user
+        if: needs.scope-matrix.outputs.root-darwin == 'true'
         run: |
           # Several checks evaluate the flake again from inside their build
           # (for example tests/ast-grep-mcp). The daemon drops store-copy
@@ -438,6 +472,9 @@ jobs:
           sudo launchctl kickstart -k system/org.nixos.nix-daemon
 
       - name: Build nix-config CLI
+        if: >-
+          needs.scope-matrix.outputs.root-darwin == 'true' &&
+          needs.dispatch.outputs.lockfile-hashes == '[]'
         run: |
           set -euo pipefail
           out="$(nix build --no-link --print-out-paths \
@@ -445,6 +482,7 @@ jobs:
           echo "${out}/bin" >> "$GITHUB_PATH"
 
       - name: Check root check inventory
+        if: needs.scope-matrix.outputs.root-darwin == 'true'
         run: |
           # Names only: this must not force unrelated derivations.
           nix eval --json .#checks.aarch64-darwin --apply builtins.attrNames \
@@ -456,6 +494,7 @@ jobs:
             --live-apps "$RUNNER_TEMP/live-apps.json"
 
       - name: Run flake checks
+        if: needs.scope-matrix.outputs.root-darwin == 'true'
         env:
           ROOT_SELECTORS: ${{ needs.scope-matrix.outputs.root-selectors }}
         run: |
@@ -472,6 +511,7 @@ jobs:
       # list is never empty-masked because the planner publishes it in full and
       # scoped modes alike.
       - name: Run root evaluator companions
+        if: needs.scope-matrix.outputs.root-darwin == 'true'
         env:
           ROOT_COMPANIONS: ${{ needs.scope-matrix.outputs.darwin-companions }}
         run: |
@@ -490,7 +530,9 @@ jobs:
       # Pull requests only need the filtered build above; the full flake
       # output evaluation and IFD materialization are a main-only gate.
       - name: Check full flake evaluation
-        if: github.event_name == 'push'
+        if: >-
+          github.event_name == 'push' &&
+          needs.scope-matrix.outputs.root-darwin == 'true'
         run: |
           # `nix flake check --no-build` cannot realise import-from-derivation
           # paths. Force every check's derivation, including the filtered
@@ -595,31 +637,6 @@ jobs:
               -- --output "$RUNNER_TEMP/${companion}.json"
             echo "::endgroup::"
           done < "$RUNNER_TEMP/root-companions"
-
-  # Limactl refuses to run as root, and the flake-check job reconfigures the
-  # daemon to run builds as root, so Lima validation runs in its own job. The
-  # live `lima-vm-config-validate` subject went with the VM instances; the
-  # retained Lima render checks stay in this lane.
-  lima-config:
-    name: Validate Lima config
-    needs: [dispatch, scope-matrix]
-    if: needs.scope-matrix.outputs.lima-config == 'true'
-    runs-on: macos-latest
-    timeout-minutes: 30
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7.0.1
-
-      - name: Install Nix
-        uses: cachix/install-nix-action@v32.1.1
-        with:
-          extra_nix_config: |
-            extra-substituters = https://nix-community.cachix.org
-            extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
-
-      - name: Validate Lima config
-        run: nix build --no-link '.#checks.aarch64-darwin.nixtest-root-lima'
 
   # The area manifest supplies the supported systems; this reviewed inventory
   # is the selector-to-lane mapping for migrated scopes. Add a check here in
@@ -1172,48 +1189,6 @@ jobs:
             python3 tests/fly-app/sops-secrets.test.py
           '
 
-  # The tested merge commit is built on a native Apple Silicon runner so the
-  # Darwin-only gh-stack-mcp package is supported. Each fixed-output dependency
-  # derivation gets a fresh per-run name, which changes its store path and
-  # forces Nix to run the fetcher instead of reusing a stale output.
-  lockfile-hashes:
-    name: Verify lockfile hashes
-    needs: dispatch
-    if: needs.dispatch.outputs.lockfile-hashes != '[]'
-    runs-on: macos-latest
-    timeout-minutes: 60
-    permissions:
-      contents: read
-
-    steps:
-      - name: Check out the tested merge commit
-        uses: actions/checkout@v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-
-      - name: Install Nix
-        uses: cachix/install-nix-action@v32.1.1
-
-      - name: Build nix-config CLI
-        run: |
-          set -euo pipefail
-          out="$(nix build --no-link --print-out-paths \
-            .#packages.aarch64-darwin.nix-config)"
-          echo "${out}/bin" >> "$GITHUB_PATH"
-
-      - name: Verify dependency hashes
-        env:
-          PACKAGE_IDS: ${{ needs.dispatch.outputs.lockfile-hashes }}
-          TRIGGERS: ${{ needs.dispatch.outputs.lockfile-hashes-triggers }}
-        run: |
-          set -euo pipefail
-          nix-config ci-plan verify-lockfile-hashes \
-            --root . \
-            --packages "$PACKAGE_IDS" \
-            --triggers "$TRIGGERS" \
-            --run-id "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-
   # Single required status. A planned job that failed, was cancelled, or was
   # skipped fails here, so an unavailable shard cannot leave a green run.
   result:
@@ -1229,11 +1204,9 @@ jobs:
       - gitleaks
       - flake-check
       - flake-check-linux
-      - lima-config
       - scope-matrix
       - area-checks
       - fly-shell
-      - lockfile-hashes
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1403,12 +1376,12 @@ jobs:
               "prek": flag(outputs.get("prek")),
               "gitleaks": flag(outputs.get("gitleaks")),
               "scope-matrix": mode in ("scoped", "full"),
-              "flake-check": mode in ("scoped", "full") and bool(root_selectors),
+              "flake-check": (
+                  mode in ("scoped", "full") and
+                  (bool(root_selectors) or lima_planned)) or lockfile_planned,
               "flake-check-linux": mode in ("scoped", "full") and bool(root_selectors_linux),
-              "lima-config": lima_planned,
               "area-checks": area_planned,
               "fly-shell": fly_planned,
-              "lockfile-hashes": lockfile_planned,
           }
           for job, planned in required.items():
               entry = needs.get(job)
