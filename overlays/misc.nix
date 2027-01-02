@@ -1,18 +1,5 @@
 # Miscellaneous package overrides and custom packages
-{ inputs }:
-final: _prev: {
-  git-issue-tracker = final.stdenv.mkDerivation {
-    pname = "git-issue-tracker";
-    version = inputs.git-issue-tracker.shortRev or "unknown";
-    src = inputs.git-issue-tracker;
-    dontBuild = true;
-    installPhase = ''
-      mkdir -p $out/bin
-      cp -r bin/. $out/bin/
-      chmod +x $out/bin/*
-    '';
-  };
-
+_: final: _prev: {
   imagesnap = final.stdenvNoCC.mkDerivation rec {
     pname = "imagesnap";
     version = "0.3.0";

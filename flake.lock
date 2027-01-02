@@ -935,22 +935,6 @@
         "type": "github"
       }
     },
-    "git-issue-tracker": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1797722907,
-        "narHash": "sha256-QtN47mmb1GVp0Ff8AcKKvDJM9K4xNKdK+tLLoY/EqG8=",
-        "owner": "nnunley",
-        "repo": "git-issue-tracker",
-        "rev": "eb6da945b5ee1bcabc129a895d7c84efa2cc20e2",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nnunley",
-        "repo": "git-issue-tracker",
-        "type": "github"
-      }
-    },
     "globset": {
       "inputs": {
         "nixpkgs-lib": [
@@ -1656,7 +1640,6 @@
         "fenix": "fenix",
         "flake-parts": "flake-parts_2",
         "git-hooks": "git-hooks",
-        "git-issue-tracker": "git-issue-tracker",
         "home-manager": "home-manager",
         "homebrew": "homebrew",
         "homebrew-bundle": "homebrew-bundle",
