@@ -131,18 +131,19 @@ artifacts: its root `xNixConfigSourceCommit` extension binds the commit, and
 its file objects bind the three artifact sizes and SHA-256 digests.
 ## Sysupdate rsync ingress (opt-in)
 
-`flake/features/sysupdate-rsync-ingress.nix` is imported by `default.nix` but
-stays unselected (`sysupdateRsyncIngress.enable = false`) until a separate
-enabling change. With the feature off, the host keeps all three
-`/var/lib/sysupdate` source paths, the existing SSH/builder setup, and no
-ingress listener, service, user, secret, or mount. When selected, only the
-three `systemd.sysupdate.transfers.*.Source.Path` values move to
+`flake/features/sysupdate-rsync-ingress.nix` is imported by `default.nix`; the
+module defaults off, and the Hephaestus host has an explicit selection
+(`sysupdateRsyncIngress.enable = true`). With the feature off, the host keeps
+all three `/var/lib/sysupdate` source paths, the existing SSH/builder setup,
+and no ingress listener, service, user, secret, or mount. When selected, only
+the three `systemd.sysupdate.transfers.*.Source.Path` values move to
 `${stagingRoot}/ready` (default `/var/lib/sysupdate-rsync-ingress/ready`) and
 the sysupdate units gain `RequiresMountsFor = [ stagingRoot ]`; transfer
 patterns, targets, `ProtectVersion`, timer scheduling, SSH, firewall, and
 installed slots/ESP stay at baseline. The ingress publishes verified releases
 and never triggers install or reboot; `systemd-sysupdate` keeps ownership of
-installation, rollback, and boot.
+installation, rollback, and boot. Current host state and task 5.3 evidence are
+recorded in [sysupdate-rsync-validation.md](sysupdate-rsync-validation.md).
 
 ### Runtime prerequisites
 
