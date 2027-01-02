@@ -98,11 +98,18 @@ to the running host without a firmware reboot, run from the repository root:
 ./scripts/hephaestus-update.sh
 ```
 
-The script runs `build-image hephaestus`, copies the three sysupdate artifacts
-to `/var/lib/sysupdate`, runs `systemd-sysupdate`, verifies the new UKI, and
-switches to it with `systemctl kexec`. Override the defaults with
-`HEPHAESTUS_HOST`, `HEPHAESTUS_OP_REF`, `HEPHAESTUS_SOPS_AGE_REF`, or
-`HEPHAESTUS_PKI_REF`.
+The script runs `build-image hephaestus`, signs the release envelope with the
+Secure Boot PKI pair, and pushes the three sysupdate artifacts through the
+verified ingress with `sysupdate-rsync-ingress publish` (the ingress rsync
+user and password are read from the 1Password `sysupdate rsync password` item
+and the password is written to a private client password file; the Tailscale
+peer id/IPv4 are resolved from `tailscale status`). Only after the publisher
+returns the matching `accepted/<version>.der` receipt does it run
+`systemd-sysupdate` against the published `ready` directory, verify the new
+UKI, and switch to it with `systemctl kexec`. Override the defaults with
+`HEPHAESTUS_HOST`, `HEPHAESTUS_OP_REF`, `HEPHAESTUS_SOPS_AGE_REF`,
+`HEPHAESTUS_PKI_REF`, `HEPHAESTUS_RSYNC_REF`, `HEPHAESTUS_TARGET`,
+`HEPHAESTUS_SERVE_PORT`, `HEPHAESTUS_PEER_ID`, or `HEPHAESTUS_PEER_IPV4`.
 
 ## Image and registers
 
