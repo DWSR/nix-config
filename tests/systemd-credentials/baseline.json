@@ -58,6 +58,15 @@
     {
       "host": "Talos",
       "manager": "system",
+      "unit": "litellm.service",
+      "field": "Service.EnvironmentFile",
+      "path": "/run/secrets/rendered/litellm-env",
+      "count": 1,
+      "note": "LiteLLM's service consumes its SOPS-rendered master-key and provider-key environment file through EnvironmentFile."
+    },
+    {
+      "host": "Talos",
+      "manager": "system",
       "unit": "tailscaled-autoconnect.service",
       "field": "script",
       "path": "/run/secrets/tailscale-oauth-secret",

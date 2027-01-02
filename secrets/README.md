@@ -27,7 +27,7 @@ boundary of this pipeline.
 | mac-builder (macOS remote builder guest) | `mac-builder` | Private | `op://Private/sops-age-key-mac-builder` | `secrets/mac-builder.yaml` |
 | linux-builder (NixOS Linux remote builder guest) | `linux-builder` | Private | `op://Private/sops-age-key-linux-builder` | `secrets/linux-builder.yaml` |
 
-From a nix-config checkout, sign in with `op signin`, then run:
+From a nix-config checkout, ensure the 1Password CLI can read the configured items, then run:
 
 ```sh
 nix run .#sync-sops-nix-from-1password -- Brandons-MacBook-Pro hephaestus
@@ -77,9 +77,9 @@ Its age private key is stored in the Private vault as
 `op://Private/sops-age-key-talos/notesPlain` and installed at
 `/var/lib/sops-nix/key.txt` from the signed ESP bootstrap credential during
 initial image preparation.
-The store contains the LiteLLM master key, the factory's GitHub token,
-Tailscale OAuth credential, and the Grafana Cloud OTLP credentials. Talos
-uses the `client secret` field from
+The store contains the LiteLLM master key, OpenCode API key, the factory's
+GitHub token, Tailscale OAuth credential, and the Grafana Cloud OTLP
+credentials. Talos uses the `client secret` field from
 `op://Infrastructure/iii tailscale oauth credentials/client secret` because
 `services.tailscale.authKeyFile` requires the auth-key-compatible
 `tskey-client-…` value, not the standalone client ID. It advertises
@@ -88,7 +88,8 @@ uses the `client secret` field from
 
 | SOPS key | 1Password source | Consumer |
 | --- | --- | --- |
-| `litellm-master-key` | `op://Private/LiteLLM/Master Key` | `OPENAI_API_KEY` in `iii-software-factory-env` |
+| `litellm-master-key` | `op://Private/LiteLLM/Master Key` | `OPENAI_API_KEY` in `iii-software-factory-env`, `LITELLM_MASTER_KEY` in `litellm-env` |
+| `opencode-api-key` | `op://Private/OpenCode/API Key` | LiteLLM `os.environ/OPENCODE_API_KEY` deployments |
 | `github-token` | `op://Private/GitHub/Tokens/Fabro` | `GH_TOKEN` in `iii-software-factory-env` |
 | `tailscale-oauth-secret` | `op://Infrastructure/iii tailscale oauth credentials/client secret` | `services.tailscale.authKeyFile` |
 | `grafana-cloud-otel-username` | `op://Infrastructure/grafana cloud metrics write token/username` | `opentelemetry-collector` basic-auth username |

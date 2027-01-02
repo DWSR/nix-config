@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 const NAME: &str = "sync-sops-nix-from-1password";
-const USAGE: &str = "Usage: sync-sops-nix-from-1password [CONFIGURATION ...]\n\nRefresh the named SOPS stores from 1Password (all stores if none are named).\nConfigurations: Brandons-MacBook-Pro (alias: personal), fabro-vm, hephaestus,\n                Talos, linux-builder, mac-builder.\nRun from the nix-config checkout with an authenticated 1Password CLI.";
+const USAGE: &str = "Usage: sync-sops-nix-from-1password [CONFIGURATION ...]\n\nRefresh the named SOPS stores from 1Password (all stores if none are named).\nConfigurations: Brandons-MacBook-Pro (alias: personal), fabro-vm, hephaestus,\n                Talos, linux-builder, mac-builder.\nRun from the nix-config checkout with 1Password item-read access.";
 const OPENSSH_HEADER: &str = concat!("-----BEGIN ", "OPENSSH PRIVATE KEY-----");
 
 type Result<T> = std::result::Result<T, String>;
@@ -376,10 +376,6 @@ fn run(configs: &[String]) -> Result<()> {
     let stores = load_manifest(root, &configs)?;
     let op = env::var("OP_BIN").unwrap_or_else(|_| "op".into());
     let sops = env::var("SOPS_BIN").unwrap_or_else(|_| "sops".into());
-    output(
-        Command::new(&op).arg("whoami"),
-        "1Password CLI not authenticated; run op signin",
-    )?;
     let temp = TempDir::new(&root.join("secrets"))
         .map_err(|e| format!("could not stage the stores: {e}"))?;
     let mut cache = BTreeMap::new();

@@ -11,16 +11,28 @@ final: _prev:
 let
   engineCommit = "393aa359c9ad4a4bb28630fb5613f9c281cde053";
   engineVersion = "5.17.0";
-  enginePlatform = "linux-arm64-openssl-3.0.x";
+  enginePlatforms = {
+    "aarch64-linux" = {
+      name = "linux-arm64-openssl-3.0.x";
+      queryHash = "sha256-NlQlgnjHsYEsDHopmt0XdxQaKYtuu3LqvbXK04oOjSA=";
+      schemaHash = "sha256-aAH6ieyw7xq+ncAkcmH/m0fKqw7SjyIp4KKJ7+Fk+NA=";
+    };
+    "x86_64-linux" = {
+      name = "debian-openssl-3.0.x";
+      queryHash = "sha256-m8hX3r4NV2DFce5icQdiI9lL6YHCmiJAHeaB8/cOBn0=";
+      schemaHash = "sha256-mK1DP9ZNouoettVlVTqaQzns8w8cIRsotpaQ9ZEmmkE=";
+    };
+  };
+  enginePlatform = enginePlatforms.${final.stdenv.hostPlatform.system};
 
   queryEngine = final.fetchurl {
-    url = "https://binaries.prisma.sh/all_commits/${engineCommit}/${enginePlatform}/query-engine.gz";
-    hash = "sha256-NlQlgnjHsYEsDHopmt0XdxQaKYtuu3LqvbXK04oOjSA=";
+    url = "https://binaries.prisma.sh/all_commits/${engineCommit}/${enginePlatform.name}/query-engine.gz";
+    hash = enginePlatform.queryHash;
   };
 
   schemaEngine = final.fetchurl {
-    url = "https://binaries.prisma.sh/all_commits/${engineCommit}/${enginePlatform}/schema-engine.gz";
-    hash = "sha256-aAH6ieyw7xq+ncAkcmH/m0fKqw7SjyIp4KKJ7+Fk+NA=";
+    url = "https://binaries.prisma.sh/all_commits/${engineCommit}/${enginePlatform.name}/schema-engine.gz";
+    hash = enginePlatform.schemaHash;
   };
 in
 {
@@ -63,7 +75,7 @@ in
       description = "Pinned Prisma ${engineVersion} query and schema engines for LiteLLM";
       homepage = "https://www.prisma.io";
       license = licenses.asl20;
-      platforms = [ "aarch64-linux" ];
+      platforms = builtins.attrNames enginePlatforms;
       mainProgram = "query-engine";
     };
   };
@@ -111,7 +123,7 @@ in
       description = "Pinned Prisma ${engineVersion} CLI for LiteLLM's generated client";
       homepage = "https://www.prisma.io";
       license = licenses.asl20;
-      platforms = [ "aarch64-linux" ];
+      platforms = builtins.attrNames enginePlatforms;
       mainProgram = "prisma";
     };
   };

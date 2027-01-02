@@ -45,11 +45,14 @@ The new root slot and UKI are staged for the next boot; this script does not
 reboot or kexec the host. Override the defaults with `TALOS_HOST`,
 `TALOS_OP_REF`, `TALOS_SOPS_AGE_REF`, or `TALOS_PKI_REF`.
 
-The iii engine and software-factory workers run locally. They use the existing
-LiteLLM service at `litellm.tuxedo-musical.ts.net`; the factory and ADE console
-are exposed privately as `svc:iii` and `svc:iii-console` over Tailscale. Their
-credentials are in `secrets/Talos.yaml`, encrypted to Talos's dedicated age
-recipient.
+The iii engine, software-factory workers, and LiteLLM proxy run locally. The
+proxy is exposed as `svc:litellm` at `litellm.tuxedo-musical.ts.net`; the
+factory and ADE console are exposed privately as `svc:iii` and
+`svc:iii-console` over Tailscale. Their credentials are in `secrets/Talos.yaml`,
+encrypted to Talos's dedicated age recipient. After the first deployment,
+initialize the ChatGPT subscription with `sudo litellm-chatgpt-login` on Talos;
+the login state is stored under `/var/lib/litellm` and is not part of the Nix
+store.
 
 Refresh the store from 1Password:
 

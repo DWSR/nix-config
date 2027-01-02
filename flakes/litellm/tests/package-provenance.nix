@@ -1,8 +1,8 @@
 # Local package-provenance fixture: evaluates the moved Prisma/proxy overlay in
 # the area's own pin context and asserts the pinned Prisma engines, generated
 # client, stable proxy, and guest (unstable) proxy shape. Linux-only because
-# the overlay's engines target aarch64-linux; evaluation does not download or
-# build an engine.
+# the overlay's engines target Linux; evaluation does not download or build an
+# engine.
 { lib, pkgs }:
 let
   fail = message: throw "litellm-package-provenance: ${message}";
@@ -17,7 +17,11 @@ let
     enginePin =
       engines.version == "5.17.0"
       && engines.passthru.engineCommit == "393aa359c9ad4a4bb28630fb5613f9c281cde053"
-      && engines.meta.platforms == [ "aarch64-linux" ];
+      &&
+        engines.meta.platforms == [
+          "aarch64-linux"
+          "x86_64-linux"
+        ];
     cliPin =
       cli.version == "5.17.0"
       && cli.passthru.engines == engines
