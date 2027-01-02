@@ -211,7 +211,6 @@ fn connect_bridges_the_pinned_peer_stream() {
         .unwrap();
     let mut stdin = child.stdin.take().unwrap();
     stdin.write_all(b"ping").unwrap();
-    drop(stdin);
 
     listener.set_nonblocking(true).unwrap();
     let deadline = std::time::Instant::now() + Duration::from_secs(5);
@@ -235,16 +234,31 @@ fn connect_bridges_the_pinned_peer_stream() {
     let mut received = [0u8; 4];
     server.read_exact(&mut received).unwrap();
     assert_eq!(&received, b"ping");
+    // Binary payload without a newline: stdout must not stay line-buffered
+    // while stdin is still open, or a real rsync peer would deadlock.
     server.write_all(b"pong").unwrap();
-    drop(server);
 
-    let output = child.wait_with_output().unwrap();
-    assert!(
-        output.status.success(),
-        "connect failed: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    assert_eq!(output.stdout, b"pong");
+    let mut child_stdout = child.stdout.take().unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut reply = [0u8; 4];
+        if child_stdout.read_exact(&mut reply).is_ok() {
+            let _ = tx.send(reply);
+        }
+    });
+    let reply = rx
+        .recv_timeout(Duration::from_secs(5))
+        .expect("connect did not forward the binary reply before stdin closed");
+    assert_eq!(&reply, b"pong");
+
+    drop(stdin);
+    drop(server);
+    let mut stderr_text = String::new();
+    if let Some(mut stderr) = child.stderr.take() {
+        let _ = stderr.read_to_string(&mut stderr_text);
+    }
+    let status = child.wait().unwrap();
+    assert!(status.success(), "connect failed: {stderr_text}");
 }
 
 #[test]

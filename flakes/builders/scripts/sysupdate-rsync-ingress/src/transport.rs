@@ -3,6 +3,7 @@ use std::ffi::CStr;
 use std::fmt;
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, Shutdown, SocketAddr, SocketAddrV4, TcpStream};
+use std::os::fd::FromRawFd;
 use std::process::Command;
 use std::thread;
 
@@ -616,9 +617,12 @@ pub fn bridge_stdio(stream: TcpStream) -> io::Result<()> {
         io::copy(&mut stdin, &mut writer)?;
         writer.shutdown(Shutdown::Write)
     });
-    let stdout = io::stdout();
-    let mut stdout = stdout.lock();
-    io::copy(&mut reader, &mut stdout).map(|_| ())
+    // Rust's stdout is line-buffered. rsync's protocol is binary and a peer
+    // waiting for a partial line would deadlock, so write to fd 1 directly.
+    let mut stdout = std::mem::ManuallyDrop::new(unsafe {
+        std::fs::File::from_raw_fd(1)
+    });
+    io::copy(&mut reader, &mut *stdout).map(|_| ())
 }
 
 #[cfg(test)]
