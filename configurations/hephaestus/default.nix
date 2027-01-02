@@ -332,6 +332,9 @@ in
     enable = true;
     target = lib.mkDefault "hephaestus";
     servePrerequisiteServices = lib.mkDefault [ "builder-tailscale-auth.service" ];
+    # Ready sets are retained without automatic GC; keep enough quota for the
+    # retained releases plus one full upload peak (two copies of the triplet).
+    projectQuotaBytes = 16 * 1024 * 1024 * 1024;
   };
 
   systemd.sysupdate = {

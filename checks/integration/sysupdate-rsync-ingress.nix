@@ -372,7 +372,7 @@ let
         && lib.elem "prjquota" (quota.fileSystems."/var".options or [ ])
         && quotaPublisherUnit.serviceConfig.StateDirectory == "sysupdate-rsync-ingress"
         && quotaPublisherUnit.serviceConfig.StateDirectoryMode == "0750"
-        && quotaPublisherUnit.serviceConfig.StateDirectoryQuota == "${toString (8 * 1024 * 1024 * 1024)}B";
+        && quotaPublisherUnit.serviceConfig.StateDirectoryQuota == "${toString (16 * 1024 * 1024 * 1024)}B";
       message = "quota-selected host must enable project quotas on /var and manage the staging StateDirectory quota through systemd";
     }
     {
@@ -407,7 +407,7 @@ let
         rsyncd.port == 18730
         && rsyncd.socketActivated == false
         && rsyncdGlobal.address == "127.0.0.1"
-        && rsyncdGlobal."max connections" == "2"
+        && rsyncdGlobal."max connections" == "1"
         && rsyncdGlobal."hosts allow" == "127.0.0.1"
         && rsyncdGlobal."use chroot" == "false"
         && rsyncdGlobal."strict modes" == "true"
@@ -421,6 +421,8 @@ let
         && acceptedSection."write only" == "false"
         && acceptedSection."auth users" == "sysupdate-rsync"
         && acceptedSection."secrets file" == "/run/secrets/sysupdate-rsync-credential"
+        && imagesSection."max connections" == "1"
+        && acceptedSection."max connections" == "2"
         && lib.all (option: lib.elem option refuseOptions) [
           "delete"
           "inplace"
@@ -448,7 +450,7 @@ let
         && publisherUnit.serviceConfig.Group == "sysupdate-rsync"
         && publisherUnit.serviceConfig.StateDirectory == "sysupdate-rsync-ingress"
         && publisherUnit.serviceConfig.StateDirectoryMode == "0750"
-        && publisherUnit.serviceConfig.StateDirectoryQuota == "${toString (8 * 1024 * 1024 * 1024)}B"
+        && publisherUnit.serviceConfig.StateDirectoryQuota == "${toString (16 * 1024 * 1024 * 1024)}B"
         && lib.elem stagingRoot (publisherUnit.unitConfig.RequiresMountsFor or [ ])
         && lib.elem stagingRoot (publisherUnit.serviceConfig.ReadWritePaths or [ ])
         && lib.hasInfix " publisher --config " publisherUnit.serviceConfig.ExecStart;
