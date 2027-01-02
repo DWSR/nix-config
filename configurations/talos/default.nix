@@ -34,6 +34,23 @@ in
     ../hardware/sops-nix-credential.nix
     ../observability.nix
     inputs.sops-nix.nixosModules.default
+    ../../flake/features/sysupdate-rsync-ingress.nix
+    (
+      { config, lib, ... }:
+      lib.mkIf (config.sysupdateRsyncIngress.enable && config.systemd.sysupdate.enable) {
+        systemd.sysupdate.transfers = {
+          "10-root-verity".Source.Path = lib.mkForce "${config.sysupdateRsyncIngress.stagingRoot}/ready";
+          "20-root".Source.Path = lib.mkForce "${config.sysupdateRsyncIngress.stagingRoot}/ready";
+          "30-uki".Source.Path = lib.mkForce "${config.sysupdateRsyncIngress.stagingRoot}/ready";
+        };
+        systemd.services.systemd-sysupdate-update.unitConfig.RequiresMountsFor = [
+          config.sysupdateRsyncIngress.stagingRoot
+        ];
+        systemd.services.systemd-sysupdated.unitConfig.RequiresMountsFor = [
+          config.sysupdateRsyncIngress.stagingRoot
+        ];
+      }
+    )
     inputs.area-fabro-vm.nixosModules.iii
     inputs.area-fabro-vm.nixosModules.iii-software-factory
     inputs.area-fabro-vm.nixosModules.postgres
@@ -62,6 +79,11 @@ in
   };
 
   security.sudo.wheelNeedsPassword = false;
+
+  sysupdateRsyncIngress = {
+    enable = true;
+    target = lib.mkDefault "talos";
+  };
 
   services.openssh = {
     enable = true;
@@ -209,6 +231,8 @@ in
       opencode-api-key = { };
       github-token = { };
       tailscale-oauth-secret = { };
+      sysupdate-rsync-release-pinned-cert = { };
+      sysupdate-rsync-credential = { };
     };
     templates = {
       "litellm-env" = {

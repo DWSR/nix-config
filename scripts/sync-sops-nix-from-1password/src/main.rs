@@ -167,6 +167,12 @@ fn validate_ssh(value: &str, dir: &Path, key: &str, pin: Option<&Path>) -> Resul
 }
 
 fn validate_value(key: &str, value: String) -> Result<String> {
+    if key == "sysupdate-rsync-credential" {
+        if value.chars().any(char::is_whitespace) {
+            return Err(format!("{key} must contain a single token"));
+        }
+        return Ok(format!("sysupdate-rsync:{value}"));
+    }
     match key {
         "builder-authorized-keys" => {
             let value = value.replace('\r', "");
@@ -206,6 +212,16 @@ fn grafana_credentials_must_be_single_tokens() {
         assert!(validate_value(key, "fixture-token".into()).is_ok());
         assert!(validate_value(key, "fixture token".into()).is_err());
     }
+}
+
+#[cfg(test)]
+#[test]
+fn rsync_password_becomes_daemon_credential() {
+    assert_eq!(
+        validate_value("sysupdate-rsync-credential", "secret".into()).unwrap(),
+        "sysupdate-rsync:secret"
+    );
+    assert!(validate_value("sysupdate-rsync-credential", "bad password".into()).is_err());
 }
 
 fn decrypt(sops: &str, dir: &Path, path: &Path, error: &str) -> Result<Values> {

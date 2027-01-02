@@ -14,6 +14,10 @@ let
     grafana-cloud-otel-username = "${grafanaItem}/username";
     grafana-cloud-otel-password = "${grafanaItem}/password";
   };
+  ingressSources = {
+    sysupdate-rsync-release-pinned-cert = "op://Infrastructure/Hephaestus Secure Boot PKI/db.pem";
+    sysupdate-rsync-credential = "op://Infrastructure/sysupdate rsync password/password";
+  };
   builderHost = name: item: {
     file = "${name}.yaml";
     ageKey = "sops-age-key-${name}";
@@ -55,7 +59,7 @@ in
   hephaestus =
     let
       host = builderHost "hephaestus" "Hephaestus Host Key";
-      sources = host.sources // grafanaSources;
+      sources = host.sources // grafanaSources // ingressSources;
     in
     host
     // {
@@ -71,7 +75,8 @@ in
       github-token = "op://Private/GitHub/Tokens/Fabro";
       tailscale-oauth-secret = "op://Infrastructure/iii tailscale oauth credentials/client secret";
     }
-    // grafanaSources;
+    // grafanaSources
+    // ingressSources;
   };
   linux-builder = builderHost "linux-builder" "Linux-Builder Host Key" // {
     # No static recipient is recorded for this retired guest.
