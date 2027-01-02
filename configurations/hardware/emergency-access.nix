@@ -10,7 +10,10 @@ in
   # Remove the retired account before it runs, preserving its home directory.
   systemd.services.remove-chestnut-account = {
     description = "Remove the retired chestnut recovery account";
-    after = [ "local-fs.target" ];
+    # No local-fs.target ordering: it closes a cycle through
+    # local-fs-pre.target -> systemd-tmpfiles-setup-dev -> systemd-sysusers,
+    # and systemd breaks that cycle by dropping local-fs-pre and ESP/swap/zram
+    # mounts. Root and /var are already mounted before systemd-sysusers runs.
     before = [ "systemd-sysusers.service" ];
     unitConfig.DefaultDependencies = false;
     wantedBy = [ "systemd-sysusers.service" ];
