@@ -608,21 +608,35 @@ fn apply_interface_binding(
     }
 }
 
+fn copy_unbuffered<R: io::Read, W: io::Write>(
+    reader: &mut R,
+    writer: &mut W,
+) -> io::Result<()> {
+    let mut buf = [0u8; 64 * 1024];
+    loop {
+        let n = reader.read(&mut buf)?;
+        if n == 0 {
+            return Ok(());
+        }
+        writer.write_all(&buf[..n])?;
+    }
+}
+
 pub fn bridge_stdio(stream: TcpStream) -> io::Result<()> {
     let mut reader = stream.try_clone()?;
     let mut writer = stream;
     let _writer = thread::spawn(move || -> io::Result<()> {
         let stdin = io::stdin();
         let mut stdin = stdin.lock();
-        io::copy(&mut stdin, &mut writer)?;
+        copy_unbuffered(&mut stdin, &mut writer)?;
         writer.shutdown(Shutdown::Write)
     });
-    // Rust's stdout is line-buffered. rsync's protocol is binary and a peer
-    // waiting for a partial line would deadlock, so write to fd 1 directly.
-    let mut stdout = std::mem::ManuallyDrop::new(unsafe {
-        std::fs::File::from_raw_fd(1)
-    });
-    io::copy(&mut reader, &mut *stdout).map(|_| ())
+    // Rust's stdout is line-buffered, and io::copy() specializes socket->pipe
+    // copies to splice(2), which stalls under x86_64 binfmt emulation. rsync's
+    // binary protocol needs immediate unbuffered writes, so copy manually to
+    // fd 1 instead.
+    let mut stdout = std::mem::ManuallyDrop::new(unsafe { std::fs::File::from_raw_fd(1) });
+    copy_unbuffered(&mut reader, &mut *stdout)
 }
 
 #[cfg(test)]
