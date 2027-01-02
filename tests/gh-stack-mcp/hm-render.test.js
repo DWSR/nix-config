@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const childProcess = require('node:child_process');
+const fs = require('node:fs');
 const path = require('node:path');
 
 const repoRoot = path.resolve(__dirname, '../..');
@@ -59,6 +60,18 @@ function hostRenderExpr() {
   `;
 }
 
+function hostRender() {
+  const file = process.env.GH_STACK_MCP_HOST_RENDER_FILE;
+  if (!file) return nixEvalJson(hostRenderExpr());
+  const rendered = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const host of Object.values(rendered)) {
+    host.ghStackWrapperScript = host.ghStackWrapperPath
+      ? fs.readFileSync(host.ghStackWrapperPath, 'utf8')
+      : '';
+  }
+  return rendered;
+}
+
 function assertGhStackExtension(host, hostKey) {
   assert.equal(
     host.ghStackExtensions.length,
@@ -75,7 +88,7 @@ function assertGhStackExtension(host, hostKey) {
 }
 
 test('personal host renders one packaged gh-stack-mcp stdio upstream through mcpproxy', () => {
-  const rendered = nixEvalJson(hostRenderExpr());
+  const rendered = hostRender();
 
   assert.notEqual(rendered.personal.sourcePackagePath, '');
   assert.equal(

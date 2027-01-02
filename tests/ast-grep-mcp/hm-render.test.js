@@ -39,7 +39,8 @@ function astGrepPackageBuildExpr() {
 }
 
 test('ast-grep-mcp package exposes metadata, built executable output, and help smoke path', () => {
-  const outPath = nixBuildOutPath(astGrepPackageBuildExpr());
+  const outPath = process.env.AST_GREP_MCP_PACKAGE_PATH
+    || nixBuildOutPath(astGrepPackageBuildExpr());
   const executable = path.join(outPath, 'bin', 'ast-grep-mcp');
   assert.equal(fs.existsSync(executable), true);
   assert.equal(fs.existsSync(path.join(outPath, 'lib', 'ast-grep-mcp', 'main.py')), true);

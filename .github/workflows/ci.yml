@@ -31,6 +31,10 @@ concurrency:
 jobs:
   dependabot-hashes:
     name: Refresh dependabot lockfile hashes
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: >-
       ${{ github.event_name == 'pull_request' &&
       github.event.pull_request.user.login == 'dependabot[bot]' &&
@@ -122,7 +126,7 @@ jobs:
               --repo "${GITHUB_REPOSITORY}"
             # The bot push can create an approval-gated pull_request run.
             runs_api="repos/${GITHUB_REPOSITORY}/actions/runs"
-            for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            for _ in 1 2 3 4 5 6 7 8 9 10; do
               runs="$(gh run list --repo "${GITHUB_REPOSITORY}" \
                 --workflow ci.yml --event pull_request \
                 --commit "${new_head}" \
@@ -149,10 +153,16 @@ jobs:
     name: dispatch
     needs: dependabot-hashes
     if: >-
-      needs.dependabot-hashes.result == 'success' &&
+      always() &&
+      (needs.dependabot-hashes.result == 'success' ||
+      needs.dependabot-hashes.result == 'skipped') &&
       needs.dependabot-hashes.outputs.amended != 'true'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
     outputs:
       commit-count: ${{ steps.plan.outputs.commit-count }}
       size: ${{ steps.plan.outputs.size }}
@@ -160,506 +170,25 @@ jobs:
       prek: ${{ steps.plan.outputs.prek }}
       gitleaks: ${{ steps.plan.outputs.gitleaks }}
       flake-check: ${{ steps.plan.outputs.flake-check }}
-      lima-config: ${{ steps.plan.outputs.lima-config }}
+      lima-config: ${{ steps.matrix.outputs.lima-config }}
       area: ${{ steps.plan.outputs.area }}
       nix-mode: ${{ steps.plan.outputs.nix-mode }}
       nix-reason: ${{ steps.plan.outputs.nix-reason }}
       lockfile-hashes: ${{ steps.plan.outputs.lockfile-hashes }}
       lockfile-hashes-triggers: ${{ steps.plan.outputs.lockfile-hashes-triggers }}
       plan: ${{ steps.plan.outputs.plan }}
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Install Nix
-        uses: cachix/install-nix-action@v32.1.1
-
-      - name: Build nix-config CLI
-        run: |
-          set -euo pipefail
-          out="$(nix build --no-link --print-out-paths \
-            .#packages.aarch64-linux.nix-config)"
-          echo "${out}/bin" >> "$GITHUB_PATH"
-
-      - name: Plan jobs
-        id: plan
-        shell: bash
-        env:
-          EVENT_NAME: >-
-            ${{ github.event_name == 'workflow_dispatch' &&
-            'pull_request' || github.event_name }}
-          ACTION: >-
-            ${{ github.event_name == 'workflow_dispatch' &&
-            'synchronize' || github.event.action }}
-          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
-          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-          STACK_POSITION: ${{ github.event.pull_request.stack.position }}
-          STACK_SIZE: ${{ github.event.pull_request.stack.size }}
-          STACK_PRESENT: ${{ github.event.pull_request.stack != null }}
-          BASE_SHA: >-
-            ${{ github.event.inputs.base_sha ||
-            github.event.pull_request.base.sha || github.event.before }}
-          HEAD_SHA: >-
-            ${{ github.event.inputs.head_sha ||
-            github.event.pull_request.head.sha || github.sha }}
-          MERGE_SHA: ${{ github.event_name == 'pull_request' && github.sha || '' }}
-        run: |
-          set -euo pipefail
-          nix-config ci-plan dispatch --github-output "$GITHUB_OUTPUT"
-
-  commit-count:
-    name: Fail if PR contains more than one commit
-    needs: dispatch
-    if: needs.dispatch.outputs.commit-count == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Fail if the PR contains more than one commit
-        env:
-          PR_COMMITS: ${{ github.event.pull_request.commits || 0 }}
-          BASE_SHA: >-
-            ${{ github.event.inputs.base_sha ||
-            github.event.pull_request.base.sha }}
-          HEAD_SHA: >-
-            ${{ github.event.inputs.head_sha ||
-            github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          commits=$(git rev-list --count "${HEAD_SHA}" ^"${BASE_SHA}")
-          echo "PR contains ${commits} commit(s) (github.event.pull_request.commits=${PR_COMMITS})."
-          if [ "${commits}" -gt 1 ] || [ "${PR_COMMITS:-0}" -gt 1 ]; then
-            echo "::error::A pull request must contain at most one commit (found ${commits})."
-            exit 1
-          fi
-
-  size:
-    name: Fail if PR changes more than 1000 lines
-    needs: dispatch
-    if: needs.dispatch.outputs.size == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Fail if the PR changes more than 1000 lines
-        env:
-          BASE_SHA: >-
-            ${{ github.event.inputs.base_sha ||
-            github.event.pull_request.base.sha }}
-          HEAD_SHA: >-
-            ${{ github.event.inputs.head_sha ||
-            github.event.pull_request.head.sha }}
-          MAX_LINES: "1000"
-        run: |
-          set -euo pipefail
-          changed=$(git diff --numstat "${BASE_SHA}...${HEAD_SHA}" |
-            awk '{ added += $1; deleted += $2 } END { print added + deleted }')
-          echo "PR changes ${changed} line(s) (limit: ${MAX_LINES})."
-          if [ "${changed}" -gt "${MAX_LINES}" ]; then
-            echo "::error::A pull request must change at most ${MAX_LINES} lines (found ${changed}). Add the 'Override: PR Size Check' label to override."
-            exit 1
-          fi
-
-  analyze:
-    needs: dispatch
-    if: needs.dispatch.outputs.codeql == 'true'
-    name: Analyze (${{ matrix.language }})
-    # The Go module includes Darwin-only cgo packages; analyze it on a native
-    # Darwin runner so CodeQL can resolve imports against the macOS SDK.
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
-
-    permissions:
-      actions: read
-      contents: read
-      packages: read
-      security-events: write
-
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # Nix is the bulk of this repository, and CodeQL cannot analyze it.
-          - language: actions
-            runner: ubuntu-latest
-            build-mode: none
-          - language: go
-            runner: macos-latest
-            build-mode: autobuild
-          - language: javascript-typescript
-            runner: ubuntu-latest
-            build-mode: none
-          - language: python
-            runner: ubuntu-latest
-            build-mode: none
-          - language: rust
-            runner: ubuntu-latest
-            build-mode: none
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7.0.1
-
-      - name: Set up Go
-        if: matrix.language == 'go'
-        uses: actions/setup-go@v7.1.0
-        with:
-          go-version: '1.26.x'
-
-      - name: Initialize CodeQL
-        uses: github/codeql-action/init@v4.39.7
-        with:
-          languages: ${{ matrix.language }}
-          build-mode: ${{ matrix.build-mode }}
-
-      - name: Perform CodeQL analysis
-        uses: github/codeql-action/analyze@v4.39.7
-        with:
-          category: /language:${{ matrix.language }}
-
-  prek:
-    name: prek run --all-files
-    needs: dispatch
-    if: needs.dispatch.outputs.prek == 'true'
-    # The root devShell generates the hook config with the runner's packages
-    # and is published for aarch64-linux. The default x86 ubuntu-latest runner
-    # has no matching root dev shell. This lane is the only job on a
-    # `.kiro/`-only pull request, so keeping it off macOS removes that wait.
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7.0.1
-
-      - name: Install Nix
-        uses: cachix/install-nix-action@v32.1.1
-
-      - name: Run prek hooks
-        # Run in the devShell rather than building the sandboxed
-        # `checks.<system>.pre-commit-check`: the Nix sandbox has no network
-        # access, and the flake-checker hook (flake age) needs it.
-        run: nix develop --command prek run --all-files
-
-      - name: Show hook changes
-        if: failure()
-        run: git --no-pager diff
-
-  gitleaks:
-    name: gitleaks
-    needs: dispatch
-    if: needs.dispatch.outputs.gitleaks == 'true'
-    runs-on: ubuntu-latest
-
-    permissions:
-      contents: read
-      pull-requests: write
-
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v3.0.0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  flake-check:
-    name: nix flake check
-    needs: [dispatch, scope-matrix]
-    if: >-
-      always() && needs.dispatch.result == 'success' &&
-      (needs.scope-matrix.outputs.root-darwin == 'true' ||
-      needs.scope-matrix.outputs.lima-config == 'true' ||
-      needs.dispatch.outputs.lockfile-hashes != '[]')
-    runs-on: macos-latest
-    # `actions: read` lets hestia skip cache entries GitHub has evicted.
-    permissions:
-      contents: read
-      actions: read
-      id-token: write
-    # The filtered build below still takes most of an hour cold; keep
-    # headroom so a slow runner does not cancel a green run.
-    timeout-minutes: 120
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-
-      - name: Connect to Tailscale
-        uses: tailscale/github-action@v4.4.0
-        with:
-          oauth-client-id: ${{ secrets.TAILSCALE_OAUTH_CLIENT_ID }}
-          audience: ${{ secrets.TAILSCALE_OIDC_AUDIENCE }}
-          version: latest
-          tags: tag:ci,tag:github-actions
-
-      - name: Install Nix
-        uses: cachix/install-nix-action@v32.1.1
-        with:
-          extra_nix_config: |
-            extra-substituters = https://nix-community.cachix.org
-            extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
-
-      # Restore and save the Nix store through hestia's GitHub Actions cache.
-      # Paths signed by an upstream cache (cache.nixos.org,
-      # nix-community.cachix.org) are skipped; only local build results are
-      # uploaded.
-      - name: Configure Hestia Nix cache
-        uses: mic92/hestia@v3.1.0
-        with:
-          upstream-cache-filter: "true"
-
-      # Preserve Nix's evaluation/tarball cache between runs. The
-      # `github.sha` in the key lets each run save a fresh cache;
-      # `restore-keys` reuses the latest cache for the same lockfile.
-      - name: Cache Nix evaluation data
-        uses: actions/cache@v6.1.0
-        with:
-          path: ~/.cache/nix
-          key: nix-eval-${{ runner.os }}-${{ hashFiles('flake.lock') }}-${{ github.sha }}
-          restore-keys: |
-            nix-eval-${{ runner.os }}-${{ hashFiles('flake.lock') }}-
-            nix-eval-${{ runner.os }}-
-
-      # Run before the daemon is switched to root; Lima refuses root.
-      - name: Validate Lima config
-        if: needs.scope-matrix.outputs.lima-config == 'true'
-        run: nix build --no-link '.#checks.aarch64-darwin.nixtest-root-lima'
-
-      - name: Build nix-config CLI for lockfile verification
-        if: needs.dispatch.outputs.lockfile-hashes != '[]'
-        run: |
-          set -euo pipefail
-          out="$(nix build --no-link --print-out-paths \
-            .#packages.aarch64-darwin.nix-config)"
-          echo "${out}/bin" >> "$GITHUB_PATH"
-
-      - name: Verify dependency hashes
-        if: needs.dispatch.outputs.lockfile-hashes != '[]'
-        env:
-          PACKAGE_IDS: ${{ needs.dispatch.outputs.lockfile-hashes }}
-          TRIGGERS: ${{ needs.dispatch.outputs.lockfile-hashes-triggers }}
-        run: |
-          set -euo pipefail
-          nix-config ci-plan verify-lockfile-hashes \
-            --root . \
-            --packages "$PACKAGE_IDS" \
-            --triggers "$TRIGGERS" \
-            --run-id "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-
-      - name: Run builds as the runner user
-        if: needs.scope-matrix.outputs.root-darwin == 'true'
-        run: |
-          # Several checks evaluate the flake again from inside their build
-          # (for example tests/ast-grep-mcp). The daemon drops store-copy
-          # requests from the untrusted nixbld users, so run builds as root
-          # on this disposable runner. The installer appends its own
-          # build-users-group line, hence the override after installation.
-          echo 'build-users-group =' | sudo tee -a /etc/nix/nix.conf
-          sudo launchctl kickstart -k system/org.nixos.nix-daemon
-
-      - name: Build nix-config CLI
-        if: >-
-          needs.scope-matrix.outputs.root-darwin == 'true' &&
-          needs.dispatch.outputs.lockfile-hashes == '[]'
-        run: |
-          set -euo pipefail
-          out="$(nix build --no-link --print-out-paths \
-            .#packages.aarch64-darwin.nix-config)"
-          echo "${out}/bin" >> "$GITHUB_PATH"
-
-      - name: Check root check inventory
-        if: needs.scope-matrix.outputs.root-darwin == 'true'
-        run: |
-          # Names only: this must not force unrelated derivations.
-          nix eval --json .#checks.aarch64-darwin --apply builtins.attrNames \
-            > "$RUNNER_TEMP/live-checks.json"
-          nix eval --json .#apps.aarch64-darwin --apply builtins.attrNames \
-            > "$RUNNER_TEMP/live-apps.json"
-          nix-config ci-plan check-inventory --system aarch64-darwin \
-            --live "$RUNNER_TEMP/live-checks.json" \
-            --live-apps "$RUNNER_TEMP/live-apps.json"
-
-      - name: Run flake checks
-        if: needs.scope-matrix.outputs.root-darwin == 'true'
-        env:
-          ROOT_SELECTORS: ${{ needs.scope-matrix.outputs.root-selectors }}
-        run: |
-          # The inventory-filtered root set excludes the nested daemon
-          # checks and the formatting hooks that the `prek` lane owns. Build
-          # only that set; full plans use the same list.
-          attrs=$(python3 -c 'import json, os; print(" ".join(".#checks.aarch64-darwin." + name for name in json.loads(os.environ["ROOT_SELECTORS"])))')
-          # shellcheck disable=SC2086
-          nix build --no-link --keep-going $attrs
-
-      # Each planned root selector carries its declared diagnostic companion
-      # app. The apps observe evaluator diagnostics the sandboxed checks cannot
-      # see, so a nonzero app exit or a missing app fails this required job; the
-      # list is never empty-masked because the planner publishes it in full and
-      # scoped modes alike.
-      - name: Run root evaluator companions
-        if: needs.scope-matrix.outputs.root-darwin == 'true'
-        env:
-          ROOT_COMPANIONS: ${{ needs.scope-matrix.outputs.darwin-companions }}
-        run: |
-          set -euo pipefail
-          python3 -c 'import json, os
-          print("\n".join(json.loads(os.environ["ROOT_COMPANIONS"])))' \
-            > "$RUNNER_TEMP/root-companions"
-          while IFS= read -r companion; do
-            [[ -n "$companion" ]] || continue
-            echo "::group::${companion}"
-            nix run ".#apps.aarch64-darwin.${companion}" \
-              -- --output "$RUNNER_TEMP/${companion}.json"
-            echo "::endgroup::"
-          done < "$RUNNER_TEMP/root-companions"
-
-      # Pull requests only need the filtered build above; the full flake
-      # output evaluation and IFD materialization are a main-only gate.
-      - name: Check full flake evaluation
-        if: >-
-          github.event_name == 'push' &&
-          needs.scope-matrix.outputs.root-darwin == 'true'
-        run: |
-          # `nix flake check --no-build` cannot realise import-from-derivation
-          # paths. Force every check's derivation, including the filtered
-          # ones, so their IFD inputs (generated config files and package
-          # files read during evaluation) exist without building the checks.
-          # shellcheck disable=SC2016
-          nix eval --raw .#checks.aarch64-darwin --apply 'attrs:
-            builtins.concatStringsSep " " (builtins.map
-              (name: (builtins.getAttr name attrs).drvPath)
-              (builtins.attrNames attrs))' > /dev/null
-          nix flake check --no-build --show-trace --keep-going
-
-  flake-check-linux:
-    name: nix flake check (linux)
-    needs: [dispatch, scope-matrix]
-    if: needs.dispatch.outputs.nix-mode != 'off' && needs.scope-matrix.outputs.root-linux == 'true'
-    runs-on: ubuntu-24.04-arm
-    # Keep headroom for a cold filtered build.
-    timeout-minutes: 120
-    permissions:
-      contents: read
-      actions: read
-      id-token: write
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7.0.1
-
-      - name: Connect to Tailscale
-        uses: tailscale/github-action@v4.4.0
-        with:
-          oauth-client-id: ${{ secrets.TAILSCALE_OAUTH_CLIENT_ID }}
-          audience: ${{ secrets.TAILSCALE_OIDC_AUDIENCE }}
-          version: latest
-          tags: tag:ci,tag:github-actions
-
-      - name: Install Nix
-        uses: cachix/install-nix-action@v32.1.1
-        with:
-          extra_nix_config: |
-            extra-substituters = https://nix-community.cachix.org
-            extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
-
-      - name: Configure Hestia Nix cache
-        uses: mic92/hestia@v3.1.0
-        with:
-          upstream-cache-filter: "true"
-
-      - name: Cache Nix evaluation data
-        uses: actions/cache@v6.1.0
-        with:
-          path: ~/.cache/nix
-          key: nix-eval-${{ runner.os }}-root-linux-${{ hashFiles('flake.lock') }}-${{ github.sha }}
-          restore-keys: |
-            nix-eval-${{ runner.os }}-root-linux-${{ hashFiles('flake.lock') }}-
-            nix-eval-${{ runner.os }}-root-linux-
-
-      - name: Run builds as the runner user
-        run: |
-          echo 'build-users-group =' | sudo tee -a /etc/nix/nix.conf
-          sudo systemctl restart nix-daemon
-
-      - name: Build nix-config CLI
-        run: |
-          set -euo pipefail
-          out="$(nix build --no-link --print-out-paths \
-            .#packages.aarch64-linux.nix-config)"
-          echo "${out}/bin" >> "$GITHUB_PATH"
-
-      - name: Check root check inventory
-        run: |
-          nix eval --json .#checks.aarch64-linux --apply builtins.attrNames \
-            > "$RUNNER_TEMP/live-checks.json"
-          nix eval --json .#apps.aarch64-linux --apply builtins.attrNames \
-            > "$RUNNER_TEMP/live-apps.json"
-          nix-config ci-plan check-inventory --system aarch64-linux \
-            --live "$RUNNER_TEMP/live-checks.json" \
-            --live-apps "$RUNNER_TEMP/live-apps.json"
-
-      - name: Run flake checks
-        env:
-          ROOT_SELECTORS: ${{ needs.scope-matrix.outputs.root-selectors-linux }}
-        run: |
-          attrs=$(python3 -c 'import json, os; print(" ".join(".#checks.aarch64-linux." + name for name in json.loads(os.environ["ROOT_SELECTORS"])))')
-          # shellcheck disable=SC2086
-          nix build --no-link --keep-going $attrs
-
-      # Same companion contract as the Darwin job, scoped to the selectors this
-      # job was asked to build.
-      - name: Run Linux root evaluator companions
-        env:
-          ROOT_COMPANIONS: ${{ needs.scope-matrix.outputs.linux-companions }}
-        run: |
-          set -euo pipefail
-          python3 -c 'import json, os
-          print("\n".join(json.loads(os.environ["ROOT_COMPANIONS"])))' \
-            > "$RUNNER_TEMP/root-companions"
-          while IFS= read -r companion; do
-            [[ -n "$companion" ]] || continue
-            echo "::group::${companion}"
-            nix run ".#apps.aarch64-linux.${companion}" \
-              -- --output "$RUNNER_TEMP/${companion}.json"
-            echo "::endgroup::"
-          done < "$RUNNER_TEMP/root-companions"
-
-  # The area manifest supplies the supported systems; this reviewed inventory
-  # is the selector-to-lane mapping for migrated scopes. Add a check here in
-  # the same slice that adds it to the area. The matrix fails by name when a
-  # registered area loses its manifest or a declared system has no shards, so
-  # a missing row can never look green.
-  scope-matrix:
-    name: Plan area matrix
-    needs: dispatch
-    if: needs.dispatch.outputs.nix-mode != 'off'
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
-    outputs:
-      matrix: ${{ steps.matrix.outputs.matrix }}
       area-checks: ${{ steps.matrix.outputs.area-checks }}
+      area-linux: ${{ steps.matrix.outputs.area-linux }}
+      area-darwin: ${{ steps.matrix.outputs.area-darwin }}
       root-mode: ${{ steps.matrix.outputs.root-mode }}
       root-selectors: ${{ steps.matrix.outputs.root-selectors }}
       root-selectors-linux: ${{ steps.matrix.outputs.root-selectors-linux }}
       darwin-companions: ${{ steps.matrix.outputs.darwin-companions }}
       linux-companions: ${{ steps.matrix.outputs.linux-companions }}
+      root-matrix: ${{ steps.matrix.outputs.root-matrix }}
       root-darwin: ${{ steps.matrix.outputs.root-darwin }}
       root-linux: ${{ steps.matrix.outputs.root-linux }}
-      lima-config: ${{ steps.matrix.outputs.lima-config }}
+      matrix: ${{ steps.matrix.outputs.matrix }}
       fly-shell: ${{ steps.matrix.outputs.fly-shell }}
     env:
       AREA_CHECKS: |
@@ -881,9 +410,16 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
 
       - name: Install Nix
         uses: cachix/install-nix-action@v32.1.1
+
+      - name: Configure Hestia Nix cache
+        uses: mic92/hestia@v3.1.0
+        with:
+          upstream-cache-filter: "true"
 
       - name: Build nix-config CLI
         run: |
@@ -892,15 +428,43 @@ jobs:
             .#packages.aarch64-linux.nix-config)"
           echo "${out}/bin" >> "$GITHUB_PATH"
 
+      - name: Plan jobs
+        id: plan
+        shell: bash
+        env:
+          EVENT_NAME: >-
+            ${{ github.event_name == 'workflow_dispatch' &&
+            'pull_request' || github.event_name }}
+          ACTION: >-
+            ${{ github.event_name == 'workflow_dispatch' &&
+            'synchronize' || github.event.action }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          STACK_POSITION: ${{ github.event.pull_request.stack.position }}
+          STACK_SIZE: ${{ github.event.pull_request.stack.size }}
+          STACK_PRESENT: ${{ github.event.pull_request.stack != null }}
+          BASE_SHA: >-
+            ${{ github.event.inputs.base_sha ||
+            github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: >-
+            ${{ github.event.inputs.head_sha ||
+            github.event.pull_request.head.sha || github.sha }}
+          MERGE_SHA: ${{ github.event_name == 'pull_request' && github.sha || '' }}
+        run: |
+          set -euo pipefail
+          nix-config ci-plan dispatch --github-output "$GITHUB_OUTPUT"
+
       - name: Run CI dispatch and matrix tests
+        if: steps.plan.outputs.nix-mode != 'off'
         run: |
           python3 tests/nixtest-migration/coverage.test.py
 
       - name: Derive area matrix
         id: matrix
+        if: steps.plan.outputs.nix-mode != 'off'
         env:
-          NIX_MODE: ${{ needs.dispatch.outputs.nix-mode }}
-          PLAN_PAYLOAD: ${{ needs.dispatch.outputs.plan }}
+          NIX_MODE: ${{ steps.plan.outputs.nix-mode }}
+          PLAN_PAYLOAD: ${{ steps.plan.outputs.plan }}
         run: |
           set -euo pipefail
           printf '%s\n' "$AREA_CHECKS" > "$RUNNER_TEMP/area-checks.json"
@@ -918,7 +482,720 @@ jobs:
             --matrix "$RUNNER_TEMP/full-matrix.json" \
             --dag "$RUNNER_TEMP/area-dag.json" \
             --output "$RUNNER_TEMP/plan.json" \
-            --github-output "$GITHUB_OUTPUT" >/dev/null
+            --github-output "$RUNNER_TEMP/plan.out" >/dev/null
+          # Group the area rows into one Darwin and one Linux worker, each
+          # reusing one checkout/Nix/cache cycle; both stay under the root
+          # critical path while avoiding duplicated setup per extra shard.
+          python3 - "$RUNNER_TEMP/plan.out" "$GITHUB_OUTPUT" <<'PY'
+          import json
+          import sys
+
+          source, destination = sys.argv[1], sys.argv[2]
+          lines = open(source, encoding="utf-8").read().splitlines()
+          rows = []
+          root_selectors = []
+          for line in lines:
+              key, _, value = line.partition("=")
+              if key == "matrix":
+                  rows = json.loads(value).get("include", [])
+              elif key == "root-selectors":
+                  root_selectors = json.loads(value)
+          caps = {"aarch64-darwin": 1, "aarch64-linux": 1}
+          grouped = {}
+          for row in rows:
+              grouped.setdefault(row["system"], []).append(row)
+          include = []
+          flags = {
+              "home_base": "home-base",
+              "fabro": "fabro",
+              "macos_desktop": "macos-desktop",
+              "fabro_vm": "fabro-vm",
+          }
+          for system in sorted(grouped):
+              items = grouped[system]
+              count = min(len(items), caps.get(system, 5))
+              buckets = [[] for _ in range(count)]
+              for index, item in enumerate(items):
+                  buckets[index % count].append(item)
+              for index, bucket in enumerate(buckets):
+                  entry = {
+                      "area": f"{system.split('-')[1]}-{index}",
+                      "system": system,
+                      "runner": bucket[0]["runner"],
+                      "lane": bucket[0].get("lane", "area"),
+                      "flake": bucket[0].get("flake", ""),
+                      "checks": [c for item in bucket for c in item["checks"]],
+                      "items": bucket,
+                  }
+                  for key, area in flags.items():
+                      entry[key] = any(item["area"] == area for item in bucket)
+                  include.append(entry)
+          for entry in include:
+              entry["inventory"] = entry["system"] == "aarch64-linux"
+          if include and not any(entry["inventory"] for entry in include):
+              include[0]["inventory"] = True
+          # Large full-plan root sets split into up to three Darwin shards so
+          # each pays one evaluation but only a fraction of the filtered
+          # build; smaller plans stay on one shard to avoid extra evaluation.
+          root_include = []
+          if root_selectors:
+              root_count = 1 if len(root_selectors) < 16 else (
+                  2 if len(root_selectors) < 40 else 3)
+              root_buckets = [[] for _ in range(root_count)]
+              for index, name in enumerate(root_selectors):
+                  root_buckets[index % root_count].append(name)
+              for index, bucket in enumerate(root_buckets):
+                  root_include.append({
+                      "shard": index,
+                      "system": "aarch64-darwin",
+                      "runner": "macos-latest",
+                      "selectors": bucket,
+                  })
+          with open(destination, "a", encoding="utf-8") as handle:
+              for line in lines:
+                  if not line.startswith("matrix="):
+                      handle.write(line + "\n")
+              handle.write("matrix=" + json.dumps({"include": include}) + "\n")
+              handle.write(
+                  "area-linux="
+                  + json.dumps(
+                      any(
+                          entry["system"] == "aarch64-linux"
+                          for entry in include
+                      )
+                  ).lower()
+                  + "\n"
+              )
+              handle.write(
+                  "area-darwin="
+                  + json.dumps(
+                      any(
+                          entry["system"] == "aarch64-darwin"
+                          for entry in include
+                      )
+                  ).lower()
+                  + "\n"
+              )
+              handle.write(
+                  "root-matrix=" + json.dumps({"include": root_include}) + "\n"
+              )
+          PY
+
+  # Validate the checked-in root selector/app inventories against live flake
+  # names for both systems on the fast Linux control runner. This used to run
+  # serially inside the Darwin and Linux Nix workers; here it overlaps them and
+  # both platforms share one checkout/Nix/CLI setup.
+  root-inventory:
+    name: check root check inventory
+    needs: dispatch
+    if: >-
+      !cancelled() &&
+      needs.dispatch.outputs.nix-mode != 'off' &&
+      needs.dispatch.outputs.area-checks != 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32.1.1
+
+      - name: Configure Hestia Nix cache
+        uses: mic92/hestia@v3.1.0
+        with:
+          upstream-cache-filter: "true"
+
+      - name: Cache Nix evaluation data
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/nix
+          # yamllint disable-line rule:line-length
+          key: eval-inventory-${{ hashFiles('flake.lock') }}-${{ github.sha }}
+          restore-keys: |
+            eval-inventory-${{ hashFiles('flake.lock') }}-
+            eval-inventory-
+
+      - name: Build nix-config CLI
+        run: |
+          set -euo pipefail
+          out="$(nix build --no-link --print-out-paths \
+            .#packages.aarch64-linux.nix-config)"
+          echo "${out}/bin" >> "$GITHUB_PATH"
+
+      - name: Check root check inventory
+        run: |
+          # Names only: this must not force unrelated derivations.
+          nix eval --json .#checks.aarch64-darwin --apply builtins.attrNames \
+            > "$RUNNER_TEMP/live-checks.json"
+          nix eval --json .#apps.aarch64-darwin --apply builtins.attrNames \
+            > "$RUNNER_TEMP/live-apps.json"
+          nix-config ci-plan check-inventory --system aarch64-darwin \
+            --live "$RUNNER_TEMP/live-checks.json" \
+            --live-apps "$RUNNER_TEMP/live-apps.json"
+
+      - name: Check Linux root check inventory
+        run: |
+          # Names only: this must not force unrelated derivations.
+          nix eval --json .#checks.aarch64-linux --apply builtins.attrNames \
+            > "$RUNNER_TEMP/live-checks-linux.json"
+          nix eval --json .#apps.aarch64-linux --apply builtins.attrNames \
+            > "$RUNNER_TEMP/live-apps-linux.json"
+          nix-config ci-plan check-inventory --system aarch64-linux \
+            --live "$RUNNER_TEMP/live-checks-linux.json" \
+            --live-apps "$RUNNER_TEMP/live-apps-linux.json"
+
+  commit-count:
+    name: Fail if PR contains more than one commit
+    needs: dispatch
+    if: >-
+      !cancelled() &&
+      needs.dispatch.outputs.commit-count == 'true' &&
+      needs.dispatch.outputs.gitleaks != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Fail if the PR contains more than one commit
+        env:
+          PR_COMMITS: ${{ github.event.pull_request.commits || 0 }}
+          BASE_SHA: >-
+            ${{ github.event.inputs.base_sha ||
+            github.event.pull_request.base.sha }}
+          HEAD_SHA: >-
+            ${{ github.event.inputs.head_sha ||
+            github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          commits=$(git rev-list --count "${HEAD_SHA}" ^"${BASE_SHA}")
+          echo "PR contains ${commits} commit(s) (github.event.pull_request.commits=${PR_COMMITS})."
+          if [ "${commits}" -gt 1 ] || [ "${PR_COMMITS:-0}" -gt 1 ]; then
+            echo "::error::A pull request must contain at most one commit (found ${commits})."
+            exit 1
+          fi
+
+  size:
+    name: Fail if PR changes more than 1000 lines
+    needs: dispatch
+    if: >-
+      !cancelled() &&
+      needs.dispatch.outputs.size == 'true' &&
+      needs.dispatch.outputs.gitleaks != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Fail if the PR changes more than 1000 lines
+        env:
+          BASE_SHA: >-
+            ${{ github.event.inputs.base_sha ||
+            github.event.pull_request.base.sha }}
+          HEAD_SHA: >-
+            ${{ github.event.inputs.head_sha ||
+            github.event.pull_request.head.sha }}
+          MAX_LINES: "1000"
+        run: |
+          set -euo pipefail
+          changed=$(git diff --numstat "${BASE_SHA}...${HEAD_SHA}" |
+            awk '{ added += $1; deleted += $2 } END { print added + deleted }')
+          echo "PR changes ${changed} line(s) (limit: ${MAX_LINES})."
+          if [ "${changed}" -gt "${MAX_LINES}" ]; then
+            echo "::error::A pull request must change at most ${MAX_LINES} lines (found ${changed}). Add the 'Override: PR Size Check' label to override."
+            exit 1
+          fi
+
+  analyze:
+    needs: dispatch
+    if: ${{ !cancelled() && needs.dispatch.outputs.codeql == 'true' }}
+    name: Analyze (${{ matrix.language }})
+    # The Go module includes Darwin-only cgo packages; analyze it on a native
+    # Darwin runner so CodeQL can resolve imports against the macOS SDK.
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+
+    permissions:
+      actions: read
+      contents: read
+      packages: read
+      pull-requests: write
+      security-events: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Nix is the bulk of this repository, and CodeQL cannot analyze it.
+          - language: actions
+            runner: ubuntu-latest
+            build-mode: none
+          - language: go
+            runner: macos-latest
+            build-mode: autobuild
+          - language: javascript-typescript
+            runner: ubuntu-latest
+            build-mode: none
+          - language: python
+            runner: ubuntu-latest
+            build-mode: none
+          - language: rust
+            runner: ubuntu-latest
+            build-mode: none
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: ${{ matrix.language == 'actions' && '0' || '1' }}
+
+      - name: Fail if the PR contains more than one commit
+        if: >-
+          matrix.language == 'actions' &&
+          needs.dispatch.outputs.commit-count == 'true'
+        env:
+          PR_COMMITS: ${{ github.event.pull_request.commits || 0 }}
+          BASE_SHA: >-
+            ${{ github.event.inputs.base_sha ||
+            github.event.pull_request.base.sha }}
+          HEAD_SHA: >-
+            ${{ github.event.inputs.head_sha ||
+            github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          commits=$(git rev-list --count "${HEAD_SHA}" ^"${BASE_SHA}")
+          printf 'PR contains %s commit(s) (PR_COMMITS=%s).\n' \
+            "${commits}" "${PR_COMMITS}"
+          if [ "${commits}" -gt 1 ] || [ "${PR_COMMITS:-0}" -gt 1 ]; then
+            echo "::error::A PR must contain at most one commit (${commits})."
+            exit 1
+          fi
+
+      - name: Fail if the PR changes more than 1000 lines
+        if: >-
+          matrix.language == 'actions' &&
+          needs.dispatch.outputs.size == 'true'
+        env:
+          BASE_SHA: >-
+            ${{ github.event.inputs.base_sha ||
+            github.event.pull_request.base.sha }}
+          HEAD_SHA: >-
+            ${{ github.event.inputs.head_sha ||
+            github.event.pull_request.head.sha }}
+          MAX_LINES: "1000"
+        run: |
+          set -euo pipefail
+          changed=$(git diff --numstat "${BASE_SHA}...${HEAD_SHA}" |
+            awk '{ added += $1; deleted += $2 } END { print added + deleted }')
+          printf '%s\n' \
+            "PR changes ${changed} line(s) (limit: ${MAX_LINES})."
+          if [ "${changed}" -gt "${MAX_LINES}" ]; then
+            echo "::error::PR exceeds ${MAX_LINES} changed lines (${changed})."
+            echo "Add the 'Override: PR Size Check' label to override."
+            exit 1
+          fi
+
+      - uses: gitleaks/gitleaks-action@v3.0.0
+        if: >-
+          matrix.language == 'actions' &&
+          needs.dispatch.outputs.gitleaks == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Go
+        if: matrix.language == 'go'
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version: '1.26.x'
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@v4.39.7
+        with:
+          category: /language:${{ matrix.language }}
+
+  prek:
+    name: prek run --all-files
+    needs: dispatch
+    if: >-
+      !cancelled() &&
+      needs.dispatch.outputs.prek == 'true' &&
+      needs.dispatch.outputs.area-linux != 'true'
+    # The root devShell generates the hook config with the runner's packages
+    # and is published for aarch64-linux. The default x86 ubuntu-latest runner
+    # has no matching root dev shell. This lane is the only job on a
+    # `.kiro/`-only pull request, so keeping it off macOS removes that wait.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32.1.1
+
+      - name: Run prek hooks
+        # Run in the devShell rather than building the sandboxed
+        # `checks.<system>.pre-commit-check`: the Nix sandbox has no network
+        # access, and the flake-checker hook (flake age) needs it.
+        run: nix develop --command prek run --all-files
+
+      - name: Show hook changes
+        if: failure()
+        run: git --no-pager diff
+
+  gitleaks:
+    name: gitleaks
+    needs: dispatch
+    if: >-
+      !cancelled() &&
+      needs.dispatch.outputs.gitleaks == 'true' &&
+      needs.dispatch.outputs.codeql != 'true'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  flake-check:
+    name: nix flake check (${{ matrix.shard }})
+    needs: dispatch
+    if: >-
+      !cancelled() &&
+      needs.dispatch.outputs.nix-mode != 'off' &&
+      needs.dispatch.outputs.root-darwin == 'true'
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.dispatch.outputs.root-matrix) }}
+    # `actions: read` lets hestia skip cache entries GitHub has evicted.
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    # The filtered build below still takes most of an hour cold; keep
+    # headroom so a slow runner does not cancel a green run.
+    timeout-minutes: 120
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TAILSCALE_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TAILSCALE_OIDC_AUDIENCE }}
+          version: latest
+          tags: tag:ci,tag:github-actions
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32.1.1
+        with:
+          extra_nix_config: |
+            extra-substituters = https://nix-community.cachix.org
+            extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+
+      # Restore and save the Nix store through hestia's GitHub Actions cache.
+      # Paths signed by an upstream cache (cache.nixos.org,
+      # nix-community.cachix.org) are skipped; only local build results are
+      # uploaded.
+      - name: Configure Hestia Nix cache
+        uses: mic92/hestia@v3.1.0
+        with:
+          upstream-cache-filter: "true"
+
+      # Preserve Nix's evaluation/tarball cache between runs. The
+      # `github.sha` in the key lets each run save a fresh cache;
+      # `restore-keys` reuses the latest cache for the same lockfile.
+      - name: Cache Nix evaluation data
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/nix
+          # yamllint disable-line rule:line-length
+          key: eval-${{ matrix.shard }}-${{ hashFiles('flake.lock') }}-${{ github.sha }}
+          restore-keys: |
+            eval-${{ matrix.shard }}-${{ hashFiles('flake.lock') }}-
+            eval-${{ matrix.shard }}-
+
+      - name: Run builds as the runner user
+        run: |
+          # Several checks evaluate the flake again from inside their build
+          # (for example tests/ast-grep-mcp). The daemon drops store-copy
+          # requests from the untrusted nixbld users, so run builds as root
+          # on this disposable runner. The installer appends its own
+          # build-users-group line, hence the override after installation.
+          echo 'build-users-group =' | sudo tee -a /etc/nix/nix.conf
+          sudo launchctl kickstart -k system/org.nixos.nix-daemon
+
+      - name: Run flake checks
+        env:
+          ROOT_SELECTORS: ${{ toJSON(matrix.selectors) }}
+        run: |
+          # The inventory-filtered root set excludes the nested daemon
+          # checks and the formatting hooks that the `prek` lane owns. Build
+          # only that set; full plans use the same list.
+          attrs=$(python3 -c 'import json, os; print(" ".join(".#checks.aarch64-darwin." + name for name in json.loads(os.environ["ROOT_SELECTORS"])))')
+          # shellcheck disable=SC2086
+          nix build --no-link --keep-going $attrs
+
+
+  # Each planned root selector carries its declared diagnostic companion
+  # app. The apps observe evaluator diagnostics the sandboxed checks cannot
+  # see, so a nonzero app exit or a missing app fails this required job; the
+  # list is never empty-masked because the planner publishes it in full and
+  # scoped modes alike. Run them in a separate Darwin job so the probes overlap
+  # the long filtered build instead of extending it serially.
+  root-companions:
+    name: root evaluator companions (darwin)
+    needs: dispatch
+    if: >-
+      !cancelled() &&
+      (needs.dispatch.outputs.lockfile-hashes != '[]' ||
+      (needs.dispatch.outputs.nix-mode != 'off' &&
+      ((needs.dispatch.outputs.root-darwin == 'true' &&
+      (needs.dispatch.outputs.darwin-companions != '[]' ||
+      github.event_name == 'push')) ||
+      needs.dispatch.outputs.lima-config == 'true'))) &&
+      (github.event_name == 'push' ||
+      needs.dispatch.outputs.area-darwin != 'true')
+    runs-on: macos-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TAILSCALE_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TAILSCALE_OIDC_AUDIENCE }}
+          version: latest
+          tags: tag:ci,tag:github-actions
+
+      # yamllint disable rule:line-length
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32.1.1
+        with:
+          extra_nix_config: |
+            extra-substituters = https://nix-community.cachix.org
+            extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+      # yamllint enable rule:line-length
+
+      - name: Configure Hestia Nix cache
+        uses: mic92/hestia@v3.1.0
+        with:
+          upstream-cache-filter: "true"
+
+      - name: Cache Nix evaluation data
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/nix
+          key: nix-eval-comp-${{ hashFiles('flake.lock') }}-${{ github.sha }}
+          restore-keys: |
+            nix-eval-comp-${{ hashFiles('flake.lock') }}-
+            nix-eval-comp-
+
+      # Limactl refuses to run as root, so validate Lima before the daemon
+      # override below switches builds to the runner user.
+      - name: Validate Lima config
+        if: needs.dispatch.outputs.lima-config == 'true'
+        run: nix build --no-link '.#checks.aarch64-darwin.nixtest-root-lima'
+
+      - name: Build nix-config CLI for lockfile verification
+        if: needs.dispatch.outputs.lockfile-hashes != '[]'
+        run: |
+          set -euo pipefail
+          out="$(nix build --no-link --print-out-paths \
+            .#packages.aarch64-darwin.nix-config)"
+          echo "${out}/bin" >> "$GITHUB_PATH"
+
+      - name: Verify dependency hashes
+        if: needs.dispatch.outputs.lockfile-hashes != '[]'
+        env:
+          PACKAGE_IDS: ${{ needs.dispatch.outputs.lockfile-hashes }}
+          TRIGGERS: ${{ needs.dispatch.outputs.lockfile-hashes-triggers }}
+        run: |
+          set -euo pipefail
+          nix-config ci-plan verify-lockfile-hashes \
+            --root . \
+            --packages "$PACKAGE_IDS" \
+            --triggers "$TRIGGERS" \
+            --run-id "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+      - name: Run builds as the runner user
+        if: >-
+          needs.dispatch.outputs.nix-mode != 'off' &&
+          needs.dispatch.outputs.root-darwin == 'true'
+        run: |
+          echo 'build-users-group =' | sudo tee -a /etc/nix/nix.conf
+          sudo launchctl kickstart -k system/org.nixos.nix-daemon
+
+      - name: Run root evaluator companions
+        if: >-
+          needs.dispatch.outputs.nix-mode != 'off' &&
+          needs.dispatch.outputs.root-darwin == 'true'
+        env:
+          ROOT_COMPANIONS: ${{ needs.dispatch.outputs.darwin-companions }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          python3 -c 'import json, os; print("\n".join(json.loads(os.environ["ROOT_COMPANIONS"])))' \
+            > "$RUNNER_TEMP/root-companions"
+          eval_pid=""
+          if [[ "${EVENT_NAME:-}" == "push" ]]; then
+            # `nix flake check --no-build` cannot realise import-from-derivation
+            # paths. Force every check's derivation, including the filtered
+            # ones, so their IFD inputs (generated config files and package
+            # files read during evaluation) exist without building the checks.
+            (
+              # shellcheck disable=SC2016
+              nix eval --raw .#checks.aarch64-darwin --apply 'attrs:
+                builtins.concatStringsSep " " (builtins.map
+                  (name: (builtins.getAttr name attrs).drvPath)
+                  (builtins.attrNames attrs))' > /dev/null
+              nix flake check --no-build --show-trace --keep-going
+            ) > "$RUNNER_TEMP/full-eval.log" 2>&1 &
+            eval_pid=$!
+          fi
+          # Companions are independent evaluator probes; run them concurrently
+          # with each other and with the push-only full evaluation.
+          pids=()
+          names=()
+          while IFS= read -r companion; do
+            [[ -n "$companion" ]] || continue
+            nix run ".#apps.aarch64-darwin.${companion}" \
+              -- --output "$RUNNER_TEMP/${companion}.json" &
+            pids+=("$!")
+            names+=("$companion")
+          done < "$RUNNER_TEMP/root-companions"
+          status=0
+          for i in "${!pids[@]}"; do
+            if ! wait "${pids[$i]}"; then
+              echo "::error::evaluator companion ${names[$i]} failed" >&2
+              status=1
+            fi
+          done
+          if [[ -n "$eval_pid" ]] && ! wait "$eval_pid"; then
+            cat "$RUNNER_TEMP/full-eval.log" >&2
+            echo "::error::full flake evaluation failed" >&2
+            status=1
+          fi
+          exit "$status"
+
+  flake-check-linux:
+    name: nix flake check (linux)
+    needs: dispatch
+    if: >-
+      !cancelled() &&
+      needs.dispatch.outputs.nix-mode != 'off' &&
+      needs.dispatch.outputs.root-linux == 'true' &&
+      needs.dispatch.outputs.area-linux != 'true'
+    runs-on: ubuntu-24.04-arm
+    # Keep headroom for a cold filtered build.
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TAILSCALE_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TAILSCALE_OIDC_AUDIENCE }}
+          version: latest
+          tags: tag:ci,tag:github-actions
+
+      # yamllint disable rule:line-length
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32.1.1
+        with:
+          extra_nix_config: |
+            extra-substituters = https://nix-community.cachix.org
+            extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+      # yamllint enable rule:line-length
+
+      - name: Configure Hestia Nix cache
+        uses: mic92/hestia@v3.1.0
+        with:
+          upstream-cache-filter: "true"
+
+      - name: Cache Nix evaluation data
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/nix
+          key: nix-eval-${{ runner.os }}-root-linux-${{ hashFiles('flake.lock') }}-${{ github.sha }}
+          restore-keys: |
+            nix-eval-${{ runner.os }}-root-linux-${{ hashFiles('flake.lock') }}-
+            nix-eval-${{ runner.os }}-root-linux-
+
+      - name: Run builds as the runner user
+        run: |
+          echo 'build-users-group =' | sudo tee -a /etc/nix/nix.conf
+          sudo systemctl restart nix-daemon
+
+      - name: Run flake checks
+        env:
+          ROOT_SELECTORS: ${{ needs.dispatch.outputs.root-selectors-linux }}
+        run: |
+          attrs=$(python3 -c 'import json, os; print(" ".join(".#checks.aarch64-linux." + name for name in json.loads(os.environ["ROOT_SELECTORS"])))')
+          # shellcheck disable=SC2086
+          nix build --no-link --keep-going $attrs
+
+      # Same companion contract as the Darwin job, scoped to the selectors this
+      # job was asked to build.
+      - name: Run Linux root evaluator companions
+        env:
+          ROOT_COMPANIONS: ${{ needs.dispatch.outputs.linux-companions }}
+        run: |
+          set -euo pipefail
+          python3 -c 'import json, os; print("\n".join(json.loads(os.environ["ROOT_COMPANIONS"])))' \
+            > "$RUNNER_TEMP/root-companions"
+          while IFS= read -r companion; do
+            [[ -n "$companion" ]] || continue
+            echo "::group::${companion}"
+            nix run ".#apps.aarch64-linux.${companion}" \
+              -- --output "$RUNNER_TEMP/${companion}.json"
+            echo "::endgroup::"
+          done < "$RUNNER_TEMP/root-companions"
 
   # Independent of the legacy root flake-check: each area builds its own checks
   # from its own lock on its declared native runner. The platform guard fails
@@ -929,8 +1206,8 @@ jobs:
     # are retained for per-lane dispatch when a second lane is added. Gate at
     # the job level before fromJSON expands an empty or unplanned matrix.
     name: area ${{ matrix.area }} (${{ matrix.system }})
-    needs: [dispatch, scope-matrix]
-    if: needs.scope-matrix.outputs.area-checks == 'true'
+    needs: dispatch
+    if: ${{ !cancelled() && needs.dispatch.outputs.area-checks == 'true' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     permissions:
@@ -939,10 +1216,13 @@ jobs:
       id-token: write
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.scope-matrix.outputs.matrix) }}
+      matrix: ${{ fromJSON(needs.dispatch.outputs.matrix) }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
 
       - name: Connect to Tailscale
         uses: tailscale/github-action@v4.4.0
@@ -973,6 +1253,42 @@ jobs:
             nix-eval-${{ runner.os }}-${{ matrix.area }}-${{ hashFiles('flake.lock', 'flakes/**/flake.lock') }}-
             nix-eval-${{ runner.os }}-${{ matrix.area }}-
 
+      # Limactl refuses to run as root, so PR companion jobs validate Lima
+      # before the daemon override below switches builds to the runner user.
+      - name: Validate Lima config
+        if: >-
+          matrix.system == 'aarch64-darwin' &&
+          github.event_name != 'push' &&
+          needs.dispatch.outputs.lima-config == 'true'
+        run: nix build --no-link '.#checks.aarch64-darwin.nixtest-root-lima'
+
+      - name: Build nix-config CLI for lockfile verification
+        if: >-
+          matrix.system == 'aarch64-darwin' &&
+          github.event_name != 'push' &&
+          needs.dispatch.outputs.lockfile-hashes != '[]'
+        run: |
+          set -euo pipefail
+          out="$(nix build --no-link --print-out-paths \
+            .#packages.aarch64-darwin.nix-config)"
+          echo "${out}/bin" >> "$GITHUB_PATH"
+
+      - name: Verify dependency hashes
+        if: >-
+          matrix.system == 'aarch64-darwin' &&
+          github.event_name != 'push' &&
+          needs.dispatch.outputs.lockfile-hashes != '[]'
+        env:
+          PACKAGE_IDS: ${{ needs.dispatch.outputs.lockfile-hashes }}
+          TRIGGERS: ${{ needs.dispatch.outputs.lockfile-hashes-triggers }}
+        run: |
+          set -euo pipefail
+          nix-config ci-plan verify-lockfile-hashes \
+            --root . \
+            --packages "$PACKAGE_IDS" \
+            --triggers "$TRIGGERS" \
+            --run-id "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
       # Match the legacy root lane: some checks still realise derivations while
       # the daemon would otherwise drop store-copy requests from the untrusted
       # nixbld users. The installer appends its own build-users-group line, so
@@ -995,11 +1311,14 @@ jobs:
           set -euo pipefail
           actual="$(nix eval --raw --impure --expr builtins.currentSystem)"
           if [[ "$actual" != "$SYSTEM" ]]; then
-            echo "::error::area ${AREA} requires ${SYSTEM}, but this runner evaluates ${actual}"
+            echo "::error::shard ${AREA} requires ${SYSTEM}, got ${actual}"
             exit 1
           fi
 
+      # The Home Base row and the inventory-owning shard consume the CLI
+      # (test-input staging/preflight and root check inventory validation).
       - name: Build nix-config CLI
+        if: matrix.home_base || matrix.inventory
         run: |
           set -euo pipefail
           system="$(nix eval --raw --impure --expr builtins.currentSystem)"
@@ -1007,13 +1326,132 @@ jobs:
             ".#packages.${system}.nix-config")"
           echo "${out}/bin" >> "$GITHUB_PATH"
 
+      - name: Run prek hooks
+        if: >-
+          matrix.inventory ||
+          (matrix.system == 'aarch64-linux' &&
+          needs.dispatch.outputs.prek == 'true')
+        env:
+          INVENTORY: ${{ matrix.inventory }}
+          SYSTEM: ${{ matrix.system }}
+          PREK: ${{ needs.dispatch.outputs.prek }}
+          ROOT_LINUX: ${{ needs.dispatch.outputs.root-linux }}
+          ROOT_SELECTORS: ${{ needs.dispatch.outputs.root-selectors-linux }}
+        run: |
+          set -euo pipefail
+          check_inventory() {
+            local system="$1"
+            # Names only: this must not force unrelated derivations.
+            nix eval --json ".#checks.${system}" --apply builtins.attrNames \
+              > "$RUNNER_TEMP/live-checks-${system}.json"
+            nix eval --json ".#apps.${system}" --apply builtins.attrNames \
+              > "$RUNNER_TEMP/live-apps-${system}.json"
+            nix-config ci-plan check-inventory --system "$system" \
+              --live "$RUNNER_TEMP/live-checks-${system}.json" \
+              --live-apps "$RUNNER_TEMP/live-apps-${system}.json"
+          }
+          check_root_linux() {
+            attrs=$(python3 -c 'import json, os; print(" ".join(".#checks.aarch64-linux." + name for name in json.loads(os.environ["ROOT_SELECTORS"])))')
+            # shellcheck disable=SC2086
+            nix build --no-link --keep-going $attrs
+          }
+          prek_pid=""
+          if [[ "${SYSTEM:-}" == "aarch64-linux" &&
+            "${PREK:-}" == "true" ]]; then
+            nix develop --command prek run --all-files &
+            prek_pid=$!
+          fi
+          pids=()
+          names=()
+          if [[ "${INVENTORY:-}" == "true" ]]; then
+            systems=(aarch64-darwin aarch64-linux)
+            for system in "${systems[@]}"; do
+              check_inventory "$system" &
+              pids+=("$!")
+              names+=("inventory:${system}")
+            done
+          fi
+          if [[ "${SYSTEM:-}" == "aarch64-linux" &&
+            "${ROOT_LINUX:-}" == "true" ]]; then
+            check_root_linux &
+            pids+=("$!")
+            names+=("root-linux")
+          fi
+          status=0
+          for i in "${!pids[@]}"; do
+            if ! wait "${pids[$i]}"; then
+              echo "::error::${names[$i]} failed" >&2
+              status=1
+            fi
+          done
+          if [[ -n "$prek_pid" ]] && ! wait "$prek_pid"; then
+            echo "::error::prek hooks failed" >&2
+            status=1
+          fi
+          exit "$status"
+
+      - name: Show prek hook changes
+        if: >-
+          failure() &&
+          matrix.system == 'aarch64-linux' &&
+          needs.dispatch.outputs.prek == 'true'
+        run: git --no-pager diff
+
+      - name: Run Linux root evaluator companions
+        if: >-
+          matrix.system == 'aarch64-linux' &&
+          needs.dispatch.outputs.root-linux == 'true'
+        env:
+          ROOT_COMPANIONS: ${{ needs.dispatch.outputs.linux-companions }}
+        run: |
+          set -euo pipefail
+          python3 -c 'import json, os; print("\n".join(json.loads(os.environ["ROOT_COMPANIONS"])))' \
+            > "$RUNNER_TEMP/root-companions"
+          while IFS= read -r companion; do
+            [[ -n "$companion" ]] || continue
+            echo "::group::${companion}"
+            nix run ".#apps.aarch64-linux.${companion}" \
+              -- --output "$RUNNER_TEMP/${companion}.json"
+            echo "::endgroup::"
+          done < "$RUNNER_TEMP/root-companions"
+
+      - name: Run root evaluator companions
+        if: >-
+          matrix.system == 'aarch64-darwin' &&
+          github.event_name != 'push' &&
+          needs.dispatch.outputs.root-darwin == 'true' &&
+          needs.dispatch.outputs.darwin-companions != '[]'
+        env:
+          ROOT_COMPANIONS: ${{ needs.dispatch.outputs.darwin-companions }}
+        run: |
+          set -euo pipefail
+          python3 -c 'import json, os; print("\n".join(json.loads(os.environ["ROOT_COMPANIONS"])))' \
+            > "$RUNNER_TEMP/root-companions"
+          pids=()
+          names=()
+          while IFS= read -r companion; do
+            [[ -n "$companion" ]] || continue
+            nix run ".#apps.aarch64-darwin.${companion}" \
+              -- --output "$RUNNER_TEMP/${companion}.json" &
+            pids+=("$!")
+            names+=("$companion")
+          done < "$RUNNER_TEMP/root-companions"
+          status=0
+          for i in "${!pids[@]}"; do
+            if ! wait "${pids[$i]}"; then
+              echo "::error::evaluator companion ${names[$i]} failed" >&2
+              status=1
+            fi
+          done
+          exit "$status"
+
       # Test-only staging for the Home Base pilot. Deployment prewarm excludes
       # the exact `nixtest` input (task 2.3), so this connected step stages the
       # locked test source and the focused check/app paths in a runner-local
       # cache before any offline validation can use them. The step is generic
       # for the area row; routing the focused check/app in the lane is task 3.
       - name: Stage test inputs
-        if: matrix.area == 'home-base'
+        if: matrix.home_base
         env:
           SYSTEM: ${{ matrix.system }}
         run: |
@@ -1022,7 +1460,7 @@ jobs:
             --cache-dir "$RUNNER_TEMP/nixtest-stage"
 
       - name: Preflight staged test inputs
-        if: matrix.area == 'home-base'
+        if: matrix.home_base
         env:
           SYSTEM: ${{ matrix.system }}
         run: |
@@ -1037,7 +1475,7 @@ jobs:
       # must fail there until the locked test source is staged. A failing
       # proof fails this step and the area job.
       - name: Prove isolated test staging
-        if: matrix.area == 'home-base'
+        if: matrix.home_base
         env:
           SYSTEM: ${{ matrix.system }}
           NIXTEST_STAGING_INTEGRATION: "1"
@@ -1050,23 +1488,34 @@ jobs:
 
       - name: Build area checks
         env:
-          AREA: ${{ matrix.area }}
           SYSTEM: ${{ matrix.system }}
-          CHECKS: ${{ join(matrix.checks, ' ') }}
+          ITEMS: ${{ toJSON(matrix.items) }}
         run: |
           set -euo pipefail
-          for check in $CHECKS; do
-            echo "::group::${AREA} ${SYSTEM} ${check}"
-            nix build --no-link "path:.?dir=flakes/${AREA}#checks.${SYSTEM}.${check}"
-            echo "::endgroup::"
-          done
+          attrs=()
+          while IFS= read -r attr; do
+            attrs+=("$attr")
+          done < <(python3 - <<'PY'
+          import json, os
+          for item in json.loads(os.environ["ITEMS"]):
+              for check in item["checks"]:
+                  print(f"path:.?dir=flakes/{item['area']}#checks.{item['system']}.{check}")
+          PY
+          )
+          if [[ "${#attrs[@]}" -eq 0 ]]; then
+            echo "::error::no checks planned for ${SYSTEM} shard" >&2
+            exit 1
+          fi
+          # One Nix invocation lets Nix evaluate each area flake once and
+          # build/fetch independent checks in parallel.
+          nix build --no-link --keep-going "${attrs[@]}"
 
       # The sandboxed check cannot observe the evaluator diagnostic, so the
       # fabro row also runs the owner-scoped service companion app on its
       # native runner. (The reviewed policy omits the Darwin fabro row, so the
       # app runs on whatever fabro row the plan emits.)
       - name: Run the fabro evaluator app
-        if: matrix.area == 'fabro'
+        if: matrix.fabro
         run: |
           set -euo pipefail
           nix run 'path:.?dir=flakes/fabro#nixtest-eval-fabro-service' \
@@ -1079,7 +1528,7 @@ jobs:
       # is never masked. (The reviewed policy omits the focused check from the
       # Darwin row; the app runs on whichever macOS Desktop row the plan emits.)
       - name: Run the macOS Desktop evaluator app
-        if: matrix.area == 'macos-desktop'
+        if: matrix.macos_desktop
         run: |
           set -euo pipefail
           nix run 'path:.?dir=flakes/macos-desktop#nixtest-eval-hammerspoon-keybindings' -- --output "$RUNNER_TEMP/nixtest-eval-hammerspoon-keybindings.json"
@@ -1091,7 +1540,7 @@ jobs:
       # masked. (The reviewed policy omits the Darwin fabro-vm row, so the app
       # runs on the native aarch64-linux row.)
       - name: Run the fabro-vm evaluator app
-        if: matrix.area == 'fabro-vm'
+        if: matrix.fabro_vm
         run: |
           set -euo pipefail
           nix run 'path:.?dir=flakes/fabro-vm#nixtest-eval-sandbox-pin' -- --output "$RUNNER_TEMP/nixtest-eval-sandbox-pin.json"
@@ -1102,10 +1551,16 @@ jobs:
       # diagnostics are one complete run; a nonzero app exit fails the lane and
       # is never masked.
       - name: Run the Home Base evaluator app
-        if: matrix.area == 'home-base'
+        if: matrix.home_base
         run: |
           set -euo pipefail
           nix run 'path:.?dir=flakes/home-base#nixtest-eval-tailscale-serve' -- --output "$RUNNER_TEMP/nixtest-eval-observation.json"
+
+      - name: Run the Fly runtime suites
+        if: >-
+          matrix.system == 'aarch64-linux' &&
+          needs.dispatch.outputs.fly-shell == 'true'
+        run: bash .github/scripts/run-fly-runtime.sh
 
   # The Fly deployment runtime drives nested builds and loopback Fly stubs, so
   # it runs in a native ARM Linux shell instead of the default area derivations.
@@ -1118,8 +1573,11 @@ jobs:
     # artifacts in a later shell-lane slice. Do not claim design.md:125
     # isolation for those harnesses.
     name: Fly runtime shell (aarch64-linux)
-    needs: [dispatch, scope-matrix]
-    if: needs.scope-matrix.outputs.fly-shell == 'true'
+    needs: dispatch
+    if: >-
+      !cancelled() &&
+      needs.dispatch.outputs.fly-shell == 'true' &&
+      needs.dispatch.outputs.area-linux != 'true'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 120
     permissions:
@@ -1129,12 +1587,14 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
 
+      # yamllint disable rule:line-length
       - name: Install Nix
         uses: cachix/install-nix-action@v32.1.1
         with:
           extra_nix_config: |
             extra-substituters = https://nix-community.cachix.org
             extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+      # yamllint enable rule:line-length
 
       - name: Configure Hestia Nix cache
         uses: mic92/hestia@v3.1.0
@@ -1142,52 +1602,7 @@ jobs:
           upstream-cache-filter: "true"
 
       - name: Run the Fly runtime suites
-        run: |
-          set -euo pipefail
-          if [[ "$(uname -s)" != "Linux" || "$(uname -m)" != "aarch64" ]]; then
-            echo "::error::the Fly runtime lane requires native aarch64-linux (found $(uname -s)/$(uname -m))"
-            exit 1
-          fi
-          export FLY_APP_FIXTURE_NIXPKGS
-          FLY_APP_FIXTURE_NIXPKGS="$(nix eval --raw --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs.outPath')"
-          export FLY_APP_DEPLOY_SCRIPT="$PWD/flakes/fly/scripts/fly-app-deploy.nix"
-          export FLY_APP_PUBLISH_SCRIPT="$PWD/flakes/fly/scripts/fly-app-publish.nix"
-          export FLY_APP_RECONCILE_SCRIPT="$PWD/flakes/fly/scripts/fly-app-reconcile.nix"
-          export FLY_APP_DEPLOY_NIX="$FLY_APP_DEPLOY_SCRIPT"
-          export FLY_APP_PUBLISH_NIX="$FLY_APP_PUBLISH_SCRIPT"
-          export FLY_APP_RECONCILE_NIX="$FLY_APP_RECONCILE_SCRIPT"
-          nix build --no-link 'path:.?dir=flakes/fly#packages.aarch64-linux.fly-app-deploy'
-          # The migrated Fly Nix contract stays a Darwin root selector: the
-          # planner routes `nixtest-root-fly-source` to the root job, and this
-          # lane does not build it because the root check forces the pinned
-          # `nixtest` gitlab input, which nix on aarch64-linux crashes while
-          # unpacking. The contract is text-only, so the Darwin build covers it.
-          # Exercise the root generator and every real deploy-* app program,
-          # not only the stub harness, so fly-apps/ changes cover production
-          # declarations.
-          nix eval --raw '.#checks.aarch64-linux.fly-app-generator.drvPath' >/dev/null
-          nix eval --json '.#apps.aarch64-linux' --apply 'attrs:
-            builtins.filter (name: builtins.match "deploy-.*" name != null)
-              (builtins.attrNames attrs)' \
-            | python3 -c 'import json, sys; print("\n".join(json.load(sys.stdin)))' \
-            > "$RUNNER_TEMP/deploy-apps"
-          while IFS= read -r app; do
-            [[ -n "$app" ]] || continue
-            nix eval --raw ".#apps.aarch64-linux.${app}.program" >/dev/null
-          done < "$RUNNER_TEMP/deploy-apps"
-          nix shell --impure --expr '
-            let
-              flake = builtins.getFlake (toString ./.);
-              pkgs = import flake.inputs.nixpkgs { system = builtins.currentSystem; };
-            in
-            [ pkgs.nodejs pkgs.python3 ]
-          ' --command bash -euo pipefail -c '
-            node --test tests/fly-app/deploy.test.js
-            python3 tests/fly-app/publish.test.py
-            python3 tests/fly-app/reconcile.test.py
-            python3 tests/fly-app/deploy-credentials.test.py
-            python3 tests/fly-app/sops-secrets.test.py
-          '
+        run: bash .github/scripts/run-fly-runtime.sh
 
   # Single required status. A planned job that failed, was cancelled, or was
   # skipped fails here, so an unavailable shard cannot leave a green run.
@@ -1203,8 +1618,9 @@ jobs:
       - prek
       - gitleaks
       - flake-check
+      - root-companions
       - flake-check-linux
-      - scope-matrix
+      - root-inventory
       - area-checks
       - fly-shell
     if: always()
@@ -1214,6 +1630,7 @@ jobs:
       - name: Evaluate required results
         env:
           NEEDS: ${{ toJSON(needs) }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           python3 - <<'PY'
           import json
@@ -1227,7 +1644,7 @@ jobs:
               sys.exit(1)
           outputs = dispatch.get("outputs") or {}
           mode = str(outputs.get("nix-mode", "off")).strip()
-          plan_outputs = (needs.get("scope-matrix") or {}).get("outputs") or {}
+          plan_outputs = outputs
           failures = []
 
           def flag(value):
@@ -1248,12 +1665,10 @@ jobs:
           root_mode, root_selectors, root_selectors_linux = "none", [], []
           root_companions, root_companions_linux = [], []
           lima_planned = fly_planned = area_planned = False
+          area_linux_planned = False
+          area_darwin_planned = False
           if mode in ("scoped", "full"):
-              scope = needs.get("scope-matrix") or {}
-              if scope.get("result") != "success":
-                  failures.append("scope-matrix was required for nix-mode=%s but ended %s"
-                                  % (mode, scope.get("result")))
-              else:
+              if True:
                   if "area-checks" not in plan_outputs:
                       failures.append("scope-matrix output 'area-checks' is missing")
                   matrix = parse_json("matrix", plan_outputs.get("matrix"), dict)
@@ -1263,6 +1678,14 @@ jobs:
                           failures.append("scope-matrix output 'matrix' has no include list")
                       else:
                           area_planned = bool(include) if flag(plan_outputs.get("area-checks")) else False
+                          area_linux_planned = area_planned and any(
+                              isinstance(row, dict)
+                              and row.get("system") == "aarch64-linux"
+                              for row in include)
+                          area_darwin_planned = area_planned and any(
+                              isinstance(row, dict)
+                              and row.get("system") == "aarch64-darwin"
+                              for row in include)
                           if "area-checks" in plan_outputs and flag(plan_outputs.get("area-checks")) != bool(include):
                               failures.append("scope-matrix area-checks does not match the matrix")
                   root_selectors = parse_json(
@@ -1369,19 +1792,40 @@ jobs:
                       failures.append(
                           "dispatch output 'lockfile-hashes-triggers' does not match the package plan")
 
+          push_event = os.environ.get("EVENT_NAME", "") == "push"
+          darwin_eval_planned = (
+              push_event and mode in ("scoped", "full") and bool(root_selectors)
+          )
           required = {
-              "commit-count": flag(outputs.get("commit-count")),
-              "size": flag(outputs.get("size")),
+              "root-inventory": mode in ("scoped", "full") and not area_planned,
+              "commit-count": (
+                  flag(outputs.get("commit-count"))
+                  and not flag(outputs.get("gitleaks"))),
+              "size": (
+                  flag(outputs.get("size"))
+                  and not flag(outputs.get("gitleaks"))),
               "analyze": flag(outputs.get("codeql")),
-              "prek": flag(outputs.get("prek")),
-              "gitleaks": flag(outputs.get("gitleaks")),
-              "scope-matrix": mode in ("scoped", "full"),
-              "flake-check": (
-                  mode in ("scoped", "full") and
-                  (bool(root_selectors) or lima_planned)) or lockfile_planned,
-              "flake-check-linux": mode in ("scoped", "full") and bool(root_selectors_linux),
+              "prek": flag(outputs.get("prek")) and not area_linux_planned,
+              "gitleaks": (
+                  flag(outputs.get("gitleaks"))
+                  and not flag(outputs.get("codeql"))),
+              "flake-check": mode in ("scoped", "full") and bool(root_selectors),
+              "root-companions": (
+                  (
+                      mode in ("scoped", "full")
+                      and (
+                          bool(root_companions)
+                          or lima_planned
+                          or darwin_eval_planned
+                      )
+                  ) or lockfile_planned
+              ) and not (area_darwin_planned and not push_event),
+              "flake-check-linux": (
+                  mode in ("scoped", "full") and bool(root_selectors_linux)
+                  and not area_linux_planned),
+
               "area-checks": area_planned,
-              "fly-shell": fly_planned,
+              "fly-shell": fly_planned and not area_linux_planned,
           }
           for job, planned in required.items():
               entry = needs.get(job)

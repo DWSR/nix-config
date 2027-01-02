@@ -7,15 +7,23 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 static COUNTER: AtomicU32 = AtomicU32::new(0);
 
+pub fn manifest_dir() -> PathBuf {
+    if let Ok(explicit) = std::env::var("NIX_CONFIG_MANIFEST_DIR") {
+        return PathBuf::from(explicit);
+    }
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+}
+
+pub fn nix_config_bin() -> String {
+    std::env::var("NIX_CONFIG_BIN").unwrap_or_else(|_| env!("CARGO_BIN_EXE_nix-config").to_string())
+}
+
 pub fn fixtures_scope() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests")
-        .join("fixtures")
-        .join("scope")
+    manifest_dir().join("tests").join("fixtures").join("scope")
 }
 
 pub fn run_bin(args: &[String]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_nix-config"))
+    Command::new(nix_config_bin())
         .args(args)
         .output()
         .expect("nix-config runs")
@@ -246,7 +254,7 @@ pub fn live_repo() -> Option<PathBuf> {
             return Some(path);
         }
     }
-    let mut current = Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf();
+    let mut current = manifest_dir();
     loop {
         if current.join("flake.nix").is_file()
             && current
@@ -476,7 +484,7 @@ impl ShellHarness {
             )
             .expect("write area manifest");
         }
-        std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_nix-config"), bin.join("nix-config"))
+        std::os::unix::fs::symlink(nix_config_bin(), bin.join("nix-config"))
             .expect("symlink nix-config into harness bin");
         let harness = Self { temp, root, bin };
         harness.stub(

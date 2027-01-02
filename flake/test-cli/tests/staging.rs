@@ -204,7 +204,7 @@ impl StagingFixture {
             Some(values) => values.to_vec(),
             None => self.existing(),
         };
-        let mut command = Command::new(env!("CARGO_BIN_EXE_nix-config"));
+        let mut command = Command::new(nix_config_bin());
         command.args(args);
         command.envs([
             ("FAKE_NIX_LOG", self.log.to_string_lossy().to_string()),

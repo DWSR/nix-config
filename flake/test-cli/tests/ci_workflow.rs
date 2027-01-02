@@ -1018,6 +1018,7 @@ fn workflow_legacy_root_jobs_and_exclusions_remain() {
         "prek:",
         "gitleaks:",
         "flake-check:",
+        "root-companions:",
         "analyze:",
     ] {
         assert!(text.lines().any(|line| line == format!("  {job}")), "{job}");
@@ -1026,20 +1027,19 @@ fn workflow_legacy_root_jobs_and_exclusions_remain() {
     assert!(text.contains("prek run --all-files"));
     assert!(text.contains("gitleaks/gitleaks-action@"));
     assert!(text.contains("github/codeql-action/analyze@"));
-    assert!(text.contains("github.event_name == 'push'"));
-    assert!(text.contains("nix flake check --no-build --show-trace --keep-going"));
+    let companions_block = job_block(&text, "root-companions", "flake-check-linux");
+    assert!(companions_block.contains("EVENT_NAME: ${{ github.event_name }}"));
+    assert!(companions_block.contains("if [[ \"${EVENT_NAME:-}\" == \"push\" ]]"));
+    assert!(companions_block.contains("nix flake check --no-build --show-trace --keep-going"));
     assert!(text.contains("flake-check-linux:"));
     assert!(text.contains("root-selectors-linux"));
     assert!(text.contains("build-users-group ="));
-    assert!(!text.lines().any(|line| line == "  lima-config:"));
-    let darwin = job_block(&text, "flake-check", "flake-check-linux");
-    assert!(darwin.contains("if: needs.scope-matrix.outputs.lima-config == 'true'"));
-    assert!(darwin.contains("Validate Lima config"));
-    assert!(darwin.find("Validate Lima config").unwrap()
-        < darwin.find("Run builds as the runner user").unwrap());
-    assert!(darwin.contains(
-        "- name: Build nix-config CLI\n        if: >-\n          needs.scope-matrix.outputs.root-darwin == 'true' &&\n          needs.dispatch.outputs.lockfile-hashes == '[]'"
-    ));
+    let companions = job_block(&text, "root-companions", "flake-check-linux");
+    let lima = companions.find("Validate Lima config").expect("lima step");
+    let daemon = companions
+        .find("Run builds as the runner user")
+        .expect("daemon step");
+    assert!(lima < daemon);
 }
 
 #[test]
@@ -1078,17 +1078,20 @@ fn workflow_area_jobs_use_the_matrix_and_native_platform_guard() {
     let Some(repo) = live_repo() else { return };
     let text = ci_text(&repo);
     let area = job_block(&text, "area-checks", "fly-shell");
-    assert!(area.contains("matrix: ${{ fromJSON(needs.scope-matrix.outputs.matrix) }}"));
+    assert!(area.contains("matrix: ${{ fromJSON(needs.dispatch.outputs.matrix) }}"));
     assert!(area.contains("runs-on: ${{ matrix.runner }}"));
-    assert!(area.contains("needs: [dispatch, scope-matrix]"));
+    assert!(area.contains("needs: dispatch"));
     assert!(!area.contains("needs: [dispatch, flake-check]"));
     let (checks, _) = workflow_area_inventory(&repo);
     let check_keys: Vec<String> = checks.as_object().unwrap().keys().cloned().collect();
     assert_eq!(check_keys, area_directories(&repo));
     let shell = job_block(&text, "fly-shell", "result");
-    assert!(shell.contains("needs: [dispatch, scope-matrix]"));
-    assert!(shell.contains("\"$(uname -s)\" != \"Linux\""));
-    assert!(shell.contains("\"$(uname -m)\" != \"aarch64\""));
+    assert!(shell.contains("needs: dispatch"));
+    assert!(shell.contains("bash .github/scripts/run-fly-runtime.sh"));
+    let runtime =
+        std::fs::read_to_string(repo.join(".github/scripts/run-fly-runtime.sh")).unwrap();
+    assert!(runtime.contains("\"$(uname -s)\" != \"Linux\""));
+    assert!(runtime.contains("\"$(uname -m)\" != \"aarch64\""));
 }
 
 #[test]
@@ -1097,7 +1100,7 @@ fn workflow_nix_runners_join_tailscale_on_linux_and_darwin() {
     let text = ci_text(&repo);
     for (job, next) in [
         ("flake-check", "flake-check-linux"),
-        ("flake-check-linux", "scope-matrix"),
+        ("flake-check-linux", "area-checks"),
         ("area-checks", "fly-shell"),
     ] {
         let block = job_block(&text, job, next);
@@ -1118,7 +1121,7 @@ fn workflow_home_base_row_stages_test_inputs_before_the_build_loop() {
     let stage = workflow_step_block(&text, "Stage test inputs");
     let preflight = workflow_step_block(&text, "Preflight staged test inputs");
     for block in [&stage, &preflight] {
-        assert!(block.contains("if: matrix.area == 'home-base'"));
+        assert!(block.contains("if: matrix.home_base"));
         assert!(!block.contains("continue-on-error"));
         assert!(block.contains("nixtest-stage-inputs"));
     }
@@ -1143,7 +1146,7 @@ fn workflow_home_base_row_runs_the_gated_isolated_staging_proof() {
     let text = ci_text(&repo);
     let area = job_block(&text, "area-checks", "fly-shell");
     let proof = workflow_step_block(&text, "Prove isolated test staging");
-    assert!(proof.contains("if: matrix.area == 'home-base'"));
+    assert!(proof.contains("if: matrix.home_base"));
     assert!(!proof.contains("continue-on-error"));
     assert!(proof.contains("NIXTEST_STAGING_INTEGRATION: \"1\""));
     assert!(proof.contains("NIXTEST_STAGING_SYSTEM: ${{ matrix.system }}"));
@@ -1211,7 +1214,7 @@ fn workflow_home_base_lane_routes_the_focused_check_and_evaluator_app() {
     assert!(rows.contains(&("home-base".to_string(), "aarch64-linux".to_string())));
     assert!(!rows.contains(&("home-base".to_string(), "aarch64-darwin".to_string())));
     let app = workflow_step_block(&text, "Run the Home Base evaluator app");
-    assert!(app.contains("if: matrix.area == 'home-base'"));
+    assert!(app.contains("if: matrix.home_base"));
     assert!(!app.contains("continue-on-error"));
     assert!(!app.contains("|| true"));
     assert!(app.contains("nix run 'path:.?dir=flakes/home-base#nixtest-eval-tailscale-serve'"));
@@ -1301,19 +1304,23 @@ fn workflow_required_result_is_the_branch_protection_check() {
 }
 
 #[test]
-fn workflow_lockfile_hashes_run_on_the_shared_darwin_runner_read_only() {
+fn workflow_lockfile_hashes_run_on_shared_darwin_workers_read_only() {
     let Some(repo) = live_repo() else { return };
     let text = ci_text(&repo);
-    let job = job_block(&text, "flake-check", "flake-check-linux");
-    assert!(job.contains("needs: [dispatch, scope-matrix]"));
-    assert!(job.contains("needs.dispatch.outputs.lockfile-hashes != '[]'"));
-    assert!(job.contains("runs-on: macos-latest"));
-    assert!(job.contains("contents: read"));
-    assert!(job.contains("ref: ${{ github.sha }}"));
-    assert!(job.contains("persist-credentials: false"));
-    assert!(job.contains("nix-config ci-plan verify-lockfile-hashes"));
-    assert!(job.contains("--run-id \"${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}\""));
     assert!(!text.lines().any(|line| line == "  lockfile-hashes:"));
+    let companions = job_block(&text, "root-companions", "flake-check-linux");
+    assert!(companions.contains("needs: dispatch"));
+    assert!(companions.contains("lockfile-hashes != '[]'"));
+    assert!(companions.contains("runs-on: macos-latest"));
+    assert!(companions.contains("contents: read"));
+    assert!(companions.contains("ref: ${{ github.sha }}"));
+    assert!(companions.contains("persist-credentials: false"));
+    assert!(companions.contains("nix-config ci-plan verify-lockfile-hashes"));
+    assert!(companions.contains("--run-id \"${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}\""));
+    let area = job_block(&text, "area-checks", "fly-shell");
+    assert!(area.contains("nix-config ci-plan verify-lockfile-hashes"));
+    assert!(area.contains("ref: ${{ github.sha }}"));
+    assert!(area.contains("persist-credentials: false"));
 }
 
 #[test]
@@ -1326,7 +1333,7 @@ fn workflow_lockfile_hash_verifier_forces_the_fetcher_to_run() {
         "#!/usr/bin/env bash\nset -euo pipefail\nprintf '%s\\n' \"$*\" > \"$NIX_LOG\"\n",
     );
     let log_str = log.to_string_lossy().to_string();
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_nix-config"))
+    let output = std::process::Command::new(nix_config_bin())
         .args([
             "ci-plan",
             "verify-lockfile-hashes",
@@ -1396,7 +1403,7 @@ fn workflow_lockfile_hash_updater_rewrites_only_the_package_hash_and_rechecks() 
         &stub,
         "#!/usr/bin/env bash\nset -euo pipefail\nif grep -q 'sha256-NewB' \"$HASH_FILE\"; then\n  exit 0\nfi\necho 'specified: sha256-OldB' >&2\necho 'got:    sha256-NewB' >&2\nexit 1\n",
     );
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_nix-config"))
+    let output = std::process::Command::new(nix_config_bin())
         .args([
             "ci-plan",
             "verify-lockfile-hashes",
@@ -1500,7 +1507,7 @@ fn workflow_lockfile_hash_updater_selects_changed_lockfiles_and_skips_others() {
         &stub,
         "#!/usr/bin/env bash\nset -euo pipefail\nif [[ \"$*\" == *'\"fake-a\"'* ]]; then\n  if grep -q 'sha256-NewA' \"$HASH_FILE\"; then exit 0; fi\n  echo 'got: sha256-NewA' >&2\n  exit 1\nfi\nif [[ \"$*\" == *'\"fake-b\"'* ]]; then\n  echo 'got: sha256-NewB' >&2\n  exit 1\nfi\nexit 0\n",
     );
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_nix-config"))
+    let output = std::process::Command::new(nix_config_bin())
         .args([
             "ci-plan",
             "update-lockfile-hashes",
@@ -1550,6 +1557,7 @@ fn workflow_dependabot_lockfile_hashes_amends_the_single_pull_request_commit() {
     assert!(job.contains("force-cancel"));
     let dispatch = job_block(&text, "dispatch", "commit-count");
     assert!(dispatch.contains("needs: dependabot-hashes"));
+    assert!(dispatch.contains("needs.dependabot-hashes.result == 'skipped'"));
     assert!(dispatch.contains("needs.dependabot-hashes.outputs.amended != 'true'"));
     assert!(!repo.join(".github/workflows/dependabot-lockfile-hashes.yml").exists());
 }
@@ -1616,9 +1624,10 @@ fn all_success() -> BTreeMap<String, &'static str> {
         "prek",
         "gitleaks",
         "flake-check",
+        "root-companions",
         "flake-check-linux",
         "lima-config",
-        "scope-matrix",
+        "root-inventory",
         "area-checks",
         "fly-shell",
         "lockfile-hashes",
@@ -1703,9 +1712,10 @@ fn needs_value(
         "prek",
         "gitleaks",
         "flake-check",
+        "root-companions",
         "flake-check-linux",
         "lima-config",
-        "scope-matrix",
+        "root-inventory",
         "area-checks",
         "fly-shell",
         "lockfile-hashes",
@@ -1719,7 +1729,18 @@ fn needs_value(
         let scope_value = scope
             .cloned()
             .unwrap_or_else(|| scope_value(&scope_default("full")));
-        needs["scope-matrix"]["outputs"] = scope_value;
+        if let Some(map) = needs
+            .get_mut("dispatch")
+            .and_then(|entry| entry.get_mut("outputs"))
+            .and_then(Value::as_object_mut)
+        {
+            map.remove("lima-config");
+            if let Some(values) = scope_value.as_object() {
+                for (key, value) in values {
+                    map.insert(key.clone(), value.clone());
+                }
+            }
+        }
     }
     Value::Object(needs)
 }
@@ -1742,7 +1763,7 @@ fn aggregate_shard_failure_propagates_to_the_required_result() {
             .success()
     );
     for job in [
-        "scope-matrix",
+        "root-inventory",
         "area-checks",
         "fly-shell",
         "flake-check",
@@ -1763,7 +1784,6 @@ fn aggregate_unavailable_shard_cannot_be_skipped_green() {
     let harness = ShellHarness::new(&repo);
     let results = success_results();
     for missing in [
-        "scope-matrix",
         "area-checks",
         "fly-shell",
         "flake-check",
@@ -1774,6 +1794,29 @@ fn aggregate_unavailable_shard_cannot_be_skipped_green() {
         assert!(!result.status.success(), "{missing}");
         assert!(format!("{}{}", stdout_text(&result), stderr_text(&result)).contains(missing));
     }
+    let no_area = ScopeInput {
+        root_mode: "full".to_string(),
+        area: Some(false),
+        ..Default::default()
+    };
+    let mut skipped_inventory = results.clone();
+    skipped_inventory.insert("root-inventory".to_string(), "skipped");
+    let result = aggregate(
+        &harness,
+        &text,
+        &needs_value(&skipped_inventory, None, Some(&scope_value(&no_area))),
+    );
+    assert!(!result.status.success(), "root-inventory");
+    assert!(format!("{}{}", stdout_text(&result), stderr_text(&result)).contains("root-inventory"));
+    let mut skipped_companions = results.clone();
+    skipped_companions.insert("root-companions".to_string(), "skipped");
+    let result = aggregate(
+        &harness,
+        &text,
+        &needs_value(&skipped_companions, None, Some(&scope_value(&no_area))),
+    );
+    assert!(!result.status.success(), "root-companions");
+    assert!(format!("{}{}", stdout_text(&result), stderr_text(&result)).contains("root-companions"));
 }
 
 #[test]
@@ -1823,7 +1866,7 @@ fn aggregate_missing_or_invalid_planner_output_fails_the_required_result() {
 }
 
 #[test]
-fn aggregate_planned_lockfile_hash_job_must_succeed() {
+fn aggregate_planned_lockfile_hash_work_must_succeed() {
     let Some(repo) = live_repo() else { return };
     let text = ci_text(&repo);
     let harness = ShellHarness::new(&repo);
@@ -1832,18 +1875,32 @@ fn aggregate_planned_lockfile_hash_job_must_succeed() {
     plan["lockfile-hashes"] = json!("[\"pi-lens\"]");
     plan["lockfile-hashes-triggers"] =
         json!("{\"pi-lens\":[\"flakes/pi/pkgs/pi-lens/package-lock.json\"]}");
+    let scope = ScopeInput {
+        root_mode: "full".to_string(),
+        area: Some(false),
+        ..Default::default()
+    };
+    let scope_value = scope_value(&scope);
     assert!(
-        aggregate(&harness, &text, &needs_value(&results, Some(&plan), None))
-            .status
-            .success()
+        aggregate(
+            &harness,
+            &text,
+            &needs_value(&results, Some(&plan), Some(&scope_value))
+        )
+        .status
+        .success()
     );
     for bad in ["failure", "cancelled", "skipped"] {
         let mut failed = results.clone();
-        failed.insert("flake-check".to_string(), bad);
-        let result = aggregate(&harness, &text, &needs_value(&failed, Some(&plan), None));
+        failed.insert("root-companions".to_string(), bad);
+        let result = aggregate(
+            &harness,
+            &text,
+            &needs_value(&failed, Some(&plan), Some(&scope_value)),
+        );
         assert!(!result.status.success(), "{bad}");
         assert!(format!("{}{}", stdout_text(&result), stderr_text(&result))
-            .contains("flake-check"));
+            .contains("root-companions"));
     }
     let mut mode_off = planned("off");
     mode_off["lockfile-hashes"] = json!("[\"gh-stack-mcp\"]");
@@ -1851,8 +1908,9 @@ fn aggregate_planned_lockfile_hash_job_must_succeed() {
         json!("{\"gh-stack-mcp\":[\"flakes/mcp/pkgs/gh-stack-mcp/go.mod\"]}");
     let mut off_skipped = results.clone();
     for job in [
+        "flake-check",
         "flake-check-linux",
-        "scope-matrix",
+        "root-inventory",
         "area-checks",
         "fly-shell",
     ] {
@@ -1865,12 +1923,12 @@ fn aggregate_planned_lockfile_hash_job_must_succeed() {
     )
     .status
     .success());
-    let mut failed = off_skipped;
-    failed.insert("flake-check".to_string(), "failure");
+    let mut with_lock_skipped = off_skipped.clone();
+    with_lock_skipped.insert("root-companions".to_string(), "skipped");
     assert!(!aggregate(
         &harness,
         &text,
-        &needs_value(&failed, Some(&mode_off), None)
+        &needs_value(&with_lock_skipped, Some(&mode_off), None)
     )
     .status
     .success());
@@ -1942,9 +2000,11 @@ fn aggregate_unplanned_lockfile_hash_job_may_skip_but_not_fail() {
     );
     let mut extra = results.clone();
     extra.insert("lockfile-hashes".to_string(), "failure");
-    assert!(aggregate(&harness, &text, &needs_value(&extra, None, None))
-        .status
-        .success());
+    assert!(
+        aggregate(&harness, &text, &needs_value(&extra, None, None))
+            .status
+            .success()
+    );
 }
 
 #[test]
@@ -1987,7 +2047,7 @@ fn aggregate_unplanned_jobs_may_skip_and_unplanned_failures_still_fail() {
         "flake-check",
         "flake-check-linux",
         "lima-config",
-        "scope-matrix",
+        "root-inventory",
         "area-checks",
         "fly-shell",
     ] {
@@ -2009,7 +2069,7 @@ fn aggregate_unplanned_jobs_may_skip_and_unplanned_failures_still_fail() {
         stderr_text(&result)
     );
     let mut scoped_skipped = skipped.clone();
-    scoped_skipped.insert("scope-matrix".to_string(), "success");
+    scoped_skipped.insert("root-inventory".to_string(), "success");
     let scope_none = ScopeInput {
         root_mode: "none".to_string(),
         area: Some(false),
@@ -2132,6 +2192,118 @@ fn aggregate_malformed_companion_output_fails_the_required_result() {
 }
 
 #[test]
+fn workflow_matrix_sharding_preserves_every_area_check_and_root_selector() {
+    let Some(repo) = live_repo() else { return };
+    let text = ci_text(&repo);
+    let (checks, dag) = workflow_area_inventory(&repo);
+    let cluster = |area: &str, system: &str, names: &[&str]| {
+        json!({
+            "area": area,
+            "system": system,
+            "runner": if system == "aarch64-darwin" { "macos-latest" } else { "ubuntu-24.04-arm" },
+            "lane": "area",
+            "flake": format!("./flakes/{area}"),
+            "checks": names,
+        })
+    };
+    let rows = json!([
+        cluster("agents", "aarch64-linux", &["agents-assets"]),
+        cluster("builders", "aarch64-linux", &["b1", "b2"]),
+        cluster("fabro", "aarch64-linux", &["f1"]),
+        cluster("fabro-vm", "aarch64-linux", &["v1"]),
+        cluster("fly", "aarch64-linux", &["fly1"]),
+        cluster("home-base", "aarch64-linux", &["h1"]),
+        cluster("litellm", "aarch64-linux", &["l1"]),
+        cluster("macos-desktop", "aarch64-darwin", &["d1"]),
+        cluster("mcp", "aarch64-darwin", &["m1"]),
+    ]);
+    let selectors: Vec<String> = (0..20).map(|i| format!("root-{i}")).collect();
+    let large_selectors: Vec<String> = (0..40).map(|i| format!("root-{i}")).collect();
+    for (root_selectors, expected_root_shards) in [
+        (&selectors[..], 2usize),
+        (&large_selectors[..], 3usize),
+        (&selectors[..2], 1usize),
+    ] {
+        let harness = ShellHarness::new(&repo);
+        std::fs::remove_file(harness.root.join("bin/nix-config")).unwrap();
+        let plan_output = format!(
+            "matrix={}\nroot-selectors={}\nroot-darwin=true\n",
+            json!({ "include": rows }),
+            json!(root_selectors)
+        );
+        let stub = format!(
+            "#!/usr/bin/env bash\nset -euo pipefail\nif [[ ${{1:-}} == ci-plan ]]; then\n  while [[ $# -gt 0 ]]; do\n    case $1 in --github-output) shift; out=$1 ;; esac\n    shift\n  done\n  printf '%s' {} > \"$out\"\nfi\n",
+            format!("'{}'", plan_output.replace('\'', "'\\''"))
+        );
+        harness.stub("nix-config", &stub);
+        let temp = harness.root.join("tmp");
+        std::fs::create_dir_all(&temp).unwrap();
+        let temp_str = temp.to_string_lossy().to_string();
+        let checks_text = serde_json::to_string(&checks).unwrap();
+        let dag_text = serde_json::to_string(&dag).unwrap();
+        let script = step_run(&text, "Derive area matrix");
+        let env = [
+            ("RUNNER_TEMP", temp_str.as_str()),
+            ("AREA_CHECKS", checks_text.as_str()),
+            ("AREA_DAG", dag_text.as_str()),
+            ("NIX_MODE", "full"),
+            ("PLAN_PAYLOAD", "{}"),
+        ];
+        let (result, outputs) = harness.run(&script, &env);
+        assert!(result.status.success(), "{}", stderr_text(&result));
+        let matrix: Value = serde_json::from_str(&outputs["matrix"]).unwrap();
+        let include = matrix["include"].as_array().unwrap();
+        let darwin: Vec<&Value> = include
+            .iter()
+            .filter(|row| row["system"] == "aarch64-darwin")
+            .collect();
+        let linux: Vec<&Value> = include
+            .iter()
+            .filter(|row| row["system"] == "aarch64-linux")
+            .collect();
+        assert_eq!(darwin.len(), 1);
+        assert_eq!(linux.len(), 1);
+        let mut seen = BTreeSet::new();
+        for row in include {
+            for item in row["items"].as_array().unwrap() {
+                let area = item["area"].as_str().unwrap().to_string();
+                for check in item["checks"].as_array().unwrap() {
+                    seen.insert(format!("{area}:{}", check.as_str().unwrap()));
+                }
+            }
+        }
+        let expected: BTreeSet<String> = rows
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|row| {
+                let area = row["area"].as_str().unwrap().to_string();
+                row["checks"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(move |check| format!("{area}:{}", check.as_str().unwrap()))
+            })
+            .collect();
+        assert_eq!(seen, expected);
+        assert!(include.iter().any(|row| row["home_base"] == true));
+        let root_matrix: Value = serde_json::from_str(&outputs["root-matrix"]).unwrap();
+        let root_include = root_matrix["include"].as_array().unwrap();
+        assert_eq!(root_include.len(), expected_root_shards);
+        let mut sharded = Vec::new();
+        for row in root_include {
+            for name in row["selectors"].as_array().unwrap() {
+                sharded.push(name.as_str().unwrap().to_string());
+            }
+        }
+        let mut expected_names: Vec<String> = root_selectors.to_vec();
+        expected_names.sort();
+        sharded.sort();
+        assert_eq!(sharded, expected_names);
+    }
+}
+
+#[test]
 fn workflow_root_jobs_run_the_companions_of_their_planned_selectors() {
     let Some(repo) = live_repo() else { return };
     let text = ci_text(&repo);
@@ -2139,7 +2311,7 @@ fn workflow_root_jobs_run_the_companions_of_their_planned_selectors() {
     assert!(text.contains("linux-companions: ${{ steps.matrix.outputs.linux-companions }}"));
     for (job, step, output, system, next) in [
         (
-            "flake-check",
+            "root-companions",
             "Run root evaluator companions",
             "darwin-companions",
             "aarch64-darwin",
@@ -2150,13 +2322,13 @@ fn workflow_root_jobs_run_the_companions_of_their_planned_selectors() {
             "Run Linux root evaluator companions",
             "linux-companions",
             "aarch64-linux",
-            "scope-matrix",
+            "area-checks",
         ),
     ] {
         let block = job_block(&text, job, next);
         assert!(block.contains(step), "{job}");
         assert!(
-            block.contains(&format!("${{{{ needs.scope-matrix.outputs.{output} }}}}")),
+            block.contains(&format!("${{{{ needs.dispatch.outputs.{output} }}}}")),
             "{job}"
         );
         assert!(
@@ -2165,10 +2337,6 @@ fn workflow_root_jobs_run_the_companions_of_their_planned_selectors() {
         );
         assert!(!block.contains("continue-on-error"), "{job}");
         assert!(!block.contains("|| true"), "{job}");
-        assert!(
-            block.find("Run flake checks").unwrap() < block.find(step).unwrap(),
-            "{job}"
-        );
     }
 }
 
@@ -2348,14 +2516,17 @@ fn workflow_fly_shell_lane_runs_the_runtime_gates() {
         .split_once("\n  result:\n")
         .unwrap()
         .0;
-    assert!(!shell.contains("nix build --no-link '.#checks.aarch64-linux.nixtest-root-fly-source'"));
+    assert!(shell.contains("bash .github/scripts/run-fly-runtime.sh"));
+    let script =
+        std::fs::read_to_string(repo.join(".github/scripts/run-fly-runtime.sh")).unwrap();
+    assert!(!script.contains("nix build --no-link '.#checks.aarch64-linux.nixtest-root-fly-source'"));
     for retained in [
         "node --test tests/fly-app/deploy.test.js",
         "python3 tests/fly-app/publish.test.py",
         "python3 tests/fly-app/reconcile.test.py",
         "python3 tests/fly-app/deploy-credentials.test.py",
     ] {
-        assert!(shell.contains(retained), "{retained}");
+        assert!(script.contains(retained), "{retained}");
     }
 }
 
@@ -2365,7 +2536,7 @@ fn workflow_fabro_area_row_runs_its_evaluator_app() {
     let text = ci_text(&repo);
     let harness = ShellHarness::new(&repo);
     let app = workflow_step_block(&text, "Run the fabro evaluator app");
-    assert!(app.contains("if: matrix.area == 'fabro'"));
+    assert!(app.contains("if: matrix.fabro"));
     assert!(!app.contains("continue-on-error"));
     assert!(!app.contains("|| true"));
     assert!(app.contains("nix run 'path:.?dir=flakes/fabro#nixtest-eval-fabro-service'"));
@@ -2499,14 +2670,14 @@ fn workflow_failing_migrated_check_build_fails_the_required_result() {
     };
     let value = scope_value(&scope);
     let mut failed_results = results.clone();
-    failed_results.insert("flake-check".to_string(), "failure");
+    failed_results.insert("root-companions".to_string(), "failure");
     let result = aggregate(
         &harness,
         &text,
         &needs_value(&failed_results, None, Some(&value)),
     );
     assert!(!result.status.success());
-    assert!(format!("{}{}", stdout_text(&result), stderr_text(&result)).contains("flake-check"));
+    assert!(format!("{}{}", stdout_text(&result), stderr_text(&result)).contains("root-companions"));
 }
 
 #[test]

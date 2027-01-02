@@ -2,6 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 
 const { nixEvalJson, repoRoot } = require('./helpers');
 
@@ -41,7 +42,9 @@ function personalHostExpr() {
   `;
 }
 
-const rendered = nixEvalJson(personalHostExpr());
+const rendered = process.env.LITELLM_HOST_RENDER_FILE
+  ? JSON.parse(fs.readFileSync(process.env.LITELLM_HOST_RENDER_FILE, 'utf8'))
+  : nixEvalJson(personalHostExpr());
 
 const servedIds = [...new Set(rendered.deployments.map((entry) => entry.model_name))].sort();
 const byId = new Map(rendered.deployments.map((deployment) => [deployment.id, deployment]));

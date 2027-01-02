@@ -1,9 +1,7 @@
 mod support;
 
 use std::process::{Command, Output};
-use support::{write_executable, TempDir};
-
-const BIN: &str = env!("CARGO_BIN_EXE_nix-config");
+use support::{nix_config_bin, write_executable, TempDir};
 
 fn run(mode: &str) -> (TempDir, Output, String) {
     let temp = TempDir::new("pin-workflow-versions");
@@ -29,7 +27,7 @@ esac
 "#,
     );
     let old_path = std::env::var("PATH").unwrap_or_default();
-    let output = Command::new(BIN)
+    let output = Command::new(nix_config_bin())
         .args(["pin-workflow-versions"])
         .env("PATH", format!("{}:{old_path}", bin.display()))
         .env("FABRO_LOG", &log)
