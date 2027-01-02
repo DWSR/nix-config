@@ -56,7 +56,6 @@
       "darwin": { "type": "github", "owner": "LnL7", "repo": "nix-darwin", "rev": "d31953cf55f9027a56e9be938daf5db8c5655663", "narHash": "sha256-53jIZEWNh96irEXhsMZFoNhLJgGSU3nYl1i4wFQHAsU=" },
       "fenix": { "type": "github", "owner": "nix-community", "repo": "fenix", "rev": "0b88bfd10f819d000d35d296debe283db89b623b", "narHash": "sha256-CFXf8rcU+NekWtu5fkI8x7QF9uoeJyaiNo/bvKK/lyY=" },
       "git-hooks": { "type": "github", "owner": "cachix", "repo": "git-hooks.nix", "rev": "204b6977e00caac19e2313015a598543ca7be150", "narHash": "sha256-Zb/0L3soxrkfcrywpfp0J++0WFLB3tzh0Xtx9up+VNc=" },
-      "git-issue-tracker": { "type": "github", "owner": "nnunley", "repo": "git-issue-tracker", "rev": "abdf8b497f76134abb5ea9a531907c2f7a7c57e4", "narHash": "sha256-OOgWo9CgcsHYJyvrGeq7bEnEbdkJLb7EKinhAmnAs38=" },
       "home-manager": { "type": "github", "owner": "nix-community", "repo": "home-manager", "rev": "6eb2d33d1d0c95a37ef6443c88e6c1686012ee8b", "narHash": "sha256-R2sZBXiOJo3HAnvTiVkbbHDJy//JMlAwUKEiPbfqPXk=" },
       "homebrew": { "type": "github", "owner": "zhaofengli", "repo": "nix-homebrew", "rev": "52bc87da3f30c2261a6d1cfef3c892097b53daeb", "narHash": "sha256-oDYLVD8KGT/M57c8HziYSSj0le4wCyA+jZ7+/qUS91M=" },
       "homebrew-bundle": { "type": "github", "owner": "homebrew", "repo": "homebrew-bundle", "rev": "a3265c84b232e13048ecbf6fc18a2eedfadbeb08", "narHash": "sha256-TIKR2UgtyUmHLNZp255/vLs+1I10hXe+sciMEbAGFwE=" },

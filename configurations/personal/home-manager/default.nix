@@ -43,7 +43,6 @@ in
       fastmail-mcp
       flyctl
       ghq
-      git-issue-tracker
       hcloud
       kagimcp
       nh
