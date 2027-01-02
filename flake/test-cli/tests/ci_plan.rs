@@ -45,7 +45,7 @@ impl PlanFixture {
             }),
         );
         save_json(&report_path, report.unwrap_or(&self.report));
-        let mut command = Command::new(env!("CARGO_BIN_EXE_nix-config"));
+        let mut command = Command::new(nix_config_bin());
         command.args([
             "ci-plan",
             "plan",
@@ -105,7 +105,7 @@ impl PlanFixture {
         let inventory_path = inventory
             .map(Path::to_path_buf)
             .unwrap_or_else(|| self.repo.join(".github/ci-root-checks.json"));
-        let output = Command::new(env!("CARGO_BIN_EXE_nix-config"))
+        let output = Command::new(nix_config_bin())
             .args([
                 "ci-plan",
                 "plan",
@@ -1364,7 +1364,7 @@ impl GitFixture {
     ) -> Value {
         let output_path = self.repo_root.join("github-output");
         let _ = std::fs::remove_file(&output_path);
-        let mut command = Command::new(env!("CARGO_BIN_EXE_nix-config"));
+        let mut command = Command::new(nix_config_bin());
         command
             .args([
                 "ci-plan",
@@ -1440,7 +1440,7 @@ fn git_merge_base_not_pr_base_is_diffed() {
     let root_checks = fx.repo_root.join("root-checks.json");
     let live = live_repo().unwrap();
     std::fs::copy(live.join(".github/ci-root-checks.json"), &root_checks).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_nix-config"))
+    let output = Command::new(nix_config_bin())
         .args([
             "ci-plan",
             "plan",

@@ -74,12 +74,20 @@ function grepAppPackageBuildExpr() {
 }
 
 test('grep-app-mcp exposes a public executable that completes an offline stdio handshake', () => {
-  const metadata = nixEvalJson(grepAppPackageExpr());
+  const metadata = process.env.GREP_APP_MCP_MAIN_PROGRAM
+    ? {
+      meta: {
+        license: process.env.GREP_APP_MCP_LICENSE,
+        mainProgram: process.env.GREP_APP_MCP_MAIN_PROGRAM,
+      },
+    }
+    : nixEvalJson(grepAppPackageExpr());
   assert.equal(metadata.meta.license, 'isc');
   assert.equal(typeof metadata.meta.mainProgram, 'string');
   assert.notEqual(metadata.meta.mainProgram, '');
 
-  const outPath = nixBuildOutPath(grepAppPackageBuildExpr());
+  const outPath = process.env.GREP_APP_MCP_PACKAGE_PATH
+    || nixBuildOutPath(grepAppPackageBuildExpr());
   const executable = path.join(outPath, 'bin', metadata.meta.mainProgram);
   assert.equal(fs.existsSync(executable), true);
 

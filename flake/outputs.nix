@@ -535,46 +535,100 @@ in
       # routing and failure isolation against local stdio fixtures, and
       # checks the operator runbook without contacting live GitHub
       # (Req 1.1, 1.6, 8.5-8.6, 9.7-9.9, 10.11-10.12, 11.1-11.4).
-      ghStackMcpChecks = pkgs.lib.optionalAttrs (system == "aarch64-darwin") {
-        gh-stack-mcp =
-          pkgs.runCommand "gh-stack-mcp"
-            {
-              nativeBuildInputs = [
-                pkgs.git
-                pkgs.go_1_26
-                pkgs.nix
-                pkgs.nodejs
-                pkgs.gh-stack-mcp
-                pkgs.mcpproxy-go
-              ];
-              goModules = pkgs.gh-stack-mcp.goModules;
-              GH_STACK_MCP_OFFLINE_HOST_RENDER = "1";
-              GH_STACK_MCP_PACKAGE_PATH = pkgs.gh-stack-mcp;
-              MCPPROXY_PACKAGE_PATH = pkgs.mcpproxy-go;
+      ghStackMcpChecks = pkgs.lib.optionalAttrs (system == "aarch64-darwin") (
+        let
+          personalConfig =
+            self.darwinConfigurations."Brandons-MacBook-Pro".config.home-manager.users.brandonmcnama;
+          ghStackSource = personalConfig.home.mcp.extraServers.gh-stack-mcp or { };
+          ghStackSourceCommand = ghStackSource.command or "";
+          ghStackExtensions = builtins.filter (
+            extension: (extension.pname or "") == "gh-stack"
+          ) personalConfig.programs.gh.extensions;
+          hostRender = pkgs.writeText "gh-stack-mcp-host-render.json" (
+            builtins.toJSON {
+              personal = {
+                sourceCommand = builtins.unsafeDiscardStringContext ghStackSourceCommand;
+                sourcePackagePath =
+                  if ghStackSource ? command then
+                    builtins.dirOf (builtins.dirOf (builtins.unsafeDiscardStringContext ghStackSourceCommand))
+                  else
+                    "";
+                ghStackExtensions = map (extension: {
+                  pname = extension.pname or null;
+                  version = extension.version or null;
+                  storePath = builtins.unsafeDiscardStringContext (toString extension);
+                }) ghStackExtensions;
+                ghStackWrapperPath = builtins.unsafeDiscardStringContext ghStackSourceCommand;
+              };
             }
-            ''
-              export HOME="$(mktemp -d)"
-              export NIX_CONFIG="experimental-features = nix-command flakes"
-              export GOPROXY=off
-              export GOSUMDB=off
-              export GOTOOLCHAIN=local
-              cp -R ${../.} source
-              chmod -R u+w source
-              mkdir -p source/flakes/mcp/pkgs/gh-stack-mcp/vendor
-              cp -R "$goModules"/. source/flakes/mcp/pkgs/gh-stack-mcp/vendor/
-              chmod -R u+w source/flakes/mcp/pkgs/gh-stack-mcp/vendor
-              (
-                cd source/flakes/mcp/pkgs/gh-stack-mcp
-                go test -mod=vendor ./...
-              )
-              cd source
-              node --test \
-                tests/gh-stack-mcp/hm-render.test.js \
-                flakes/mcp/tests/gh-stack-mcp/proxy-contract.test.js \
-                tests/gh-stack-mcp/runbook.test.js
-              touch "$out"
-            '';
-      };
+          );
+        in
+        {
+          gh-stack-mcp =
+            pkgs.runCommand "gh-stack-mcp"
+              {
+                nativeBuildInputs = [
+                  pkgs.git
+                  pkgs.go_1_26
+                  pkgs.nix
+                  pkgs.nodejs
+                  pkgs.gh-stack-mcp
+                  pkgs.mcpproxy-go
+                ];
+                goModules = pkgs.gh-stack-mcp.goModules;
+                GH_STACK_MCP_OFFLINE_HOST_RENDER = "1";
+                GH_STACK_MCP_PACKAGE_PATH = pkgs.gh-stack-mcp;
+                MCPPROXY_PACKAGE_PATH = pkgs.mcpproxy-go;
+                GH_STACK_MCP_HOST_RENDER_FILE = hostRender;
+                GH_STACK_MCP_WRAPPER_SOURCE = ghStackSourceCommand;
+              }
+              ''
+                export HOME="$(mktemp -d)"
+                export NIX_CONFIG="experimental-features = nix-command flakes"
+                export GOPROXY=off
+                export GOSUMDB=off
+                export GOTOOLCHAIN=local
+                mkdir -p source/flakes/mcp/pkgs source/flakes/mcp/tests \
+                  source/flakes/mcp/checks source/tests source/docs
+                cp -R ${../flakes/mcp/pkgs/gh-stack-mcp} \
+                  source/flakes/mcp/pkgs/gh-stack-mcp
+                cp -R ${../flakes/mcp/tests/gh-stack-mcp} \
+                  source/flakes/mcp/tests/gh-stack-mcp
+                cp ${../flakes/mcp/flake.nix} source/flakes/mcp/flake.nix
+                cp ${../flakes/mcp/checks/default.nix} \
+                  source/flakes/mcp/checks/default.nix
+                cp -R ${../tests/gh-stack-mcp} source/tests/gh-stack-mcp
+                cp ${../docs/gh-stack-mcp.md} source/docs/gh-stack-mcp.md
+                chmod -R u+w source
+                mkdir -p source/flakes/mcp/pkgs/gh-stack-mcp/vendor
+                cp -R "$goModules"/. source/flakes/mcp/pkgs/gh-stack-mcp/vendor/
+                chmod -R u+w source/flakes/mcp/pkgs/gh-stack-mcp/vendor
+                cd source
+                pids=()
+                (
+                  cd flakes/mcp/pkgs/gh-stack-mcp
+                  go test -mod=vendor ./...
+                ) &
+                pids+=("$!")
+                node --test tests/gh-stack-mcp/hm-render.test.js &
+                pids+=("$!")
+                node --test flakes/mcp/tests/gh-stack-mcp/proxy-contract.test.js &
+                pids+=("$!")
+                node --test tests/gh-stack-mcp/runbook.test.js &
+                pids+=("$!")
+                status=0
+                for pid in "''${pids[@]}"; do
+                  if ! wait "$pid"; then
+                    status=1
+                  fi
+                done
+                if [ "$status" -ne 0 ]; then
+                  exit "$status"
+                fi
+                touch "$out"
+              '';
+        }
+      );
 
       # The consumer fixture consumes the repository's public `lib` and
       # `packages.<system>.fly-app-deploy` outputs, exactly as an external
@@ -699,17 +753,48 @@ in
       };
 
       litellm-service =
+        let
+          personalHost =
+            self.darwinConfigurations."Brandons-MacBook-Pro".config.home-manager.users.brandonmcnama;
+          litellmConfig = personalHost.programs.litellm;
+          inherit (litellmConfig) settings;
+          keychain = personalHost.home.mcp.keychainSecrets;
+          catalog = inputs.area-litellm.lib.catalog;
+          deployments = map (entry: {
+            inherit (entry) model_name;
+            id = entry.model_info.id;
+            order = entry.litellm_params.order;
+            weight = entry.litellm_params.weight;
+            model = entry.litellm_params.model;
+            apiBase = entry.litellm_params.api_base or null;
+          }) settings.model_list;
+          hostRender = pkgs.writeText "litellm-service-host-render.json" (
+            builtins.toJSON {
+              inherit (litellmConfig) enable masterKeyReference providerKeys;
+              keychainNames = builtins.attrNames keychain;
+              catalogClientIds = catalog.clientLogicalIds;
+              catalogForwarded = catalog.forwardClientHeaders;
+              catalogMaxGroupSize = catalog.maxGroupSize;
+              inherit deployments;
+              forwarded = settings.litellm_settings.model_group_settings.forward_client_headers_to_llm_api;
+              router = settings.router_settings;
+              settingsJson = builtins.toJSON settings;
+            }
+          );
+        in
         pkgs.runCommand "litellm-service"
           {
             nativeBuildInputs = [
               pkgs.nix
               pkgs.nodejs
             ];
+            LITELLM_HOST_RENDER_FILE = hostRender;
           }
           ''
             export HOME=$(mktemp -d)
             export NIX_CONFIG="experimental-features = nix-command flakes"
-            cp -R ${../.} source
+            mkdir -p source/tests
+            cp -R ${../tests/litellm-service} source/tests/litellm-service
             chmod -R u+w source
             cd source
             node --test tests/litellm-service/
@@ -722,7 +807,8 @@ in
             nativeBuildInputs = [ pkgs.python3 ];
           }
           ''
-            cp -R ${../.} source
+            mkdir -p source/flakes
+            cp -R ${../flakes/litellm} source/flakes/litellm
             chmod -R u+w source
             cd source
             export PYTHONPATH=flakes/litellm
@@ -738,11 +824,15 @@ in
               pkgs.nix
               pkgs.nodejs
             ];
+            GREP_APP_MCP_PACKAGE_PATH = pkgs.grep-app-mcp;
+            GREP_APP_MCP_LICENSE = pkgs.grep-app-mcp.meta.license.shortName;
+            GREP_APP_MCP_MAIN_PROGRAM = pkgs.grep-app-mcp.meta.mainProgram;
           }
           ''
             export HOME=$(mktemp -d)
             export NIX_CONFIG="experimental-features = nix-command flakes"
-            cp -R ${../.} source
+            mkdir -p source/tests
+            cp -R ${../tests/grep-app-mcp} source/tests/grep-app-mcp
             chmod -R u+w source
             cd source
             node --test tests/grep-app-mcp/hm-render.test.js
@@ -756,11 +846,13 @@ in
               pkgs.nix
               pkgs.nodejs
             ];
+            AST_GREP_MCP_PACKAGE_PATH = pkgs.ast-grep-mcp;
           }
           ''
             export HOME=$(mktemp -d)
             export NIX_CONFIG="experimental-features = nix-command flakes"
-            cp -R ${../.} source
+            mkdir -p source/tests
+            cp -R ${../tests/ast-grep-mcp} source/tests/ast-grep-mcp
             chmod -R u+w source
             cd source
             node --test tests/ast-grep-mcp/hm-render.test.js
@@ -1311,19 +1403,40 @@ in
             export HOME=$(mktemp -d)
             export NIX_CONFIG="experimental-features = nix-command flakes"
             export GIT_MCP_CHECK_RUNTIME=1
-            cp -R ${../.} source
+            mkdir -p source/flakes/mcp/scripts source/flakes/mcp/tests source/tests
+            cp -R ${../flakes/mcp/scripts/git-mcp-secure-enclave-signer} \
+              source/flakes/mcp/scripts/git-mcp-secure-enclave-signer
+            cp -R ${../flakes/mcp/tests/git-mcp} source/flakes/mcp/tests/git-mcp
+            cp -R ${../tests/git-mcp} source/tests/git-mcp
             chmod -R u+w source
             cd source
-            go -C flakes/mcp/scripts/git-mcp-secure-enclave-signer test ./...
-            go -C flakes/mcp/tests/git-mcp/fixtures test ./...
-            # The signer suite owns a fixed real-time worker deadline, so
-            # run each contract suite in a fresh Node process.
-            node --test flakes/mcp/tests/git-mcp/fixtures/signing-tools.test.js
-            node --test flakes/mcp/tests/git-mcp/signer-adapter.test.js
-            node --test tests/git-mcp/hm-render.test.js
-            node --test flakes/mcp/tests/git-mcp/admin-contract.test.js
-            node --test flakes/mcp/tests/git-mcp/upstream-isolation.test.js
-            node --test flakes/mcp/tests/git-mcp/acceptance-client.test.js
+            # Independent Go and Node suites run concurrently; each Node
+            # contract suite stays in a fresh process because the signer
+            # suite owns a fixed real-time worker deadline.
+            pids=()
+            go -C flakes/mcp/scripts/git-mcp-secure-enclave-signer test ./... &
+            pids+=("$!")
+            go -C flakes/mcp/tests/git-mcp/fixtures test ./... &
+            pids+=("$!")
+            for suite in \
+              flakes/mcp/tests/git-mcp/fixtures/signing-tools.test.js \
+              flakes/mcp/tests/git-mcp/signer-adapter.test.js \
+              tests/git-mcp/hm-render.test.js \
+              flakes/mcp/tests/git-mcp/admin-contract.test.js \
+              flakes/mcp/tests/git-mcp/upstream-isolation.test.js \
+              flakes/mcp/tests/git-mcp/acceptance-client.test.js; do
+              node --test "$suite" &
+              pids+=("$!")
+            done
+            status=0
+            for pid in "''${pids[@]}"; do
+              if ! wait "$pid"; then
+                status=1
+              fi
+            done
+            if [ "$status" -ne 0 ]; then
+              exit "$status"
+            fi
             touch $out
           '';
 

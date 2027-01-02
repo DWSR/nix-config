@@ -6,9 +6,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicU32, Ordering};
-use support::write_executable;
-
-const BIN: &str = env!("CARGO_BIN_EXE_nix-config");
+use support::{nix_config_bin, write_executable};
 static COUNTER: AtomicU32 = AtomicU32::new(0);
 
 fn temp_root(name: &str) -> PathBuf {
@@ -129,7 +127,7 @@ fn setup_repo(name: &str, sops_text: Option<&str>) -> (PathBuf, PathBuf, PathBuf
 
 fn run_cert(repo: &Path, bin: &Path, tmp: &Path, args: &[&str], envs: &[(&str, &str)]) -> Output {
     let old_path = std::env::var("PATH").unwrap_or_default();
-    let mut command = Command::new(BIN);
+    let mut command = Command::new(nix_config_bin());
     command
         .args(["deskflow-generate-cert"])
         .args(args)
