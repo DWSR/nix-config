@@ -774,7 +774,7 @@ fn plan_root_lock_and_flake_edits_fall_back_to_full() {
             entry["lane"] == json!("root") && entry["system"] == json!("aarch64-linux")
         })
         .count();
-    for path in ["flake.lock", "flake.nix", "flake/outputs.nix"] {
+    for path in ["flake.lock", "flake.nix", "flake/outputs.nix", "modules/features/fly.nix"] {
         let (result, plan) = fx.plan(&[path], "scoped", None);
         assert!(result.status.success(), "{}", stderr_text(&result));
         assert_eq!(plan["rowCount"], 26, "{path}");

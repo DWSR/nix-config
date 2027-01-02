@@ -6,6 +6,7 @@
     "flake.nix",
     "flake.lock",
     "flake/**",
+    "modules/**",
     "overlays/**",
     ".github/**",
     "flake/test-cli/**",
@@ -53,9 +54,9 @@
     },
     "ast-grep-mcp": {
       "lane": "root",
-      "owner": "flake/outputs.nix",
+      "owner": "modules/features/agents.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flakes/mcp/**", "tests/ast-grep-mcp/**"]
+      "triggers": ["modules/features/agents.nix", "flakes/mcp/**", "tests/ast-grep-mcp/**"]
     },
     "dependency-cooldown": {
       "lane": "root",
@@ -122,9 +123,9 @@
     },
     "gh-stack-mcp": {
       "lane": "root",
-      "owner": "flake/outputs.nix",
+      "owner": "modules/features/agents.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flakes/mcp/**", "tests/gh-stack-mcp/**"]
+      "triggers": ["modules/features/agents.nix", "flakes/mcp/**", "tests/gh-stack-mcp/**"]
     },
     "git-cache-clone": {
       "lane": "root",
@@ -146,9 +147,9 @@
     },
     "git-clone-isolation-host": {
       "lane": "root",
-      "owner": "flake/outputs.nix",
+      "owner": "modules/features/host-base.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flakes/home-base/**", "home-manager/**", "configurations/personal/**"]
+      "triggers": ["modules/features/host-base.nix", "flakes/home-base/**", "home-manager/**", "configurations/personal/**"]
     },
     "git-clone-isolation-package": {
       "lane": "root",
@@ -170,9 +171,9 @@
     },
     "grep-app-mcp": {
       "lane": "root",
-      "owner": "flake/outputs.nix",
+      "owner": "modules/features/agents.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flakes/mcp/**", "tests/grep-app-mcp/**"]
+      "triggers": ["modules/features/agents.nix", "flakes/mcp/**", "tests/grep-app-mcp/**"]
     },
     "hammerspoon-brightness-ac-semantic": {
       "lane": "root",
@@ -242,9 +243,9 @@
     },
     "hammerspoon-mic-mute-semantic": {
       "lane": "root",
-      "owner": "flake/outputs.nix",
+      "owner": "modules/features/desktop.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flakes/macos-desktop/**", "checks/integration/desktop.nix", "tests/hammerspoon-*/**", "configurations/personal/**"]
+      "triggers": ["modules/features/desktop.nix", "flakes/macos-desktop/**", "checks/integration/desktop.nix", "tests/hammerspoon-*/**", "configurations/personal/**"]
     },
     "hammerspoon-mic-mute-wiring": {
       "lane": "root",
@@ -296,32 +297,32 @@
     },
     "kiro-spec-corpus": {
       "lane": "root",
-      "owner": "flake/outputs.nix",
+      "owner": "modules/features/agents.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flakes/sdd/**", "scripts/kiro-spec/**", ".kiro/**"]
+      "triggers": ["modules/features/agents.nix", "flakes/sdd/**", "scripts/kiro-spec/**", ".kiro/**"]
     },
     "kiro-spec-wiring": {
       "lane": "root",
-      "owner": "flake/outputs.nix",
+      "owner": "modules/features/agents.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flakes/sdd/**", "scripts/kiro-spec/**", "home-manager/common/default.nix", "configurations/fabro-vm/**", "configurations/personal/**", "tests/kiro-spec*/**"]
+      "triggers": ["modules/features/agents.nix", "flakes/sdd/**", "scripts/kiro-spec/**", "home-manager/common/default.nix", "configurations/fabro-vm/**", "configurations/personal/**", "tests/kiro-spec*/**"]
     },
     "litellm-affinity-bridge": {
       "lane": "root",
-      "owner": "flake/outputs.nix",
+      "owner": "modules/features/services.nix",
       "system": "aarch64-linux",
-      "triggers": ["flakes/litellm/**", "configurations/fabro-vm/**"]
+      "triggers": ["modules/features/services.nix", "flakes/litellm/**", "configurations/fabro-vm/**"]
     },
     "litellm-service": {
       "lane": "root",
-      "owner": "flake/outputs.nix",
+      "owner": "modules/features/services.nix",
       "system": "aarch64-darwin",
-      "triggers": ["flakes/litellm/**", "tests/litellm-service/**", "configurations/fabro-vm/**", "configurations/personal/**", "home-manager/**"]
+      "triggers": ["modules/features/services.nix", "flakes/litellm/**", "tests/litellm-service/**", "configurations/fabro-vm/**", "configurations/personal/**", "home-manager/**"]
     },
     "nixtest-conformance": {
       "lane": "root",
       "owner": "checks/nixtest-conformance.nix",
-      "triggers": ["flake.lock", "flake/outputs.nix", "flakes/nixtest-support/lib/nixtest.nix", "flakes/nixtest-support/package.nix", "flakes/nixtest-support/scripts/nixtest-companion/**", "checks/lib/nixtest-root.nix", "checks/lib/nixtest-root-litellm-catalog.nix", "checks/lib/nixtest-root-litellm-service.nix", "checks/lib/nixtest-root-git-mcp-signing.nix", "checks/nixtest-conformance.nix", "tests/nixtest-migration/**", "tests/nixtest-migration/root/fixtures/litellm-service/**", "tests/nixtest-migration/root/fixtures/git-mcp-signing/**", "tests/git-mcp/**", "tests/litellm-routing/**", "tests/litellm-service/**"],
+      "triggers": ["flake.lock", "modules/features/tooling.nix", "flakes/nixtest-support/lib/nixtest.nix", "flakes/nixtest-support/package.nix", "flakes/nixtest-support/scripts/nixtest-companion/**", "checks/lib/nixtest-root.nix", "checks/lib/nixtest-root-litellm-catalog.nix", "checks/lib/nixtest-root-litellm-service.nix", "checks/lib/nixtest-root-git-mcp-signing.nix", "checks/nixtest-conformance.nix", "tests/nixtest-migration/**", "tests/nixtest-migration/root/fixtures/litellm-service/**", "tests/nixtest-migration/root/fixtures/git-mcp-signing/**", "tests/git-mcp/**", "tests/litellm-routing/**", "tests/litellm-service/**"],
       "companions": ["nixtest-eval-root-registration"]
     },
     "nixtest-root-agentmemory-matrix": {
@@ -425,7 +426,7 @@
       "lane": "root",
       "owner": "checks/integration/sops-single-file-per-config.nix",
       "system": "aarch64-darwin",
-      "triggers": ["checks/integration/sops-single-file-per-config.nix", "flake/outputs.nix", ".sops.yaml", "configurations/**", "secrets/**"]
+      "triggers": ["checks/integration/sops-single-file-per-config.nix", "modules/features/tooling.nix", ".sops.yaml", "configurations/**", "secrets/**"]
     },
     "sops-store-closure": {
       "lane": "root",
