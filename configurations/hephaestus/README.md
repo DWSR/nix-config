@@ -106,7 +106,7 @@ and the password is written to a private client password file; the Tailscale
 peer id/IPv4 are resolved from `tailscale status`). Only after the publisher
 returns the matching `accepted/<version>.der` receipt does it run
 `systemd-sysupdate` against the published `ready` directory, verify the new
-UKI, and switch to it with `systemctl kexec`. Override the defaults with
+UKI, and reboot through systemd-boot into it. Override the defaults with
 `HEPHAESTUS_HOST`, `HEPHAESTUS_OP_REF`, `HEPHAESTUS_SOPS_AGE_REF`,
 `HEPHAESTUS_PKI_REF`, `HEPHAESTUS_RSYNC_REF`, `HEPHAESTUS_TARGET`,
 `HEPHAESTUS_SERVE_PORT`, `HEPHAESTUS_PEER_ID`, or `HEPHAESTUS_PEER_IPV4`.

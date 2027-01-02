@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Build hephaestus from this checkout, publish its signed sysupdate release
-# through the verified rsync ingress, install it, and kexec into the new UKI
-# without a firmware reboot.
+# through the verified rsync ingress, and install it with systemd-sysupdate.
 set -euo pipefail
 
 usage() {
@@ -10,8 +9,11 @@ Usage: scripts/hephaestus-update.sh
 
 Build the hephaestus image from the current checkout, publish its signed
 sysupdate artifacts through the tailnet rsync ingress (signature-verified
-admission and publication into sysupdate's source directory), install them
-with systemd-sysupdate, and kexec into the new UKI (no firmware reboot).
+admission and publication into sysupdate's source directory), and install
+them with systemd-sysupdate. The host is then rebooted through systemd-boot
+into the new UKI: kexec of a UKI hangs on this kernel because
+CONFIG_KEXEC_FILE is disabled and kexec-tools loads the .linux section
+without the embedded .initrd.
 
 Environment:
   HEPHAESTUS_HOST          SSH destination (default: brandonmcnama@hephaestus.tuxedo-musical.ts.net)
@@ -167,7 +169,7 @@ else
 fi
 
 # Install into the inactive slot and ESP, then make sure the new UKI landed
-# before switching to it with kexec.
+# before rebooting into it through systemd-boot.
 ssh "$host" \
   'sudo /run/current-system/sw/lib/systemd/systemd-sysupdate update --component-all --cleanup=yes'
 # shellcheck disable=SC2029  # version is validated digits-and-dots above.
@@ -176,5 +178,5 @@ set -- "/boot/EFI/Linux/nixos_$1"*.efi
 test -e "$1"
 EOF
 
-echo "hephaestus-update: installed $version ($source_commit); switching with kexec"
-ssh "$host" 'sudo systemctl kexec'
+echo "hephaestus-update: installed $version ($source_commit); rebooting"
+ssh "$host" 'sudo systemctl reboot'

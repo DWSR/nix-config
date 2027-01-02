@@ -512,7 +512,12 @@ in
         globalSection = {
           address = "127.0.0.1";
           "use chroot" = "false";
-          "max connections" = "1";
+          # One upload plus one receipt fetch: the upload connection stays
+          # open while post-xfer exec runs the publisher, so a global limit of
+          # 1 rejects the sender's immediate receipt poll with "max
+          # connections reached". The per-module limits still serialize
+          # uploads and receipts independently.
+          "max connections" = "2";
           "hosts allow" = "127.0.0.1";
           "strict modes" = "true";
           "pid file" = "${rsyncRuntimeDir}/rsyncd.pid";
