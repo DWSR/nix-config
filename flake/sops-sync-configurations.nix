@@ -67,6 +67,7 @@ in
     ageKey = "sops-age-key-talos";
     sources = {
       litellm-master-key = "op://Private/LiteLLM/Master Key";
+      opencode-api-key = "op://Private/OpenCode/API Key";
       github-token = "op://Private/GitHub/Tokens/Fabro";
       tailscale-oauth-secret = "op://Infrastructure/iii tailscale oauth credentials/client secret";
     }

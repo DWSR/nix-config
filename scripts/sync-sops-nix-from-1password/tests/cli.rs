@@ -86,7 +86,7 @@ fn selects_stores_and_fails_closed_before_replacing_any() {
     );
     executable(
         &root.join("bin/op"),
-        "[ \"$1\" = whoami ] && exit 0\ncase \"$3\" in\n  */personal/*) exec cat \"$PERSONAL_AGE\";;\n  */other/*) exec cat \"$FIXTURE_ROOT/age.key\";;\n  */token) printf '%s' synced;;\n  */pem) [ -z \"$FAIL_PEM\" ] || exit 1; printf 'line 1\\nline 2\\n';;\n  *) exit 1;;\nesac\n",
+        "case \"$3\" in\n  */personal/*) exec cat \"$PERSONAL_AGE\";;\n  */other/*) exec cat \"$FIXTURE_ROOT/age.key\";;\n  */token) printf '%s' synced;;\n  */pem) [ -z \"$FAIL_PEM\" ] || exit 1; printf 'line 1\\nline 2\\n';;\n  *) exit 1;;\nesac\n",
     );
     let path = std::env::join_paths(
         std::iter::once(root.join("bin"))

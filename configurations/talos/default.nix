@@ -3,6 +3,7 @@
 {
   config,
   inputs,
+  outputs,
   lib,
   pkgs,
   ...
@@ -35,6 +36,9 @@ in
     inputs.sops-nix.nixosModules.default
     inputs.area-fabro-vm.nixosModules.iii
     inputs.area-fabro-vm.nixosModules.iii-software-factory
+    inputs.area-fabro-vm.nixosModules.postgres
+    inputs.area-litellm.nixosModules.litellm
+    inputs.area-litellm.nixosModules.litellm-db
   ];
 
   networking.hostName = "talos";
@@ -139,9 +143,13 @@ in
 
   systemd.tmpfiles.rules = [ "d /var/lib/sysupdate 0755 root root -" ];
 
-  # The existing iii software-factory modules and the remote LiteLLM worker
-  # require the pinned iii package overlay.
-  nixpkgs.overlays = [ inputs.area-fabro-vm.overlays.iii ];
+  # LiteLLM's Prisma build overlays `pkgs.unstable`; apply the shared
+  # unstable package overlay before the area-specific overrides.
+  nixpkgs.overlays = [
+    outputs.overlays.unstable-packages
+    inputs.area-fabro-vm.overlays.iii
+    inputs.area-litellm.overlays.litellm-db-unstable
+  ];
 
   iii.engine.remote = {
     tokenFile = "/var/lib/iii-remote-auth/token";
@@ -152,6 +160,8 @@ in
       }
     ];
   };
+
+  fabro.postgres.enable = true;
 
   iii.softwareFactory = {
     inherit judgeOpenaiPackage;
@@ -182,6 +192,7 @@ in
       ExecStart = [
         "${lib.getExe config.services.tailscale.package} serve --service=svc:iii --https=443 http://127.0.0.1:${toString config.iii.engine.remote.port}"
         "${lib.getExe config.services.tailscale.package} serve --service=svc:iii-console --https=443 http://127.0.0.1:3113"
+        "${lib.getExe config.services.tailscale.package} serve --service=svc:litellm --https=443 http://127.0.0.1:4000"
       ];
     };
   };
@@ -195,10 +206,18 @@ in
     gnupg.sshKeyPaths = [ ];
     secrets = {
       litellm-master-key = { };
+      opencode-api-key = { };
       github-token = { };
       tailscale-oauth-secret = { };
     };
     templates = {
+      "litellm-env" = {
+        restartUnits = [ "litellm.service" ];
+        content = ''
+          LITELLM_MASTER_KEY=${config.sops.placeholder.litellm-master-key}
+          OPENCODE_API_KEY=${config.sops.placeholder.opencode-api-key}
+        '';
+      };
       "iii-software-factory-env" = {
         restartUnits = [ "iii-software-factory.service" ];
         content = ''
