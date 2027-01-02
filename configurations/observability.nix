@@ -6,6 +6,22 @@
   pkgs,
   ...
 }:
+let
+  cfg = config.services.prometheus.exporters;
+
+  # systemd owns the loopback listener, so the exporter starts on the first
+  # scrape instead of staying resident between scrapes.
+  socket = name: {
+    wantedBy = [ "sockets.target" ];
+    listenStreams = [ "${cfg.${name}.listenAddress}:${toString cfg.${name}.port}" ];
+  };
+  socketActivatedService = name: execStart: {
+    wantedBy = lib.mkForce [ ];
+    requires = [ "prometheus-${name}-exporter.socket" ];
+    after = [ "prometheus-${name}-exporter.socket" ];
+    serviceConfig.ExecStart = lib.mkForce execStart;
+  };
+in
 {
   services.prometheus.exporters.node = {
     enable = true;
@@ -14,6 +30,47 @@
   services.prometheus.exporters.systemd = {
     enable = true;
     listenAddress = "127.0.0.1";
+  };
+  # node, systemd, and smartctl export through exporter-toolkit, which supports
+  # --web.systemd-socket. process-exporter builds web.FlagConfig by hand without
+  # that flag, so it keeps listening on its own port.
+  systemd.sockets = {
+    prometheus-node-exporter = socket "node";
+    prometheus-systemd-exporter = socket "systemd";
+    prometheus-smartctl-exporter = socket "smartctl";
+  };
+  systemd.services = {
+    prometheus-node-exporter = socketActivatedService "node" (
+      lib.concatStringsSep " " (
+        [
+          "${pkgs.prometheus-node-exporter}/bin/node_exporter"
+          "--web.systemd-socket"
+        ]
+        ++ map (x: "--collector.${x}") cfg.node.enabledCollectors
+        ++ map (x: "--no-collector.${x}") cfg.node.disabledCollectors
+        ++ cfg.node.extraFlags
+      )
+    );
+    prometheus-systemd-exporter = socketActivatedService "systemd" (
+      lib.concatStringsSep " " (
+        [
+          "${pkgs.prometheus-systemd-exporter}/bin/systemd_exporter"
+          "--web.systemd-socket"
+        ]
+        ++ cfg.systemd.extraFlags
+      )
+    );
+    prometheus-smartctl-exporter = socketActivatedService "smartctl" (
+      lib.concatStringsSep " " (
+        [
+          "${pkgs.prometheus-smartctl-exporter}/bin/smartctl_exporter"
+          "--web.systemd-socket"
+          "--smartctl.interval=${cfg.smartctl.maxInterval}"
+        ]
+        ++ map (device: "--smartctl.device=${device}") cfg.smartctl.devices
+        ++ cfg.smartctl.extraFlags
+      )
+    );
   };
   services.prometheus.exporters.smartctl = {
     enable = true;
