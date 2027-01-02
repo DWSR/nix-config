@@ -993,7 +993,7 @@ fn prewarm_expression(repo: &Path) -> String {
 fn host_expression(repo: &Path) -> String {
     let repo = repo.to_string_lossy();
     format!(
-        "let flake = builtins.getFlake \"path:{repo}\"; inputs = flake.inputs; in (inputs.nixpkgs.lib.nixosSystem {{ system = \"aarch64-linux\"; specialArgs = {{ inherit inputs; }}; modules = [ inputs.nixos-lima.nixosModules.lima inputs.sops-nix.nixosModules.default \"{repo}/configurations/linux-builder\" ]; }}).config.system.build.toplevel.drvPath"
+        "let flake = builtins.getFlake \"path:{repo}\"; inputs = flake.inputs; in (inputs.nixpkgs.lib.nixosSystem {{ system = \"aarch64-linux\"; specialArgs = {{ inherit inputs; }}; modules = [ inputs.nixos-lima.nixosModules.lima inputs.sops-nix.nixosModules.default inputs.area-builders.nixosModules.linux-builder inputs.area-builders.nixosModules.linux-builder-lima \"{repo}/configurations/linux-builder\" ]; }}).config.system.build.toplevel.drvPath"
     )
 }
 

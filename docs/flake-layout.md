@@ -9,6 +9,33 @@ The migrated Nix-contract checks, their companion apps, platform status, and
 the offline staging/ledger workflow are documented in [Nixtest
 contracts](nixtest.md).
 
+## Root module layout
+
+The root flake is a `flake-parts` configuration. `flake.nix` keeps the static
+input graph and imports the explicit root module entry in `modules/default.nix`.
+That entry lists only top-level root modules:
+
+- `modules/schema.nix` declares the typed feature/host and export-origin
+  contracts (`repo.features.<feature>.{darwin,nixos,home}.<host>` and
+  `repo.exports.<origin>`).
+- `modules/features/*.nix` own feature configuration contributions by name
+  (`host-base`, `builders`, `fabro`, `desktop`, `agents`, `services`, `fly`,
+  `tooling`). Add host wiring or output selector claims here, never in the host
+  profile or `flake.nix`.
+- `modules/hosts.nix` owns explicit per-host feature selection and the host
+  constructors (`darwinConfigurations`, `nixosConfigurations`,
+  `sopsSyncConfigurations`). Selecting a feature for a host that does not
+  declare that class/host contribution fails evaluation naming both.
+- `modules/publish.nix` is the single publisher: it merges every named export
+  origin through `flake/compat.nix`, so duplicate selectors fail naming the
+  selector and both origins.
+
+Standalone area implementations stay in `flakes/<area>/`; root modules consume
+their named flake exports. Package constructors, fixtures, entry points, and
+`configurations/**` host implementations are explicit non-module exceptions
+and are not auto-imported by `modules/default.nix`. Changes under `modules/**`
+trigger full root validation in CI.
+
 ## Area commands
 
 Each registered area owns `area.json`,
@@ -164,7 +191,7 @@ been filtered out.
 | Event or change | Nix mode |
 | --- | --- |
 | Ordinary PR | scoped to direct areas, their reverse-DAG consumers, and matching root selectors |
-| PR touches `flake.nix`, `flake.lock`, `flake/**`, `overlays/**`, `.github/**`, `configurations/**`, `home-manager/**`, planner policy, or an unclassified path | full |
+| PR touches `flake.nix`, `flake.lock`, `flake/**`, `modules/**`, `overlays/**`, `.github/**`, `configurations/**`, `home-manager/**`, planner policy, or an unclassified path | full |
 | PR changes only `.kiro/` with a nonempty diff | off |
 | Stack entry at position 3 or later, before the tip | off |
 | Tip of a stack with at least four entries | full |
