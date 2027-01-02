@@ -45,6 +45,7 @@ in
         [
           "${pkgs.prometheus-node-exporter}/bin/node_exporter"
           "--web.systemd-socket"
+          "--web.disable-exporter-metrics"
         ]
         ++ map (x: "--collector.${x}") cfg.node.enabledCollectors
         ++ map (x: "--no-collector.${x}") cfg.node.disabledCollectors
@@ -56,6 +57,7 @@ in
         [
           "${pkgs.prometheus-systemd-exporter}/bin/systemd_exporter"
           "--web.systemd-socket"
+          "--web.disable-exporter-metrics"
         ]
         ++ cfg.systemd.extraFlags
       )
