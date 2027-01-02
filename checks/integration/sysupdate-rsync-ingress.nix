@@ -434,6 +434,7 @@ let
         && lib.hasInfix " hook-post-xfer --config " imagesSection."post-xfer exec"
         && rsyncUnit.serviceConfig.User == "sysupdate-rsync"
         && rsyncUnit.serviceConfig.Group == "sysupdate-rsync"
+        && rsyncUnit.environment.RSYNC_SHELL == host.pkgs.runtimeShell
         && lib.elem stagingRoot (rsyncUnit.unitConfig.RequiresMountsFor or [ ]);
       message = "selected host must bind loopback rsyncd with auth, write-only images, read-only accepted, refused options, and hooks";
     }

@@ -551,6 +551,11 @@ in
     };
 
     systemd.services.rsync = {
+      # rsync's daemon shell_exec() falls back to /bin/sh for early,
+      # pre-transfer, and post-transfer exec hooks. The immutable Hephaestus
+      # image has no /bin/sh (activation cannot create /bin symlinks), so pin
+      # an absolute store shell for the hooks.
+      environment.RSYNC_SHELL = "${pkgs.runtimeShell}";
       after = [
         "sysupdate-rsync-ingress-dirs.service"
         "sysupdate-rsync-ingress-publisher.service"
