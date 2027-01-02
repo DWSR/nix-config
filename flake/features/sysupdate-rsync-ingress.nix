@@ -512,12 +512,7 @@ in
         globalSection = {
           address = "127.0.0.1";
           "use chroot" = "false";
-          # One upload plus one receipt fetch: the upload connection stays
-          # open while post-xfer exec runs the publisher, so a global limit of
-          # 1 rejects the sender's immediate receipt poll with "max
-          # connections reached". The per-module limits still serialize
-          # uploads and receipts independently.
-          "max connections" = "2";
+          "max connections" = "1";
           "hosts allow" = "127.0.0.1";
           "strict modes" = "true";
           "pid file" = "${rsyncRuntimeDir}/rsyncd.pid";
@@ -547,7 +542,12 @@ in
             "write only" = "false";
             "auth users" = cfg.uploadUser;
             "secrets file" = cfg.rsyncCredentialFile;
-            "max connections" = "1";
+            # The daemon counts connections in one shared lock file: a
+            # module's limit is the number of lock slots it may claim. The
+            # upload connection holds slot 0 while post-xfer exec runs the
+            # publisher, so the immediate receipt fetch needs a second slot
+            # or it is rejected with "max connections (1) reached".
+            "max connections" = "2";
             "list" = "false";
             "refuse options" = refuseOptions;
           };
