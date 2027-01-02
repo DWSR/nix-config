@@ -18,7 +18,6 @@ in
     ./1password.nix
     ./pared.nix
     ./slack.nix
-    ./sqlite-backup-verify.nix
     ./stylix.nix
   ];
 

@@ -7,10 +7,6 @@
 {
   imports = [
     inputs.sops-nix.darwinModules.default
-    inputs.area-builders.darwinModules.mac-builder
-    inputs.area-builders.darwinModules.mac-builder-substituters
-    inputs.area-builders.darwinModules.mac-builder-tailscale
-    inputs.area-audiomxd-governor.darwinModules.default
   ];
 
   nixpkgs.hostPlatform = "aarch64-darwin";

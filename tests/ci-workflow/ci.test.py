@@ -109,7 +109,7 @@ def area_directories():
 
 def flake_scope_inventory(area):
     """Return the root scope check's ``{system: [check names]}`` for an area."""
-    text = (REPO / "flake" / "outputs.nix").read_text()
+    text = (REPO / "modules" / "features" / "tooling.nix").read_text()
     block = text.split('pkgs.writeText "flake-layout-checks.json"', 1)[1]
     block = block.split('pkgs.writeText "flake-layout-dag.json"', 1)[0]
     shared = re.search(r"\n\s+%s = both \[(.*?)\n\s+\];" % re.escape(area), block, re.S)
@@ -665,7 +665,7 @@ class WorkflowContractTests(unittest.TestCase):
             "STACK_PRESENT": "",
             "BASE_SHA": "base",
             "HEAD_SHA": "head",
-            "FAKE_GIT_DIFF": "flake/outputs.nix",
+            "FAKE_GIT_DIFF": "modules/features/tooling.nix",
         }
         base.update(env)
         result, outputs = self.shell.run(step_run(self.text, "Plan jobs"), base)
@@ -2039,7 +2039,7 @@ class PlanTests(unittest.TestCase):
         self.assertIn("sdd/aarch64-darwin", text)
 
     def test_root_lock_and_flake_edits_fall_back_to_full(self):
-        for path in ("flake.lock", "flake.nix", "flake/outputs.nix"):
+        for path in ("flake.lock", "flake.nix", "modules/features/tooling.nix"):
             result, plan = self.plan([path])
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(plan["rowCount"], 26, path)
@@ -2108,7 +2108,7 @@ class PlanTests(unittest.TestCase):
     def test_sops_single_file_check_triggers_on_config_and_store_changes(self):
         for path in (
             "checks/integration/sops-single-file-per-config.nix",
-            "flake/outputs.nix",
+            "modules/features/tooling.nix",
             ".sops.yaml",
             "configurations/personal/default.nix",
             "secrets/Brandons-MacBook-Pro.yaml",

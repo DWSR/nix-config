@@ -6,10 +6,7 @@
   ...
 }:
 {
-  imports = [
-    ../common-darwin
-    inputs.area-mcp.darwinModules.mcp-sops-bridge
-  ];
+  imports = [ ];
 
   nix-config.repoPath = "/Users/${username}/repos/github.com/DWSR/nix-config";
 
@@ -121,8 +118,6 @@
     Hour = 3;
     Minute = 15;
   };
-
-  home-manager.users.${username} = import ./home-manager;
 
   homebrew = {
     masApps = {

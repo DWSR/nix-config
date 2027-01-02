@@ -16,12 +16,10 @@ in
     ./op-shell-plugins.nix
 
     ../../../home-manager/common
-    inputs.area-mcp.homeManagerModules.mcp
     ./deskflow.nix
     ./fabro-cli.nix
     ./git.nix
     ./litellm.nix
-    inputs.area-rex.homeManagerModules.default
     ./sqlite-backup.nix
   ];
 
@@ -187,23 +185,6 @@ in
         };
       };
     };
-  };
-
-  programs.agentmemory = {
-    enable = true;
-    dataDir = "${config.xdg.dataHome}/agentmemory";
-    runtimeDir = "${config.home.homeDirectory}/.agentmemory";
-    logDir = "${config.home.homeDirectory}/Library/Logs/agentmemory";
-    bearerReference = "agentmemory-bearer";
-  };
-
-  # Rex installs the `rex` CLI, the xterm-rex terminfo entry, the ssh guard
-  # (programs.ssh is enabled by the home-base ssh module), the agent skill stub
-  # at ~/.agents/skills/rex, and the macOS app bundle. `services.rex` stays off
-  # because it is a systemd user service; the app runs the server on macOS.
-  programs.rex = {
-    enable = true;
-    app.enable = true;
   };
 
   programs.ssh = {

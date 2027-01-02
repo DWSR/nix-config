@@ -24,7 +24,8 @@ import baseline_check
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 DEFAULT_COMPAT = REPO / "flake" / "compat.nix"
-DEFAULT_OUTPUTS = REPO / "flake" / "outputs.nix"
+DEFAULT_OUTPUTS = REPO / "modules" / "publish.nix"
+DEFAULT_MODULES = REPO / "modules"
 DEFAULT_ROOT_FLAKE = REPO / "flake.nix"
 NIX_TIMEOUT = 60
 
@@ -53,6 +54,7 @@ class CompatTests(unittest.TestCase):
     compat_source = DEFAULT_COMPAT
     compat_path = DEFAULT_COMPAT
     flake_source = DEFAULT_OUTPUTS
+    modules_source = DEFAULT_MODULES
     root_flake_source = DEFAULT_ROOT_FLAKE
     env = {}
     store = None
@@ -305,21 +307,27 @@ class CompatTests(unittest.TestCase):
 
     def test_root_flake_is_thin_composition_entry(self):
         root = self.root_flake_source.read_text()
-        outputs = self.flake_source.read_text()
+        modules_default = self.modules_source / "default.nix"
+        publisher = (self.modules_source / "publish.nix").read_text()
         self.assertLessEqual(
             len(root.splitlines()),
             1000,
             "flake.nix must stay at or under the 1,000-line root cap",
         )
         self.assertIn(
-            "import ./flake/outputs.nix",
+            "mkFlake",
             root,
-            "flake.nix must delegate outputs to flake/outputs.nix",
+            "flake.nix must evaluate the root through flake-parts mkFlake",
+        )
+        self.assertIn(
+            "./modules",
+            root,
+            "flake.nix must import the explicit root module entry",
         )
         self.assertNotIn(
-            "compat.composeRoot {",
+            "flake/outputs.nix",
             root,
-            "host/app/package/check assembly must live in flake/outputs.nix",
+            "flake.nix must not delegate to the retired legacy outputs assembler",
         )
         self.assertNotIn(
             "runCommand",
@@ -336,56 +344,57 @@ class CompatTests(unittest.TestCase):
         self.assertIsNone(
             assembly,
             "flake.nix must not assemble root outputs; "
-            "host, app, package, and check assembly belongs in flake/outputs.nix",
+            "feature modules contribute and the publisher assembles selectors",
         )
-        self.assertIn(
-            "compat.composeRoot {",
-            outputs,
-            "flake/outputs.nix must compose checks through composeRoot",
-        )
+        imported = re.search(r"(?s)imports\s*=\s*\[(.*?)\];", modules_default.read_text())
+        assert imported is not None, "modules/default.nix must declare explicit imports"
+        imports = imported.group(1)
+        for name in (
+            "schema.nix",
+            "publish.nix",
+            "hosts.nix",
+            "features/host-base.nix",
+            "features/builders.nix",
+            "features/fabro.nix",
+            "features/desktop.nix",
+            "features/agents.nix",
+            "features/services.nix",
+            "features/fly.nix",
+            "features/tooling.nix",
+        ):
+            self.assertIn(f"./{name}", imports)
+        self.assertNotIn("builtins.readDir", imports, "imports must be explicit")
+        self.assertNotIn("self", imports, "imports must resolve statically")
+        self.assertIn("compat.merge", publisher, "publisher must use the checked merger")
+        self.assertIn("flake =", publisher, "publisher alone assigns published outputs")
 
     def test_root_check_composition_wires_named_origins(self):
-        source = self.flake_source.read_text()
-        self.assertTrue(
-            "compat.composeRoot {" in source,
-            "flake/outputs.nix must compose checks through composeRoot",
-        )
-        self.assertTrue(
-            "legacy = rec {" in source,
-            "flake/outputs.nix must pass legacy as a named rec origin",
-        )
-        start = source.index("compat.composeRoot {")
-        end = source.index("\n  devShells = forAllSystems (", start)
-        composition = source[start:end]
-        # The frozen legacy body may contain internal `//` uses; every other
-        # check-composition line after the composer must go through the merger,
-        # so no raw `//` merge may remain in that region.
-        structural = re.sub(
-            r"/\*nixfmt:disable\*/.*?/\*nixfmt:enable\*/",
-            "",
-            composition,
-            flags=re.DOTALL,
-        )
-        raw_merges = [
-            line.strip()
-            for line in structural.splitlines()
-            if not line.lstrip().startswith("#") and re.search(r"\s//\s", line)
-        ]
-        self.assertEqual(
-            raw_merges,
-            [],
-            "flake/outputs.nix must not raw-merge check sets after compat.composeRoot",
-        )
-        for origin, gate in (
-            ("darwin", "builtins.elem system darwinSystems"),
-            ("fabro", "builtins.elem system fabroSystems"),
-            ("linux", 'system == "aarch64-linux"'),
+        modules_dir = self.modules_source
+        publisher = (self.modules_source / "publish.nix").read_text()
+        self.assertIn("compat.merge", publisher)
+        self.assertNotIn("compat.composeRoot {", publisher)
+        for category in ("checks", "apps", "devShells", "packages"):
+            self.assertIn(f'mergePerSystem "{category}"', publisher)
+        for category in ("formatter", "overlays", "lib", "nixosConfigurations", "darwinConfigurations"):
+            self.assertIn(f'mergeGlobal "{category}"', publisher)
+        for feature in (
+            "host-base",
+            "builders",
+            "fabro",
+            "desktop",
+            "agents",
+            "services",
+            "fly",
+            "tooling",
         ):
-            self.assertIn(
-                f"{origin} = pkgs.lib.optionalAttrs ({gate}) {{",
-                structural,
-                f"the {origin} check group must be a named origin with its system gate",
+            source = (modules_dir / "features" / f"{feature}.nix").read_text()
+            self.assertIn("config.repo.exports.", source, feature)
+            self.assertNotRegex(
+                source,
+                r"(?m)^\s*(?:config\.)?flake\.[A-Za-z]+\s*=",
+                f"{feature} must not assign published flake outputs directly",
             )
+            self.assertNotIn("perSystem", source, f"{feature} must not publish perSystem")
 
     def test_root_shape_gated_origin_collision_fails_with_origins(self):
         # Models the actual root composition: a system-gated origin and an
@@ -548,11 +557,13 @@ def main(argv=None):
     parser.add_argument("--nix", default=os.environ.get("NIX", "nix"))
     parser.add_argument("--compat", default=str(DEFAULT_COMPAT))
     parser.add_argument("--flake", default=str(DEFAULT_OUTPUTS))
+    parser.add_argument("--modules", default=str(DEFAULT_MODULES))
     parser.add_argument("--root-flake", default=str(DEFAULT_ROOT_FLAKE))
     args, remaining = parser.parse_known_args(argv)
     CompatTests.nix = args.nix
     CompatTests.compat_source = pathlib.Path(args.compat).resolve()
     CompatTests.flake_source = pathlib.Path(args.flake).resolve()
+    CompatTests.modules_source = pathlib.Path(args.modules).resolve()
     CompatTests.root_flake_source = pathlib.Path(args.root_flake).resolve()
     unittest.main(argv=[sys.argv[0]] + remaining)
 

@@ -20,8 +20,6 @@
 # console), and joins the tailnet as a Tailscale Services host advertising
 # the applications (./tailscale.nix).
 {
-  areaFabroVm,
-  areaLitellm,
   rsync34,
   config,
   lib,
@@ -41,39 +39,29 @@ in
     # qemu-guest profile, the stationary kernel, the qcow-efi disk layout,
     # the /var/lib/fabro virtiofs entry (tag supplied via specialArgs from
     # the HOST's Lima mounts), and the lima-init duplicate-fstab cleaner.
-    areaFabroVm.nixosModules.boot
     # `system.build.qcow-efi` for packages.aarch64-linux.fabro-vm-image
     # (grows the root partition into the Lima-assigned disk size).
-    areaFabroVm.nixosModules.image
     # The reusable Fabro server service module exported by the fabro-vm area;
     # the guest below binds its identity, sops references, and container-engine
     # dependencies.
-    areaFabroVm.nixosModules.fabro
     # The repo-owned sandbox image (fabro.sandboxImage: the nix-snapshotter
     # OCI archive) that becomes Fabro's `default` environment image, plus
     # the loader unit that publishes it into the local Podman store. Both are
     # exported by the fabro-vm area; the guest below binds its sops template,
     # prewarmed flake inputs, and Podman policy.
-    areaFabroVm.nixosModules.sandbox-image
-    areaFabroVm.nixosModules.sandbox
     ./darwin-dispatch.nix
-    areaLitellm.nixosModules.litellm
     # The reusable `fabro.postgres` declaration surface exported by the
     # fabro-vm area; the guest below enables it and the workload modules
     # extend it.
-    areaFabroVm.nixosModules.postgres
     # LiteLLM's `fabro.postgres` declarations and fixed system accounts.
-    areaLitellm.nixosModules.litellm-db
     # The reusable podman-bridge API bridge implementation exported by the
     # fabro-vm area: lets dispatch workflow sandboxes create and start
     # (and the bridge transparently approves) child runs without a Fabro
     # credential in any sandbox environment. The guest owns its identity and
     # the firewall binding below.
-    areaFabroVm.nixosModules.fabro-api-bridge
     # The loopback-only iii engine: the `iii.engine` configuration
     # rendered to a store path plus `iii.service` (DynamicUser, state in
     # /var/lib/iii) that executes the `iii` package installed below.
-    areaFabroVm.nixosModules.iii
     # The `software-factory` iii Compose project: the pinned `llm-router`,
     # `provider-openai`, `state`, `session-manager`, `queue`,
     # `context-manager`, `harness`, `worktree`, `workflow`, `cron`, `github`,
@@ -81,7 +69,6 @@ in
     # the `ade` console worker (the iii web UI, still the
     # svc:iii-console handler's loopback target), pointed at the loopback
     # LiteLLM proxy, with its state in /var/lib/iii-software-factory.
-    areaFabroVm.nixosModules.iii-software-factory
     # Tailnet registration (OAuth credential auth key) and advertisement
     # of the fabro, litellm, iii, and iii-console services
     # (svc:fabro / svc:litellm / svc:iii / svc:iii-console).
