@@ -15,6 +15,14 @@ let
     wantedBy = [ "sockets.target" ];
     listenStreams = [ "${cfg.${name}.listenAddress}:${toString cfg.${name}.port}" ];
   };
+  # Exporter self-metrics; the same set --web.disable-exporter-metrics drops.
+  dropExporterSelfMetrics = [
+    {
+      source_labels = [ "__name__" ];
+      regex = "^(go_|process_|promhttp_).*";
+      action = "drop";
+    }
+  ];
   socketActivatedService = name: execStart: {
     wantedBy = lib.mkForce [ ];
     requires = [ "prometheus-${name}-exporter.socket" ];
@@ -125,21 +133,25 @@ in
           {
             job_name = "node";
             scrape_interval = "30s";
+            metric_relabel_configs = dropExporterSelfMetrics;
             static_configs = [ { targets = [ "127.0.0.1:9100" ]; } ];
           }
           {
             job_name = "systemd";
             scrape_interval = "30s";
+            metric_relabel_configs = dropExporterSelfMetrics;
             static_configs = [ { targets = [ "127.0.0.1:9558" ]; } ];
           }
           {
             job_name = "smartctl";
             scrape_interval = "30s";
+            metric_relabel_configs = dropExporterSelfMetrics;
             static_configs = [ { targets = [ "127.0.0.1:9633" ]; } ];
           }
           {
             job_name = "process";
             scrape_interval = "30s";
+            metric_relabel_configs = dropExporterSelfMetrics;
             static_configs = [ { targets = [ "127.0.0.1:9256" ]; } ];
           }
         ];
